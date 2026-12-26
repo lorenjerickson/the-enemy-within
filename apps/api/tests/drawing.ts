@@ -1,0 +1,52 @@
+/** Drawing a system by its parts, saving it, and sending the engine an event: for the tests of drawn rules. */
+import assert from "node:assert/strict";
+import { usingDice } from "@wanderlust/engine/dice";
+import { eventWords, fold } from "@wanderlust/engine/system/designer";
+import { loadSystem } from "@wanderlust/engine/system/interpreter";
+import { setUp } from "./helpers.ts";
+
+export type Row = { id: string; [k: string]: unknown };
+export type Drawn = { id: string; name: string; kind: string; rows: Row[]; [k: string]: unknown };
+export const at = { position: { x: 0, y: 0 } };
+export const entity = (id: string, name: string, rows: Row[] = [], more: object = {}): Drawn => ({ id, name, kind: "entity", ...at, rows, ...more });
+export const field = (id: string, name: string, type: string, fieldType: object): Row => ({ id, group: "Fields", name, type, fieldType });
+export const plain = (id: string, name: string, type = "Integer") => field(id, name, type, { kind: "primitive", name: type });
+export const link = (id: string, name: string, ref: string, type: string): Row => ({ id, group: "Relationships", name, ref, type });
+export const event = (id: string, name: string, type: string): Row => ({ id, group: "Publishes", name, type });
+export const handles = (id: string, name: string, ref: string, of: string): Row => ({ id, group: "Handles", name, type: "", ref, event: of });
+const port = (group: string) => (id: string, name: string, type: string, more: object = {}): Row => ({ id, group, name, type, ...more });
+export const inp = port("Inputs"), out = port("Outputs");
+export const step = (id: string, operation: string, rows: Row[], more: object = {}): Drawn => ({ id, name: operation, kind: "step", operation, ...at, rows, ...more });
+export const handler = (id: string, rule: string, carries: [string, string][]) => step(id, "Handler", [inp(id + ".event", "event", "Event"), out(id + ".publisher", "publisher", "X"), out(id + ".self", "self", "X"), ...carries.map(([n, t]) => out(`${id}.${n}`, n, t)), out(id + ".triggered", "triggered", "Signal")], { rule });
+export const read = (id: string, from: string, ...props: [string, string, object][]) => step(id, "Read property", [inp(id + ".source", "source", from), ...props.map(([n, t, property]) => out(`${id}.${n}`, n, t, { property }))]);
+export const publish = (id: string, of: string, ev: string, carries: [string, string][]) => step(id, "Publish event", [inp(id + ".when", "when", "Signal"), inp(id + ".if", "if", "Boolean"), ...carries.map(([n, t]) => inp(`${id}.${n}`, n, t)), out(id + ".published", "published", "Signal")], { publish: { entity: of, event: ev } });
+export const change = (id: string, mutation: { type: string; [k: string]: unknown }) => step(id, "Change value", [inp(id + ".target", "target", "Any"), inp(id + ".when", "when", "Signal"), inp(id + ".if", "if", "Boolean"), inp(id + ".value", "value", mutation.type), out(id + ".changed", "changed", "Signal")], { action: "write", mutation });
+export const roll = (id: string) => step(id, "Roll dice", [inp(id + ".count", "count", "Integer"), inp(id + ".sides", "sides", "Integer"), out(id + ".total", "total", "Integer")]);
+export const sum = (id: string, math: string) => step(id, "Calculate", [inp(id + ".first", "first", "Integer"), inp(id + ".second", "second", "Integer"), out(id + ".value", "value", "Integer")], { math });
+export const number = (id: string, n: number) => step(id, "Constant", [out(id + ".value", "value", "Integer")], { number: n });
+/** "a.port > b.port", each port known by its step. */
+export const wired = (...ws: string[]) => ws.map((w, i) => { const [a, b] = w.split(" > "); return { id: "w" + i, source: a!.split(".")[0], sourceHandle: a, target: b!.split(".")[0], targetHandle: b }; });
+export const diagram = (cards: Drawn[], wires: object[] = []) => ({ version: 1, cards, wires });
+export const n = (id: string, kind: string, ins: object[], more: object = {}) => ({ id, kind, x: 0, y: 0, in: ins, ...more });
+
+export async function start() {
+  const t = await setUp([]), gm = await t.token("email|gm", "loren@example.test");
+  const call = (path: string, json?: unknown, method = json === undefined ? "GET" : "POST") => t.call(path, gm, method === "GET" ? {} : { method, json });
+  const ok = async (path: string, json?: unknown, method?: string) => { const r = await call(path, json, method); assert.ok(r.status < 300, `${path}: ${JSON.stringify(r.body)}`); return r.body; };
+  const me = (await ok("/me")).id;
+  await ok(`/admin/users/${me}/roles/designer`, undefined, "PUT");
+  const s = { t, gm, sys: await ok("/systems", { name: "From nothing" }),
+    draw: async (d: unknown) => (s.sys = await ok(`/systems/${s.sys.id}/diagram`, { diagram: d, revision: s.sys.revision }, "PUT")),
+    make: async (kind: "condition" | "filter", name: string, inputs: object[], nodes: object[]) => { s.sys = await ok(`/systems/${s.sys.id}/${kind}s`, { revision: s.sys.revision, [kind]: { name, examples: [], inputs, graph: { nodes: [n("inputs", "inputs", []), ...nodes] } } }); return s.sys[kind + "s"].at(-1); },
+    problems: () => s.sys.drawn.map((d: any) => d.problem?.words ?? null),
+    /** Sends one event to the engine with these dice; what followed, in its order. */
+    send: async (ev: object, dice: number[] = []) => {
+      const bundle = (await t.repos.systems.byId(me as never, s.sys.id))!.bundle as any, sys = loadSystem(bundle, {} as never, { fold: fold as never });
+      const run = usingDice(dice, () => sys.handle(ev as never));
+      assert.equal(run.rejected, null);
+      return { types: run.events.map((e) => bundle.events[e.type]?.phrase ?? e.type), events: run.events as any[], words: run.events.map((e) => eventWords(bundle, e, sys.words)) };
+    } };
+  return s;
+}
+/** "who:Creature, target:Creature", as an event says what it carries. */
+export const says = (xs: [string, string][]) => xs.map((x) => x.join(":")).join(", ");

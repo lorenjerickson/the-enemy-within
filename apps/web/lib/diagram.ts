@@ -1,4 +1,4 @@
-import { goesAs, isEntityField, lineage, writeTarget } from "@wanderlust/contracts/diagram";
+import { goesAs, isEntityField, itemType, lineage, writeTarget } from "@wanderlust/contracts/diagram";
 import { poisonDraft, type EffectDraft } from "./diagram-actions";
 import { conditionConnection, defineCondition, type Definition } from "./conditions";
 import { editableDiagram, syncProperties } from "./properties";
@@ -19,6 +19,7 @@ export const shapes: Record<string, [string, string]> = {
   "Read property": ["source:Any", ""],
   Filter: ["item:Any,condition:Boolean", "passed:Any"],
   "For each": ["collection:Any[]", "current:Any,done:Signal"],
+  Collect: ["each:Any", "all:Any[]"],
   Condition: ["creature:Creature,area:Area", "result:Boolean"],
   Effect: ["", "effect:Effect"],
   "Request save": ["creature:Creature,effect:Effect", "pass:Signal,fail:Signal"],
@@ -236,8 +237,14 @@ export function prune(doc: Diagram) {
   const cards = new Map(doc.cards.map((c) => [c.id, c]));
   for (const loop of doc.cards.filter((c) => c.each)) {
     const w = doc.wires.find((w) => w.target === loop.id);
-    const type = w && cards.get(w.source)?.rows.find((r) => r.id === w.sourceHandle)?.type;
-    loop.rows[1].type = type?.endsWith("[]") ? type.slice(0, -2) : "Any";
+    const out = w && cards.get(w.source)?.rows.find((r) => r.id === w.sourceHandle);
+    loop.rows[1].type = (out && itemType(doc.cards, out)) ?? "Any";
+  }
+  // One from each in, a list of them out; lists are joined into one.
+  for (const all of doc.cards.filter((c) => c.operation === "Collect")) {
+    const w = doc.wires.find((w) => w.target === all.id), type = (w && cards.get(w.source)?.rows.find((r) => r.id === w.sourceHandle)?.type) ?? "Any";
+    all.rows[0].type = type;
+    all.rows[1].type = type.replace(/(\[\])?$/, "[]");
   }
   // One item in, the same one out: it takes the type of what's first connected.
   for (const gate of doc.cards.filter((c) => c.filterBy === "item")) {

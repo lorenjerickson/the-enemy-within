@@ -118,6 +118,12 @@ export function goesAs(cards: Cards, out: string, taken: string): boolean {
   const name = (t: string) => t.replace(/\[\]$/, ""), card = cards.find((c) => c.kind === "entity" && c.name === name(out));
   return !!card && lineage(cards, card).some((c) => c.name === name(taken));
 }
+/** What one of the things a port gives is, when it gives a list or a map of them. */
+export function itemType(cards: { id: string; name: string; rows: { id: string; fieldType?: FieldType }[] }[], out: { type: string; property?: { field: string } }): string | undefined {
+  if (out.type.endsWith("[]")) return out.type.slice(0, -2);
+  const t = out.property && cards.flatMap((c) => c.rows).find((r) => r.id === out.property!.field)?.fieldType;
+  return t?.kind !== "map" ? undefined : t.value.kind === "primitive" ? t.value.name : cards.find((c) => c.id === (t.value as { id: string }).id)?.name;
+}
 export function isEntityField(row: Diagram["cards"][number]["rows"][number]) {
   return row.group === "Fields" || row.group === "Attributes";
 }
@@ -295,7 +301,7 @@ export const Diagram = graph.superRefine((doc, ctx) => {
     if (!out || !input || s === t) return fail("Invalid step connection.");
     if (t?.condition || t?.filter || t?.conditionId || t?.filterBy || t?.each) {
       const key = JSON.stringify([t.id, input.id]);
-      const typed = t.each ? out.type.endsWith("[]") && out.type.slice(0, -2) === t.rows[1].type : goesAs(doc.cards, out.type, input.type) || (!!(t.condition || t.filter || t.filterBy === "item") && input.type === "Any");
+      const typed = t.each ? itemType(doc.cards, out) === t.rows[1].type : goesAs(doc.cards, out.type, input.type) || (!!(t.condition || t.filter || t.filterBy === "item") && input.type === "Any");
       if (!typed || occupied.has(key) || (t.filterBy === "condition" && input.name === "condition" && !s?.conditionId))
         return fail("Expected one correctly typed connection per input.");
       occupied.add(key);

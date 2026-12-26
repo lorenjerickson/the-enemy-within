@@ -107,7 +107,7 @@ export function words(n: Node, called: Map<string, string>, as: Record<string, s
       if (n.f.t === "get") return `${w(n.f.o)} ${asWords(n.f.k)}${n.args.length ? ` (${args(n.args).join(", ")})` : ""}`;
       const fn = n.f.t === "name" ? n.f.n : "";
       if (fn === "isA" || fn === "asA") { const [x, id] = args(n.args); return `${x} ${fn === "isA" ? "is" : "as"} ${aThing(called.get("kind:" + id) ?? id!)}`; }
-      if (fn === "here") return args(n.args)[0] ?? "here";
+      if (fn === "here" || fn === "filled") return args(n.args)[0] ?? "here";
       const cond = called.get(fn);
       return FACTS[fn] ? fill(FACTS[fn].say, args(n.args)) : `${cond ? `“${cond}”` : asWords(fn)}${n.args.length ? ` (${args(n.args).join(", ")})` : ""}`;
     }
@@ -374,10 +374,10 @@ export function withGraph(b: Bundle, kind: Kind, draft: { name: string; inputs: 
   if (!draft.graph) return withPiece(b, kind, draft, null, id);
   const graph = draft.graph, ids = draft.inputs.map((i) => i.id), sig = id && find(b, id);
   if (sig && metaOf(b, sig, kind) && !graphOf(parse(formulas(b)[sig]!.expr), parts(sig).params)) return { ok: false, problems: [`${metaOf(b, sig, kind)!.name} has parts that can't be drawn yet, so it can't be changed here.`] };
-  const problems = graphProblems(graph, contextOf(vocabularyOf(b), draft.inputs, id, kind === "filter" ? "matches" : "yesno"));
+  const cx = contextOf(vocabularyOf(b), draft.inputs, id, kind === "filter" ? "matches" : "yesno"), problems = graphProblems(graph, cx);
   if (problems.length) return { ok: false, problems: problems.map((p) => p.text) };
   let node: Node;
-  try { node = formulaOf(graph, new Set([...globals(b), ...ids])); } catch (e) { if (e instanceof TooBig) return { ok: false, problems: [`This is too much for one ${kind}. Move part of it into one of its own.`] }; throw e; }
+  try { node = formulaOf(graph, new Set([...globals(b), ...ids]), (x) => !!mapOf(typeOf(graph, x, cx).type)); } catch (e) { if (e instanceof TooBig) return { ok: false, problems: [`This is too much for one ${kind}. Move part of it into one of its own.`] }; throw e; }
   const next = withPiece(b, kind, draft, node, id);
   if (!next.ok) return next;
   // Where the nodes stand is kept beside the formula, in the order the formula reads back.
@@ -499,7 +499,7 @@ export function answerOf(b: Bundle, id: string, facts: Record<string, Fact>, of?
     if (!Object.hasOwn(facts, key)) throw new Unsaid(key);
     return facts[key];
   };
-  const keys = new WeakMap<object, string>();
+  const keys = new WeakMap<object, string>(), maps = new WeakMap<object, string>();
   const keyOf = (v: unknown): string => (v && typeof v === "object" ? keys.get(v) ?? (Array.isArray(v) ? `[${v.map(keyOf).join(", ")}]` : "it") : typeof v === "string" ? `'${v.replace(/'/g, "\\'")}'` : v == null ? "none" : String(v));
   // The same thing asked for twice is the same stand-in, so "is" can compare them; next to words it reads as its key.
   const made = new Map<string, object>();
@@ -517,6 +517,8 @@ export function answerOf(b: Bundle, id: string, facts: Record<string, Fact>, of?
     // The interpreter reads only what a thing owns: everything is its own here, and asked for when it's read.
     const t: object = new Proxy({}, { getOwnPropertyDescriptor: () => ({ configurable: true, enumerable: true, writable: true, value: undefined }), get: (_, k) => answer(k) });
     keys.set(t, key);
+    const map = mapOf(type);
+    if (map) maps.set(t, map.value);
     made.set(key, t);
     return t;
   };
@@ -531,7 +533,7 @@ export function answerOf(b: Bundle, id: string, facts: Record<string, Fact>, of?
     return listed(key, f.of!);
   }]));
   const isA = (x: unknown, id: string) => x != null && !!said(`isA(${keyOf(x)}, '${id}')`, "yesno");
-  Object.assign(platform, { isA, asA: (x: unknown, id: string) => (isA(x, id) ? thing(`asA(${keyOf(x)}, '${id}')`, id) : null) });
+  Object.assign(platform, { filled: (x: object) => (maps.has(x) ? listed(`filled(${keyOf(x)})`, maps.get(x)!) : x), isA, asA: (x: unknown, id: string) => (isA(x, id) ? thing(`asA(${keyOf(x)}, '${id}')`, id) : null) });
   const back = () => ({ asked: [...asked.values()], items: [...items].map(([key, words]) => ({ key, words })), keyOf });
   try {
     const sys = loadSystem(b, { ...platform, here: (c: unknown) => c } as never);
@@ -630,6 +632,6 @@ export function givesOf(b: Bundle, sig: string): { of: string; first: boolean } 
 }
 /** That, as the canvas names it. */
 export function outputOf(b: Bundle, sig: string) {
-  const { of, first } = givesOf(b, sig), type = nice(asWords(of)).replace(/ instance$/, "");
+  const { of, first } = givesOf(b, sig), type = (b as unknown as { kinds?: Record<string, { drawn?: boolean }> }).kinds?.[of]?.drawn ? typeName(b, of) : nice(asWords(of)).replace(/ instance$/, "");
   return first ? { name: "match", type } : { name: "matches", type: type + "[]" };
 }

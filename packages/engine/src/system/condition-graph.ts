@@ -112,7 +112,7 @@ function typed(g: Graph, x: In | undefined, cx: Context, seen: string[]): Typed 
     case "read": { const p = pathAt(cx, t(n.in[0]).type, n.path); return p ? { type: p.type === "someone" ? "creature" : p.type, maybe: p.maybe, choices: p.choices } : any; }
     case "lookup": { const from = t(n.in[0]).type, map = mapOf(from); return { ...known(map ? map.value : from === "speeds" ? "int" : "any"), maybe: true }; }
     case "isa": return x.port === "is" ? { type: "bool" } : { type: n.pick ?? "any", maybe: true };
-    case "each": { const l = t(n.in[0]).type; return known(l.endsWith("[]") ? l.slice(0, -2) : "any"); }
+    case "each": { const l = t(n.in[0]).type; return known(l.endsWith("[]") ? l.slice(0, -2) : mapOf(l)?.value ?? "any"); }
     case "filter": return { type: t(n.in[0]).type + "[]" };
     case "first": return { type: t(n.in[0]).type, maybe: true };
     case "list": { const each = same(n.in.map((y) => { const l = t(y).type; return { type: isWire(y) && y.all && l.endsWith("[]") ? l.slice(0, -2) : l }; })); return { type: each.type + "[]" }; }
@@ -139,6 +139,8 @@ export function fits(out: string, port: string, cx: Context): boolean {
   if (out.endsWith("[]") || port.endsWith("[]")) return out.endsWith("[]") && port.endsWith("[]") && fits(out.slice(0, -2), port.slice(0, -2), cx);
   return isWord(out, cx) && isWord(port, cx);
 }
+/** Whether a node takes it: a For each goes through a map as well as a list. */
+export const takes = (kind: GraphKind, out: string, port: string, cx: Context) => (kind === "each" && !!mapOf(out)) || fits(out, port, cx);
 /** What an Is a can ask of something: the entities it can be one of, and their kinds. */
 export const canBe = (type: string, cx: Context): string[] => {
   const from = oneOf(type) ?? [type];
@@ -206,7 +208,7 @@ export function graphProblems(g: Graph, cx: Context): GraphProblem[] {
         const from = byId.get(x.from);
         if (!from || (from.kind === "inputs" && !cx.inputs.some((y) => y.id === x.port))) return add(n.id, `${label} isn't connected any more.`, i);
         const t = typeOf(g, x, cx).type;
-        if (!fits(t, p.type, cx)) add(n.id, `${label} takes ${words(p.type)}, not ${words(t)}.`, i);
+        if (!takes(n.kind, t, p.type, cx)) add(n.id, `${label} takes ${words(p.type)}, not ${words(t)}.`, i);
         // What closes a loop reads its list outside it, and only its condition inside.
         if (loop && i === 0) { used.add(from.id); if (open.includes(from.id)) add(n.id, `${name(n)} is inside the same For each.`); return visit(from, open, next); }
         if (from.kind === "each") { used.add(from.id); if (!open.includes(from.id)) add(n.id, `${label} uses a For each's current outside its loop. End the loop with At least one item, Every item, No item, Filter or First match.`, i); return; }
@@ -303,7 +305,9 @@ export function graphOf(ast: Node, inputs: string[], picks: Picks = []): Graph |
     const each = n.args[0]!;
     if ("spread" in each || each.t !== "arrow" || each.params.length !== 1) return null;
     // An inner loop is its own, even over the same list.
-    const from = put({ kind: "each", in: [read(n.f.o, env)], item: each.params[0]! }, [...env.values()].join()) as { from: string };
+    // A map's things are gone through as a list of them.
+    const of = n.f.o, map = of.t === "call" && of.f.t === "name" && of.f.n === "filled" && of.args.length === 1 && !("spread" in of.args[0]!) ? of.args[0] : undefined;
+    const from = put({ kind: "each", in: [read(map ?? of, env)], item: each.params[0]! }, [...env.values()].join()) as { from: string };
     return put({ kind, in: [from, read(each.body, new Map([...env, [each.params[0]!, from.from]]))] });
   }
   function read(n: Node, env: Env): In {
@@ -370,8 +374,8 @@ export function graphOf(ast: Node, inputs: string[], picks: Picks = []): Graph |
 
 /** A graph that shares its wires so often that the formula it stands for would be enormous. */
 export class TooBig extends Error {}
-/** The graph as a formula. Call it on a graph with no problems. `taken`: words an item can't be called. */
-export function formulaOf(g: Graph, taken: Set<string>): Node {
+/** The graph as a formula. Call it on a graph with no problems. `taken`: words an item can't be called. `isMap`: whether what's connected is a map. */
+export function formulaOf(g: Graph, taken: Set<string>, isMap: (x: In) => boolean = () => false): Node {
   const byId = new Map(g.nodes.map((n) => [n.id, n]));
   const name = (n: string): Node => ({ t: "name", n }), bin = (op: string, a: Node, b: Node): Node => ({ t: "bin", op, a, b });
   type Scope = Map<string, string>;
@@ -408,7 +412,8 @@ export function formulaOf(g: Graph, taken: Set<string>): Node {
         const each = byId.get((n.in[0] as { from: string }).from)!, used = new Set([...taken, ...scope.values()]);
         let item = each.item ?? "it";
         for (let i = 2; used.has(item); i++) item = (each.item ?? "it") + i;
-        const run: Node = { t: "call", f: { t: "get", o: write(each.in[0], scope), k: METHOD[n.kind]!, opt: false }, opt: false, args: [{ t: "arrow", params: [item], body: write(n.in[1], new Map([...scope, [each.id, item]])) }] };
+        const of = write(each.in[0], scope), list: Node = isMap(each.in[0]!) ? { t: "call", f: name("filled"), args: [of], opt: false } : of;
+        const run: Node = { t: "call", f: { t: "get", o: list, k: METHOD[n.kind]!, opt: false }, opt: false, args: [{ t: "arrow", params: [item], body: write(n.in[1], new Map([...scope, [each.id, item]])) }] };
         return n.kind === "no" ? { t: "unary", op: "!", a: run } : run;
       }
       case "enum": case "result": throw new Error("nothing follows it");

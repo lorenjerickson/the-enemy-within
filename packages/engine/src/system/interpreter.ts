@@ -13,7 +13,7 @@
 import { rollDice, rollEach } from "../dice.ts";
 import { compile, ExprError } from "./expr.ts";
 import { validateBundle } from "./validate.ts";
-import { badEntry, isA } from "./maps.ts";
+import { badEntry, filled, isA } from "./maps.ts";
 import { runningRules } from "./rule-graph.ts";
 
 export type Bundle = {
@@ -90,6 +90,7 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
     clamp: (v: number, o: { min?: number; max?: number }) => Math.min(o.max ?? Infinity, Math.max(o.min ?? -Infinity, v)),
     roll, kept: (faces: number[], mode: string) => (mode === "advantage" ? Math.max(faces[0], faces[1]) : mode === "disadvantage" ? Math.min(faces[0], faces[1]) : faces[0]),
     lists: bundle.lists, time: bundle.time, round: bundle.round, progression: bundle.progression, equipment: bundle.equipment, moving: bundle.moving,
+    filled,
     // Which entity a thing is: yes or no, and the thing as that entity, or nothing.
     isA: (x: unknown, entity: string) => isA(bundle as never, x, entity), asA: (x: unknown, entity: string) => (isA(bundle as never, x, entity) ? x : null),
     ...platform,

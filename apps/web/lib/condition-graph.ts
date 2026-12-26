@@ -1,6 +1,6 @@
 import type { ConditionDraft, ConditionGraph, ConditionVocabulary } from "@wanderlust/contracts";
 import { mapOf, oneOf } from "@wanderlust/engine/system/maps";
-import { closes, contextOf, fits, insideOf, isOpenEnded, isWire, pathAt, portsOf, reaches, say, titleOf, typeOf, type Block, type Context, type GraphNode, type In, type Lit } from "@wanderlust/engine/system/condition-graph";
+import { closes, contextOf, takes, insideOf, isOpenEnded, isWire, pathAt, portsOf, reaches, say, titleOf, typeOf, type Block, type Context, type GraphNode, type In, type Lit } from "@wanderlust/engine/system/condition-graph";
 import type { Scope } from "./loop-scope";
 
 export type Graph = ConditionGraph;
@@ -99,7 +99,7 @@ export function connect(g: Graph, cx: Context, from: string, out: string, to: st
   const x: In = { from, ...(s.kind === "inputs" || out === "is" ? { port: out } : {}) }, have = typeOf(g, x, cx).type, want = portsOf(t, cx).inputs[port]?.type ?? (t.kind === "list" ? "any" : "bool");
   if (have.startsWith("enum<") && want !== "enum") return { problem: `Connect ${titleOf(s, cx)} to a Select, and choose which of its values to use.` };
   if (want === "enum" && !have.startsWith("enum<")) return { problem: "Select takes an enum. Add one from the left." };
-  if (!fits(have, want, cx)) return { problem: `Connect compatible types: ${typeName(have, cx.names)} cannot feed ${typeName(want, cx.names)}.` };
+  if (!takes(t.kind, have, want, cx)) return { problem: `Connect compatible types: ${typeName(have, cx.names)} cannot feed ${typeName(want, cx.names)}.` };
   return { graph: setIn(g, to, port, t.kind === "list" && have.endsWith("[]") ? { ...x, all: true } : x) };
 }
 

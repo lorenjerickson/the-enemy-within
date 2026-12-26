@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { example, rulesView, type Card, type Wire } from "../lib/diagram.ts";
+import { example, rulesView, step, type Card, type Wire } from "../lib/diagram.ts";
 import { arrange, route, hits, type Box, type Link } from "../lib/layout.ts";
 
 function fixture(cards: Card[], wires: Wire[]) {
@@ -187,4 +187,10 @@ test("loop padding includes internal bends on every side and ignores incoming wi
   assert.equal(frame.y, -136);
   assert.equal(frame.x + frame.width, 404);
   assert.equal(frame.y + frame.height, 204);
+});
+
+test("what follows a Collect is outside the For each", () => {
+  const [loop, all, end] = [step("For each", 0, 0), step("Collect", 0, 0), step("End", 0, 0)], cards = [loop, all, end];
+  const wires = [{ id: "a", source: loop.id, sourceHandle: loop.rows[1].id, target: all.id, targetHandle: all.rows[0].id }, { id: "b", source: all.id, sourceHandle: all.rows[1].id, target: end.id, targetHandle: end.rows[0].id }];
+  assert.deepEqual([...loopScopes(cards, wires)[0].members], [all.id]);
 });

@@ -3,7 +3,8 @@
  * reads it each time the system loads. A drawing that can't run yet stays a draft, and says which block is in the way.
  *
  * A signal says what comes next, and values are worked out when a step needs them. A step that uses an item of a For
- * each, or follows one that does, runs once for every item; what follows its "done" runs after the last.
+ * each, or follows one that does, runs once for every item; what follows its "done" runs after the last. A Collect
+ * brings what a For each comes to back together as one list.
  */
 import { lineage } from "./kinds.ts";
 import { keyOf, phraseOf } from "./phrases.ts";
@@ -106,6 +107,17 @@ export function drawnRules(b: object): DrawnRule[] {
             if (from.number === undefined) throw new Draft(from, "Give this number a value.");
             return from.number < 0 ? `(${from.number})` : String(from.number);
           }
+          case "Collect": {
+            // Everything its For each comes to, as one list; a list from each is joined into it.
+            const own: Needs = { loops: [], guards: [] }, each = take(inputs[0]!, own);
+            if (each.includes("rolled(")) throw new Draft(from, `${title(from)} can't take dice yet.`);
+            if (!own.loops.length) throw new Draft(from, `Connect ${title(from)} to something from a For each.`);
+            const only = (tests: string[], then: string) => (tests.length ? `(${tests.map((t) => `(${t})`).join(" && ")} ? ${then} : [])` : then);
+            return own.loops.reduceRight((inner, l, i) => {
+              const { as, list, guards } = loops.get(l)!;
+              return only(guards, `filled(${list}).flatMap(${as} => ${i === own.loops.length - 1 ? only(own.guards, inner) : inner})`);
+            }, inputs[0]!.type.endsWith("[]") ? `filled(${each})` : `[${each}]`);
+          }
           case "Calculate": {
             const sum = `(${take(inputs[0]!)} ${from.math ?? "+"} ${take(inputs[1]!)})`;
             return from.math === "/" ? `floor${sum}` : sum; // whole numbers only
@@ -148,7 +160,7 @@ export function drawnRules(b: object): DrawnRule[] {
           if (!loop) { out.push(...first.run(open)); continue; }
           const group = [first, ...left.filter((s) => missing(s) === loop)], { as, list, guards } = loops.get(loop)!;
           left.splice(0, left.length, ...left.filter((s) => !group.includes(s)));
-          out.push(...all(guards, [{ forEach: `${list} ?? []`, as, do: place(group, [...open, loop], path) }]), ...after(loop, "done", open, path));
+          out.push(...all(guards, [{ forEach: `filled(${list})`, as, do: place(group, [...open, loop], path) }]), ...after(loop, "done", open, path));
         }
         return out;
       };

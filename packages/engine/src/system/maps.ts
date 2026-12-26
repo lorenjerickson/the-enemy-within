@@ -19,6 +19,9 @@ export const manyOf = (id: string) => (id === "creature" ? "creatures" : id + "[
 /** What a list is of; not a list: undefined. */
 export const eachOf = (type: string) => (type === "creatures" ? "creature" : type.endsWith("[]") ? type.slice(0, -2) : undefined);
 
+/** What there is in a list or a map, in order: a map's empty places are left out, and nothing is an empty list. */
+export const filled = (x: unknown): unknown[] => (Array.isArray(x) ? x : x && typeof x === "object" ? Object.values(x).filter((v) => v != null) : []);
+
 const says = (thing: unknown): string | undefined => { const is = thing && typeof thing === "object" ? (thing as { $is?: unknown }).$is : undefined; return typeof is === "string" ? is : undefined; };
 /** Whether a thing says it's this entity, or a kind of it. One that doesn't say isn't. */
 export const isA = (system: System, thing: unknown, entity: string) => { const is = says(thing); return is !== undefined && lineage((k) => system.kinds?.[k]?.kindOf, is).includes(entity); };

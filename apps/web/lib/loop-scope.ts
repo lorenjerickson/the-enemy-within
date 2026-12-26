@@ -21,7 +21,8 @@ export function loopScopes(cards: Card[], wires: Wire[]): Scope[] {
         if (c && c.kind === "step" && !c.rule && !c.effectId && c !== loop) reached.add(id);
       }
       for (const w of outgoing.get(loop.id) ?? []) if (w.sourceHandle === port) visit(w.target);
-      for (const id of reached) for (const w of outgoing.get(id) ?? []) visit(w.target);
+      // A Collect brings what each came to back together: what follows it isn't done for each.
+      for (const id of reached) if (byId.get(id)!.operation !== "Collect") for (const w of outgoing.get(id) ?? []) visit(w.target);
       return reached;
     }
     const members = branch(current.id);

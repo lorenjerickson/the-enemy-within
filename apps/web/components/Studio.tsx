@@ -96,6 +96,8 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
   useLayoutEffect(() => update(c.id), [update, c.rows, c.id, rules, collapsed]);
   /** Whose a relationship is, and how many: "One · Creature". */
   const toOwner = (r: Row) => { const to = doc.cards.find((t) => t.id === r.ref); return to ? (isMany(r) ? "Many" : "One") + " · " + to.name : r.type; };
+  /** An input that takes anything shows what's connected to it. */
+  const connected = (r: Row) => { const w = /^Any(\[\])?$/.test(r.type) && r.group === "Inputs" && doc.wires.find((w) => w.target === c.id && w.targetHandle === r.id); return w ? doc.cards.find((o) => o.id === w.source)?.rows.find((o) => o.id === w.sourceHandle)?.type : undefined; };
   const target = (id: string) => <Handle type="target" position={Position.Left} id={id} />;
   const source = (id: string) => <Handle type="source" position={Position.Right} id={id} />;
   // An entity is changed on its own node while it's chosen on the domain canvas.
@@ -211,7 +213,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                     )}
                   </div>
                   {g !== "Publishes" && !event && (
-                    <span>{g === "Relationships" ? toOwner(r) : listWords(r.type)}</span>
+                    <span>{g === "Relationships" ? toOwner(r) : listWords(connected(r) ?? r.type)}</span>
                   )}
                   {(g === "Outputs" ||
                     (rules && (g === "Publishes" || g === "Handles")) ||
@@ -399,7 +401,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
       if (!conditionConnection(s, out, t, input, d.cards))
         return say(t.condition || t.filter ? "Connect compatible types: " + out.type + " cannot feed " + input.type + "." : "Feed a list to For each. Send current to both Creature inputs and the Boolean result to Filter.condition.");
       const reading = t.operation === "Read property";
-      if (!reading && !compatible(out.type, input.type, d.cards))
+      if (!reading && !(t.operation === "Collect" && out.type !== "Signal") && !(t.each && conditionConnection(s, out, t, input, d.cards)) && !compatible(out.type, input.type, d.cards))
         return say("Connect compatible types: " + out.type + " cannot feed " + input.type + ".");
       d.wires = d.wires.filter((w) => w.target !== target || w.targetHandle !== b);
       d.wires.push({ id: uid(), source, target, sourceHandle: out.id, targetHandle: input.id });
@@ -875,7 +877,8 @@ function Inspector({
           <p>{actionDetail(doc, card)}</p>
           <p>Edit the shared definition in Effects. Request save uses the initial save. Connect fail and the same target and Effect to Apply effect.</p>
         </> :
-        card.each ? <p>Connect a collection. For each sends one current item at a time. A false Filter advances to the next item.</p> :
+        card.operation === "Collect" ? <p>Connect something a For each comes to. Everything it comes to is here as one list; when each gives a list, they’re joined.</p> :
+        card.each ? <p>Connect a list or a map. A map’s empty places are skipped. For each sends one current item at a time. A false Filter advances to the next item.</p> :
         card.condition || card.filter || card.conditionId || card.filterBy ? <ConditionInfo card={card} doc={doc} condition={piece} open={openPiece} /> :
         card.operation === "Publish event" ? <p>Choose the event on the block. What it carries becomes the block’s inputs. Connect a condition to “if” to publish only when it’s yes.</p> :
         card.operation === "Calculate" ? <p>Choose what it does on the block. Connect both numbers.</p> :
