@@ -9,12 +9,12 @@ import type { Bundle } from "../src/system/interpreter.ts";
 
 test("a formula that rolls, or uses one that does, is refused", () => {
   const b = copyBundle(turnOfTheCentury, "mine", "Mine") as unknown as Bundle, own = (b as unknown as { formulas: Record<string, { expr: string }> }).formulas;
-  own["luck(count)"] = { expr: "roll('1d6') + count" };
-  own["moreLuck(count)"] = { expr: "luck(count) + 1" };
-  own["plain(count)"] = { expr: "count + 1" };
+  own["luck(n)"] = { expr: "roll('1d6') + n" };
+  own["moreLuck(n)"] = { expr: "luck(n) + 1" };
+  own["plain(n)"] = { expr: "n + 1" };
   assert.deepEqual(["luck", "moreLuck", "plain"].map((fn) => !!blocksOf(b).find((x) => x.fn === fn)?.rolls), [true, true, false]);
-  const using = (fn: string) => withFormula(b, { name: "Sum", inputs: [{ id: "count", name: "count", type: "int" }], graph: { nodes: [
-    { id: "inputs", kind: "inputs", x: 0, y: 0, in: [] }, { id: "a", kind: "call", fn, x: 1, y: 0, in: [{ from: "inputs", port: "count" }] },
+  const using = (fn: string) => withFormula(b, { name: "Sum", inputs: [{ id: "n", name: "number", type: "int" }], graph: { nodes: [
+    { id: "inputs", kind: "inputs", x: 0, y: 0, in: [] }, { id: "a", kind: "call", fn, x: 1, y: 0, in: [{ from: "inputs", port: "n" }] },
     { id: "s", kind: "calc", op: "+", x: 2, y: 0, in: [{ from: "a" }, { value: 1 }] }, { id: "result", kind: "result", x: 3, y: 0, in: [{ from: "s" }] }] } });
   for (const fn of ["luck", "moreLuck"]) { const r = using(fn); assert.ok(!r.ok); assert.match(r.problems.join(" "), /rolls dice, so only a rule can use it/); }
   const fine = using("plain");
