@@ -1,5 +1,5 @@
 import type { ConditionDraft, ConditionGraph, ConditionVocabulary } from "@wanderlust/contracts";
-import { mapOf } from "@wanderlust/engine/system/maps";
+import { mapOf, oneOf } from "@wanderlust/engine/system/maps";
 import { closes, contextOf, fits, insideOf, isOpenEnded, isWire, pathAt, portsOf, reaches, say, titleOf, typeOf, type Block, type Context, type GraphNode, type In, type Lit } from "@wanderlust/engine/system/condition-graph";
 import type { Scope } from "./loop-scope";
 
@@ -41,6 +41,7 @@ const own: Offer[] = [
   offer("Math", "Divide", "first ÷ second", { kind: "calc", op: "/", in: 2 }),
   offer("Values", "Select", "One value of an enum", { kind: "select", in: 1 }),
   offer("Values", "Read property", "One thing a creature, area or item holds", { kind: "read", path: [], in: 1 }),
+  offer("Values", "Is a", "Which entity something is, and that entity to read", { kind: "isa", in: 1 }),
   offer("Values", "Look up", "The value a table holds for a word", { kind: "lookup", in: 2 }),
   offer("Collections", "For each", "Takes a collection one item at a time", { kind: "each", item: "it", in: 1 }),
   offer("Collections", "At least one item", "Ends a For each: yes when any item passes", { kind: "some", in: 2 }),
@@ -67,7 +68,7 @@ export function offers(words: ConditionVocabulary, self?: string, query = ""): [
 
 const TYPES: Record<string, string> = { int: "Number", bool: "Yes or no", text: "Text", any: "Any", creature: "Creature", hazard: "Area", item: "Item", speeds: "Speeds", other: "Value" };
 /** A type in the designer's words: what the system calls it, if it's one of the system's own. */
-export const typeName = (t: string, named: { id: string; canvas: string }[] | Record<string, string> = {}): string => (t.endsWith("[]") ? typeName(t.slice(0, -2), named) + "[]" : t.startsWith("enum<") ? typeName(t.slice(5, -1), named) : mapOf(t) ? `Map of ${typeName(mapOf(t)!.key, named)} to ${typeName(mapOf(t)!.value, named)}` : TYPES[t] ?? (Array.isArray(named) ? named.find((x) => x.id === t)?.canvas : named[t]) ?? t.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase()));
+export const typeName = (t: string, named: { id: string; canvas: string }[] | Record<string, string> = {}): string => (t.endsWith("[]") ? typeName(t.slice(0, -2), named) + "[]" : t.startsWith("enum<") ? typeName(t.slice(5, -1), named) : mapOf(t) ? `Map of ${typeName(mapOf(t)!.key, named)} to ${typeName(mapOf(t)!.value, named)}` : oneOf(t) ? "One of " + oneOf(t)!.map((x) => typeName(x, named)).join(", ") : TYPES[t] ?? (Array.isArray(named) ? named.find((x) => x.id === t)?.canvas : named[t]) ?? t.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase()));
 
 // ── Changing the drawing ──
 
@@ -95,7 +96,7 @@ export function connect(g: Graph, cx: Context, from: string, out: string, to: st
   if (!s || !t || s.kind === "result" || t.kind === "inputs") return { problem: "Drag from an output to an input." };
   if (s === t || reaches(g, t.id, s.id)) return { problem: "That would make the graph go in a circle." };
   if (closes(t) && port === 0 && s.kind !== "each") return { problem: "Connect a For each’s current to item." };
-  const x: In = { from, ...(s.kind === "inputs" ? { port: out } : {}) }, have = typeOf(g, x, cx).type, want = portsOf(t, cx).inputs[port]?.type ?? (t.kind === "list" ? "any" : "bool");
+  const x: In = { from, ...(s.kind === "inputs" || out === "is" ? { port: out } : {}) }, have = typeOf(g, x, cx).type, want = portsOf(t, cx).inputs[port]?.type ?? (t.kind === "list" ? "any" : "bool");
   if (have.startsWith("enum<") && want !== "enum") return { problem: `Connect ${titleOf(s, cx)} to a Select, and choose which of its values to use.` };
   if (want === "enum" && !have.startsWith("enum<")) return { problem: "Select takes an enum. Add one from the left." };
   if (!fits(have, want, cx)) return { problem: `Connect compatible types: ${typeName(have, cx.names)} cannot feed ${typeName(want, cx.names)}.` };
@@ -121,9 +122,9 @@ export function shownNode(g: Graph, n: GraphNode, cx: Context): Shown {
   // What a Look up is for is its map's key.
   const map = n.kind === "lookup" ? mapOf(typeOf(g, n.in[0], cx).type) : undefined;
   return {
-    id: n.id, title: titleOf(n, cx), detail: n.kind === "compare" ? `${written(n.in[0]) ?? "first"} ${OPS[n.op ?? ""] ?? "?"} ${written(n.in[1]) ?? "second"}` : n.kind === "read" ? path || "Choose a property" : n.kind === "select" ? n.pick || "Choose a value" : n.kind === "enum" ? "Enum" : "", more: isOpenEnded(n),
+    id: n.id, title: titleOf(n, cx), detail: n.kind === "compare" ? `${written(n.in[0]) ?? "first"} ${OPS[n.op ?? ""] ?? "?"} ${written(n.in[1]) ?? "second"}` : n.kind === "read" ? path || "Choose a property" : n.kind === "select" ? n.pick || "Choose a value" : n.kind === "isa" ? (n.pick ? named(n.pick) : "Choose an entity") : n.kind === "enum" ? "Enum" : "", more: isOpenEnded(n),
     inputs: inputs.map((p, i) => { const x = n.in[i]; return { id: "in:" + i, name: p.name, type: n.kind === "result" && cx.gives === "matches" ? (isWire(x) ? named(typeOf(g, x, cx).type) : "A list, or one") : wiredType(x) ?? named(map && i === 1 ? map.key : p.type), open: !x || "open" in x, ...(x && "value" in x ? { value: say(x.value) } : {}) }; }),
-    outputs: n.kind === "inputs" ? cx.inputs.map((i) => ({ id: i.id, name: i.name, type: named(i.type) })) : output ? [{ id: "out", name: n.kind === "read" && path ? path.split(" · ").at(-1)! : output, type: named(gives.type) + (gives.maybe ? ", may not be set" : "") }] : [],
+    outputs: n.kind === "inputs" ? cx.inputs.map((i) => ({ id: i.id, name: i.name, type: named(i.type) })) : n.kind === "isa" ? [{ id: "is", name: "is one", type: named("bool") }, ...(n.pick ? [{ id: "out", name: named(n.pick), type: named(n.pick) + ", may not be set" }] : [])] : output ? [{ id: "out", name: n.kind === "read" && path ? path.split(" · ").at(-1)! : output, type: named(gives.type) + (gives.maybe ? ", may not be set" : "") }] : [],
   };
 }
 export type Wire = { id: string; source: string; target: string; sourceHandle: string; targetHandle: string };

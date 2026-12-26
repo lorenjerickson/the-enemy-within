@@ -2,7 +2,7 @@ import { Fragment, type ReactNode, useEffect, useState } from "react";
 import type { Diagram } from "@wanderlust/contracts";
 import { type Card, eventUsers, inherited, partsOf, type Part, type Row, renameEvent, row, setParts } from "../lib/diagram";
 import { matchUsers, PRIMITIVES } from "../lib/field-types";
-import { FieldTypePicker, MapParts } from "./FieldTypePicker";
+import { FieldTypePicker, MapParts, OneOfParts } from "./FieldTypePicker";
 
 /** The longest type name that fits beside a name on a node; a longer one goes under it. */
 const SHORT = 9;
@@ -46,7 +46,7 @@ export function EntityRows({ card, group, doc, edit, say, port }: { card: Card; 
     <div className="sg-edit">
       {rows.map((r) => (
         <Fragment key={r.id}>
-          <div className={"sg-edit-row" + (group === "Fields" && r.fieldType?.kind !== "map" && r.type.length > SHORT ? " sg-long" : "")}>
+          <div className={"sg-edit-row" + (group === "Fields" && !["map", "oneOf"].includes(r.fieldType?.kind ?? "") && r.type.length > SHORT ? " sg-long" : "")}>
             <NameInput label={(group === "Fields" ? "Field name · " : "Event name · ") + r.name} value={r.name} change={(name) => edit((c, d) => (group === "Fields" ? void (at(c, r.id).name = name) : renameEvent(d, at(c, r.id), name)))} />
             {group === "Fields" && <FieldTypePicker doc={doc} row={r} label={"Field type · " + r.name} change={(fn) => {
               const users = matchUsers(doc, r.id);
@@ -57,6 +57,7 @@ export function EntityRows({ card, group, doc, edit, say, port }: { card: Card; 
             {port(r)}
           </div>
           {group === "Fields" && <MapParts doc={doc} row={r} change={(fn) => edit((c, d) => fn(at(c, r.id), d))} />}
+          {group === "Fields" && <OneOfParts doc={doc} row={r} change={(fn) => edit((c, d) => fn(at(c, r.id), d))} />}
           {group === "Publishes" && <>
             {partsOf(r).map((p, i, all) => (
               <div key={i} className={"sg-edit-row sg-part" + (p.type.length > SHORT ? " sg-long" : "")}>

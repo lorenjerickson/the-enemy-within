@@ -9,10 +9,11 @@ import { TooBig, contextOf, formulaOf, graphOf, graphProblems, layoutOf, picksOf
 import { asWords, domainOf, idFrom, listName, listValues, nice, rulesOf } from "./designer.ts";
 import { enumsOf } from "./enums.ts";
 import { parse, type Node } from "./expr.ts";
+import { aThing } from "./phrases.ts";
 import { exprText } from "./exprText.ts";
 import { loadSystem, type Bundle } from "./interpreter.ts";
 import { fieldsOf, lineage } from "./kinds.ts";
-import { mapOf } from "./maps.ts";
+import { mapOf, oneOf } from "./maps.ts";
 import { INTERPRETER_NAMES, declaredPlatformFunctions, validateBundle } from "./validate.ts";
 
 export type Value =
@@ -80,6 +81,8 @@ export const sigsOf = (b: Bundle, kind: Kind) => Object.keys(formulas(b)).filter
 const conditionSigs = (b: Bundle) => sigsOf(b, "condition");
 const namesOf = (b: Bundle, kind: Kind) => new Map(sigsOf(b, kind).map((s) => [parts(s).id, metaOf(b, s, kind)!.name]));
 export const names = (b: Bundle) => new Map([...namesOf(b, "condition"), ...namesOf(b, "filter")]);
+/** Those, and what the system calls its entities, for putting a formula into words. */
+export const calledIn = (b: Bundle) => new Map([...names(b), ...Object.entries((b as unknown as { kinds?: Record<string, { name?: string }> }).kinds ?? {}).map(([id, k]) => ["kind:" + id, k.name ?? asWords(id)] as const)]);
 /** A Filter's formula: a list, and the test each thing in it is put to; every match, or the first. */
 export function pickOf(n: Node): { list: Node; item: string; test: Node; first: boolean } | null {
   if (n.t !== "call" || n.f.t !== "get" || !["filter", "find"].includes(n.f.k) || n.args.length !== 1) return null;
@@ -103,6 +106,7 @@ export function words(n: Node, called: Map<string, string>, as: Record<string, s
     case "call": {
       if (n.f.t === "get") return `${w(n.f.o)} ${asWords(n.f.k)}${n.args.length ? ` (${args(n.args).join(", ")})` : ""}`;
       const fn = n.f.t === "name" ? n.f.n : "";
+      if (fn === "isA" || fn === "asA") { const [x, id] = args(n.args); return `${x} ${fn === "isA" ? "is" : "as"} ${aThing(called.get("kind:" + id) ?? id!)}`; }
       if (fn === "here") return args(n.args)[0] ?? "here";
       const cond = called.get(fn);
       return FACTS[fn] ? fill(FACTS[fn].say, args(n.args)) : `${cond ? `“${cond}”` : asWords(fn)}${n.args.length ? ` (${args(n.args).join(", ")})` : ""}`;
@@ -221,7 +225,7 @@ export function pathsOf(b: Bundle): Record<string, Path[]> {
   const read = (kind: string, before: string[] = []): Path[] => Object.entries(fieldsOf(kinds, kind)).flatMap(([k, f]) => {
     const type = (f.type ?? "").replace(/\?$/, ""), path = [...before, k], label = f.name ? asWords(f.name) : path.map(asWords).join(" · ");
     if (kinds[type]?.value && !before.length) return read(type, path);
-    if (kinds[kind]?.drawn && mapOf(type)) return [{ path, label, type }];
+    if (kinds[kind]?.drawn && (mapOf(type) || oneOf(type))) return [{ path, label, type }];
     if (/^map<\s*attribute/.test(type)) return listValues(b, "attribute").map((a) => ({ path: [...path, a.replace(/ /g, "_")], label: a, type: "int" }));
     const maybe = f.optional || f.type?.endsWith("?") ? { maybe: true } : {};
     if (SCALAR.has(type)) return [{ path, label, type, ...maybe }];
@@ -333,7 +337,7 @@ export function conditionUsers(b: Bundle, id: string): string[] {
 export const yesnoOf = (b: Bundle) => { const cs = namesOf(b, "condition"); return (fn: string) => cs.has(fn) || FACTS[fn]?.gives === "yesno"; };
 
 export function conditionsOf(b: Bundle) {
-  const called = names(b);
+  const called = calledIn(b);
   return conditionSigs(b).map((sig) => {
     const { id, params } = parts(sig), meta = metaOf(b, sig)!, n = parse(formulas(b)[sig]!.expr);
     const inputs = params.map((p, i) => ({ id: p, name: meta.inputs[i]?.name ?? asWords(p), type: meta.inputs[i]?.type ?? "any" }));
@@ -485,7 +489,7 @@ export function runConditionExample(b: Bundle, id: string, ex: Pick<ConditionExa
 /** A formula run on what an example says and nothing else, by the system's own interpreter. Things come back as stand-ins with a key. */
 export function answerOf(b: Bundle, id: string, facts: Record<string, Fact>, of?: string): { got: unknown; need: Need | null; asked: Need[]; why?: string; items: { key: string; words: string }[]; keyOf: (v: unknown) => string } {
   const sig = find(b, id)!, inputs = inputsOf(b, sig), params = inputs.map((i) => i.id), paths = pathsOf(b), items = new Map<string, string>();
-  const as = Object.fromEntries(inputs.map((i) => [i.id, i.name])), called = names(b), asked = new Map<string, Need>();
+  const as = Object.fromEntries(inputs.map((i) => [i.id, i.name])), called = calledIn(b), asked = new Map<string, Need>();
   const said = (key: string, type: string, choices?: string[]) => {
     const answer = type === "int" || type === "number" ? "number" : type === "yesno" || type === "bool" ? "yesno" : type === "count" || type === "set" ? type : "text";
     asked.set(key, { key, words: words(parse(key), called, as), answer, ...(type === "someone" ? { choices: [...inputs.filter((i) => i.type === "creature").map((i) => i.id), "someone else"] } : choices?.length ? { choices } : {}) });
@@ -505,7 +509,7 @@ export function answerOf(b: Bundle, id: string, facts: Record<string, Fact>, of?
       const map = mapOf(type);
       if (map) { const at = `${key}['${k}']`; return paths[map.value] ? thing(at, map.value) : said(at, map.value, listValues(b, map.value)); }
       const path = [...at, k], known = (paths[type] ?? []).filter((p) => path.every((x, i) => p.path[i] === x)), leaf = known.find((p) => p.path.length === path.length);
-      return known.length && !leaf ? thing(`${key}.${k}`, type, path) : leaf && (paths[leaf.type] || mapOf(leaf.type)) ? thing(`${key}.${k}`, leaf.type) : said(`${key}.${k}`, leaf ? (leaf.type === "other" ? "set" : leaf.type) : "text", leaf?.choices);
+      return known.length && !leaf ? thing(`${key}.${k}`, type, path) : leaf && (paths[leaf.type] || mapOf(leaf.type) || oneOf(leaf.type)) ? thing(`${key}.${k}`, leaf.type) : said(`${key}.${k}`, leaf ? (leaf.type === "other" ? "set" : leaf.type) : "text", leaf?.choices);
     };
     // The interpreter reads only what a thing owns: everything is its own here, and asked for when it's read.
     const t: object = new Proxy({}, { getOwnPropertyDescriptor: () => ({ configurable: true, enumerable: true, writable: true, value: undefined }), get: (_, k) => answer(k) });
@@ -523,6 +527,8 @@ export function answerOf(b: Bundle, id: string, facts: Record<string, Fact>, of?
     if (f.gives !== "list") return said(key, f.gives);
     return listed(key, f.of!);
   }]));
+  const isA = (x: unknown, id: string) => x != null && !!said(`isA(${keyOf(x)}, '${id}')`, "yesno");
+  Object.assign(platform, { isA, asA: (x: unknown, id: string) => (isA(x, id) ? thing(`asA(${keyOf(x)}, '${id}')`, id) : null) });
   const back = () => ({ asked: [...asked.values()], items: [...items].map(([key, words]) => ({ key, words })), keyOf });
   try {
     const sys = loadSystem(b, { ...platform, here: (c: unknown) => c } as never);
@@ -569,7 +575,7 @@ export function gatherConditions(b: Bundle): Bundle {
   // An entity or enum renamed is renamed where a placed block takes it.
   const own = new Set(drawnCards(out).flatMap((c) => (c.kind === "entity" ? [c.id] : c.list ? [c.list] : [])).filter((id) => !TYPES.some(([t]) => t === id)));
   const nameOf = (type: string) => (own.has(type) ? typeName(out, type) : undefined);
-  const called = names(out), lib = new Map(conditionSigs(out).map((s) => [parts(s).id, metaOf(out, s)!]));
+  const called = calledIn(out), lib = new Map(conditionSigs(out).map((s) => [parts(s).id, metaOf(out, s)!]));
   const cards = drawing.cards.map((c) => {
     if (c.filter) {
       const at = find(out, c.filter), meta = at && metaOf(out, at, "filter");

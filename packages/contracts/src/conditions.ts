@@ -9,7 +9,7 @@ const GraphIn = z.union([
 ]);
 export const ConditionGraph = z.object({ nodes: z.array(z.object({
   id: z.string().min(1).max(60), x: z.number().finite(), y: z.number().finite(), in: z.array(GraphIn).max(30),
-  kind: z.enum(["inputs", "result", "all", "any", "none", "equals", "compare", "calc", "enum", "select", "branch", "else", "read", "lookup", "count", "each", "some", "every", "no", "filter", "first", "list", "call"]),
+  kind: z.enum(["inputs", "result", "all", "any", "none", "equals", "compare", "calc", "enum", "select", "branch", "else", "read", "lookup", "count", "each", "some", "every", "no", "filter", "first", "list", "call", "isa"]),
   op: z.enum(["==", "!=", ">", ">=", "<", "<=", "+", "-", "*", "/"]).optional(), fn: word.optional(), item: word.optional(), list: word.optional(), pick: z.string().max(100).optional(),
   path: z.array(word).max(6).optional(), cases: z.array(Lit).max(20).optional(),
 })).max(200) });

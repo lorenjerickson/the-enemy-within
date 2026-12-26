@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Background, Handle, MarkerType, Position, ReactFlow, ReactFlowProvider, useNodesInitialized, useReactFlow, useUpdateNodeInternals, type Connection, type Dimensions, type Node, type NodeProps } from "@xyflow/react";
 import type { ConditionDraft, ConditionResult, ConditionView, FilterDraft, FilterResult, FilterView, SystemView } from "@wanderlust/contracts";
-import { graphProblems, isWire, pathAt, portsOf, say, titleOf, typeOf } from "@wanderlust/engine/system/condition-graph";
+import { canBe, graphProblems, isWire, pathAt, portsOf, say, titleOf, typeOf } from "@wanderlust/engine/system/condition-graph";
 import { removeCondition, removeFilter, saveCondition, saveFilter, tryCondition, tryFilter } from "../app/condition-actions";
 import { addNode, change, choicesFor, connect, contextFor, draftOf, inputId, letGo, loopsOf, offers, OP_NAMES, removeInput, removeNode, setCases, setIn, shownNode, wiresOf,
   type Context, type Graph, type GraphNode, type Kind, type Lit, type Offer, type Shown } from "../lib/condition-graph";
@@ -116,6 +116,14 @@ function Composer({ kind, system, revision, piece, placed, close, saved, place }
   /** The first node's inputs and a property to read are set where they're drawn. */
   function onNode(n: GraphNode): Pick<Drawn["data"], "own" | "inputs"> {
     if (n.kind === "read") return { own: <ReadProperty node={n} type={typeOf(graph, n.in[0], cx).type} cx={cx} change={(path) => draw(change(graph, n.id, (x) => ({ ...x, path })))} /> };
+    if (n.kind === "isa") {
+      const type = typeOf(graph, n.in[0], cx).type, all = canBe(type, cx);
+      return { own: <section className="sg-pick nodrag nopan nowheel"><select aria-label="Entity" value={n.pick ?? ""} disabled={!all.length} onChange={(e) => draw(change(graph, n.id, (x) => ({ ...x, pick: e.target.value || undefined })))}>
+        <option value="">{all.length ? "Choose an entity…" : isWire(n.in[0]) ? "This is only ever one entity" : "Connect something first"}</option>
+        {n.pick && !all.includes(n.pick) && <option value={n.pick}>{cx.names[n.pick] ?? n.pick}</option>}
+        {all.map((id) => <option key={id} value={id}>{cx.names[id] ?? id}</option>)}
+      </select></section> };
+    }
     if (n.kind !== "inputs") return {};
     return {
       inputs: { rename: (id, name) => set({ inputs: inputs.map((x) => (x.id === id ? { ...x, name } : x)) }), ...(users.length ? {} : { remove: (id: string) => set({ inputs: inputs.filter((x) => x.id !== id), graph: removeInput(graph, id) }) }) },

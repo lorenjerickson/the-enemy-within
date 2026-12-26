@@ -10,7 +10,7 @@ function TypeSelect({ doc, type, words = "", label, map, change }: {
   doc: Diagram; type?: FieldType; words?: string; label: string; map?: boolean; change: (kind: string, id: string) => void;
 }) {
   const primitive = PRIMITIVES.find((p) => p === (type?.kind === "primitive" ? type.name : type ? "" : words));
-  const value = type?.kind === "map" ? "map:" : type && type.kind !== "primitive" ? type.kind + ":" + type.id : primitive ? "primitive:" + primitive : "";
+  const value = type?.kind === "map" ? "map:" : type?.kind === "oneOf" ? "oneOf:" : type && type.kind !== "primitive" ? type.kind + ":" + type.id : primitive ? "primitive:" + primitive : "";
   const group = (kind: "enum" | "entity", title: string) => cards(doc, kind).length > 0 && <optgroup label={title}>
     {cards(doc, kind).map((c) => <option key={c.id} value={kind + ":" + c.id}>{c.name || "Untitled"}</option>)}
   </optgroup>;
@@ -23,6 +23,7 @@ function TypeSelect({ doc, type, words = "", label, map, change }: {
       {!value && <option value="" disabled>{words || "Choose a type"}</option>}
       {PRIMITIVES.map((p) => <option key={p} value={"primitive:" + p}>{p}</option>)}
       {map && <option value="map:" disabled={!cards(doc, "enum").length}>{cards(doc, "enum").length ? "Map" : "Map (add an enum for its keys first)"}</option>}
+      {map && <option value="oneOf:" disabled={cards(doc, "entity").length < 2}>One of…</option>}
       {group("enum", "Enums")}
       {group("entity", "Entities")}
     </select>
@@ -32,7 +33,7 @@ const typeFrom = (kind: string, id: string) => (kind === "primitive" ? { kind, n
 
 export function FieldTypePicker({ doc, row, label, change }: { doc: Diagram; row: Row; label: string; change: Change }) {
   return <TypeSelect doc={doc} type={row.fieldType} words={row.type} label={label} map change={(kind, id) => change((r, d) =>
-    setFieldType(d, r, kind === "map" ? mapType(d, cards(d, "enum")[0].id, { kind: "primitive", name: "Integer" }) : typeFrom(kind, id)))} />;
+    setFieldType(d, r, kind === "map" ? mapType(d, cards(d, "enum")[0].id, { kind: "primitive", name: "Integer" }) : kind === "oneOf" ? { kind, of: [] } : typeFrom(kind, id)))} />;
 }
 
 /** What a map is from and to, and which field of what it holds has to be the key it's under. */
@@ -54,5 +55,21 @@ export function MapParts({ doc, row, change }: { doc: Diagram; row: Row; change:
         <option value="">Nothing</option>
         {matches.map((m) => <option key={m.id} value={m.id}>{holds}’s {m.name}</option>)}
       </select></label>}
+  </>;
+}
+
+/** The entities a field can hold one of, added and taken away one at a time. */
+export function OneOfParts({ doc, row, change }: { doc: Diagram; row: Row; change: Change }) {
+  const t = row.fieldType;
+  if (t?.kind !== "oneOf") return null;
+  const set = (of: string[]) => change((r, d) => setFieldType(d, r, { kind: "oneOf", of }));
+  const named = (id: string) => doc.cards.find((c) => c.id === id)?.name ?? "";
+  return <>
+    {t.of.map((id) => <div key={id} className="sg-choice"><span>{named(id)}</span>
+      <button type="button" className="nodrag" aria-label={`${row.name} can't be ${named(id)}`} onClick={() => set(t.of.filter((x) => x !== id))}>×</button></div>)}
+    <div className="sg-choice"><select className="nodrag nopan" aria-label={"Add a choice · " + row.name} value="" onChange={(e) => set([...t.of, e.target.value])}>
+      <option value="" disabled>{t.of.length < 2 ? "Choose at least two…" : "Add another…"}</option>
+      {cards(doc, "entity").filter((c) => !t.of.includes(c.id)).map((c) => <option key={c.id} value={c.id}>{c.name || "Untitled"}</option>)}
+    </select></div>
   </>;
 }

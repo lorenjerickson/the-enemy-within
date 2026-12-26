@@ -22,3 +22,4 @@ export function phraseOf(b: { events?: unknown }, name: string): string {
   return !done ? asWords(name) : w.length ? `${w.join(" ")} ${/s$/.test(w.at(-1)!) && !/ss$/.test(w.at(-1)!) ? "are" : "is"} ${last}` : `${who} is ${last}`;
 }
 export const article = (w: string) => (/^[aeiou]/.test(w) ? "an" : "a");
+export const aThing = (name: string) => `${article(name.toLowerCase())} ${name}`;

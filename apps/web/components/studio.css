@@ -653,3 +653,5 @@
 .studio .sg-kind select { flex: 1; min-width: 0; font: inherit; padding: 4px 2px; color: inherit; background: #101216; border: 1px solid #2b323c; border-radius: 4px; }
 .sg-card .react-flow__handle.sg-kind-port { background: #ede7db; }
 .sg-row.sg-got b { color: #a7afba; font-style: italic; }
+.studio .sg-choice { display: grid; grid-template-columns: minmax(0, 1fr) 18px; align-items: center; gap: 6px; margin-left: 14px; }
+.studio .sg-choice > span { color: #ede7db; overflow-wrap: anywhere; }

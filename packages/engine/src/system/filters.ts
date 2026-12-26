@@ -5,14 +5,14 @@
 import { graphOf, withLayout, type Graph } from "./condition-graph.ts";
 import { parse } from "./expr.ts";
 import type { Bundle } from "./interpreter.ts";
-import { answerOf, canvasType, conditionUsers, formulas, givesOf, inputsOf, metaOf, names, outputOf, parts, pickOf, rowsOf, sigsOf, withGraph, withoutPiece, words, type Fact, type Input, type Need, type Saved } from "./conditions.ts";
+import { answerOf, canvasType, conditionUsers, formulas, givesOf, inputsOf, metaOf, calledIn, outputOf, parts, pickOf, rowsOf, sigsOf, withGraph, withoutPiece, words, type Fact, type Input, type Need, type Saved } from "./conditions.ts";
 
 export type FilterExample = { name: string; facts: Record<string, Fact>; keep: string[] };
 export type FilterDraft = { name: string; inputs: Input[]; graph: Graph | null; examples: FilterExample[] };
 export type FilterResult = { got: string[] | null; passes: boolean; items: { key: string; words: string }[]; need: Need | null; asked: Need[]; why?: string };
 
 export function filtersOf(b: Bundle) {
-  const called = names(b);
+  const called = calledIn(b);
   return sigsOf(b, "filter").map((sig) => {
     const { id } = parts(sig), meta = metaOf(b, sig, "filter")!, n = parse(formulas(b)[sig]!.expr), pick = pickOf(n), inputs = inputsOf(b, sig), as = Object.fromEntries(inputs.map((i) => [i.id, i.name]));
     const drawn = graphOf(n, inputs.map((i) => i.id), meta.enums);

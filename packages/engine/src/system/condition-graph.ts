@@ -6,15 +6,15 @@
  */
 import type { Node } from "./expr.ts";
 import { lineage } from "./kinds.ts";
-import { mapOf } from "./maps.ts";
+import { mapOf, oneOf } from "./maps.ts";
 
 export type Lit = number | string | boolean | null | never[];
 /** What feeds an input: another node (and, from the first node, which input), a value written there, or nothing yet. */
 export type In = { from: string; port?: string; all?: boolean } | { value: Lit } | { open: true };
-export const KINDS = ["inputs", "result", "all", "any", "none", "equals", "compare", "calc", "enum", "select", "branch", "else", "read", "lookup", "count", "each", "some", "every", "no", "filter", "first", "list", "call"] as const;
+export const KINDS = ["inputs", "result", "all", "any", "none", "equals", "compare", "calc", "enum", "select", "branch", "else", "read", "lookup", "count", "each", "some", "every", "no", "filter", "first", "list", "call", "isa"] as const;
 export type Op = "==" | "!=" | ">" | ">=" | "<" | "<=" | "+" | "-" | "*" | "/";
 export type GraphKind = (typeof KINDS)[number];
-export type GraphNode = { id: string; kind: GraphKind; x: number; y: number; in: In[]; op?: Op; fn?: string; path?: string[]; cases?: Lit[]; item?: string; /** Which of the system's enums an Enum node is. */ list?: string; /** The value a Select gives. */ pick?: string };
+export type GraphNode = { id: string; kind: GraphKind; x: number; y: number; in: In[]; op?: Op; fn?: string; path?: string[]; cases?: Lit[]; item?: string; /** Which of the system's enums an Enum node is. */ list?: string; /** Which entity an Is a asks about, or the value a Select gives. */ pick?: string };
 export type Graph = { nodes: GraphNode[] };
 export type Port = { name: string; type: string };
 /** Something the platform or the system answers, used as one closed block. */
@@ -35,7 +35,7 @@ export const isOpenEnded = (n: Pick<GraphNode, "kind">) => ["all", "any", "none"
 const COMPARE = new Set(["==", "!=", ">", ">=", "<", "<="]), CALC = new Set(["+", "-", "*", "/"]);
 
 const TITLES: Record<GraphKind, string> = { inputs: "Inputs", result: "Result", all: "All of", any: "At least one of", none: "None of", equals: "Equals", compare: "Compare", enum: "Enum", select: "Select", calc: "Calculate", branch: "Branch", else: "If not set",
-  read: "Read property", lookup: "Look up", count: "How many", each: "For each", some: "At least one item", every: "Every item", no: "No item", filter: "Filter", first: "First match", list: "Combine lists", call: "Block" };
+  read: "Read property", lookup: "Look up", count: "How many", each: "For each", some: "At least one item", every: "Every item", no: "No item", filter: "Filter", first: "First match", list: "Combine lists", call: "Block", isa: "Is a" };
 const MATH: Record<string, string> = { "+": "Add", "-": "Subtract", "*": "Multiply", "/": "Divide" };
 export const titleOf = (n: GraphNode, cx: Context) => (n.kind === "calc" ? MATH[n.op ?? ""] ?? TITLES.calc : n.kind === "call" ? cx.block(n.fn ?? "")?.label ?? n.fn ?? "Block" : n.kind === "enum" ? cx.names[n.list ?? ""] ?? TITLES.enum : TITLES[n.kind]);
 
@@ -69,6 +69,7 @@ export function portsOf(n: GraphNode, cx: Context): { inputs: Port[]; output?: s
     case "else": return { inputs: [p("value", "any"), p("otherwise", "any")], output: "value" };
     case "read": return { inputs: [p("from", "any")], output: n.path?.at(-1) ?? "value" };
     case "lookup": return { inputs: [p("in", "any"), p("for", "any")], output: "value" };
+    case "isa": return { inputs: [p("thing", "any")], output: "as it" };
     case "count": return { inputs: [p("list", "any[]")], output: "count" };
     case "each": return { inputs: [p("collection", "any[]")], output: "current" };
     case "some": case "every": case "no": return { inputs: [p("item", "any"), p("condition", "bool")], output: "result" };
@@ -110,6 +111,7 @@ function typed(g: Graph, x: In | undefined, cx: Context, seen: string[]): Typed 
     case "else": { const a = t(n.in[0]), b = t(n.in[1]); return b.type === "any[]" && a.type.endsWith("[]") ? { type: a.type } : { ...same([a, b]), maybe: b.maybe }; }
     case "read": { const p = pathAt(cx, t(n.in[0]).type, n.path); return p ? { type: p.type === "someone" ? "creature" : p.type, maybe: p.maybe, choices: p.choices } : any; }
     case "lookup": { const from = t(n.in[0]).type, map = mapOf(from); return { ...known(map ? map.value : from === "speeds" ? "int" : "any"), maybe: true }; }
+    case "isa": return x.port === "is" ? { type: "bool" } : { type: n.pick ?? "any", maybe: true };
     case "each": { const l = t(n.in[0]).type; return { type: l.endsWith("[]") ? l.slice(0, -2) : "any" }; }
     case "filter": return { type: t(n.in[0]).type + "[]" };
     case "first": return { type: t(n.in[0]).type, maybe: true };
@@ -129,7 +131,7 @@ export function pathAt(cx: Context, type: string, path: string[] = []): Path | u
   return undefined;
 }
 // A type that's one of the system's lists of words is text.
-const isWord = (t: string, cx: Context) => !["int", "bool", "other", "speeds", "hazard", "item", "creature", "effectInstance"].includes(t) && !t.endsWith("[]") && !mapOf(t) && !cx.paths[t];
+const isWord = (t: string, cx: Context) => !["int", "bool", "other", "speeds", "hazard", "item", "creature", "effectInstance"].includes(t) && !t.endsWith("[]") && !mapOf(t) && !oneOf(t) && !cx.paths[t];
 export function fits(out: string, port: string, cx: Context): boolean {
   // An enum is all of its values, so only a Select takes it.
   if (port === "enum" || out.startsWith("enum<")) return port === "enum" && out.startsWith("enum<");
@@ -137,6 +139,11 @@ export function fits(out: string, port: string, cx: Context): boolean {
   if (out.endsWith("[]") || port.endsWith("[]")) return out.endsWith("[]") && port.endsWith("[]") && fits(out.slice(0, -2), port.slice(0, -2), cx);
   return isWord(out, cx) && isWord(port, cx);
 }
+/** What an Is a can ask of something: the entities it can be one of, and their kinds. */
+export const canBe = (type: string, cx: Context): string[] => {
+  const from = oneOf(type) ?? [type];
+  return Object.keys(cx.paths).filter((id) => id !== type && lineage((t) => cx.parents?.[t], id).some((t) => from.includes(t)));
+};
 /** The nodes between a For each and what closes it. */
 export function insideOf(g: Graph, each: string): Set<string> {
   const found = new Set<string>();
@@ -177,6 +184,12 @@ export function graphProblems(g: Graph, cx: Context): GraphProblem[] {
     if (n.kind === "branch" && n.in.length !== (n.cases?.length ?? 0) + 2) add(n.id, `${name(n)} needs a value for each case.`);
     if (n.kind === "branch" && (!n.cases?.length || new Set(n.cases.map((c) => JSON.stringify(c))).size !== n.cases.length)) add(n.id, `${name(n)} needs cases that differ.`);
     if (n.kind === "branch" && n.cases?.includes("")) add(n.id, `${name(n)} has a case with no value yet.`);
+    if (n.kind === "isa" && isWire(n.in[0])) {
+      const type = typeOf(g, n.in[0], cx).type, all = canBe(type, cx);
+      if (!all.length) add(n.id, `${name(n)} takes a field that's one of several entities, or an entity that has kinds.`, 0);
+      else if (!n.pick) add(n.id, `${name(n)}: choose which entity.`);
+      else if (!all.includes(n.pick)) add(n.id, `${name(n)}: ${words(type)} is never ${words(n.pick)}.`);
+    }
     if (n.kind === "lookup") {
       const map = mapOf(typeOf(g, n.in[0], cx).type), by = typeOf(g, n.in[1], cx).type;
       if (map && ![map.key, "text", "any"].includes(by)) add(n.id, `${name(n)}.for takes ${words(map.key)}, not ${words(by)}.`, 1);
@@ -243,12 +256,14 @@ export function graphProblems(g: Graph, cx: Context): GraphProblem[] {
   if (cx.gives === "yesno") ends(result[0]!.in[0], result[0]!, 0);
   for (const n of g.nodes) if (!used.has(n.id) && n.kind !== "inputs") add(n.id, `${name(n)} doesn't lead to Result. Connect it or remove it.`);
   return out;
-  function words(t: string): string { if (t.startsWith("enum<")) return "every value of an enum"; if (mapOf(t)) return "a map"; return t.endsWith("[]") ? "a list" : ({ int: "a number", bool: "a yes or no", text: "text", enum: "an enum", any: "something that may not be yes or no", other: "a value that isn't yes or no", creature: "a creature", hazard: "an area" } as Record<string, string>)[t] ?? `a ${cx.names[t] ?? t}`; }
+  function words(t: string): string { if (t.startsWith("enum<")) return "every value of an enum"; if (mapOf(t)) return "a map"; if (oneOf(t)) return "one of several entities"; return t.endsWith("[]") ? "a list" : ({ int: "a number", bool: "a yes or no", text: "text", enum: "an enum", any: "something that may not be yes or no", other: "a value that isn't yes or no", creature: "a creature", hazard: "an area" } as Record<string, string>)[t] ?? `a ${cx.names[t] ?? t}`; }
 }
 
 // ── From the formula, and back ──
 
 class Unreadable extends Error {}
+/** Read, step by step, from what an Is a gives: nothing when it isn't one, so what's read of it is nothing too. */
+const fromAsA = (n: Node): boolean => (n.t === "get" ? n.opt && fromAsA(n.o) : n.t === "call" && n.f.t === "name" && n.f.n === "asA");
 /** The words written in a formula, in reading order. */
 export function wordsIn(n: Node): Extract<Node, { t: "lit" }>[] {
   const all = (xs: (Node | { spread: Node })[]) => xs.flatMap((x) => wordsIn("spread" in x ? x.spread : x));
@@ -298,18 +313,22 @@ export function graphOf(ast: Node, inputs: string[], picks: Picks = []): Graph |
       case "name": return env.has(n.n) ? { from: env.get(n.n)! } : inputs.includes(n.n) ? { from: "inputs", port: n.n } : no();
       case "list": return n.items.length ? put({ kind: "list", in: n.items.map((x) => { if (!("spread" in x)) return r(x); const y = r(x.spread); return isWire(y) ? { ...y, all: true } : no(); }) }) : { value: [] };
       case "get": {
-        if (n.opt) return no();
+        if (n.opt && !fromAsA(n)) return no();
         if (n.k === "length") return put({ kind: "count", in: [r(n.o)] });
         const path = [n.k];
         let o = n.o;
-        while (o.t === "get" && !o.opt && o.k !== "length") { path.unshift(o.k); o = o.o; }
+        while (o.t === "get" && o.opt === n.opt && o.k !== "length") { path.unshift(o.k); o = o.o; }
         return put({ kind: "read", in: [r(o)], path });
       }
       case "index": return n.opt ? no() : put({ kind: "lookup", in: [r(n.o), r(n.i)] });
       case "call": {
         if (n.f.t === "get" && ["some", "every", "filter", "find"].includes(n.f.k)) return loop(n.f.k === "find" ? "first" : n.f.k as GraphKind, n, env) ?? no();
         if (n.opt || n.f.t !== "name") return no();
-        const fn = n.f.n;
+        const fn = n.f.n, which = n.args[1];
+        if ((fn === "isA" || fn === "asA") && which && !("spread" in which) && which.t === "lit") {
+          const at = put({ kind: "isa", in: [r(n.args[0] as Node)], pick: String(which.v) }) as { from: string };
+          return fn === "isA" ? { ...at, port: "is" } : at;
+        }
         // The platform wants the square a creature stands on; to the designer that's just the creature.
         return put({ kind: "call", fn, in: n.args.map((a, i) => {
           if ("spread" in a) return no();
@@ -364,6 +383,7 @@ export function formulaOf(g: Graph, taken: Set<string>): Node {
     const n = isWire(x) ? byId.get(x.from) : undefined;
     if (!n || !isWire(x)) throw new Error("the graph isn't finished");
     const w = (i: number) => write(n.in[i], scope), all = () => n.in.map((_, i) => w(i));
+    const get = (o: Node, k: string): Node => ({ t: "get", o, k, opt: fromAsA(o) });
     switch (n.kind) {
       case "inputs": return name(x.port!);
       case "each": return name(scope.get(n.id)!);
@@ -378,8 +398,9 @@ export function formulaOf(g: Graph, taken: Set<string>): Node {
         const plain = n.cases!.length === 1 && n.cases![0] === true;
         return n.cases!.reduceRight<Node>((rest, c, i) => ({ t: "cond", c: plain ? w(0) : bin("==", w(0), write({ value: c }, scope)), a: w(i + 2), b: rest }), w(1));
       }
-      case "read": return n.path!.reduce<Node>((o, k) => ({ t: "get", o, k, opt: false }), w(0));
-      case "count": return { t: "get", o: w(0), k: "length", opt: false };
+      case "read": return n.path!.reduce<Node>(get, w(0));
+      case "isa": return { t: "call", f: name(x.port === "is" ? "isA" : "asA"), opt: false, args: [w(0), { t: "lit", v: n.pick! }] };
+      case "count": return get(w(0), "length");
       case "lookup": return { t: "index", o: w(0), i: w(1), opt: false };
       case "list": return { t: "list", items: n.in.map((y, i) => (isWire(y) && y.all ? { spread: w(i) } : w(i))) };
       case "call": return { t: "call", f: name(n.fn!), opt: false, args: all().map((a, i) => (n.fn === "inArea" && i === 1 ? { t: "call", f: name("here"), args: [a], opt: false } : a)) };

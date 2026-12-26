@@ -10,13 +10,15 @@ const plainType = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("entity"), id: key }),
 ]);
 // A map holds a value for an enum's values; `match` is the value's own field that has to be the key it's under.
-const fieldType = z.union([plainType, z.object({ kind: z.literal("map"), key, value: plainType, match: key.optional() })]);
+const fieldType = z.union([plainType, z.object({ kind: z.literal("map"), key, value: plainType, match: key.optional() }),
+  // One of several entities; what it holds says which.
+  z.object({ kind: z.literal("oneOf"), of: z.array(key).max(50) })]);
 export type PlainType = z.infer<typeof plainType>;
 export type FieldType = z.infer<typeof fieldType>;
 const row = z.object({
   id: key,
   name: label,
-  type: label,
+  type: z.string().max(4000),
   group: z.enum(["Fields", "Attributes", "Relationships", "Publishes", "Handles", "Inputs", "Outputs", "Values"]),
   ref: key.optional(),
   event: key.optional(),
@@ -227,7 +229,8 @@ function typeProblem(doc: Diagram): string | undefined {
       if ((c.kind === "enum") !== (r.group === "Values")) return "Only an enum holds values.";
       const t = r.fieldType;
       if (t && (c.kind !== "entity" || r.group !== "Fields")) return "Only an entity's field has a chosen type.";
-      const uses = t?.kind === "map" ? [{ kind: "enum" as const, id: t.key }, t.value] : t ? [t] : [];
+      const uses = t?.kind === "map" ? [{ kind: "enum" as const, id: t.key }, t.value] : t?.kind === "oneOf" ? t.of.map((id) => ({ kind: "entity" as const, id })) : t ? [t] : [];
+      if (t?.kind === "oneOf" && new Set(t.of).size < 2) return `${c.name}'s ${r.name} is one of several entities: choose at least two.`;
       if (uses.some((u) => u.kind !== "primitive" && cards.get(u.id)?.kind !== u.kind)) return "A field's type is no longer on the canvas.";
       if (t?.kind === "map" && t.match) {
         const is = t.value.kind === "entity" ? lineage(doc.cards, cards.get(t.value.id)!).flatMap((x) => x.rows).find((x) => x.id === t.match)?.fieldType : undefined;
