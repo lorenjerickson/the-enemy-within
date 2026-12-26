@@ -8,7 +8,7 @@ export const PRIMITIVES = ["Integer", "Text", "Boolean"] as const;
 
 /** The cards a field's type points to: an enum or an entity, or a map's enum and what it holds. */
 export function typeTargets(row: Row): string[] {
-  const t = row.fieldType, one = (x: PlainType) => (x.kind === "primitive" ? [] : [x.id]);
+  const t = row.fieldType, one = (x: PlainType | { kind: "condition"; id: string }) => (x.kind === "primitive" ? [] : [x.id]);
   return !t ? [] : t.kind === "map" ? [...new Set([t.key, ...one(t.value)])] : t.kind === "oneOf" ? t.of : one(t);
 }
 
@@ -34,7 +34,7 @@ export function mapType(doc: Diagram, key: string, value: PlainType): FieldType 
   return { kind: "map", key, value, ...(choices.length === 1 ? { match: choices[0].id } : {}) };
 }
 
-/** A map's match in words: "key is Item's slot". */
+/** A map's match in words: the field of what it holds that has to be the key. */
 export function matchWords(doc: Diagram, row: Row) {
   const t = row.fieldType;
   if (t?.kind !== "map" || !t.match || t.value.kind !== "entity") return "";
@@ -54,7 +54,7 @@ export function syncFieldTypes(doc: Diagram) {
     const t = r.fieldType;
     if (!t || t.kind === "primitive") continue;
     const uses = t.kind === "map" ? [{ kind: "enum", id: t.key }, ...(t.value.kind === "primitive" ? [] : [t.value])] : t.kind === "oneOf" ? t.of.map((id) => ({ kind: "entity", id })) : [t];
-    if (uses.every((u) => cards.get(u.id)?.kind === u.kind)) r.type = typeWords(doc, t);
+    if (uses.every((u) => cards.get(u.id)?.kind === u.kind)) r.type = typeWords(doc, t) + (c.kind === "condition" && r.type.endsWith("[]") ? "[]" : "");
     else delete r.fieldType;
   }
 }

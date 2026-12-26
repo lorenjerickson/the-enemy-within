@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { turnOfTheCentury } from "../src/system/bundles.ts";
 import { copyBundle, listValues, listsOf, scratchBundle, withListValues } from "../src/system/designer.ts";
-import { drawEnums, enumsOf, withDiagram } from "../src/system/enums.ts";
+import { drawEnums, enumsOf } from "../src/system/enums.ts";
+import { withDiagram } from "../src/system/drawing.ts";
 import type { Bundle } from "../src/system/interpreter.ts";
 
 const base = () => copyBundle(turnOfTheCentury, "mine", "Mine");

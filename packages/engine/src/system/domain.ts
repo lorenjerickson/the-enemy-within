@@ -10,7 +10,7 @@ import { keyOf } from "./phrases.ts";
 
 type FieldType = { kind: string; id?: string; name?: string; /** A map's. */ key?: string; value?: FieldType; match?: string; /** The entities it can be one of. */ of?: string[] };
 type Row = { id: string; name: string; type: string; group: string; ref?: string; event?: string; fieldType?: FieldType };
-type Card = { id: string; name: string; kind: string; kindOf?: string; list?: string; publish?: { entity: string; event: string }; rows: Row[] };
+type Card = { id: string; name: string; kind: string; kindOf?: string; list?: string; condition?: string; publish?: { entity: string; event: string }; rows: Row[] };
 type Field = { type: string; name?: string; row?: string; link?: true; many?: true; /** In a map of things: the thing's field that has to be the key it's under. */ match?: string };
 type Kind = { name?: string; /** The one this is a kind of. */ kindOf?: string; mine?: boolean; drawn?: true; fields?: Record<string, Field> };
 type Event = { mine?: boolean; drawn?: true; on?: string; phrase?: string; roles: Record<string, { kind: string; count: string }>; fields: Record<string, string>; say?: string };
@@ -26,7 +26,7 @@ const WORDS: Record<string, string> = { Integer: "int", Text: "text", Boolean: "
 const CANVAS = Object.fromEntries(Object.entries(WORDS).map(([a, b]) => [b, a]));
 const plain = (s: string) => s.trim().toLowerCase();
 const and = (xs: string[]) => [...new Set(xs)].join(" and ");
-/** What an event carries, as its row writes it: "creature:Creature, before:Integer". */
+/** What an event carries, as its row writes it: a name and a type each, "who:Entity, before:Integer". */
 const carried = (r: Row) => r.type.split(",").filter((p) => p.trim()).map((p) => { const [name = "", type = ""] = p.split(":"); return { name: name.trim(), type: type.trim() }; });
 
 /** The system with the entities and events this drawing holds, and what stands in the way. */
@@ -34,12 +34,14 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
   const out = structuredClone(b), problems: string[] = [], domain = out as unknown as Domain;
   const kinds = (domain.kinds ??= {}), events = (domain.events ??= {});
   const entities = cards.filter((c) => c.kind === "entity");
+  const conditionOf = new Map(cards.flatMap((c) => (c.kind === "condition" && c.condition ? [[c.id, c.condition] as const] : [])));
   const listOf = new Map(cards.flatMap((c) => (c.kind === "enum" && c.list ? [[c.id, c.list] as const] : [])));
 
   /** A field's chosen type in the system's own words. */
   const typed = (t?: FieldType, words = ""): string | undefined => {
     if (t?.kind === "map") { const of = typed(t.value), key = listOf.get(t.key!); return key && of && `map<${key},${of}>`; }
     if (t?.kind === "oneOf") return `oneOf<${t.of!.join(",")}>`;
+    if (t?.kind === "condition") return conditionOf.has(t.id!) ? `condition<${conditionOf.get(t.id!)}>` : undefined;
     return t?.kind === "enum" ? listOf.get(t.id!) : t?.kind === "entity" ? t.id : WORDS[t?.name ?? words];
   };
 

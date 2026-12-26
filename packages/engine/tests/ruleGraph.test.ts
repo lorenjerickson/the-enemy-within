@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { turnOfTheCentury } from "../src/system/bundles.ts";
 import type { Bundle } from "../src/system/interpreter.ts";
-import { withDiagram } from "../src/system/enums.ts";
+import { withDiagram } from "../src/system/drawing.ts";
 import { drawnRules } from "../src/system/rule-graph.ts";
 
 const port = (id: string, group: string, name: string, type = "", more = {}) => ({ id, group, name, type, ...more });

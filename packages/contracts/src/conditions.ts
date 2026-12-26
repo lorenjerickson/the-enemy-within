@@ -44,6 +44,10 @@ export const ConditionView = z.object({
   graph: ConditionGraph.nullable(), rows: z.array(z.object({ depth: z.number(), text: z.string() })),
   /** The platform itself uses it, so its inputs stay and it can't be removed. */
   platform: z.boolean(), usedBy: z.array(z.string()),
+  /** Nothing is drawn inside: it only says what a condition is given. */
+  empty: z.boolean().optional(),
+  /** The entities' fields that hold a condition given these inputs. */
+  fields: z.array(z.string()).optional(),
   examples: z.array(z.object({ example: ConditionExample, result: ConditionResult })),
 });
 export type ConditionView = z.infer<typeof ConditionView>;

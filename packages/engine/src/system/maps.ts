@@ -1,6 +1,7 @@
 /**
  * Fields that hold other things. A map holds one value for each of an enum's values that has one (none has to), written
- * `map<enum,value>`; the value can be a thing with a field that has to be the key it's under, such as an item's slot.
+ * `map<enum,value>`; the value can be a thing with a field that has to be the key it's under.
+ * A condition is written `condition<id>`: the system's condition with that id says what it's given.
  * One of several entities is written `oneOf<a,b>`. A thing says which entity it is under `$is`, a name no field can have.
  */
 import { fieldsOf, lineage } from "./kinds.ts";

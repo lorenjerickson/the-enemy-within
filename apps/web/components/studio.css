@@ -655,3 +655,8 @@
 .sg-row.sg-got b { color: #a7afba; font-style: italic; }
 .studio .sg-choice { display: grid; grid-template-columns: minmax(0, 1fr) 18px; align-items: center; gap: 6px; margin-left: 14px; }
 .studio .sg-choice > span { color: #ede7db; overflow-wrap: anywhere; }
+.studio .sg-asks { padding: 6px 16px; border-bottom: 1px solid #2b323c; }
+.studio .sg-asks p { margin: 0 0 4px; color: #a7afba; }
+.studio .sg-asks button { margin: 0; padding: 2px 0; border: 0; background: none; color: #e9a23b; cursor: pointer; }
+.sg-row.sg-given { flex-wrap: wrap; row-gap: 0; }
+.sg-row.sg-given > .sg-muted { flex-basis: 100%; }

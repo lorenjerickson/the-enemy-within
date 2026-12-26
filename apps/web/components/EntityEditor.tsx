@@ -5,7 +5,7 @@ import { matchUsers, PRIMITIVES } from "../lib/field-types";
 import { FieldTypePicker, MapParts, OneOfParts } from "./FieldTypePicker";
 
 /** The longest type name that fits beside a name on a node; a longer one goes under it. */
-const SHORT = 9;
+export const SHORT = 9;
 type Edit = (fn: (c: Card, d: Diagram) => void) => void;
 
 /** A name typed on the node: it changes when they leave it or press Enter, so what's half typed is never anyone's name. */

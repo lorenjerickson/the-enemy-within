@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { turnOfTheCentury } from "../src/system/bundles.ts";
 import { graphProblems, contextOf, typeOf, type Graph } from "../src/system/condition-graph.ts";
 import { conditionsOf, runConditionExample, vocabularyOf, withCondition } from "../src/system/conditions.ts";
-import { withDiagram } from "../src/system/enums.ts";
+import { withDiagram } from "../src/system/drawing.ts";
 import { filtersOf } from "../src/system/filters.ts";
 import type { Bundle } from "../src/system/interpreter.ts";
 
