@@ -19,9 +19,8 @@ import "@xyflow/react/dist/style.css";
 import "./studio.css";
 import { readView, restoreView, sectionKey, toggleSection, writeView, type StudioView } from "../lib/studio-view";
 import { updateMeasurements } from "../lib/node-measurements";
-import { kindLines, matchWords, removalProblem, syncFieldTypes, typeLines, typeTargets } from "../lib/field-types";
+import { kindLines, matchWords, removalProblem, typeLines, typeTargets } from "../lib/field-types";
 import { EnumEditor } from "./EnumEditor";
-import { ConditionInputs } from "./ConditionNode";
 import { EntityRows, NameInput } from "./EntityEditor";
 import { CanvasControls } from "./CanvasControls";
 import { DiagramOutline, reveal } from "./DiagramOutline";
@@ -40,7 +39,6 @@ import { PieceCanvas } from "./PieceCanvas";
 import { PieceList, pieceMime } from "./PieceList";
 import { RuleList } from "./RuleList";
 import { listRules } from "../lib/rule-list";
-import { asSaved, bringsWords, conditionNode, givenWords, inputType, withInputs } from "../lib/domain-conditions";
 import { conditionConnection } from "../lib/conditions";
 import { PropertyPicker } from "./PropertyPicker";
 import { choiceFor, editableDiagram, propertyChoices, propertySource } from "../lib/properties";
@@ -88,13 +86,10 @@ type Data = {
   publish: (card: string, owner: string, event: string) => void;
   change: (card: string, fn: (c: Card, d: Diagram) => void) => void;
   say: (words: string) => void;
-  /** Opens a condition's own canvas, where what's inside is drawn; and whether anything is. */
-  open: (card: string) => void;
-  empty?: boolean;
   /** Whether this drawn rule runs in play, or what keeps it a draft, as it was last saved. */
   status?: { runs: boolean; words: string };
 };
-function Block({ data: { card: c, doc, rules, focused, focus, publish, change, say, status, open, empty, collapsed, toggle }, selected }: NodeProps<Node<Data>>) {
+function Block({ data: { card: c, doc, rules, focused, focus, publish, change, say, status, collapsed, toggle }, selected }: NodeProps<Node<Data>>) {
   const { title, detail, slots } = cardPresentation(c);
   const choices = c.operation === "Read property" ? propertyChoices(doc, c) : [];
   const update = useUpdateNodeInternals();
@@ -102,13 +97,13 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
   const target = (id: string) => <Handle type="target" position={Position.Left} id={id} />;
   const source = (id: string) => <Handle type="source" position={Position.Right} id={id} />;
   // An entity is changed on its own node while it's chosen on the domain canvas.
-  const editing = selected && !rules && (c.kind === "entity" || c.kind === "condition");
+  const editing = selected && !rules && c.kind === "entity";
   return (
     <div className={"sg-card " + (selected ? "chosen" : "")}>
       <header>
         {!rules && target("entity")}
-        <span>{c.kind === "entity" ? "◇" : c.kind === "enum" ? "≡" : c.kind === "condition" ? "?" : "↳"}</span>
-        {editing ? <NameInput label={c.kind === "condition" ? "Condition name" : "Entity name"} value={c.name} change={(name) => change(c.id, (x, d) => (d.cards.some((o) => o !== x && o.kind !== "step" && o.name.trim().toLowerCase() === name.toLowerCase()) ? say("There's already something called " + name + ".") : renameCard(d, x, name)))} /> : title}
+        <span>{c.kind === "entity" ? "◇" : c.kind === "enum" ? "≡" : "↳"}</span>
+        {editing ? <NameInput label="Entity name" value={c.name} change={(name) => change(c.id, (x, d) => (d.cards.some((o) => o !== x && o.kind !== "step" && o.name.trim().toLowerCase() === name.toLowerCase()) ? say("There's already something called " + name + ".") : renameCard(d, x, name)))} /> : title}
         {slots && <div className="sg-detail" title={detail}>{detail}</div>}
       </header>
       {!rules && c.kind === "entity" && (editing || c.kindOf) && (
@@ -134,12 +129,8 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
         </select>
       )}
       {status && <div className={"sg-status" + (status.runs ? " runs" : "")}>{status.words}</div>}
-      {c.kind === "condition" && <div className="sg-asks">
-        {empty && <p>{bringsWords(doc, c)}</p>}
-        <button type="button" className="nodrag" onClick={() => open(c.id)}>Open condition ↗</button>
-      </div>}
       {(c.effectId || c.action) && <div className="sg-action">{actionDetail(doc, c)}</div>}
-      {(c.kind === "entity" ? groups : c.kind === "enum" ? ["Values"] : c.kind === "condition" ? ["Inputs"] : ["Inputs", "Outputs"]).map((g) => {
+      {(c.kind === "entity" ? groups : c.kind === "enum" ? ["Values"] : ["Inputs", "Outputs"]).map((g) => {
         const rows = c.rows.filter((r) => r.group === g);
         const got = rules || c.kind !== "entity" ? [] : inherited(doc, c).filter((x) => x.r.group === g);
         const count = slots && (g === "Inputs" || g === "Outputs") ? slots[g] : 0;
@@ -182,15 +173,14 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
               </div>
             ))}
             {!folded && editing && (g === "Fields" || g === "Publishes") ? <EntityRows card={c} group={g} doc={doc} edit={(fn) => change(c.id, fn)} say={say}
-              port={(r) => typeTargets(r).length > 0 && <Handle type="source" position={Position.Right} id={r.id} isConnectable={false} className="sg-type-port" />} /> : !folded && editing && c.kind === "condition" ? <ConditionInputs card={c} doc={doc} edit={(fn) => change(c.id, fn)} say={say}
               port={(r) => typeTargets(r).length > 0 && <Handle type="source" position={Position.Right} id={r.id} isConnectable={false} className="sg-type-port" />} /> : <>
             {!folded && rows.map((r) => {
               const owner = doc.cards.find((t) => t.id === r.ref);
               const origin = r.group === "Outputs" && choiceFor(r, choices)?.label;
               const event = owner?.rows.find((v) => v.id === r.event);
               return (
-                <div key={r.id} className={"sg-row" + (g === "Fields" && r.fieldType?.kind === "condition" ? " sg-given" : "")}>
-                  {((g === "Inputs" && c.kind === "step") || (g === "Handles" && rules)) && target(r.id)}
+                <div key={r.id} className={"sg-row" + (r.fieldType?.kind === "condition" ? " sg-given" : "")}>
+                  {(g === "Inputs" || (g === "Handles" && rules)) && target(r.id)}
                   <div>
                     <b>
                       {g === "Publishes" ? "ϟ " : ""}
@@ -214,9 +204,8 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                   {g !== "Publishes" && !event && (
                     <span>{owner && g === "Relationships"
                       ? (isMany(r) ? "Many" : "One") + " · " + owner.name
-                      : c.kind === "condition" ? inputType(r) : r.type}</span>
+                      : r.type}</span>
                   )}
-                  {g === "Fields" && givenWords(doc, r) && <div className="sg-muted">{givenWords(doc, r)}</div>}
                   {(g === "Outputs" ||
                     (rules && (g === "Publishes" || g === "Handles")) ||
                     (!rules && g === "Relationships")) &&
@@ -369,20 +358,6 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
     select(c.id);
     fit(c.id);
   }
-  /** A condition's node on the domain canvas: a new one, or one the system has, which is there once. */
-  function addCondition(def?: SystemView["conditions"][number], point?: { x: number; y: number }) {
-    const there = def && doc.cards.find((c) => c.kind === "condition" && c.condition === def.id);
-    if (there) return focus(there.id);
-    const c = conditionNode(doc, point?.x ?? right, point?.y ?? 80, def);
-    replace({ ...doc, cards: [...doc.cards, c] });
-    select(c.id);
-    if (!point) fit(c.id);
-  }
-  function openCondition(id: string) {
-    const card = doc.cards.find((c) => c.id === id)!;
-    if (!asSaved(saved, card)) return say("Save the diagram first, then open the condition to draw what's inside.");
-    openPiece({ kind: "condition", id: card.condition! });
-  }
   function add(op?: string) {
     const c = op ? step(op, right, 80) : entity("New entity", right, 80);
     replace({ ...doc, cards: [...doc.cards, c] });
@@ -397,7 +372,6 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
     const out = s.rows.find((r) => r.id === a),
       input = t.rows.find((r) => r.id === b);
     if (t.kind === "enum") return say("Choose the enum as a field's type in the panel.");
-    if (t.kind === "condition") return say("Choose the condition as a field's type on the entity.");
     if (!rules && b === "entity" && (a === "new" || out?.group === "Relationships")) {
       const r = out ?? row("Relationships", t.name.charAt(0).toLowerCase() + t.name.slice(1));
       setRelationshipTarget(r, t);
@@ -435,13 +409,9 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
       if (result.revision) {
         setRevision(result.revision);
         // Older inside/outside tests came back as the system's conditions: show those, unless there are newer edits.
-        const upgraded = doc.conditions?.length && result.diagram ? result.diagram : doc;
-        // A condition made on the canvas is one of the system's from now on.
-        const made = new Map(result.diagram?.cards.flatMap((c) => (c.kind === "condition" && c.condition ? [[c.id, c.condition] as const] : [])));
-        const known = (d: Diagram) => (d.cards.some((c) => !c.condition && made.has(c.id)) ? { ...d, cards: d.cards.map((c) => (made.has(c.id) ? { ...c, condition: made.get(c.id) } : c)) } : d);
-        const next = known(upgraded);
+        const next = doc.conditions?.length && result.diagram ? result.diagram : doc;
         setSaved(next);
-        setDoc((now) => (now === doc ? next : known(now)));
+        setDoc((now) => (now === doc ? next : now));
         setDrawn(result.drawn ?? []);
         say("Diagram saved.");
       } else say(result.error ?? "Save failed. Your edits are still here.");
@@ -546,7 +516,6 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
     applyEdit(d);
   }
   function placeDefinition(def: SystemView["conditions"][number] | SystemView["filters"][number] | EffectDraft, point?: { x: number; y: number }) {
-    if (!rules && "inputs" in def && !("output" in def)) return addCondition(def, point);
     const x = point?.x ?? Math.max(0, ...doc.cards.map((n) => n.position.x + 385)), y = point?.y ?? 80;
     const c = "modifiers" in def ? effectUse(def, x, y) : "output" in def ? filterCard(def, x, y) : conditionCard(def, x, y);
     replace({ ...doc, cards: [...doc.cards, c] });
@@ -591,18 +560,13 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
     if (!piece) return null;
     const { kind, id } = piece;
     const shared = {
-      system, revision, placed: !!id && doc.cards.some((c) => c.kind === "step" && c[kind] === id), domain: !rules && kind === "condition", close: () => openPiece(null),
+      system, revision, placed: !!id && doc.cards.some((c) => c[kind] === id), close: () => openPiece(null),
       place: (p: SystemView["conditions"][number] | SystemView["filters"][number]) => { openPiece(null); placeDefinition(p); },
-      saved: (next: number, name?: string, inputs?: { id: string; name: string; type: string }[]) => {
+      saved: (next: number, name?: string) => {
         setRevision(next);
         if (id && name) {
-          const named = (was: Diagram) => {
-            const d = kind === "condition" && inputs ? withInputs(was, id, inputs) : was;
-            if (d === was && !d.cards.some((c) => c[kind] === id && c.name !== name)) return was;
-            const next = structuredClone({ ...d, cards: d.cards.map((c) => (c[kind] === id ? { ...c, name } : c)) });
-            syncFieldTypes(next);
-            return next;
-          };
+          const named = (d: Diagram) => (d.cards.some((c) => c[kind] === id && c.name !== name)
+            ? { ...d, cards: d.cards.map((c) => (c[kind] === id ? { ...c, name } : c)) } : d);
           const shown = named(doc);
           setDoc(shown);
           setSaved(saved === doc ? shown : named(saved));
@@ -686,13 +650,6 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
               <button key={c.id} aria-pressed={selected === c.id} onClick={() => focus(c.id)}>≡ {c.name || "Untitled"}</button>
             ))}
           <button onClick={() => addEnum()}>＋ Add enum</button>
-          <small>Conditions</small>
-          {doc.cards
-            .filter((c) => c.kind === "condition" && c.name.toLowerCase().includes(query.toLowerCase()))
-            .map((c) => (
-              <button key={c.id} aria-pressed={selected === c.id} onClick={() => focus(c.id)}>? {c.name || "Untitled"}</button>
-            ))}
-          <button onClick={() => addCondition()}>＋ Add condition</button>
           {offered.length > 0 && (
             <select aria-label="Show a system list" value="" onChange={(e) => addEnum(offered.find((l) => l.id === e.target.value))}>
               <option value="" disabled>Show a system list…</option>
@@ -763,7 +720,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
             position: c.position,
             selected: c.id === selected && !link,
             data: {
-              card: c, doc, rules: !!rules, focused: !!view?.focused, focus, publish, change, say, open: openCondition, empty: c.kind === "condition" && (system.conditions.find((x) => x.id === c.condition)?.empty ?? !c.condition), status: rules ? statusOf(c.id) : undefined, collapsed,
+              card: c, doc, rules: !!rules, focused: !!view?.focused, focus, publish, change, say, status: rules ? statusOf(c.id) : undefined, collapsed,
               toggle: (key: string) => setCollapsed((keys) => toggleSection(keys, key)),
             },
           }))}
@@ -873,8 +830,7 @@ function Inspector({
     <>
       {card.kind === "enum" && <EnumEditor card={card} list={list} base={base} edit={edit} />}
       {card.kind === "entity" && <p>Change its name, fields and events on the block.</p>}
-      {card.kind === "condition" && <p>Change its name and what it’s given on the block. To use it, choose it as the type of an entity’s field.</p>}
-      {card.kind === "step" && !card.condition && !card.filter && !card.conditionId && !card.effectId && !card.action && card.operation !== "Publish event" && <label>
+      {card.kind !== "enum" && card.kind !== "entity" && !card.condition && !card.filter && !card.conditionId && !card.effectId && !card.action && card.operation !== "Publish event" && <label>
         {card.rule ? "Rule name" : card.kind === "step" ? "Step detail" : "Name"}
         <input
           value={card.name}
@@ -907,7 +863,6 @@ function Inspector({
           <p>Edit the shared definition in Effects. Request save uses the initial save. Connect fail and the same target and Effect to Apply effect.</p>
         </> :
         card.each ? <p>Connect a collection. For each sends one current item at a time. A false Filter advances to the next item.</p> :
-        card.kind === "condition" ? null :
         card.condition || card.filter || card.conditionId || card.filterBy ? <ConditionInfo card={card} doc={doc} condition={piece} open={openPiece} /> :
         card.operation === "Publish event" ? <p>Choose the event on the block. What it carries becomes the block’s inputs. Connect a condition to “if” to publish only when it’s yes.</p> :
         card.operation === "Read property" ? <PropertyPicker card={card} doc={doc} edit={edit} /> :
@@ -1026,15 +981,15 @@ function Inspector({
             const events = card.rows.filter((r) => r.group === "Publishes"), users = events.flatMap((r) => eventUsers(doc, r.id));
             const problem = removalProblem(doc, card) ?? (users.length ? `${card.name} publishes what ${users.join(" and ")} uses, so it can't be removed.` : undefined);
             if (problem) return say(problem);
-            // A list the system came with only leaves the canvas, and so does a condition: it stays in the Conditions tab.
-            if (card.kind === "condition" || (card.kind === "enum" && list && !list.mine)) return edit((c, d) => { d.cards = d.cards.filter((t) => t.id !== c.id); });
+            // A list the system came with only leaves the canvas.
+            if (card.kind === "enum" && list && !list.mine) return edit((c, d) => { d.cards = d.cards.filter((t) => t.id !== c.id); });
             if (confirm("Remove " + card.name + " and its connections?"))
               edit((c, d) => {
                 d.cards = d.cards.filter((t) => t.id !== c.id);
               });
           }}
         >
-          {card.kind === "condition" || (card.kind === "enum" && list && !list.mine) ? "Take off the canvas" : "Remove " + card.kind}
+          {card.kind === "enum" && list && !list.mine ? "Take off the canvas" : "Remove " + card.kind}
         </button>
       )}
     </>

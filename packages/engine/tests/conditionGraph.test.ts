@@ -101,9 +101,7 @@ test("every node writes the formula it stands for, reads back as itself, and giv
 test("every path must end in a yes or no: the save is refused, pointing at the one that doesn't", () => {
   const b = base(), low = n("low", "compare", [w("hp"), v(3)], { op: "<" }), at = (g: Graph) => graphProblems(g, words(b)).map((p) => [p.node, p.text] as const);
   const says = (g: Graph, node: string, about: RegExp) => { const p = at(g); assert.ok(p.some(([id, t]) => id === node && about.test(t)), JSON.stringify(p)); assert.match(no(withCondition(b, { name: "Odd", inputs: creature, graph: g, examples: [] })), about); };
-  says(graph({ open: true }, health), "result", /Nothing reaches Result yet/);
-  // With nothing drawn at all there's nothing to finish: it only says what a condition is given.
-  assert.deepEqual(at(graph({ open: true })), []);
+  says(graph({ open: true }), "result", /Nothing reaches Result yet/);
   says(graph(w("hp"), health), "hp", /Every path must end in yes or no.*a number/);
   says(graph(v(3)), "result", /Nothing reaches Result/);
   says(graph(w("b"), health, low, n("b", "branch", [w("hp"), w("low"), w("hp")], { cases: [1] })), "hp", /“Branch”\.when 1 gets a number/);

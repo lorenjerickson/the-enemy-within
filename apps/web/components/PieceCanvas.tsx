@@ -20,7 +20,7 @@ type Drawn = Node<{ shown: Shown; failing: boolean; /** What's set on the node i
 type Piece = ConditionView | FilterView;
 type Example = (ConditionDraft | FilterDraft)["examples"][number];
 type Drawing = { name: string; inputs: ConditionDraft["inputs"]; graph: Graph; examples: Example[] };
-export type CanvasProps = { kind: Kind; system: SystemView; revision: number; piece?: Piece; placed: boolean; /** It goes beside the entities, not on a rule. */ domain?: boolean; close: () => void; saved: (revision: number, name?: string, inputs?: { id: string; name: string; type: string }[]) => void; place: (p: Piece) => void };
+export type CanvasProps = { kind: Kind; system: SystemView; revision: number; piece?: Piece; placed: boolean; close: () => void; saved: (revision: number, name?: string) => void; place: (p: Piece) => void };
 const WORDS = {
   condition: { title: "Condition", example: "Is bloodied", result: "The yes or no this condition gives. Every path to it has to end in one." },
   filter: { title: "Filter", example: "Enemies nearby", result: "What this filter gives: a list of matches, or the first match. Every path to it has to end in the same one." },
@@ -70,7 +70,7 @@ function Undrawn({ kind, system, piece, close }: CanvasProps & { piece: Piece })
     <aside><BackTo list={kind + "s"} go={close} /></aside><main style={{ padding: 24 }}><ConditionRows rows={piece.rows} /><p>This {kind} has parts that can’t be drawn yet, so it can’t be changed here.</p></main><aside /></div>;
 }
 
-function Composer({ kind, system, revision, piece, placed, domain, close, saved, place }: CanvasProps) {
+function Composer({ kind, system, revision, piece, placed, close, saved, place }: CanvasProps) {
   const words = WORDS[kind], platform = !!piece && "platform" in piece && piece.platform;
   const [first, setFirst] = useState(() => draftOf<Example>(piece) as Drawing);
   const [draft, setDraft] = useState(first);
@@ -100,8 +100,6 @@ function Composer({ kind, system, revision, piece, placed, domain, close, saved,
   const node = graph.nodes.find((n) => n.id === chosen.node), wire = wires.find((w) => w.id === chosen.wire);
   // What uses it was built for the inputs it has.
   const users = [...(platform ? ["the platform"] : []), ...(piece?.usedBy ?? []), ...(placed ? ["this diagram"] : [])];
-  // An entity's field takes whatever it's given, so its inputs can still change.
-  const fields = piece && "fields" in piece ? piece.fields ?? [] : [];
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = true; };
@@ -174,7 +172,7 @@ function Composer({ kind, system, revision, piece, placed, domain, close, saved,
     setBusy(true);
     try {
       const r = await work();
-      if (r.revision) saved(r.revision, name, draft.inputs);
+      if (r.revision) saved(r.revision, name);
       else refuse(r.error ?? "That wasn't saved. Your changes are still here.");
     } catch {
       refuse("That wasn't saved. Check the connection and try again. Your changes are still here.");
@@ -199,7 +197,7 @@ function Composer({ kind, system, revision, piece, placed, domain, close, saved,
       <nav>
         <Path system={system} />
         <strong ref={heading} tabIndex={-1}>{words.title} · {title}</strong>
-        {piece && <button disabled={dirty} title={dirty ? "Save it first" : undefined} onClick={() => place(piece)}>{domain ? "Show on domain canvas" : "Place on rule canvas"}</button>}
+        {piece && <button disabled={dirty} title={dirty ? "Save it first" : undefined} onClick={() => place(piece)}>Place on rule canvas</button>}
         <span style={{ marginLeft: "auto" }}>{dirty ? "Unsaved" : ""}</span>
         <button disabled={!undo.current.length} onClick={() => { setDraft(undo.current.pop()!); tell(""); }}>↶ Undo</button>
         <button className="sg-primary" disabled={busy || !dirty} onClick={save}>{busy ? "Saving…" : "Save " + kind}</button>
@@ -262,7 +260,7 @@ function Composer({ kind, system, revision, piece, placed, domain, close, saved,
         {inputs.some((i) => i.type === "any") ? <><small>Examples</small><p>Examples aren’t available for this {kind} yet.</p></> : (
           <Examples kind={kind} system={system} id={piece?.id} draft={draft} finished={!problems.length} shape={shape} results={piece?.examples.map((e) => e.result) ?? []} change={(examples) => set({ examples })} />
         )}
-        {piece && <><small>Used by</small><p>{users.length || fields.length ? [...users, ...fields].join("; ") + "." : "Nothing yet."}</p>
+        {piece && <><small>Used by</small><p>{users.length ? users.join("; ") + "." : "Nothing yet."}</p>
           {asking === "remove" ? <><p>Remove {piece.name} from the system?</p><button className="sg-delete" onClick={() => void run(() => (kind === "filter" ? removeFilter : removeCondition)(system.id, piece.id, revision))}>Remove</button><button onClick={() => ask(null)}>Keep it</button></>
             : <button className="sg-delete" onClick={() => (users.length ? refuse(`${piece.name} is used by ${users.join("; ")}, so it can't be removed.`) : ask("remove"))}>Remove {kind}</button>}</>}
       </aside>

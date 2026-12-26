@@ -5,13 +5,13 @@
  */
 import type { Bundle } from "./interpreter.ts";
 import { fieldsOf, lineage } from "./kinds.ts";
-import { mapOf, oneOf } from "./maps.ts";
+import { eachOf, manyOf, mapOf, oneOf } from "./maps.ts";
 import { keyOf } from "./phrases.ts";
 
-type FieldType = { kind: string; id?: string; name?: string; /** A map's. */ key?: string; value?: FieldType; match?: string; /** The entities it can be one of. */ of?: string[] };
+type FieldType = { kind: string; id?: string; name?: string; /** A map's. */ key?: string; value?: FieldType; match?: string; /** The entities it can be one of. */ of?: string[]; /** What a condition is given. */ inputs?: { id: string; name: string; type: FieldType; many?: boolean }[] };
 type Row = { id: string; name: string; type: string; group: string; ref?: string; event?: string; fieldType?: FieldType };
-type Card = { id: string; name: string; kind: string; kindOf?: string; list?: string; condition?: string; publish?: { entity: string; event: string }; rows: Row[] };
-type Field = { type: string; name?: string; row?: string; link?: true; many?: true; /** In a map of things: the thing's field that has to be the key it's under. */ match?: string };
+type Card = { id: string; name: string; kind: string; kindOf?: string; list?: string; publish?: { entity: string; event: string }; rows: Row[] };
+type Field = { type: string; name?: string; row?: string; link?: true; many?: true; /** In a map of things: the thing's field that has to be the key it's under. */ match?: string; /** In the shape of a condition: what one is given. */ given?: { id: string; name: string; type: string }[] };
 type Kind = { name?: string; /** The one this is a kind of. */ kindOf?: string; mine?: boolean; drawn?: true; fields?: Record<string, Field> };
 type Event = { mine?: boolean; drawn?: true; on?: string; phrase?: string; roles: Record<string, { kind: string; count: string }>; fields: Record<string, string>; say?: string };
 type Domain = { kinds?: Record<string, Kind>; events?: Record<string, Event> };
@@ -34,14 +34,13 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
   const out = structuredClone(b), problems: string[] = [], domain = out as unknown as Domain;
   const kinds = (domain.kinds ??= {}), events = (domain.events ??= {});
   const entities = cards.filter((c) => c.kind === "entity");
-  const conditionOf = new Map(cards.flatMap((c) => (c.kind === "condition" && c.condition ? [[c.id, c.condition] as const] : [])));
   const listOf = new Map(cards.flatMap((c) => (c.kind === "enum" && c.list ? [[c.id, c.list] as const] : [])));
 
   /** A field's chosen type in the system's own words. */
   const typed = (t?: FieldType, words = ""): string | undefined => {
     if (t?.kind === "map") { const of = typed(t.value), key = listOf.get(t.key!); return key && of && `map<${key},${of}>`; }
     if (t?.kind === "oneOf") return `oneOf<${t.of!.join(",")}>`;
-    if (t?.kind === "condition") return conditionOf.has(t.id!) ? `condition<${conditionOf.get(t.id!)}>` : undefined;
+    if (t?.kind === "condition") return "condition";
     return t?.kind === "enum" ? listOf.get(t.id!) : t?.kind === "entity" ? t.id : WORDS[t?.name ?? words];
   };
 
@@ -68,7 +67,8 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
       if (fields[key]) { problems.push(`${name} already has ${r.name}.`); continue; }
       const t = r.fieldType, link = r.group === "Relationships";
       const type = link ? r.ref : typed(t, r.type);
-      fields[key] = { type: type ?? "any", name: r.name, row: r.id, ...(link && type ? { link: true } : {}), ...(link && r.type.endsWith("[]") ? { many: true } : {}) };
+      fields[key] = { type: type ?? "any", name: r.name, row: r.id, ...(link && type ? { link: true } : {}), ...(link && r.type.endsWith("[]") ? { many: true } : {}),
+        ...(t?.kind === "condition" ? { given: t.inputs!.map((i) => { const of = typed(i.type) ?? "any"; return { id: i.id, name: i.name.trim(), type: i.many ? manyOf(of) : of }; }) } : {}) };
     }
     kinds[c.id] = { name, mine: true, drawn: true, ...(c.kindOf ? { kindOf: c.kindOf } : {}), fields };
   }
@@ -132,7 +132,8 @@ export function drawDomain<D extends { cards: { id: string; name: string; kind: 
     if (!k?.drawn) return c;
     return { ...c, name: k.name ?? c.name, rows: c.rows.map((r) => {
       const f = Object.values(k.fields ?? {}).find((x) => x.row === r.id);
-      const type = f && word(f.type);
+      const given = f?.given?.map((i) => `${i.name} (${eachOf(i.type) ? "Many " + word(eachOf(i.type)!) : word(i.type)})`) ?? [];
+      const type = f && (f.type === "condition" ? "Condition" + (given.length ? ", given " + given.join(", ").replace(/, (?=[^,]*$)/, " and ") : "") : word(f.type));
       return f ? { ...r, name: f.name ?? r.name, type: type ? type + (f.many ? "[]" : "") : r.type } : r;
     }) };
   }) };

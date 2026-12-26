@@ -13,7 +13,7 @@ type Wire = { source: string; sourceHandle: string; target: string; targetHandle
 type Event = { roles: Record<string, { kind: string; count: string }>; fields: Record<string, unknown> };
 type Step = { if?: string; emit: string; with: Record<string, string> };
 type Compiled = { id: string; name: string; when: string; inputs: Record<string, { kind: string; optional?: boolean }>; then: Step[] };
-type Drawn = { events: Record<string, Event>; diagram?: { cards?: Card[]; wires?: Wire[] }; formulas?: Record<string, { condition?: { empty?: true } }> };
+type Drawn = { events: Record<string, Event>; diagram?: { cards?: Card[]; wires?: Wire[] } };
 
 /** A drawn rule: what it runs as, or the block that keeps it a draft and why. */
 export type DrawnRule = { card: string; name: string } & ({ rule: Compiled } | { problem: { card: string; words: string } });
@@ -58,7 +58,6 @@ export function drawnRules(b: object): DrawnRule[] {
           return k;
         }
         if (!from.condition) throw new Draft(from, `${from.operation ?? title(from)} can't run in a rule yet.`);
-        if (Object.entries((b as Drawn).formulas ?? {}).some(([sig, f]) => f.condition?.empty && sig.startsWith(from.condition + "("))) throw new Draft(from, `${title(from)} has nothing drawn inside yet.`);
         if (above.includes(from)) throw new Draft(from, "This goes round in a circle.");
         used.add(from.id);
         return `${from.condition}(${from.rows.filter((r) => r.group === "Inputs").map((r) => needed(from, r, [...above, from])).join(", ")})`;

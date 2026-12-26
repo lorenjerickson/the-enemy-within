@@ -1,8 +1,8 @@
 /**
  * Fields that hold other things. A map holds one value for each of an enum's values that has one (none has to), written
  * `map<enum,value>`; the value can be a thing with a field that has to be the key it's under.
- * A condition is written `condition<id>`: the system's condition with that id says what it's given.
  * One of several entities is written `oneOf<a,b>`. A thing says which entity it is under `$is`, a name no field can have.
+ * A field can have the shape of a condition, written `condition`: `given` says what a condition there is given.
  */
 import { fieldsOf, lineage } from "./kinds.ts";
 import { aThing } from "./phrases.ts";
@@ -12,6 +12,11 @@ type System = { kinds?: Record<string, { name?: string; drawn?: boolean; kindOf?
 
 export const mapOf = (type: string) => { const m = /^map<([^,<>]+),([^,<>]+)>$/.exec(type); return m ? { key: m[1]!, value: m[2]! } : undefined; };
 export const oneOf = (type: string) => /^oneOf<([^<>]+)>$/.exec(type)?.[1]!.split(",");
+
+/** Many of an entity, as an input's type: `creatures` is the platform's older name for `creature[]`. */
+export const manyOf = (id: string) => (id === "creature" ? "creatures" : id + "[]");
+/** What an input's type is many of, if it is. */
+export const eachOf = (type: string) => (type === "creatures" ? "creature" : type.endsWith("[]") ? type.slice(0, -2) : undefined);
 
 const says = (thing: unknown): string | undefined => { const is = thing && typeof thing === "object" ? (thing as { $is?: unknown }).$is : undefined; return typeof is === "string" ? is : undefined; };
 /** Whether a thing says it's this entity, or a kind of it. One that doesn't say isn't. */

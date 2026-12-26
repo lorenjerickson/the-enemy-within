@@ -5,7 +5,7 @@
  * designer edits is what the rules run; `condition` on the formula adds its name, its inputs' types and its examples.
  */
 import { turnOfTheCentury } from "./bundles.ts";
-import { TooBig, contextOf, isEmpty, formulaOf, graphOf, graphProblems, layoutOf, picksOf, typeOf, withLayout, type Block, type Graph, type Layout, type Picks } from "./condition-graph.ts";
+import { TooBig, contextOf, formulaOf, graphOf, graphProblems, layoutOf, picksOf, typeOf, withLayout, type Block, type Graph, type Layout, type Picks } from "./condition-graph.ts";
 import { asWords, domainOf, idFrom, listName, listValues, nice, rulesOf } from "./designer.ts";
 import { enumsOf } from "./enums.ts";
 import { parse, type Node } from "./expr.ts";
@@ -13,7 +13,8 @@ import { aThing } from "./phrases.ts";
 import { exprText } from "./exprText.ts";
 import { loadSystem, type Bundle } from "./interpreter.ts";
 import { fieldsOf, lineage } from "./kinds.ts";
-import { mapOf, oneOf } from "./maps.ts";
+import { eachOf, manyOf, mapOf, oneOf } from "./maps.ts";
+import { drawDomain } from "./domain.ts";
 import { INTERPRETER_NAMES, declaredPlatformFunctions, validateBundle } from "./validate.ts";
 
 export type Value =
@@ -37,7 +38,7 @@ export type ConditionExample = { name: string; facts: Record<string, Fact>; expe
 export type ConditionDraft = { name: string; inputs: Input[]; graph?: Graph | null; test?: Test | null; examples: ConditionExample[] };
 export type Need = { key: string; words: string; answer: "yesno" | "number" | "text" | "count" | "set"; choices?: string[] };
 export type ConditionResult = { got: boolean | null; passes: boolean; need: Need | null; asked: Need[]; why?: string };
-export type Meta = { name: string; inputs: { name: string; type: string }[]; from?: string; examples?: ConditionExample[]; layout?: Layout; /** The enum each word in the formula was selected from. */ enums?: Picks; /** Nothing is drawn inside: it only says what a condition is given. */ empty?: true };
+export type Meta = { name: string; inputs: { name: string; type: string }[]; from?: string; examples?: ConditionExample[]; layout?: Layout; /** The enum each word in the formula was selected from. */ enums?: Picks };
 /** A named piece of the system: what its formula is marked as. */
 export type Kind = "condition" | "filter";
 type Formula = { expr: string; read?: string; condition?: Meta; filter?: Meta };
@@ -72,10 +73,6 @@ const TYPES: [string, string, string][] = [["creature", "Creature", "Creature"],
 const SCALAR = new Set(["int", "text", "bool"]);
 
 export const formulas = (b: Bundle) => ((b as unknown as { formulas?: Record<string, Formula> }).formulas ?? {});
-/** A list of things, as an input's type: `creatures` is the older name for `creature[]`. */
-export const manyOf = (id: string) => (id === "creature" ? "creatures" : id + "[]");
-/** What an input's type is a list of, if it is one. */
-export const eachOf = (type: string) => (type === "creatures" ? "creature" : type.endsWith("[]") ? type.slice(0, -2) : undefined);
 export const parts = (sig: string) => { const m = /^(\w+)\(([^)]*)\)$/.exec(sig); return { id: m?.[1] ?? sig, params: (m?.[2] ?? "").split(",").map((p) => p.trim()).filter(Boolean) }; };
 export const find = (b: Bundle, id: string) => Object.keys(formulas(b)).find((s) => parts(s).id === id);
 const list = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
@@ -229,7 +226,7 @@ export function pathsOf(b: Bundle): Record<string, Path[]> {
   const read = (kind: string, before: string[] = []): Path[] => Object.entries(fieldsOf(kinds, kind)).flatMap(([k, f]) => {
     const type = (f.type ?? "").replace(/\?$/, ""), path = [...before, k], label = f.name ? asWords(f.name) : path.map(asWords).join(" · ");
     if (kinds[type]?.value && !before.length) return read(type, path);
-    if (type.startsWith("condition<")) return []; // a question to ask, not something to read
+    if (type === "condition") return []; // a question to ask, not something to read
     if (kinds[kind]?.drawn && (mapOf(type) || oneOf(type))) return [{ path, label, type }];
     if (/^map<\s*attribute/.test(type)) return listValues(b, "attribute").map((a) => ({ path: [...path, a.replace(/ /g, "_")], label: a, type: "int" }));
     const maybe = f.optional || f.type?.endsWith("?") ? { maybe: true } : {};
@@ -287,12 +284,11 @@ export function vocabularyOf(b: Bundle) {
   const own = [...domainOf(b).kinds.map((k) => k.id), ...drawnCards(b).filter((c) => c.kind === "entity").map((c) => c.id), ...enums.map((e) => e.id)];
   // The platform's things are offered once the system has them: an empty system starts with plain values only.
   const has = (type: string) => { const t = type === "creatures" ? "creature" : type.replace(/\[\]$/, ""); return !["creature", "hazard", "item"].includes(t) || own.includes(t) || (t === "creature" && own.includes("character")); };
-  const empty = new Set(conditionSigs(b).filter((s) => metaOf(b, s)!.empty).map((s) => parts(s).id));
   return {
     types: [...TYPES.filter(([id]) => has(id)).map(([id, label, canvas]) => ({ id, label, canvas })),
       ...[...new Set(own)].filter((id) => !TYPES.some(([t]) => t === id)).map((id) => { const kindOf = parentOf(b, id); return { id, label: typeName(b, id), canvas: typeName(b, id), ...(kindOf ? { kindOf } : {}) }; }),
       ...domainOf(b).kinds.filter((k) => k.drawn && k.id !== "creature").map((k) => ({ id: manyOf(k.id), label: `Many ${typeName(b, k.id)}`, canvas: canvasType(b, manyOf(k.id)) }))],
-    paths, enums, blocks: blocksOf(b, paths).filter((x) => !empty.has(x.fn) && has(x.gives) && x.inputs.every((i) => has(i.type))),
+    paths, enums, blocks: blocksOf(b, paths).filter((x) => has(x.gives) && x.inputs.every((i) => has(i.type))),
   };
 }
 /** Everything a graph can use as one closed block: the platform's facts, the system's conditions, filters and formulas, and what each gives. */
@@ -336,40 +332,22 @@ export function conditionUsers(b: Bundle, id: string): string[] {
   say("condition", others.filter((s) => metaOf(b, s)).map((s) => metaOf(b, s)!.name));
   say("filter", others.filter((s) => metaOf(b, s, "filter")).map((s) => metaOf(b, s, "filter")!.name));
   say("formula", others.filter((s) => !metaOf(b, s) && !metaOf(b, s, "filter")).map((s) => asWords(parts(s).id)));
-  if (((b as { diagram?: Drawing }).diagram?.cards ?? []).some((c) => c.kind !== "condition" && (c.condition === id || c.filter === id))) out.push("the saved diagram");
+  if (((b as { diagram?: Drawing }).diagram?.cards ?? []).some((c) => c.condition === id || c.filter === id)) out.push("the saved diagram");
   return out;
 }
 
 /** Whether a name answers yes or no: a condition, or a fact that does. */
 export const yesnoOf = (b: Bundle) => { const cs = namesOf(b, "condition"); return (fn: string) => cs.has(fn) || FACTS[fn]?.gives === "yesno"; };
 
-/** The entities' fields that hold a condition given what this one is given, or its place on the domain canvas when none does yet. */
-export function conditionFields(b: Bundle, id: string): string[] {
-  const cards = (b as { diagram?: Drawing }).diagram?.cards ?? [], card = cards.find((c) => c.kind === "condition" && c.condition === id);
-  return card ? cards.flatMap((c) => c.rows.filter((r) => r.fieldType?.kind === "condition" && r.fieldType.id === card.id).map((r) => `${c.name}'s ${r.name}`)) : [];
-}
-const onDomain = (b: Bundle, id: string) => ((b as { diagram?: Drawing }).diagram?.cards ?? []).some((c) => c.kind === "condition" && c.condition === id);
-
-/** A condition's first and last nodes, before anything is drawn between them. */
-export const nothingInside = (): Graph => ({ nodes: [{ id: "inputs", kind: "inputs", x: 0, y: 0, in: [] }, { id: "result", kind: "result", x: 900, y: 0, in: [{ open: true }] }] });
-/** A condition as it's drawn, or null when it has parts the canvas can't draw. */
-export function drawnCondition(b: Bundle, sig: string): Graph | null {
-  const meta = metaOf(b, sig)!;
-  if (meta.empty) return nothingInside();
-  const drawn = graphOf(parse(formulas(b)[sig]!.expr), parts(sig).params, meta.enums);
-  return drawn && withLayout(drawn, meta.layout);
-}
-
 export function conditionsOf(b: Bundle) {
   const called = calledIn(b);
   return conditionSigs(b).map((sig) => {
     const { id, params } = parts(sig), meta = metaOf(b, sig)!, n = parse(formulas(b)[sig]!.expr);
     const inputs = params.map((p, i) => ({ id: p, name: meta.inputs[i]?.name ?? asWords(p), type: meta.inputs[i]?.type ?? "any" }));
-    const examples = meta.examples ?? [], fields = conditionFields(b, id);
+    const drawn = graphOf(n, params, meta.enums), examples = meta.examples ?? [];
     return {
-      id, name: meta.name, inputs: inputs.map((i) => ({ ...i, canvas: canvasType(b, i.type) })), graph: drawnCondition(b, sig), platform: PLATFORM_CALLS.has(id),
-      ...(meta.empty ? { empty: true } : {}), ...(fields.length ? { fields } : {}),
-      rows: meta.empty ? [{ depth: 0, text: "Nothing is drawn inside yet." }] : rowsOf(n, called, Object.fromEntries(inputs.map((i) => [i.id, i.name]))),
+      id, name: meta.name, inputs: inputs.map((i) => ({ ...i, canvas: canvasType(b, i.type) })), graph: drawn && withLayout(drawn, meta.layout), platform: PLATFORM_CALLS.has(id),
+      rows: rowsOf(n, called, Object.fromEntries(inputs.map((i) => [i.id, i.name]))),
       usedBy: conditionUsers(b, id), examples: examples.map((example) => ({ example, result: runConditionExample(b, id, example) })),
     };
   });
@@ -395,14 +373,7 @@ export function withCondition(b: Bundle, draft: ConditionDraft, id?: string): Sa
 export function withGraph(b: Bundle, kind: Kind, draft: { name: string; inputs: Input[]; graph?: Graph | null; examples: object[] }, id?: string): Saved {
   if (!draft.graph) return withPiece(b, kind, draft, null, id);
   const graph = draft.graph, ids = draft.inputs.map((i) => i.id), sig = id && find(b, id);
-  if (kind === "condition" && isEmpty(graph)) {
-    const users = sig ? conditionUsers(b, id!) : [];
-    if (users.length) return { ok: false, problems: [`${draft.name.trim()} is used by ${list(users)}, so it needs something drawn inside.`] };
-    const next = withPiece(b, kind, draft, parse("false"), id);
-    if (next.ok) formulas(next.bundle)[find(next.bundle, next.id)!]!.condition!.empty = true;
-    return next;
-  }
-  if (sig && metaOf(b, sig, kind) && !metaOf(b, sig, kind)!.empty && !graphOf(parse(formulas(b)[sig]!.expr), parts(sig).params)) return { ok: false, problems: [`${metaOf(b, sig, kind)!.name} has parts that can't be drawn yet, so it can't be changed here.`] };
+  if (sig && metaOf(b, sig, kind) && !graphOf(parse(formulas(b)[sig]!.expr), parts(sig).params)) return { ok: false, problems: [`${metaOf(b, sig, kind)!.name} has parts that can't be drawn yet, so it can't be changed here.`] };
   const problems = graphProblems(graph, contextOf(vocabularyOf(b), draft.inputs, id, kind === "filter" ? "matches" : "yesno"));
   if (problems.length) return { ok: false, problems: problems.map((p) => p.text) };
   let node: Node;
@@ -416,14 +387,6 @@ export function withGraph(b: Bundle, kind: Kind, draft: { name: string; inputs: 
   return next;
 }
 const globals = (b: Bundle) => new Set([...Object.keys(formulas(b)).map((s) => parts(s).id), ...declaredPlatformFunctions(b), ...INTERPRETER_NAMES]);
-
-/** An id of its own for a new one with this name. */
-export function freeId(b: Bundle, label: string, ids: string[]): string {
-  const taken = globals(b), first = idFrom(label), stem = /^[a-z]/.test(first) ? first : `is${nice(first)}`;
-  let key = stem;
-  for (let n = 2; taken.has(key) || ids.includes(key); n++) key = stem + n;
-  return key;
-}
 
 /** A condition or filter kept as the system's own formula: checked whole, as every system is. No test: it stays as it is. */
 export function withPiece(b: Bundle, kind: Kind, draft: { name: string; inputs: Input[]; examples: object[] }, test: Node | "blank" | null, id?: string): Saved {
@@ -452,11 +415,16 @@ export function withPiece(b: Bundle, kind: Kind, draft: { name: string; inputs: 
   if (test === "blank") problems.push("Finish the test: part of it is still empty.");
   if (problems.length || test === "blank") return { ok: false, problems };
 
-  const key = id ?? freeId(b, label, ids);
+  let key = id;
+  if (!key) {
+    const first = idFrom(label), stem = /^[a-z]/.test(first) ? first : `is${nice(first)}`;
+    key = stem;
+    for (let n = 2; global.has(key) || ids.includes(key); n++) key = stem + n;
+  }
   const expr = test ? exprText(test) : formulas(b)[old!]!.expr;
   const out = structuredClone(b), all = formulas(out), sig = `${key}(${ids.join(", ")})`;
   const from = before?.from;
-  const marked: Meta = { name: label, inputs: draft.inputs.map(({ name: n, type }) => ({ name: n.trim(), type })), ...(from ? { from } : {}), ...(!test && before?.empty ? { empty: true } : {}), ...(draft.examples.length ? { examples: draft.examples as never } : {}) };
+  const marked: Meta = { name: label, inputs: draft.inputs.map(({ name: n, type }) => ({ name: n.trim(), type })), ...(from ? { from } : {}), ...(draft.examples.length ? { examples: draft.examples as never } : {}) };
   // Unchanged words stay as they were written; only a changed test is written again.
   const same = old && test && JSON.stringify(parse(expr)) === JSON.stringify(parse(all[old]!.expr));
   const next = { ...(old ? all[old] : {}), expr: same ? all[old]!.expr : expr, [kind]: marked } as Formula;
@@ -503,7 +471,7 @@ export const withoutCondition = (b: Bundle, id: string) => withoutPiece(b, "cond
 export function withoutPiece(b: Bundle, kind: Kind, id: string): { ok: true; bundle: Bundle } | { ok: false; problems: string[] } {
   const sig = find(b, id), meta = sig && metaOf(b, sig, kind);
   if (!sig || !meta) return { ok: false, problems: [`There's no such ${kind} in this system.`] };
-  const users = [...(PLATFORM_CALLS.has(id) ? ["the platform"] : []), ...conditionUsers(b, id), ...(kind === "condition" && onDomain(b, id) ? (conditionFields(b, id).length ? conditionFields(b, id) : ["the domain canvas"]) : [])];
+  const users = [...(PLATFORM_CALLS.has(id) ? ["the platform"] : []), ...conditionUsers(b, id)];
   if (users.length) return { ok: false, problems: [`${meta.name} is used by ${list(users)}, so it can't be removed.`] };
   const out = structuredClone(b);
   delete formulas(out)[sig];
@@ -585,10 +553,33 @@ export function tryCondition(b: Bundle, draft: ConditionDraft, ex: Pick<Conditio
 // ── On the canvas ──
 
 /**
+ * A field whose condition was a node of its own on the domain canvas (saved 2026-12-26, before a field could say what its
+ * condition is given): the field says so now, and the node goes. The condition stays one of the system's.
+ */
+function withoutNodes(b: Bundle): Bundle {
+  const cards = drawnCards(b), nodes = new Map(cards.filter((c) => c.kind === "condition").map((c) => [c.id, c]));
+  if (!nodes.size) return b;
+  const out = structuredClone(b), plain: Record<string, string> = { int: "Integer", text: "Text", bool: "Boolean" };
+  const given = (id: string) => { const sig = find(out, id); return sig ? inputsOf(out, sig) : []; };
+  const typed = (type: string) => { const card = cards.find((c) => (c.kind === "entity" && c.id === type) || (c.kind === "enum" && c.list === type)); return card ? { kind: card.kind, id: card.id } : { kind: "primitive", name: plain[type] ?? "Text" }; };
+  const shape = (node?: UseCard) => ({ kind: "condition", inputs: given(node?.condition ?? "").map(({ id, name, type }) => ({ id, name, type: typed(eachOf(type) ?? type), ...(eachOf(type) ? { many: true } : {}) })) });
+  const drawing = (out as unknown as { diagram: Drawing }).diagram;
+  drawing.cards = drawing.cards.filter((c) => !nodes.has(c.id)).map((c) => ({ ...c, rows: c.rows.map((r) => (r.fieldType?.kind === "condition" && r.fieldType.id ? { ...r, fieldType: shape(nodes.get(r.fieldType.id)) } : r)) }));
+  for (const k of Object.values((out as unknown as { kinds?: Record<string, { fields?: Record<string, { type: string; given?: unknown }> }> }).kinds ?? {})) for (const f of Object.values(k.fields ?? {})) {
+    const id = /^condition<(.+)>$/.exec(f.type)?.[1];
+    if (id) Object.assign(f, { type: "condition", given: given(id) });
+  }
+  for (const f of Object.values(formulas(out))) if (f.condition) delete (f.condition as { empty?: true }).empty;
+  (out as unknown as { diagram: Drawing }).diagram = drawDomain(out, drawing);
+  return out;
+}
+
+/**
  * The inside/outside tests a diagram used to keep for itself, moved into the system's conditions; its uses point there.
  * The first list Filter's tests stay with it until the designer upgrades that Filter.
  */
-export function gatherConditions(b: Bundle): Bundle {
+export function gatherConditions(b0: Bundle): Bundle {
+  const b = withoutNodes(b0);
   const drawing = (b as { diagram?: Drawing }).diagram;
   if (!drawing) return b;
   let out = b;
@@ -616,7 +607,6 @@ export function gatherConditions(b: Bundle): Bundle {
       const at = find(out, c.filter), meta = at && metaOf(out, at, "filter");
       return meta ? { ...c, name: meta.name, rows: c.rows.map((r, i) => (meta.inputs[i] && r.group === "Inputs" ? { ...r, name: meta.inputs[i]!.name, type: nameOf(meta.inputs[i]!.type) ?? r.type } : r)) } : c;
     }
-    if (c.kind === "condition") return c;
     const id = c.condition ?? (c.rows.length === 3 ? moved.get(c.conditionId ?? "") : undefined);
     if (!id || !lib.has(id)) return c;
     const { conditionId: _old, ...rest } = c;
@@ -630,7 +620,7 @@ export function gatherConditions(b: Bundle): Bundle {
 
 /** Each use on the canvas is one of the system's conditions or filters, with the inputs it takes and what it gives. */
 export function useProblems(b: Bundle): string[] {
-  return ((b as { diagram?: Drawing }).diagram?.cards ?? []).filter((c) => c.kind !== "condition" && (c.condition || c.filter)).flatMap((c) => {
+  return ((b as { diagram?: Drawing }).diagram?.cards ?? []).filter((c) => c.condition || c.filter).flatMap((c) => {
     const kind: Kind = c.filter ? "filter" : "condition", sig = find(b, (c.filter ?? c.condition)!), m = sig && metaOf(b, sig, kind);
     if (!m) return [`${c.name} is no longer one of the system's ${kind}s. Remove it from the diagram.`];
     const inputs = c.rows.filter((r) => r.group === "Inputs"), out = c.rows.find((r) => r.group === "Outputs");

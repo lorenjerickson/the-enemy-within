@@ -160,14 +160,11 @@ export function reaches(g: Graph, from: string, to: string, seen = new Set<strin
 
 // ── What stops a graph from being a condition ──
 
-/** A condition with nothing drawn between its inputs and its result. */
-export const isEmpty = (g: Graph) => g.nodes.length === 2 && g.nodes.some((n) => n.kind === "inputs") && g.nodes.some((n) => n.kind === "result" && !!n.in[0] && "open" in n.in[0]);
 export function graphProblems(g: Graph, cx: Context): GraphProblem[] {
   const out: GraphProblem[] = [], byId = new Map(g.nodes.map((n) => [n.id, n]));
   const add = (node: string, text: string, port?: number) => { if (!out.some((p) => p.node === node && p.text === text)) out.push({ node, text, ...(port === undefined ? {} : { port }) }); };
   const result = g.nodes.filter((n) => n.kind === "result"), first = g.nodes.filter((n) => n.kind === "inputs");
   if (result.length !== 1 || first.length !== 1 || byId.size !== g.nodes.length) return [{ node: "", text: "It has one Inputs node and one Result." }];
-  if (cx.gives !== "matches" && isEmpty(g)) return [];
   if (!isWire(result[0]!.in[0])) return [{ node: result[0]!.id, port: 0, text: `Nothing reaches Result yet. Connect ${cx.gives === "matches" ? "the matches" : "a yes or no"} to it.` }];
 
   const used = new Set<string>(), name = (n: GraphNode) => `“${titleOf(n, cx)}”`;

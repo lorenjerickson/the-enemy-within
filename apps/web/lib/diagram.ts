@@ -405,7 +405,7 @@ export function example(library: Definition[] = [], effects: EffectDraft[] = [])
 // Traverse steps only. A shared receiver or publisher does not join sibling rules.
 export function rulesView(doc: Diagram, selected: string, showAll = false) {
   const bindings = subscriptions(doc);
-  const all = { cards: doc.cards.filter((c) => c.kind !== "enum" && c.kind !== "condition"), wires: [...bindings, ...doc.wires], focused: false };
+  const all = { cards: doc.cards.filter((c) => c.kind !== "enum"), wires: [...bindings, ...doc.wires], focused: false };
   if (showAll || !bindings.length) return all;
 
   const steps = doc.cards.filter((c) => c.kind === "step");

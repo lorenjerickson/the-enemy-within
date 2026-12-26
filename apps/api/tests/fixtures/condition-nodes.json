@@ -1,0 +1,375 @@
+{
+ "kinds": {
+  "e-creature": {
+   "name": "Creature",
+   "mine": true,
+   "drawn": true,
+   "fields": {
+    "health": {
+     "type": "int",
+     "name": "health",
+     "row": "c1"
+    }
+   }
+  },
+  "e-key": {
+   "name": "Key",
+   "mine": true,
+   "drawn": true,
+   "fields": {
+    "teeth": {
+     "type": "int",
+     "name": "teeth",
+     "row": "y1"
+    }
+   }
+  },
+  "e-objective": {
+   "name": "Objective",
+   "mine": true,
+   "drawn": true,
+   "fields": {
+    "success": {
+     "type": "condition<objectiveMet>",
+     "name": "success",
+     "row": "o1"
+    },
+    "failure": {
+     "type": "condition<objectiveFailed>",
+     "name": "failure",
+     "row": "o2"
+    }
+   }
+  },
+  "e-door": {
+   "name": "Door",
+   "mine": true,
+   "drawn": true,
+   "fields": {
+    "opensWhen": {
+     "type": "condition<lockGives>",
+     "name": "opens when",
+     "row": "d1"
+    },
+    "thickness": {
+     "type": "int",
+     "name": "thickness",
+     "row": "d2"
+    }
+   }
+  }
+ },
+ "lists": {
+  "metal": {
+   "name": "Metal",
+   "mine": true,
+   "values": [
+    "iron",
+    "brass"
+   ]
+  }
+ },
+ "formulas": {
+  "objectiveMet(input)": {
+   "expr": "input.length > 0",
+   "condition": {
+    "name": "Objective met",
+    "inputs": [
+     {
+      "name": "party",
+      "type": "e-creature[]"
+     }
+    ]
+   }
+  },
+  "objectiveFailed(input)": {
+   "expr": "false",
+   "condition": {
+    "name": "Objective failed",
+    "inputs": [
+     {
+      "name": "party",
+      "type": "e-creature[]"
+     }
+    ],
+    "empty": true
+   }
+  },
+  "lockGives(input, input2, input3)": {
+   "expr": "false",
+   "condition": {
+    "name": "Lock gives",
+    "inputs": [
+     {
+      "name": "tried",
+      "type": "e-key"
+     },
+     {
+      "name": "metal",
+      "type": "metal"
+     },
+     {
+      "name": "turns",
+      "type": "int"
+     }
+    ],
+    "empty": true
+   }
+  },
+  "spare(input)": {
+   "expr": "false",
+   "condition": {
+    "name": "Spare",
+    "inputs": [
+     {
+      "name": "bell",
+      "type": "int"
+     }
+    ],
+    "empty": true
+   }
+  }
+ },
+ "diagram": {
+  "version": 1,
+  "cards": [
+   {
+    "id": "e-creature",
+    "name": "Creature",
+    "kind": "entity",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "rows": [
+     {
+      "id": "c1",
+      "name": "health",
+      "type": "Integer",
+      "group": "Fields",
+      "fieldType": {
+       "kind": "primitive",
+       "name": "Integer"
+      }
+     }
+    ]
+   },
+   {
+    "id": "e-key",
+    "name": "Key",
+    "kind": "entity",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "rows": [
+     {
+      "id": "y1",
+      "name": "teeth",
+      "type": "Integer",
+      "group": "Fields",
+      "fieldType": {
+       "kind": "primitive",
+       "name": "Integer"
+      }
+     }
+    ]
+   },
+   {
+    "id": "e-metals",
+    "name": "Metal",
+    "kind": "enum",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "rows": [
+     {
+      "id": "v:iron",
+      "name": "iron",
+      "type": "",
+      "group": "Values"
+     },
+     {
+      "id": "v:brass",
+      "name": "brass",
+      "type": "",
+      "group": "Values"
+     }
+    ],
+    "list": "metal"
+   },
+   {
+    "id": "e-objective",
+    "name": "Objective",
+    "kind": "entity",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "rows": [
+     {
+      "id": "o1",
+      "name": "success",
+      "type": "Objective met",
+      "group": "Fields",
+      "fieldType": {
+       "kind": "condition",
+       "id": "k1"
+      }
+     },
+     {
+      "id": "o2",
+      "name": "failure",
+      "type": "Objective failed",
+      "group": "Fields",
+      "fieldType": {
+       "kind": "condition",
+       "id": "k2"
+      }
+     }
+    ]
+   },
+   {
+    "id": "e-door",
+    "name": "Door",
+    "kind": "entity",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "rows": [
+     {
+      "id": "d1",
+      "name": "opens when",
+      "type": "Lock gives",
+      "group": "Fields",
+      "fieldType": {
+       "kind": "condition",
+       "id": "k3"
+      }
+     },
+     {
+      "id": "d2",
+      "name": "thickness",
+      "type": "Integer",
+      "group": "Fields",
+      "fieldType": {
+       "kind": "primitive",
+       "name": "Integer"
+      }
+     }
+    ]
+   },
+   {
+    "id": "k1",
+    "name": "Objective met",
+    "kind": "condition",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "rows": [
+     {
+      "id": "k1:input",
+      "group": "Inputs",
+      "name": "party",
+      "type": "Creature[]",
+      "fieldType": {
+       "kind": "entity",
+       "id": "e-creature"
+      }
+     }
+    ],
+    "condition": "objectiveMet"
+   },
+   {
+    "id": "k2",
+    "name": "Objective failed",
+    "kind": "condition",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "rows": [
+     {
+      "id": "k2:input",
+      "group": "Inputs",
+      "name": "party",
+      "type": "Creature[]",
+      "fieldType": {
+       "kind": "entity",
+       "id": "e-creature"
+      }
+     }
+    ],
+    "condition": "objectiveFailed"
+   },
+   {
+    "id": "k3",
+    "name": "Lock gives",
+    "kind": "condition",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "rows": [
+     {
+      "id": "k3:input",
+      "group": "Inputs",
+      "name": "tried",
+      "type": "Key",
+      "fieldType": {
+       "kind": "entity",
+       "id": "e-key"
+      }
+     },
+     {
+      "id": "k3:input2",
+      "group": "Inputs",
+      "name": "metal",
+      "type": "Metal",
+      "fieldType": {
+       "kind": "enum",
+       "id": "e-metals"
+      }
+     },
+     {
+      "id": "k3:input3",
+      "group": "Inputs",
+      "name": "turns",
+      "type": "Integer",
+      "fieldType": {
+       "kind": "primitive",
+       "name": "Integer"
+      }
+     }
+    ],
+    "condition": "lockGives"
+   },
+   {
+    "id": "k4",
+    "name": "Spare",
+    "kind": "condition",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "rows": [
+     {
+      "id": "k4:input",
+      "group": "Inputs",
+      "name": "bell",
+      "type": "Integer",
+      "fieldType": {
+       "kind": "primitive",
+       "name": "Integer"
+      }
+     }
+    ],
+    "condition": "spare"
+   }
+  ],
+  "wires": []
+ }
+}

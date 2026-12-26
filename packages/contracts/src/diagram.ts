@@ -13,8 +13,8 @@ const plainType = z.discriminatedUnion("kind", [
 const fieldType = z.union([plainType, z.object({ kind: z.literal("map"), key, value: plainType, match: key.optional() }),
   // One of several entities; what it holds says which.
   z.object({ kind: z.literal("oneOf"), of: z.array(key).max(50) }),
-  // A condition: which one it is gives the inputs every such condition takes.
-  z.object({ kind: z.literal("condition"), id: key })]);
+  // The shape of a condition: only what it's given. Each thing brings the condition itself.
+  z.object({ kind: z.literal("condition"), inputs: z.array(z.object({ id: key, name: label, type: plainType, many: z.literal(true).optional() })).max(8) })]);
 export type PlainType = z.infer<typeof plainType>;
 export type FieldType = z.infer<typeof fieldType>;
 const row = z.object({
@@ -60,8 +60,7 @@ const mutation = z.discriminatedUnion("type", [
 const card = z.object({
   id: key,
   name: label,
-  // A condition card is one of the system's conditions beside its entities, with the inputs it's given. (On a rule it's a step.)
-  kind: z.enum(["entity", "step", "enum", "condition"]),
+  kind: z.enum(["entity", "step", "enum"]),
   // The entity this one is a kind of: it has everything that one has, and goes wherever that one is taken.
   kindOf: key.optional(),
   // The system list an enum card draws. A new enum has none until it is saved.
@@ -214,15 +213,10 @@ export function actionProblem(doc: Diagram): string | undefined {
 
 function typeProblem(doc: Diagram): string | undefined {
   const cards = new Map(doc.cards.map((c) => [c.id, c]));
-  const lists = new Set<string>(), conditions = new Set<string>();
+  const lists = new Set<string>();
   for (const c of doc.cards) {
     if (c.list && (c.kind !== "enum" || lists.has(c.list))) return "Each list is drawn by one enum.";
     if (c.list) lists.add(c.list);
-    if (c.kind === "condition") {
-      if (c.condition && conditions.has(c.condition)) return `${c.name} is on the canvas twice.`;
-      if (c.condition) conditions.add(c.condition);
-      if (c.rows.some((r) => r.group !== "Inputs")) return "A condition here only says what it's given.";
-    }
     if (c.kindOf) {
       if (c.kind !== "entity" || cards.get(c.kindOf)?.kind !== "entity") return `${c.name} is a kind of something that's no longer on the canvas.`;
       const [, ...above] = lineage(doc.cards, c);
@@ -236,20 +230,23 @@ function typeProblem(doc: Diagram): string | undefined {
     for (const r of c.rows) {
       if ((c.kind === "enum") !== (r.group === "Values")) return "Only an enum holds values.";
       const t = r.fieldType;
-      if (t && !(c.kind === "entity" && r.group === "Fields") && !(c.kind === "condition" && ["primitive", "enum", "entity"].includes(t.kind))) return "Only an entity's field or a condition's input has a chosen type.";
-      const uses = t?.kind === "map" ? [{ kind: "enum" as const, id: t.key }, t.value] : t?.kind === "oneOf" ? t.of.map((id) => ({ kind: "entity" as const, id })) : t ? [t] : [];
+      if (t && (c.kind !== "entity" || r.group !== "Fields")) return "Only an entity's field has a chosen type.";
+      const uses = t?.kind === "map" ? [{ kind: "enum" as const, id: t.key }, t.value] : t?.kind === "oneOf" ? t.of.map((id) => ({ kind: "entity" as const, id })) : t?.kind === "condition" ? t.inputs.map((i) => i.type) : t ? [t] : [];
       if (t?.kind === "oneOf" && new Set(t.of).size < 2) return `${c.name}'s ${r.name} is one of several entities: choose at least two.`;
+      if (t?.kind === "condition") {
+        const names = t.inputs.map((i) => i.name.trim().toLowerCase()), twice = t.inputs.find((_, i) => names.indexOf(names[i]) !== i);
+        if (names.includes("")) return `${c.name}'s ${r.name}: each input needs a name.`;
+        if (twice) return `${c.name}'s ${r.name} is given ${twice.name} twice.`;
+      }
       if (uses.some((u) => u.kind !== "primitive" && cards.get(u.id)?.kind !== u.kind)) return `${c.name}'s ${r.name} has a type that's no longer on the canvas.`;
       if (t?.kind === "map" && t.match) {
         const is = t.value.kind === "entity" ? lineage(doc.cards, cards.get(t.value.id)!).flatMap((x) => x.rows).find((x) => x.id === t.match)?.fieldType : undefined;
         if (is?.kind !== "enum" || is.id !== t.key) return `${c.name}'s ${r.name} matches its key to a field that's gone or holds something else. Choose the match again.`;
       }
       if (r.ref && cards.get(r.ref)?.kind === "enum") return "Use an enum as a field's type, not a relationship.";
-      if (r.ref && cards.get(r.ref)?.kind === "condition") return "Use a condition as a field's type, not a relationship.";
     }
   }
   if (doc.wires.some((w) => [w.source, w.target].some((id) => cards.get(id)?.kind === "enum"))) return "An enum has no connections.";
-  if (doc.wires.some((w) => [w.source, w.target].some((id) => cards.get(id)?.kind === "condition"))) return "Place the condition on the rule to connect it there.";
 }
 
 // The old list Filter and two-port predicate remain readable until explicitly upgraded.
@@ -260,10 +257,6 @@ export const Diagram = graph.superRefine((doc, ctx) => {
   const cards = new Map(doc.cards.map((c) => [c.id, c]));
   const occupied = new Set<string>();
   for (const c of doc.cards) {
-    if (c.kind === "condition") {
-      if (c.filter || c.conditionId || c.filterBy || c.each || c.effectId || c.action || c.rule || c.operation) return fail("Invalid condition.");
-      continue;
-    }
     if (c.condition || c.filter) {
       const outs = c.rows.filter((r) => r.group === "Outputs");
       if (c.kind !== "step" || c.operation !== (c.filter ? "Filter list" : "Condition") || (c.condition && c.filter) || c.conditionId || c.filterBy || c.each || c.effectId || c.action ||

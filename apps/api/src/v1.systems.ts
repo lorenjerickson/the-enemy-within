@@ -7,12 +7,10 @@ import {
   valuesInScope, withAttributes, withExample, listsOf, withListValues, measurementOf, withMeasurement, withTokenSpace, withRule, rulesListed, writtenRules, type Example, type Sentence,
   phraseOf, withEvent, withFields, withKind, withPhrase,
 } from "@wanderlust/engine/system/designer";
-import { drawConditions } from "@wanderlust/engine/system/domain-conditions";
 import { conditionsOf, gatherConditions, tryCondition, useProblems, vocabularyOf, withCondition, withoutCondition } from "@wanderlust/engine/system/conditions";
 import { filtersOf, tryFilter, withFilter, withoutFilter } from "@wanderlust/engine/system/filters";
 import { drawnRules } from "@wanderlust/engine/system/rule-graph";
-import { drawEnums, enumsOf } from "@wanderlust/engine/system/enums";
-import { withDiagram } from "@wanderlust/engine/system/drawing";
+import { drawEnums, enumsOf, withDiagram } from "@wanderlust/engine/system/enums";
 import { invalid, newId, notFound, type StoredSystem } from "@wanderlust/services";
 import { signed } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
@@ -32,7 +30,7 @@ const view = (s: StoredSystem): SystemView => {
   const d = domainOf(b);
   const drawn = (b as { diagram?: Diagram }).diagram;
   return {
-    diagram: drawn && drawConditions(b, drawEnums(b, drawn)) as Diagram,
+    diagram: drawn && drawEnums(b, drawn),
     id: s.id, name: s.name, revision: s.revision, startedFrom: s.startedFrom,
     attributes: attributesOf(b).map((name) => ({ name, usedBy: attributeUsers(b, name) })),
     kinds: d.kinds, platformEvents: d.platformEvents, counts: d.counts, sample: sampleCharacter(b), lists: listsOf(b), enums: enumsOf(b), conditions: conditionsOf(b), filters: filtersOf(b), vocabulary: vocabularyOf(b), measurement: measurementOf(b),
