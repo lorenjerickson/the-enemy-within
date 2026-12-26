@@ -175,7 +175,7 @@ export function isaChoices(doc: Diagram, c: Card): Card[] {
 export function takenProblem(doc: Diagram, out: Row, t: Card, input: Row): string | undefined {
   const words = listWords(out.type), of = itemType(doc.cards, out);
   if (t.operation === "Calculate") return ["Integer", "Dice formula"].includes(out.type) ? undefined : `${words} can't be calculated with. Connect an Integer or a Dice formula.`;
-  if (t.operation === "Total") return of === "Integer" || of === "Dice formula" ? undefined : `Total adds up a list of Integers or of Dice formulas, not ${words}.`;
+  if (t.operation === "Total") return of === "Integer" || of === "Dice formula" ? undefined : `Total adds up a list of Integers or of Dice formulae, not ${words}.`;
   if (t.operation !== "Join lists") return undefined;
   if (!out.type.endsWith("[]")) return `Join lists takes two lists, not ${words}.`;
   const other = doc.wires.find((w) => w.target === t.id && w.targetHandle !== input.id), has = other && doc.cards.find((c) => c.id === other.source)?.rows.find((r) => r.id === other.sourceHandle)?.type;

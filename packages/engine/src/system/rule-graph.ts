@@ -131,7 +131,7 @@ export function drawnRules(b: object): DrawnRule[] {
             return from.math === "/" ? `floor${sum}` : sum; // whole numbers only
           }
           case "Total": {
-            if (!["Integer", DICE].includes(out.type)) throw new Draft(from, `${title(from)} adds up a list of Integers or of Dice formulas.`);
+            if (!["Integer", DICE].includes(out.type)) throw new Draft(from, `${title(from)} adds up a list of Integers or of Dice formulae.`);
             return `${out.type === DICE ? "addDice" : "sum"}(filled(${take(inputs[0]!)}))`;
           }
           case "Join lists": return `[...filled(${take(inputs[0]!)}), ...filled(${take(inputs[1]!)})]`;
