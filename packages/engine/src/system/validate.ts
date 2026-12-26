@@ -13,7 +13,7 @@
 import { freeNames, parse } from "./expr.ts";
 import { runningRules } from "./rule-graph.ts";
 
-type Step = { change?: string; by?: string; reject?: string; say?: string; emit?: string; with?: Record<string, string>; throw?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
+type Step = { change?: string; of?: string; by?: string; reject?: string; say?: string; emit?: string; with?: Record<string, string>; throw?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
   let?: Record<string, string>; save?: Record<string, string>; "save?"?: Record<string, string>; "check?"?: Record<string, string>; onPass?: Step[]; onFail?: Step[] };
 type Rule = { id: string; when: string | string[]; where?: string; inputs: Record<string, { kind: string }>; let?: Record<string, string>; if?: string; then?: Step[]; else?: Step[] };
 type BundleLike = {
@@ -26,7 +26,7 @@ type BundleLike = {
 };
 
 /** Names the interpreter itself gives every expression: the dice functions it runs, and the bundle's own data. */
-export const INTERPRETER_NAMES = ["roll", "kept", "lists", "time", "round", "progression", "equipment", "moving", "isA", "asA"];
+export const INTERPRETER_NAMES = ["rolled", "roll", "kept", "lists", "time", "round", "progression", "equipment", "moving", "isA", "asA"];
 
 /** The platform functions a bundle declares: "name(args)" keys, or bare names in a list. */
 export function declaredPlatformFunctions(b: BundleLike): string[] {
@@ -99,6 +99,7 @@ export function validateBundle(b: BundleLike): string[] {
         const p = `${path}[${i}]`;
         at(`${p}.if`, s.if, names);
         if (s.forEach) { at(`${p}.forEach`, s.forEach, names); steps(`${p}.do`, s.do, new Set([...names, ...(s.as ? [s.as] : [])])); continue; }
+        if (s.do) { steps(`${p}.do`, s.do, names); continue; }
         for (const [k, x] of Object.entries(s.let ?? {})) { at(`${p}.let.${k}`, x, names); names.add(k); }
         if (s.set) { at(`${p}.to`, s.to, names); names.add(s.set); }
         if (s.throw) names.add("thrown");
@@ -117,7 +118,8 @@ export function validateBundle(b: BundleLike): string[] {
           const i = s.change.indexOf("."), who = s.change.slice(0, i), value = s.change.slice(i + 1);
           const input = r.inputs[who], kind = input && (b.kinds as Record<string, { fields?: Record<string, { type?: string }> } | undefined>)?.[input.kind === "creature" ? "character" : input.kind];
           const attrs = (((b as unknown as { lists?: Record<string, { values?: string[] }> }).lists)?.attribute?.values ?? []);
-          if (i < 1 || !input) problems.push(`${r.id}: change ${s.change}: "${who}" isn't one of the rule's inputs`);
+          if (s.of) at(`${p}.of`, s.of, names); // a drawn rule's: the field was chosen from the ones it has
+          else if (i < 1 || !input) problems.push(`${r.id}: change ${s.change}: "${who}" isn't one of the rule's inputs`);
           else if (!attrs.includes(value) && kind?.fields?.[value]?.type !== "int") problems.push(`${r.id}: change ${s.change}: a ${input.kind} holds no number "${value}"`);
           if (s.to === undefined && s.by === undefined) problems.push(`${r.id}: change ${s.change}: says neither by how much nor to what`);
           at(`${p}.by`, s.by, names); at(`${p}.to`, s.to, names);

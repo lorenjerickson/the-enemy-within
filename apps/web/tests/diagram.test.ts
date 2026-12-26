@@ -133,10 +133,10 @@ test("a new property read has no placeholder output and follows its exact handle
   const options = propertyChoices(doc, read);
   assert.deepEqual(options.map((o) => [o.label, o.type]), [
     ["Trap.active", "Boolean"], ["Trap.roundsRemaining", "Integer"],
-    ["Trap.cloud → Gas cloud.area", "Area"],
+    ["Trap.cloud", "Gas cloud"], ["Trap.cloud → Gas cloud.area", "Area"],
   ]);
-  assert.equal(options[2].path.owner, b.cards[3].id);
-  assert.equal(options[2].path.via, b.cards[2].rows[2].id);
+  assert.equal(options[3].path.owner, b.cards[3].id);
+  assert.equal(options[3].path.via, b.cards[2].rows[2].id);
   doc.wires.at(-1)!.sourceHandle = ctx.rows[1].id;
   assert.equal(propertySource(doc, read).root?.id, b.cards[0].id);
   doc.wires.at(-1)!.sourceHandle = ctx.rows[3].id;
@@ -375,7 +375,7 @@ test("Mutation writes a typed field on the exact Trap, with trigger and completi
   assert.ok(view.cards.every((c) => !c.effectId));
   assert.equal(cardPresentation(write).title, "Mutation");
   assert.equal(actionDetail(doc, write), "Trap.active becomes true");
-  assert.equal(write.rows[2].name, "changed");
+  assert.deepEqual(write.rows.map((r) => r.name), ["target", "when", "if", "value", "changed"]);
   const inputs = doc.wires.filter((w) => w.target === write.id);
   assert.deepEqual(inputs.map((w) => activate.rows.find((r) => r.id === w.sourceHandle)?.name), ["self", "triggered"]);
   const direct = { ...doc, effects: [], cards: doc.cards.filter((c) => view.cards.some((n) => n.id === c.id)), wires: inputs };

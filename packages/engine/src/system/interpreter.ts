@@ -25,7 +25,7 @@ export type Bundle = {
   events: Record<string, { roles: Record<string, { kind: string; count: string }>; fields: Record<string, unknown>; say?: unknown }>;
   rules: Rule[];
 };
-type Step = { change?: string; by?: string; reject?: string; say?: string; emit?: string; with?: Record<string, string>; throw?: string; variant?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
+type Step = { change?: string; /** Whose value, when it isn't one of the rule's inputs. */ of?: string; by?: string; reject?: string; say?: string; emit?: string; with?: Record<string, string>; throw?: string; variant?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
   let?: Record<string, string>; save?: { who: string; attribute: string; dc: string; purpose?: string }; onPass?: Step[]; onFail?: Step[];
   /** F6c1: a save or check asked of whoever plays `who`: a player's character waits for its player (SaveRequested,
    * CheckRequested); anyone else is rolled now by the server (SaveRolled, CheckRolled). `source` names what asked. */
@@ -105,7 +105,7 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
   /** Words with {expressions} in them, filled in. */
   const fill = (words: string, scope: Scope) => words.replace(/\{([^{}]+)\}/g, (_, x: string) => { const v = evaluate(x, scope); return v && typeof v === "object" && "name" in v ? String((v as { name: unknown }).name) : String(v ?? ""); });
   // Rules this interpreter can't run yet (an input "from" prose, or a step kind it doesn't know) are left out and listed.
-  const KNOWN = new Set(["reject", "say", "if", "let", "forEach", "as", "do", "set", "to", "throw", "variant", "save", "save?", "check?", "spend", "onPass", "onFail", "emit", "with", "note", "change", "by"]);
+  const KNOWN = new Set(["reject", "say", "if", "let", "forEach", "as", "do", "set", "to", "throw", "variant", "save", "save?", "check?", "spend", "onPass", "onFail", "emit", "with", "note", "change", "of", "by"]);
   const why = (r: Rule): string | null => {
     for (const [n, i] of Object.entries(r.inputs)) for (const f of typeof i.from === "object" ? Object.values(i.from) : [i.from]) if (f && !/^\w+$/.test(f)) return `input ${n} from prose`;
     const bad = (ss: Step[] = []): string | null => { for (const s of ss) { const k = Object.keys(s).find((k) => !KNOWN.has(k)); if (k) return `step "${k}"`; const d = bad(s.do) ?? bad(s.onPass) ?? bad(s.onFail); if (d) return d; } return null; };
@@ -150,11 +150,31 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
         const steps = ok ? r.then : r.else;
         if (!steps) continue;
         fired.push(r.id);
+        // A drawn rule's dice are thrown when something first needs them, once: for the event, or for each item they depend on.
+        type Thrown = { as: string; totals: Map<string, number> }[];
+        const roller = (within: Thrown) => (id: string, items: string, count: number, sides: number) => {
+          const totals = within.findLast((w) => !w.as || items.split(" ").includes(w.as))!.totals;
+          if (!totals.has(id)) {
+            const faces = count > 0 && sides > 0 ? rollEach(`${count}d${sides}`).dice.map((d) => d.value) : [], total = faces.reduce((a, b) => a + b, 0);
+            totals.set(id, total);
+            visit({ type: "DiceRolled", count, sides, faces, total, by: r.id }, depth + 1);
+          }
+          return totals.get(id)!;
+        };
+        const thrown = new Map<Scope, Thrown>(), top: Thrown = [{ as: "", totals: new Map() }];
+        thrown.set(scope, top);
+        scope.rolled = roller(top);
         const run = (steps: Step[], here: Scope) => {
           for (const s of steps) {
             if (s.if && !evaluate(s.if, here)) continue;
             let waits = false; // F6c3: a save waiting for its player: the rest of this step runs when it's rolled
-            if (s.forEach) { for (const x of evaluate(s.forEach, here) as unknown[]) run(s.do ?? [], { ...here, [s.as!]: x }); continue; }
+            if (s.forEach) { for (const x of evaluate(s.forEach, here) as unknown[]) {
+              const inner: Scope = { ...here, [s.as!]: x }, own: Thrown = [...thrown.get(here)!, { as: s.as!, totals: new Map() }];
+              thrown.set(inner, own);
+              inner.rolled = roller(own);
+              run(s.do ?? [], inner);
+            } continue; }
+            if (s.do) { run(s.do, here); continue; }
             for (const [k, x] of Object.entries(s.let ?? {})) here[k] = evaluate(x, here);
             if (s.reject) throw new Rejected({ rule: r.id, what: s.reject, say: s.say ? fill(s.say, here) : "" });
             if (s.set) here[s.set] = evaluate(s.to!, here);
@@ -202,10 +222,11 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
             // V2 (Loren, 2026-12-22: "Yes"): the platform's own step: a thing's value changed, as ValueChanged, which the
             // platform folds (it keeps a thing's values); the words players see ride on it.
             if (s.change && !waits) {
-              const [who, value] = splitChange(s.change);
-              const thing = here[who] as { attributes?: Record<string, number> } & Record<string, unknown>;
-              const from = Number(thing?.attributes?.[value] ?? thing?.[value] ?? 0);
-              const to = s.to !== undefined ? Number(evaluate(s.to, here)) : from + Number(evaluate(s.by ?? "0", here));
+              const [who, value] = s.of ? ["", s.change] : splitChange(s.change);
+              const thing = (s.of ? evaluate(s.of, here) : here[who]) as { attributes?: Record<string, number> } & Record<string, unknown>;
+              const was = thing?.attributes?.[value] ?? thing?.[value], set = s.to !== undefined ? evaluate(s.to, here) : undefined;
+              const from = typeof set === "boolean" ? !!was : Number(was ?? 0);
+              const to = typeof set === "boolean" ? set : s.to !== undefined ? Number(set) : Number(from) + Number(evaluate(s.by ?? "0", here));
               visit({ type: "ValueChanged", thing, value, from, to, told: s.say ? fill(s.say, here) : null, by: r.id }, depth + 1);
             }
             if (s.emit && !waits) emit(s.emit, Object.fromEntries(Object.entries(s.with ?? {}).map(([k, x]) => [k, evaluate(x, here)])), depth, r.id);

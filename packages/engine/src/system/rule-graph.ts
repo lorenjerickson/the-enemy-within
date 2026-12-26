@@ -2,18 +2,23 @@
  * A rule drawn on the canvas, as the steps the engine already runs. The drawing is the only stored definition: this
  * reads it each time the system loads. A drawing that can't run yet stays a draft, and says which block is in the way.
  *
- * What runs so far: a handler of one of the system's events, its conditions, and what it publishes.
+ * A signal says what comes next, and values are worked out when a step needs them. A step that uses an item of a For
+ * each, or follows one that does, runs once for every item; what follows its "done" runs after the last.
  */
 import { lineage } from "./kinds.ts";
 import { keyOf, phraseOf } from "./phrases.ts";
 
-type Port = { id: string; name: string; type: string; group: string; ref?: string; event?: string };
-type Card = { id: string; name: string; kind: string; kindOf?: string; operation?: string; rule?: string; condition?: string; publish?: { entity: string; event: string }; rows: Port[] };
+type Port = { id: string; name: string; type: string; group: string; ref?: string; event?: string; property?: { via?: string; field: string } };
+type Card = { id: string; name: string; kind: string; kindOf?: string; operation?: string; rule?: string; condition?: string; filter?: string; filterBy?: string; each?: boolean; number?: number; math?: string;
+  mutation?: { owner: string; field: string; way: string; value: number | boolean }; publish?: { entity: string; event: string }; rows: Port[] };
 type Wire = { source: string; sourceHandle: string; target: string; targetHandle: string };
 type Event = { roles: Record<string, { kind: string; count: string }>; fields: Record<string, unknown> };
-type Step = { if?: string; emit: string; with: Record<string, string> };
+type Step = { if?: string; do?: Step[]; forEach?: string; as?: string; emit?: string; with?: Record<string, string>; change?: string; of?: string; by?: string; to?: string };
+/** What a value or a step needs around it: the For eachs whose item it uses, outermost first, and what has to be true. */
+type Needs = { loops: Card[]; guards: string[] };
 type Compiled = { id: string; name: string; when: string; inputs: Record<string, { kind: string; optional?: boolean }>; then: Step[] };
-type Drawn = { events: Record<string, Event>; diagram?: { cards?: Card[]; wires?: Wire[] } };
+type Kinds = Record<string, { fields?: Record<string, { row?: string }> } | undefined>;
+type Drawn = { kinds?: Kinds; events: Record<string, Event>; diagram?: { cards?: Card[]; wires?: Wire[] } };
 
 /** A drawn rule: what it runs as, or the block that keeps it a draft and why. */
 export type DrawnRule = { card: string; name: string } & ({ rule: Compiled } | { problem: { card: string; words: string } });
@@ -22,7 +27,7 @@ class Draft { constructor(readonly card: Card, readonly words: string) {} }
 const title = (c: Card) => c.name || c.operation || "This step";
 
 export function drawnRules(b: object): DrawnRule[] {
-  const { events, diagram } = b as Drawn;
+  const { events, diagram, kinds = {} } = b as Drawn;
   const cards = new Map((diagram?.cards ?? []).map((c) => [c.id, c])), wires = diagram?.wires ?? [];
   const port = (c: Card | undefined, id: string, group: string) => c?.rows.find((r) => r.id === id && r.group === group);
   /** The system's event that an entity's "Publishes" row stands for, by the words both use. */
@@ -38,6 +43,14 @@ export function drawnRules(b: object): DrawnRule[] {
     return out === taken || (!!of && lineage((id) => cards.get(id)?.kindOf, of.id).some((id) => cards.get(id)?.name === taken));
   };
 
+  /** The word the engine reads a field by. */
+  const keyFor = (row: string, by: Card) => {
+    for (const k of Object.values(kinds)) for (const [key, f] of Object.entries(k?.fields ?? {})) if (f.row === row) return key;
+    const card = [...cards.values()].find((c) => c.rows.some((r) => r.id === row)), name = card?.rows.find((r) => r.id === row)?.name ?? "", key = keyOf(name);
+    if (card && key && kinds[card.id]?.fields?.[key]) return key;
+    throw new Draft(by, card ? `${card.name}'s ${name} can't be used in a rule yet.` : `Choose what ${title(by)} uses again.`);
+  };
+
   return [...cards.values()].filter((c) => c.rule).map((handler): DrawnRule => {
     const name = title(handler);
     try {
@@ -46,49 +59,129 @@ export function drawnRules(b: object): DrawnRule[] {
       if (!when.name) throw new Draft(handler, `“${when.words ?? "Its event"}” isn't something that happens in this system yet.`);
       const heard = events[when.name]!, used = new Set([handler.id]);
 
-      /** What comes in at a port, in the engine's own language. */
-      const value = (to: Card, input: Port, above: Card[] = []): string | undefined => {
+      const loops = new Map<Card, { as: string; list: string } & Needs>();
+
+      /** What comes in at a port, in the engine's own language. What it needs around it is added to `needs`. */
+      const value = (to: Card, input: Port, needs: Needs, above: Card[] = []): string | undefined => {
         const wire = wires.find((w) => w.target === to.id && w.targetHandle === input.id);
         if (!wire) return undefined;
         const from = cards.get(wire.source), out = port(from, wire.sourceHandle, "Outputs");
         if (!from || !out) throw new Draft(to, `Connect ${input.name} again.`);
-        if (!goes(out.type, input.type) && input.type !== "Any" && out.type !== "Any") throw new Draft(to, `${input.name} takes ${input.type}, not ${out.type}.`);
+        if (!goes(out.type, input.type) && !/^Any(\[\])?$/.test(input.type) && out.type !== "Any") throw new Draft(to, `${input.name} takes ${input.type}, not ${out.type}.`);
         if (from === handler) {
           const k = keyOf(out.name);
           if (!(k in heard.roles) && !(k in heard.fields)) throw new Draft(to, `Connect ${input.name} to something “${when.words}” carries.`);
           return k;
         }
-        if (!from.condition) throw new Draft(from, `${from.operation ?? title(from)} can't run in a rule yet.`);
         if (above.includes(from)) throw new Draft(from, "This goes round in a circle.");
         used.add(from.id);
-        return `${from.condition}(${from.rows.filter((r) => r.group === "Inputs").map((r) => needed(from, r, [...above, from])).join(", ")})`;
+        const inputs = from.rows.filter((r) => r.group === "Inputs"), take = (r: Port, n = needs) => needed(from, r, n, [...above, from]);
+        const uses = (n: Needs) => { for (const l of n.loops) if (!needs.loops.includes(l)) needs.loops.push(l); needs.guards.push(...n.guards); };
+        if (from.condition) return `${from.condition}(${inputs.map((r) => take(r)).join(", ")})`;
+        if (from.filter) {
+          const found = `${from.filter}(${inputs.map((r) => take(r)).join(", ")})`;
+          if (!out.type.endsWith("[]")) needs.guards.push(`${found} != none`); // no match: what needs one doesn't happen
+          return found;
+        }
+        if (from.filterBy === "item") {
+          const item = take(inputs[0]!);
+          needs.guards.push(take(inputs[1]!));
+          return item;
+        }
+        if (from.each && out.name === "current") {
+          if (!loops.has(from)) {
+            const around: Needs = { loops: [], guards: [] }, list = take(inputs[0]!, around);
+            loops.set(from, { as: `item${loops.size + 1}_`, list, ...around });
+          }
+          const loop = loops.get(from)!;
+          for (const l of [...loop.loops, from]) if (!needs.loops.includes(l)) needs.loops.push(l);
+          return loop.as;
+        }
+        switch (from.operation) {
+          case "Read property": {
+            if (!out.property) throw new Draft(from, `Choose what ${title(from)} reads.`);
+            return [take(inputs[0]!), ...[out.property.via, out.property.field].flatMap((r) => (r ? [keyFor(r, from)] : []))].join(".");
+          }
+          case "Constant": {
+            if (from.number === undefined) throw new Draft(from, "Give this number a value.");
+            return from.number < 0 ? `(${from.number})` : String(from.number);
+          }
+          case "Calculate": {
+            const sum = `(${take(inputs[0]!)} ${from.math ?? "+"} ${take(inputs[1]!)})`;
+            return from.math === "/" ? `floor${sum}` : sum; // whole numbers only
+          }
+          case "Roll dice": {
+            const own: Needs = { loops: [], guards: [] }, dice = inputs.map((r) => take(r, own));
+            uses(own);
+            return `rolled('${from.id}', '${own.loops.map((l) => loops.get(l)!.as).join(" ")}', ${dice.join(", ")})`;
+          }
+        }
+        throw new Draft(from, `${from.operation ?? title(from)} can't run in a rule yet.`);
       };
-      const needed = (to: Card, input: Port, above?: Card[]) => {
-        const v = value(to, input, above);
+      const needed = (to: Card, input: Port, needs: Needs, above?: Card[]) => {
+        const v = value(to, input, needs, above);
         if (v === undefined) throw new Draft(to, `${title(to)} needs ${input.name}.`);
         return v;
       };
 
-      const triggered = handler.rows.find((r) => r.group === "Outputs" && r.name === "triggered" && r.type === "Signal");
-      const next = wires.filter((w) => w.source === handler.id && w.sourceHandle === triggered?.id).map((w) => cards.get(w.target)!);
-      if (!next.length) throw new Draft(handler, "Connect triggered to what the rule does, such as Publish event.");
-      const then = next.map((step): Step => {
-        if (step.operation !== "Publish event") throw new Draft(step, `${step.operation ?? title(step)} can't run in a rule yet.`);
-        const what = eventOf(step.publish?.entity, step.publish?.event);
-        if (!step.publish) throw new Draft(step, "Choose the event it publishes.");
-        if (!what.name) throw new Draft(step, `“${what.words ?? "Its event"}” isn't something that happens in this system yet.`);
-        used.add(step.id);
-        const { roles, fields } = events[what.name]!, given: Record<string, string> = {};
-        const inputs = step.rows.filter((r) => r.group === "Inputs"), test = inputs.find((r) => r.name === "if" && r.type === "Boolean");
-        for (const [k, optional] of [...Object.entries(roles).map(([r, x]) => [r, x.count === "optional"] as const), ...Object.entries(fields).map(([f, t]) => [f, String(t).endsWith("?")] as const)]) {
-          const input = inputs.find((r) => keyOf(r.name) === k && r !== test);
-          const v = input && value(step, input);
-          if (v !== undefined) given[k] = v;
-          else if (!optional) throw new Draft(step, `${title(step)} needs ${k}.`);
+      type Placed = { loops: Card[]; run: (open: Card[]) => Step[] };
+      const all = (tests: string[], then: Step[]): Step[] => {
+        const test = [...new Set(tests)];
+        if (!test.length) return then;
+        const only = test.length > 1 ? test.map((t) => `(${t})`).join(" && ") : test[0]!;
+        return then.length === 1 && !then[0]!.if ? [{ if: only, ...then[0] }] : [{ if: only, do: then }];
+      };
+      /** What a signal leads to, in the order it was connected. */
+      const after = (from: Card, signal: string, open: Card[], path: Card[]): Step[] => {
+        const out = from.rows.find((r) => r.group === "Outputs" && r.name === signal && r.type === "Signal");
+        const next = wires.filter((w) => out && w.source === from.id && w.sourceHandle === out.id).map((w) => cards.get(w.target)!);
+        const round = next.find((c) => path.includes(c));
+        if (round) throw new Draft(round, "This goes round in a circle.");
+        return place(next.map((c) => prepare(c, [...path, c])), open, path);
+      };
+      /** Steps that use the same For each's item run together, once for each. */
+      const place = (steps: Placed[], open: Card[], path: Card[]): Step[] => {
+        const out: Step[] = [], left = [...steps];
+        const missing = (s: Placed) => s.loops.find((l) => !open.includes(l));
+        while (left.length) {
+          const first = left.shift()!, loop = missing(first);
+          if (!loop) { out.push(...first.run(open)); continue; }
+          const group = [first, ...left.filter((s) => missing(s) === loop)], { as, list, guards } = loops.get(loop)!;
+          left.splice(0, left.length, ...left.filter((s) => !group.includes(s)));
+          out.push(...all(guards, [{ forEach: `${list} ?? []`, as, do: place(group, [...open, loop], path) }]), ...after(loop, "done", open, path));
         }
-        const only = test && value(step, test);
-        return { ...(only ? { if: only } : {}), emit: what.name, with: given };
-      });
+        return out;
+      };
+      const prepare = (step: Card, path: Card[]): Placed => {
+        const needs: Needs = { loops: [], guards: [] }, inputs = step.rows.filter((r) => r.group === "Inputs");
+        used.add(step.id);
+        if (step.operation === "End") return { loops: [], run: () => [] };
+        const test = inputs.find((r) => r.name === "if" && r.type === "Boolean");
+        let does: Step, then: string;
+        if (step.operation === "Publish event") {
+          if (!step.publish) throw new Draft(step, "Choose the event it publishes.");
+          const what = eventOf(step.publish.entity, step.publish.event);
+          if (!what.name) throw new Draft(step, `“${what.words ?? "Its event"}” isn't something that happens in this system yet.`);
+          const { roles, fields } = events[what.name]!, given: Record<string, string> = {};
+          for (const [k, optional] of [...Object.entries(roles).map(([r, x]) => [r, x.count === "optional"] as const), ...Object.entries(fields).map(([f, t]) => [f, String(t).endsWith("?")] as const)]) {
+            const input = inputs.find((r) => keyOf(r.name) === k && r !== test);
+            const v = input && value(step, input, needs);
+            if (v !== undefined) given[k] = v;
+            else if (!optional) throw new Draft(step, `${title(step)} needs ${k}.`);
+          }
+          does = { emit: what.name, with: given }; then = "published";
+        } else if (step.operation === "Change value") {
+          const m = step.mutation, by = inputs.find((r) => r.name === "value");
+          if (!m) throw new Draft(step, "Choose the field it changes.");
+          const of = needed(step, inputs[0]!, needs), to = (by && value(step, by, needs)) ?? String(m.value);
+          does = { change: keyFor(m.field, step), of, ...(m.way === "becomes" ? { to } : { by: m.way === "lose" ? `-(${to})` : to }) }; then = "changed";
+        } else throw new Draft(step, `${step.operation ?? title(step)} can't run in a rule yet.`);
+        const only = test && value(step, test, needs);
+        return { loops: needs.loops, run: (open) => all([...needs.guards, ...(only ? [only] : [])], [does, ...after(step, then, open, path)]) };
+      };
+
+      const then = after(handler, "triggered", [], [handler]);
+      if (!then.length) throw new Draft(handler, "Connect triggered to what the rule does, such as Publish event.");
 
       // Anything else wired into this rule would be drawn but not run, so it isn't passed over in silence.
       const near = new Set([handler.id]);

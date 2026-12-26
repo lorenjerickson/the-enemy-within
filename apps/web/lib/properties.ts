@@ -47,9 +47,11 @@ export function propertyChoices(doc: Diagram, read: Card): Choice[] {
   const line = lineage(doc.cards, root);
   for (const c of line) fields(c, root.name);
   for (const r of line.flatMap((c) => c.rows)) {
-    if (r.group !== "Relationships" || !r.ref || isMany(r)) continue;
+    if (r.group !== "Relationships" || !r.ref) continue;
     const owner = doc.cards.find((c) => c.kind === "entity" && c.id === r.ref);
-    if (owner) for (const c of lineage(doc.cards, owner)) fields(c, root.name + "." + r.name + " → " + owner.name, r.id);
+    // What it's related to, itself, so that can be read further, gone through or changed.
+    if (owner) choices.push({ path: { root: rootId, owner: line.find((c) => c.rows.includes(r))!.id, field: r.id }, label: root.name + "." + r.name, name: r.name, type: owner.name + (isMany(r) ? "[]" : "") });
+    if (owner && !isMany(r)) for (const c of lineage(doc.cards, owner)) fields(c, root.name + "." + r.name + " → " + owner.name, r.id);
   }
   return choices;
 }
@@ -64,6 +66,9 @@ export function choiceFor(row: Row, choices: Choice[]) {
 // Upgrade before editing, while the original input wire and relationships still exist.
 export function editableDiagram(doc: Diagram) {
   const copy = structuredClone(doc);
+  // A change made before it could take its value, or whether it happens, from the canvas.
+  for (const c of copy.cards) if (c.action === "write" && c.rows.length === 3)
+    c.rows.splice(2, 0, { id: crypto.randomUUID(), group: "Inputs", name: "if", type: "Boolean" }, { id: crypto.randomUUID(), group: "Inputs", name: "value", type: c.mutation?.type ?? "Any" });
   for (const read of copy.cards.filter((c) => c.operation === "Read property")) {
     const choices = propertyChoices(copy, read);
     for (const r of read.rows) {

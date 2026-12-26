@@ -24,6 +24,7 @@ export function conditionConnection(s: Card, out: Row, t: Card, input: Row, card
   if (t.condition || t.filter) return goesAs(cards, out.type, input.type) || input.type === "Any";
   if (t.each) return out.type.endsWith("[]");
   if (t.filterBy === "condition" && input.name === "condition") return false;
+  if (t.filterBy === "item" && input.type === "Any") return !out.type.endsWith("[]") && out.type !== "Signal";
   if (t.conditionId || t.filterBy) return goesAs(cards, out.type, input.type);
   return true;
 }

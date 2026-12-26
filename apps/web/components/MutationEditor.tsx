@@ -9,9 +9,10 @@ export function MutationEditor({ card, doc, edit }: {
   const owner = writeTarget(doc, card);
   const fields = owner && lineage(doc.cards, owner).flatMap((of) => of.rows.filter((r) => isEntityField(r) && ["Boolean", "Integer"].includes(r.type)).map((r) => ({ ...r, of })));
   const m = card.mutation;
+  const wired = doc.wires.some((w) => w.target === card.id && w.targetHandle === card.rows.find((r) => r.name === "value")?.id);
   return (
     <section className="sg-library">
-      <p>Connect a trigger to when and an entity to target. Write directly to its field, then emit changed.</p>
+      <p>Connect a trigger to when and an entity to target. Connect the new value or the amount to value, or give a fixed one here. Connect a condition to “if” to change it only when it’s yes.</p>
       {!doc.wires.some((w) => w.target === card.id && w.targetHandle === card.rows[1].id) && <p>Trigger unconnected</p>}
       {owner && <label>Writable field on {owner.name}
         <select value={m?.field ?? ""} onChange={(e) => {
@@ -27,7 +28,7 @@ export function MutationEditor({ card, doc, edit }: {
           {fields?.map((f) => <option key={f.id} value={f.id}>{fieldLabel(f.of, f)} · {f.type}</option>)}
         </select>
       </label>}
-      {m?.type === "Boolean" && <label>Becomes
+      {m?.type === "Boolean" && !wired && <label>Becomes
         <select value={String(m.value)} onChange={(e) => edit((c) => { c.mutation = { ...m, value: e.target.value === "true" }; })}>
           <option>true</option><option>false</option>
         </select>
@@ -38,11 +39,11 @@ export function MutationEditor({ card, doc, edit }: {
         })}>
           <option>becomes</option><option>gain</option><option>lose</option>
         </select>
-        <input type="number" key={m.field + m.way} aria-label="Integer value" defaultValue={m.value}
+        {!wired && <input type="number" key={m.field + m.way} aria-label="Integer value" defaultValue={m.value}
           min={m.way === "becomes" ? undefined : 0} onChange={(e) => {
             const value = e.target.valueAsNumber;
             if (Number.isSafeInteger(value) && e.target.validity.valid) edit((c) => { c.mutation = { ...m, value }; });
-          }} onBlur={(e) => { e.target.value = String(m.value); }} />
+          }} onBlur={(e) => { e.target.value = String(m.value); }} />}
       </>}
     </section>
   );

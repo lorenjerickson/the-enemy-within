@@ -17,15 +17,17 @@ export function entity(name: string, x: number, y: number, rows: Row[] = []): Ca
 }
 export const shapes: Record<string, [string, string]> = {
   "Read property": ["source:Any", ""],
-  Filter: ["item:Creature,condition:Boolean", "passed:Creature"],
+  Filter: ["item:Any,condition:Boolean", "passed:Any"],
   "For each": ["collection:Any[]", "current:Any,done:Signal"],
   Condition: ["creature:Creature,area:Area", "result:Boolean"],
   Effect: ["", "effect:Effect"],
   "Request save": ["creature:Creature,effect:Effect", "pass:Signal,fail:Signal"],
-  "Change value": ["target:Any,when:Signal", "changed:Signal"],
+  "Change value": ["target:Any,when:Signal,if:Boolean,value:Any", "changed:Signal"],
   "Apply effect": ["when:Signal,target:Creature,effect:Effect", "applied:Signal"],
   "Ask player": ["player:Player", "yes:Signal,no:Signal"],
   "Publish event": ["when:Signal,if:Boolean", "published:Signal"],
+  Calculate: ["first:Integer,second:Integer", "value:Integer"],
+  "Roll dice": ["count:Integer,sides:Integer", "total:Integer"],
   Constant: ["", "value:Integer"],
   End: ["when:Signal", ""],
 };
@@ -45,6 +47,7 @@ export function step(op: string, x: number, y: number): Card {
   const action = op === "Request save" ? "save" : op === "Apply effect" ? "apply" : op === "Change value" ? "write" : undefined;
   return { ...entity(op, x, y, [...ports("Inputs", a), ...ports("Outputs", b)]), kind: "step", operation: op,
     ...(action ? { action } : {}),
+    ...(op === "Constant" ? { number: 0 } : op === "Calculate" ? { math: "+" as const } : {}),
     ...(op === "Filter" ? { filterBy: "item" as const } : {}),
     ...(op === "For each" ? { each: true as const } : {}) };
 }
@@ -236,6 +239,12 @@ export function prune(doc: Diagram) {
     const type = w && cards.get(w.source)?.rows.find((r) => r.id === w.sourceHandle)?.type;
     loop.rows[1].type = type?.endsWith("[]") ? type.slice(0, -2) : "Any";
   }
+  // One item in, the same one out: it takes the type of what's first connected.
+  for (const gate of doc.cards.filter((c) => c.filterBy === "item")) {
+    const w = doc.wires.find((w) => w.target === gate.id && w.targetHandle === gate.rows[0].id);
+    if (!w || gate.rows[0].type === "Any") gate.rows[0].type = gate.rows[2].type = (w && cards.get(w.source)?.rows.find((r) => r.id === w.sourceHandle)?.type) ?? "Any";
+  }
+  for (const c of doc.cards.filter((c) => c.action === "write" && c.rows.length === 5)) c.rows[3].type = c.mutation?.type ?? "Any";
   doc.wires = doc.wires.filter((w) => {
     const s = cards.get(w.source)!, t = cards.get(w.target)!;
     if (!t.condition && !t.filter && !t.conditionId && !t.filterBy && !t.each) {
@@ -364,11 +373,13 @@ export function example(library: Definition[] = [], effects: EffectDraft[] = [])
   const condition = conditionUse(def, 1570, 280);
   const filter = step("Filter", 1950, 130);
   filter.name = "Inside cloud?";
+  filter.rows[0].type = filter.rows[2].type = "Creature";
   const loop = step("For each", 1190, 80),
     save = step("Request save", 2710, 130);
   const effect = effectUse(poisonDef, 2320, 870);
   const write = step("Change value", 1200, 900);
   write.mutation = { owner: trap.id, field: trap.rows[0].id, type: "Boolean", way: "becomes", value: true };
+  write.rows[3].type = "Boolean";
   loop.rows[1].type = "Creature";
   d.cards.push(loop, read, condition, filter, effect, save, write);
   function link(a: Card, x: string, b: Card, y: string) {

@@ -130,6 +130,10 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
           })}
         </select>
       )}
+      {c.operation === "Constant" && <NumberInput value={c.number} change={(n) => change(c.id, (x) => { x.number = n; })} />}
+      {c.operation === "Calculate" && <select className="nodrag nopan sg-choose" aria-label="What it does" value={c.math ?? "+"} onChange={(e) => { const math = e.target.value as "+"; change(c.id, (x) => { x.math = math; }); }}>
+        <option value="+">first + second</option><option value="-">first − second</option><option value="*">first × second</option><option value="/">first ÷ second, rounded down</option>
+      </select>}
       {status && <div className={"sg-status" + (status.runs ? " runs" : "")}>{status.words}</div>}
       {(c.effectId || c.action) && <div className="sg-action">{actionDetail(doc, c)}</div>}
       {(c.kind === "entity" ? groups : c.kind === "enum" ? ["Values"] : ["Inputs", "Outputs"]).map((g) => {
@@ -232,6 +236,12 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
       })}
     </div>
   );
+}
+/** A whole number, typed on the block. */
+function NumberInput({ value, change }: { value?: number; change: (n: number) => void }) {
+  const [typing, setTyping] = useState<string | null>(null);
+  return <input className="nodrag nopan sg-choose" type="number" step={1} aria-label="Value" value={typing ?? value ?? ""} onBlur={() => setTyping(null)}
+    onChange={(e) => { setTyping(e.target.value); if (e.target.value !== "" && Number.isSafeInteger(e.target.valueAsNumber)) change(e.target.valueAsNumber); }} />;
 }
 const nodeTypes = { block: Block };
 export default function Studio({ system }: { system: SystemView }) {
@@ -868,6 +878,9 @@ function Inspector({
         card.each ? <p>Connect a collection. For each sends one current item at a time. A false Filter advances to the next item.</p> :
         card.condition || card.filter || card.conditionId || card.filterBy ? <ConditionInfo card={card} doc={doc} condition={piece} open={openPiece} /> :
         card.operation === "Publish event" ? <p>Choose the event on the block. What it carries becomes the block’s inputs. Connect a condition to “if” to publish only when it’s yes.</p> :
+        card.operation === "Calculate" ? <p>Choose what it does on the block. Connect both numbers.</p> :
+        card.operation === "Roll dice" ? <p>Connect how many dice, and how many sides each has. They’re thrown once, when something first needs the total.</p> :
+        card.operation === "Constant" ? <p>Type the number on the block.</p> :
         card.operation === "Read property" ? <PropertyPicker card={card} doc={doc} edit={edit} /> :
         (card.kind === "entity" ? (["Relationships", "Handles"] as const) : card.kind === "enum" ? [] : (["Inputs", "Outputs"] as const)).map((g) => (
         <div key={g}>

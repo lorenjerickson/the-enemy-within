@@ -402,6 +402,7 @@ export function fold(e: { type: string; [k: string]: unknown }) {
 /** What an event says, in the system's own words, with each thing by its name. */
 export function eventWords(b: Bundle, e: { type: string; [k: string]: unknown }, fill: (words: string, e: { type: string; [k: string]: unknown }) => string): string {
   if (e.type === "ValueChanged") return `${(e.thing as Thing).name}: ${nice(asWords(e.value as string))} ${e.from} → ${e.to}.`;
+  if (e.type === "DiceRolled") return `Rolled ${e.count}d${e.sides}: ${(e.faces as number[]).join(" + ") || 0}${(e.faces as number[]).length > 1 ? ` = ${e.total}` : ""}.`;
   const say = eventsOf(b)[e.type]?.say;
   try { return say ? fill(say, e) : nice(asWords(e.type)) + "."; } catch { return nice(asWords(e.type)) + "."; }
 }

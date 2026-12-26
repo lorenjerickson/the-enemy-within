@@ -85,6 +85,9 @@ const card = z.object({
   effectId: key.optional(),
   action: z.enum(["save", "apply", "write"]).optional(),
   mutation: mutation.optional(),
+  // A Constant's value, and what a Calculate does.
+  number: z.number().int().optional(),
+  math: z.enum(["+", "-", "*", "/"]).optional(),
   // What a Publish event publishes: an event of one of the entities.
   publish: z.object({ entity: key, event: key }).optional(),
   position: point,
@@ -142,9 +145,9 @@ export function gateProblem(doc: Diagram): string | undefined {
     const test = incoming(gate.id, gate.rows[1].id);
     const condition = test && cards.get(test.source);
     if (!(condition?.conditionId || condition?.condition) || !item) continue;
-    const creatures = condition.rows.filter((r) => r.group === "Inputs" && r.type === "Creature").map((r) => incoming(condition.id, r.id));
+    const creatures = condition.rows.filter((r) => r.group === "Inputs" && r.type === gate.rows[0].type).map((r) => incoming(condition.id, r.id));
     if (creatures.length && creatures.every((w) => w && (item.source !== w.source || item.sourceHandle !== w.sourceHandle)))
-      return "Connect the same Creature output to the Condition and Filter.item.";
+      return `Connect the same ${gate.rows[0].type} output to the Condition and Filter.item.`;
   }
 }
 
@@ -184,7 +187,9 @@ export function actionProblem(doc: Diagram): string | undefined {
     if (!kind) continue;
     if (c.conditionId || c.condition || c.filter || c.filterBy || c.each || (c.effectId && (c.action || !effects.has(c.effectId))))
       return "Invalid effect or action reference.";
-    const [title, ...ports] = actions[kind];
+    // A change can take its value, and whether it happens, from the canvas; older ones hold only their own.
+    const takes = c.action === "write" && c.rows.length === 5 ? ["Inputs:if:Boolean", ...["Any", "Integer", "Boolean"].filter((t) => t === c.rows[3].type).map((t) => "Inputs:value:" + t)] : [];
+    const [title, ...own] = actions[kind], ports = [...own.slice(0, -1), ...takes, ...own.slice(-1)];
     if (c.operation !== title || c.kind !== "step" || ports.length !== c.rows.length ||
         new Set(c.rows.map((r) => r.id)).size !== ports.length ||
         c.rows.some((r, i) => [r.group, r.name, r.type].join(":") !== ports[i])) return "Invalid " + title + " ports.";
@@ -276,7 +281,7 @@ export const Diagram = graph.superRefine((doc, ctx) => {
           ? ["Inputs:area:Area", "Outputs:test:Predicate<Creature>"]
           : ["Inputs:creature:Creature", "Inputs:area:Area", "Outputs:result:Boolean"]
         : c.filterBy === "item"
-          ? ["Inputs:item:Creature", "Inputs:condition:Boolean", "Outputs:passed:Creature"]
+          ? ["Inputs:item:" + c.rows[0]?.type, "Inputs:condition:Boolean", "Outputs:passed:" + c.rows[0]?.type]
           : ["Inputs:list:Creature[]", "Inputs:condition:Predicate<Creature>", "Outputs:matches:Creature[]"];
     if (c.kind !== "step" || c.operation !== (c.each ? "For each" : c.conditionId ? "Condition" : "Filter") ||
         c.rows.length !== signature.length || new Set(c.rows.map((r) => r.id)).size !== signature.length ||
@@ -290,7 +295,7 @@ export const Diagram = graph.superRefine((doc, ctx) => {
     if (!out || !input || s === t) return fail("Invalid step connection.");
     if (t?.condition || t?.filter || t?.conditionId || t?.filterBy || t?.each) {
       const key = JSON.stringify([t.id, input.id]);
-      const typed = t.each ? out.type.endsWith("[]") && out.type.slice(0, -2) === t.rows[1].type : goesAs(doc.cards, out.type, input.type) || (!!(t.condition || t.filter) && input.type === "Any");
+      const typed = t.each ? out.type.endsWith("[]") && out.type.slice(0, -2) === t.rows[1].type : goesAs(doc.cards, out.type, input.type) || (!!(t.condition || t.filter || t.filterBy === "item") && input.type === "Any");
       if (!typed || occupied.has(key) || (t.filterBy === "condition" && input.name === "condition" && !s?.conditionId))
         return fail("Expected one correctly typed connection per input.");
       occupied.add(key);
