@@ -574,3 +574,14 @@ function finishApplication(doc: Diagram, apply: Card) {
   doc.cards.push(end);
   doc.wires.push({ id: uid(), source: apply.id, sourceHandle: port.id, target: end.id, targetHandle: end.rows[0].id });
 }
+
+/** Which tokens on a map an entity is. */
+export type Stands = NonNullable<Card["stands"]>;
+export const STANDS: Record<Stands, string> = { characters: "Players’ characters", creatures: "Other creatures", all: "Every token" };
+/** A token is one entity, so choosing it here takes it from whichever had it. */
+export function standAs(doc: Diagram, card: Card, stands: Stands | undefined) {
+  if (stands) for (const c of doc.cards) if (c.stands === stands) delete c.stands;
+  if (stands) card.stands = stands; else delete card.stands;
+}
+/** When an event happens, other than when a rule publishes it. */
+export const COMES: Record<NonNullable<Row["comes"]>, string> = { declared: "A player declares it", moved: "Something on the map moved" };

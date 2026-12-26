@@ -61,7 +61,8 @@ export type RunEvent =
   | { type: "TokensPlaced"; why: "made" | "updated" | "joined" | "left" | "placed"; tokens: RunToken[]; name?: string }
   /** F6b2: a token walked a route (its first point where it was, its last where it stopped), at a pace, moved by whom. */
   /** put (F6P8, the old app's drag): the GM put it there at once: no route, no traps, no walk to play. */
-  | { type: "TokenMoved"; token: string; name: string; level: string; path: { x: number; y: number }[]; feetPerSecond: number; by: string; put?: boolean }
+  /** short: one of the system's rules asked for this walk, and it ended before the position asked for: as far as the rule let it go ("limit"), or as near as there's a way to ("near"). */
+  | { type: "TokenMoved"; token: string; name: string; level: string; path: { x: number; y: number }[]; feetPerSecond: number; by: string; put?: boolean; short?: "limit" | "near" }
   /**
    * F6b3: a walk cut short (by a trigger or hazard it entered, a level link it reached, or someone coming into view) is
    * held for the GM where it stopped; `to` is where it was going. The GM's only (a hidden trap's name is in it).

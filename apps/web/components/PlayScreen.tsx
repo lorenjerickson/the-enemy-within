@@ -2,11 +2,11 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { getAccessToken } from "@auth0/nextjs-auth0";
 import { live } from "@wanderlust/client";
-import type { AskedRoll, MyRolls, Party, RunAddress, RunView, Sight } from "@wanderlust/contracts";
+import type { AskedRoll, Declare, MyRolls, Party, RunAddress, RunView, Sight } from "@wanderlust/contracts";
 import { insidePolygon, type Point } from "@wanderlust/engine/visibility";
 import { flickers, lightNow, sightMoment, SIGHT_STEP_MS } from "@wanderlust/engine/flicker";
 import { SoftLamps } from "./MapParts";
-import { answerLink, moveToken, myRolls, partyNow, pingSpot, placeCharacter, putToken, rollsAsked, settleHold, sightOf } from "../app/run-actions";
+import { answerLink, declareEvent, moveToken, myRolls, partyNow, pingSpot, placeCharacter, putToken, rollsAsked, settleHold, sightOf } from "../app/run-actions";
 import { RollAsk, RollPrompt } from "./Rolls";
 import { useRouter } from "next/navigation";
 import { Attendance } from "./Attendance";
@@ -14,6 +14,8 @@ import { NONE_PLAYED } from "../lib/sessionWords";
 import { GM_NO_MAP, PLAYER_NO_MAP, clampZoom, panHint, zoomLabel } from "../lib/mapWords";
 import { along, lengthOf, type Walking } from "../lib/walkView";
 import { pressTile, tileLabel, tileNote, tileTitle, type WalkMode } from "../lib/actionWords";
+import { nextAsk, type Declaring } from "../lib/declare";
+import { DeclareActions } from "./DeclareActions";
 import { imHere } from "../app/players-actions";
 import { actingLine, holdReason, linkWords, pingWords, placeLine } from "../lib/runWords";
 
@@ -77,6 +79,8 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
   // F6P9 (the old app): who the GM places next in the party's start (first still to place unless they chose another).
   const [placingId, setPlacingId] = useState<string | null>(null);
   const dropped = useRef(false);
+  const [declaring, setDeclaring] = useState<Declaring | null>(null);
+  const [sending, setSending] = useState(false);
   const [rings, setRings] = useState<{ id: string; name: string; gm: boolean; at: Point; until: number }[]>([]);
   const watching = useRef<string | null>(null);
   const walks = useRef(new Map<string, Walking>());
@@ -242,6 +246,7 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
     actingRef.current = null;
     setActing(null);
     setMode(null);
+    setDeclaring(null);
     playingRef.current = who?.userId ?? null;
     watching.current = null;
     setWatch(null);
@@ -260,6 +265,7 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
     setChosen(null);
     setTarget(null);
     setMode(null);
+    setDeclaring(null);
     setProblem(null);
     setActing(token);
     const s = await sightOf(run, undefined, undefined, token ?? undefined);
@@ -341,6 +347,11 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
     if (to && placing) return void place(placing.character, to);
     if (!to || !canMove) return;
     if (!acts) {
+      if (declaring) {
+        if (!ask?.spot) return;
+        if (fog && !insidePolygon(to, fog)) return setProblem("You haven't seen that spot");
+        return give(ask.name, { spot: to });
+      }
       if (!mode) return; // a player walks with Move (or Run) on
       if (fog && !insidePolygon(to, fog)) return setProblem("You haven't seen that spot");
       setProblem(null);
@@ -376,6 +387,21 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
     setPlacingId(null);
     setSight(r.value);
   }
+  // What the world's own system lets them declare, asked for one thing at a time; sent once it has everything.
+  const can = sight.sight?.declares ?? [], what = declaring && can.find((d) => d.event === declaring.event), ask = what && nextAsk(what, declaring);
+  async function take(next: Declaring) {
+    const d = can.find((x) => x.event === next.event);
+    setProblem(null);
+    setMode(null);
+    if (d && nextAsk(d, next)) return setDeclaring(next);
+    setDeclaring(null);
+    setSending(true);
+    const r = await declareEvent(run, next, playing?.userId, acting ?? undefined);
+    setSending(false);
+    if (!r.ok) return setProblem(r.message);
+    setSight(r.value);
+  }
+  const give = (name: string, value: Declare["given"][string]) => void (declaring && take({ ...declaring, given: { ...declaring.given, [name]: value } }));
   async function walkTo(to: Point, running: boolean) {
     if (!mover) return;
     const r = await moveToken(run, mover, to, playing?.userId, running, acting ?? undefined);
@@ -519,6 +545,7 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
                 onClick={(e) => {
                   e.stopPropagation();
                   if (dropped.current) { dropped.current = false; return; }
+                  if (declaring && ask?.token) return give(ask.name, { token: t.id });
                   // F6P8 (the old app): the GM clicks a token to act as it (or another, to switch); players pick.
                   if (gm && !playing) return void actAs(t.id === acting ? null : t.id);
                   setChosen(t.id); setTarget(null);
@@ -530,7 +557,8 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
                 {(t.id === chosen || !tokens.slice(0, i).some((o) => Math.hypot(o.at.x - t.at.x, o.at.y - t.at.y) < 8)) && <text x={t.at.x} y={t.at.y + 4.6} textAnchor="middle" className="play-name">{t.name}</text>}
               </g>
             ))}
-            {fog && <rect x={x - 1000} y={y - 1000} width={w + 2000} height={h + 2000} className="play-fog" mask="url(#play-sight)" />}
+            {/* It lies over the tokens, so it lets a click through while one of them is asked for. */}
+            {fog && <rect x={x - 1000} y={y - 1000} width={w + 2000} height={h + 2000} className="play-fog" mask="url(#play-sight)" style={ask?.token ? { pointerEvents: "none" } : undefined} />}
             {rings.map((r) => {
               // As the old app drew them: two rings growing from 6 to 40 px a second, a 4 px dot and the name 14 px
               // above, the same size at any zoom; the GM's yellow, a player's blue. Started where the ping is up to.
@@ -568,14 +596,15 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
         {!acts && !watchingOnly && mineId && status === "in-session" && (
           <section className="play-actions" aria-label="Actions">
             <h2>Actions</h2>
-            <div className="play-tiles">
+            {can.length > 0 && <DeclareActions can={can} now={declaring} busy={sending || held(mineId)} begin={(d) => { setProblem(null); if (d) void take({ event: d.event, given: {} }); else setDeclaring(null); }} give={give} />}
+            {!sight.sight?.ruled && <div className="play-tiles">
               {(["move", "run"] as const).map((id) => (
                 <button key={id} type="button" className={`play-tile${mode === id ? " on" : ""}`} aria-pressed={mode === id} title={tileTitle(id, running)}
-                  disabled={!canMove || (id === "run" && running <= 0)} onClick={() => setMode((m) => pressTile(m, id, running))}>
+                  disabled={!canMove || (id === "run" && running <= 0)} onClick={() => { setDeclaring(null); setMode((m) => pressTile(m, id, running)); }}>
                   <strong>{tileLabel(id)}</strong>{tileNote(id, running) && <span className="small muted">{tileNote(id, running)}</span>}
                 </button>
               ))}
-            </div>
+            </div>}
             {mode && <p className="muted small">{tileTitle(mode, running)}</p>}
           </section>
         )}

@@ -9,11 +9,13 @@ import { eachOf, mapOf, oneOf, oneOfWords, partsIn } from "./maps.ts";
 import { keyOf } from "./phrases.ts";
 
 type FieldType = { kind: string; id?: string; name?: string; /** A map's. */ key?: string; value?: FieldType; match?: string; /** The entities it can be one of, or what a list is of. */ of?: string[] | FieldType };
-type Row = { id: string; name: string; type: string; group: string; ref?: string; event?: string; fieldType?: FieldType };
-type Card = { id: string; name: string; kind: string; kindOf?: string; list?: string; publish?: { entity: string; event: string }; rows: Row[] };
+type Row = { id: string; name: string; type: string; group: string; ref?: string; event?: string; comes?: "declared" | "moved"; fieldType?: FieldType };
+type Card = { id: string; name: string; kind: string; kindOf?: string; stands?: Stands; list?: string; publish?: { entity: string; event: string }; rows: Row[] };
 type Field = { type: string; name?: string; row?: string; link?: true; many?: true; /** In a map of things: the thing's field that has to be the key it's under. */ match?: string };
-type Kind = { name?: string; /** The one this is a kind of. */ kindOf?: string; mine?: boolean; drawn?: true; fields?: Record<string, Field> };
-type Event = { mine?: boolean; drawn?: true; on?: string; phrase?: string; roles: Record<string, { kind: string; count: string }>; fields: Record<string, string>; say?: string };
+/** Which tokens on a map an entity is. */
+type Stands = "characters" | "creatures" | "all";
+type Kind = { stands?: Stands; name?: string; /** The one this is a kind of. */ kindOf?: string; mine?: boolean; drawn?: true; fields?: Record<string, Field> };
+type Event = { mine?: boolean; drawn?: true; on?: string; comes?: "declared" | "moved"; phrase?: string; roles: Record<string, { kind: string; count: string }>; fields: Record<string, string>; say?: string };
 type Domain = { kinds?: Record<string, Kind>; events?: Record<string, Event> };
 type Said = {
   /** An event in the system's words. */
@@ -56,6 +58,7 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
     names.add(plain(name));
     if (kinds[c.id] && !kinds[c.id]!.drawn) { // it came with the system
       if (c.kindOf) kinds[c.id]!.kindOf = c.kindOf; else delete kinds[c.id]!.kindOf;
+      if (c.stands) kinds[c.id]!.stands = c.stands; else delete kinds[c.id]!.stands;
       continue;
     }
     const before = kinds[c.id]?.fields ?? {}, fields: Record<string, Field> = {};
@@ -68,7 +71,11 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
       const type = link ? r.ref : typed(t, r.type);
       fields[key] = { type: type ?? "any", name: r.name, row: r.id, ...(link && type ? { link: true } : {}), ...(link && r.type.endsWith("[]") ? { many: true } : {}) };
     }
-    kinds[c.id] = { name, mine: true, drawn: true, ...(c.kindOf ? { kindOf: c.kindOf } : {}), fields };
+    kinds[c.id] = { name, mine: true, drawn: true, ...(c.kindOf ? { kindOf: c.kindOf } : {}), ...(c.stands ? { stands: c.stands } : {}), fields };
+  }
+  for (const [i, c] of entities.entries()) {
+    const same = c.stands && entities.slice(0, i).find((x) => x.stands === c.stands);
+    if (same) problems.push(`${same.name} and ${c.name} can't both be the same tokens on the map.`);
   }
   // What's read of an entity has to stay, its own or what comes from what it's a kind of.
   const was = (b as unknown as Domain).kinds ?? {};
@@ -117,7 +124,7 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
     // Until everything it carries is something the system has, it stays only a drawing.
     if (parts.some((p) => !p.key || !p.is)) { delete events[id]; continue; }
     events[id] = {
-      mine: true, drawn: true, on: c.id, phrase: r.name.trim(), say: r.name.trim() + ".",
+      mine: true, drawn: true, on: c.id, ...(r.comes ? { comes: r.comes } : {}), phrase: r.name.trim(), say: r.name.trim() + ".",
       roles: Object.fromEntries(parts.filter((p) => p.is! in kinds).map((p) => [p.key, { kind: p.is!, count: "one" }])),
       fields: Object.fromEntries(parts.filter((p) => !(p.is! in kinds)).map((p) => [p.key, p.is!])),
     };

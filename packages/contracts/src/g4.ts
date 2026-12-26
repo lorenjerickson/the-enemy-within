@@ -106,7 +106,7 @@ export const LogEntry = z.object({
     /** F5e: a discovery revealed or retracted, an objective assigned or settled; `count` the characters. */
     z.object({ type: z.literal("reveal"), how: z.enum(["revealed", "retracted"]), name: z.string(), count: z.number() }),
     z.object({ type: z.literal("party"), how: z.enum(["joined", "left"]), name: z.string(), taken: z.boolean() }),
-    z.object({ type: z.literal("moved"), name: z.string(), feet: z.number().nonnegative(), put: z.boolean().default(false) }),
+    z.object({ type: z.literal("moved"), name: z.string(), feet: z.number().nonnegative(), put: z.boolean().default(false), short: z.enum(["limit", "near"]).optional() }),
     /** F6b3: a walk held for the GM (why), and how the GM settled it. */
     z.object({ type: z.literal("held"), name: z.string(), cause: z.object({ kind: z.enum(["trigger", "hazard", "link", "seen"]), name: z.string() }) }),
     /** F6P6: a trigger or hazard went off as someone walked (the GM's log). */
@@ -283,7 +283,13 @@ export const Sight = z.object({
   /** A player's: walk is what their character saw at each step of its last walk (the fog clears as it gets there). */
   sight: z.object({ token: z.string(), level: z.string(), at: Pt, polygon: z.array(Pt), walk: z.array(z.object({ at: Pt, polygon: z.array(Pt) })).nullable(),
     /** F6P5: the player's character's speeds, ft/s (the Move and Run tiles). */
-    speeds: z.object({ walking: z.number(), running: z.number() }).nullable().default(null) }).nullable(),
+    speeds: z.object({ walking: z.number(), running: z.number() }).nullable().default(null),
+    /** The world's own system: what this character can declare and what's asked for each (a token clicked, a spot
+     * clicked, one of the options, or a value typed), or why it can't be yet. */
+    declares: z.array(z.object({ event: z.string(), words: z.string(), problem: z.string().nullable(),
+      asks: z.array(z.object({ name: z.string(), label: z.string(), token: z.boolean(), spot: z.boolean(), options: z.array(z.object({ id: z.string(), name: z.string() })), type: z.enum(["int", "text"]).nullable() })) })).default([]),
+    /** The system's rules say how it moves, so there's no plain Move or Run. */
+    ruled: z.boolean().default(false) }).nullable(),
   /** F6b2: the GM watching as a character: its name. */
   watching: z.string().nullable(),
   /** F6P8 (the old app): the GM acting as a token: a creature they play (through its eyes), or a present player's
@@ -313,6 +319,11 @@ export const Sight = z.object({
   pings: z.array(z.object({ id: z.string(), name: z.string(), gm: z.boolean(), mine: z.boolean(), at: Pt, ago: z.number() })),
 });
 export type Sight = z.infer<typeof Sight>;
+/** A player declares one of the system's events: what was given for each thing it asks. */
+export const Declare = z.object({ event: z.string().min(1).max(200),
+  given: z.record(z.string(), z.union([z.object({ token: z.string() }).strict(), z.object({ spot: Pt }).strict(), z.object({ option: z.string() }).strict(), z.number().finite(), z.string().max(2000)])) });
+export type Declare = z.infer<typeof Declare>;
+export type Declarable = NonNullable<Sight["sight"]>["declares"][number];
 /** F6b3: how the GM settles a held walk. */
 export const SettleHold = z.object({ how: z.enum(["carry-on", "stop", "step-in"]), note: z.string().trim().max(2000).default("") });
 export type SettleHold = z.infer<typeof SettleHold>;

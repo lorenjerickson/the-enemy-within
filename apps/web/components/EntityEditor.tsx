@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode, useEffect, useState } from "react";
 import type { Diagram } from "@wanderlust/contracts";
-import { type Card, eventUsers, inherited, partsOf, type Part, type Row, renameEvent, row, setParts } from "../lib/diagram";
+import { type Card, COMES, eventUsers, inherited, partsOf, type Part, type Row, renameEvent, row, setParts } from "../lib/diagram";
 import { matchUsers, ONE_OF_POSITION, PRIMITIVES } from "../lib/field-types";
 import { oneOfWords } from "@wanderlust/engine/system/maps";
 import { ChoiceRows, FieldTypePicker, ListParts, MapParts, OneOfParts } from "./FieldTypePicker";
@@ -67,6 +67,11 @@ export function EntityRows({ card, group, doc, edit, say, port }: { card: Card; 
           {group === "Fields" && <ListParts doc={doc} row={r} change={(fn) => edit((c, d) => fn(at(c, r.id), d))} />}
           {group === "Fields" && <OneOfParts doc={doc} row={r} change={(fn) => edit((c, d) => fn(at(c, r.id), d))} />}
           {group === "Publishes" && <>
+            <label className="sg-map-part sg-part"><span>when</span>
+              <select className="nodrag nopan" aria-label={"When it happens · " + r.name} value={r.comes ?? ""} onChange={(e) => { const comes = e.target.value as keyof typeof COMES | ""; edit((c) => { const x = at(c, r.id); if (comes) x.comes = comes; else delete x.comes; }); }}>
+                <option value="">A rule publishes it</option>
+                {(Object.keys(COMES) as (keyof typeof COMES)[]).map((k) => <option key={k} value={k}>{COMES[k]}</option>)}
+              </select></label>
             {partsOf(r).map((p, i, all) => (
               <Fragment key={i}><div className={"sg-edit-row sg-part" + (p.name.length > SHORT_NAME || (!isList(p.type) && !oneOfWords(p.type) && p.type.length > SHORT) ? " sg-long" : "")}>
                 <NameInput label={r.name + " carries · " + p.name} value={p.name} clean={(s) => s.replace(/[:,]/g, "")} change={(name) => parts(r, all.map((x, n) => (n === i ? { ...x, name } : x)))} />

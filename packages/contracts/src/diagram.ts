@@ -31,6 +31,8 @@ const row = z.object({
   group: z.enum(["Fields", "Attributes", "Relationships", "Publishes", "Handles", "Inputs", "Outputs", "Values"]),
   ref: key.optional(),
   event: key.optional(),
+  // Where an event comes from, when a rule doesn't publish it: a player declares it, or something on the map moved.
+  comes: z.enum(["declared", "moved"]).optional(),
   fieldType: fieldType.optional(),
   property: z.object({ root: key, via: key.optional(), owner: key, field: key }).optional(),
 });
@@ -70,6 +72,8 @@ const card = z.object({
   kind: z.enum(["entity", "step", "enum"]),
   // The entity this one is a kind of: it has everything that one has, and goes wherever that one is taken.
   kindOf: key.optional(),
+  // What this entity is on a map: a token of a player's character, of any other creature, or both.
+  stands: z.enum(["characters", "creatures", "all"]).optional(),
   // The system list an enum card draws. A new enum has none until it is saved.
   list: key.optional(),
   rule: key.optional(),

@@ -2,11 +2,13 @@ import { systemOf } from "./system.ts";
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Req } from "@nestjs/common";
 import { z } from "zod";
 import { foldAll, type RunEvent, type RunToken } from "@wanderlust/engine/run";
-import { shortestPath } from "@wanderlust/engine/movement";
+import { firstFeet, pathToward, shortestPath } from "@wanderlust/engine/movement";
+import { DEPTH_CAP } from "@wanderlust/engine/system/interpreter";
+import type { Thing } from "@wanderlust/engine/system/on-the-map";
 import { firstStop } from "@wanderlust/engine/walkStops";
 import { firedByStep, firedWhereStanding, type TrapArea, type Zone } from "@wanderlust/engine/traps";
 import type { LevelLink } from "@wanderlust/engine/levelLinks";
-import { AnswerLink, PingAt, SettleHold, effectsFrom, type PlayLight } from "@wanderlust/contracts";
+import { AnswerLink, Declare, PingAt, SettleHold, effectsFrom, type PlayLight } from "@wanderlust/contracts";
 import { insidePolygon, visibilityPolygon, type Point, type Segment } from "@wanderlust/engine/visibility";
 import { litAt, type Light } from "@wanderlust/engine/light";
 import { lightNow, sightMoment } from "@wanderlust/engine/flicker";
@@ -16,7 +18,7 @@ import { RUN_QUEUE, RunQueue } from "./runs.queue.ts";
 import { RunsGateway } from "./runs.gateway.ts";
 import { signed } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
-import { OBJECTS, REPOS, type Repos } from "./deps.ts";
+import { OBJECTS, REPOS, VALUES, type Repos, type Values } from "./deps.ts";
 import { keptOut, partyOf, recordInRun } from "./f3c.players.ts";
 
 /** F6P1: what a player the GM kept out is told when they try to play (the old app's lobby wording). */
@@ -59,6 +61,10 @@ export type Sight = {
 
 /** F6b4b: how long a ping shows, in milliseconds. */
 export const PING_MS = 3000;
+export const DECLARE_WORDS = {
+  declare: "Choose what you do first.", actAs: "Act as a token to do something as it.", noEvent: "That isn't something you can do.",
+  notYours: "You can only do things as your own character.", endless: "The rules set each other off without end, so nothing happened.",
+} as const;
 type Held = Extract<RunEvent, { type: "WalkHeld" }>;
 type Cause = Held["cause"];
 
@@ -102,6 +108,7 @@ export class SightController {
     @Inject(RUN_QUEUE) private readonly queue: RunQueue,
     @Inject(RunsGateway) private readonly gateway: RunsGateway,
     @Inject(OBJECTS) private readonly store: ObjectStore | null,
+    @Inject(VALUES) private readonly values: Values,
   ) {}
 
   /**
@@ -146,14 +153,138 @@ export class SightController {
       throw refused("held", scope.as === "gm" ? "This walk is waiting for you: settle it first." : "Waiting for the GM.");
     }
     const [system, speeds] = await Promise.all([systemOf(this.repos, scope), speedsOf(this.repos, scope, token)]);
+    if (scope.as !== "gm" || actor) {
+      const { things, others } = await this.things(this.repos, scope, token.level);
+      if (system.movesThings(system.declarable(things.get(token.id)!, others))) throw refused("declare", DECLARE_WORDS.declare);
+    }
     const pace = run ? speeds.running : speeds.walking;
     if (pace <= 0) throw refused(run ? "cant-run" : "cant-move", system.walkWords()[run ? "cantRun" : "cantMove"]);
     const walls = await walkBlockersOn(this.repos, scope, token.level, speeds);
     const path = shortestPath(token.at, to, walls, inSight, system.tokenReach());
     if (!path) throw refused("no-route", WALK_WORDS.noRoute);
     if (path.length < 2 || Math.hypot(to.x - token.at.x, to.y - token.at.y) < 0.1) return this.sightFor(scope, undefined, acting);
-    await recordInRun(this.repos, this.queue, this.gateway, scope, await this.walk(scope, token, path, to, pace));
+    await recordInRun(this.repos, this.queue, this.gateway, scope, await this.andThen(scope, await this.walk(scope, token, path, to, pace)));
     return this.sightFor(scope, undefined, acting);
+  }
+
+  /**
+   * A player declares one of the system's own events for their character (the GM for the token they act as): what it
+   * carries is given by its type, the system's rules say what happens, and what they ask to move walks there.
+   */
+  @Post("declare")
+  @HttpCode(200)
+  @Needs({ as: "viewer" })
+  async declare(@Req() req: unknown, @Body() body: unknown, @Query("playing") playing?: string, @Query("acting") acting?: string): Promise<Sight> {
+    const scope = await this.acting(req, playing);
+    const { event, given } = Declare.parse(body);
+    const actor = await this.actor(scope, acting);
+    if (actor?.how === "watching" || (scope.as !== "gm" && scope.as !== "player")) throw refused("watching", ACTING_WORDS.watching);
+    if (scope.as === "gm" && !actor) throw refused("act-as", DECLARE_WORDS.actAs);
+    if (scope.as === "player") {
+      if (foldAll((await this.repos.runs.read(scope)).map((r) => r.event)).status !== "in-session") throw refused("no-session", WALK_WORDS.noSession);
+      if (await keptOut(this.repos, scope)) throw refused("kept-out", LEFT_OUT);
+    }
+    const seen = await this.seen(scope, null, actor), me = seen.tokens.find((t) => t.id === seen.sight?.token);
+    if (!me || !seen.sight) throw refused("not-on-map", WALK_WORDS.notOnMap);
+    if ((await holdsOf(this.repos, scope)).some((h) => h.token === me.id)) throw refused("held", scope.as === "gm" ? "This walk is waiting for you: settle it first." : "Waiting for the GM.");
+    const system = await systemOf(this.repos, scope), { things, others } = await this.things(this.repos, scope, me.level);
+    const what = system.declarable(things.get(me.id)!, others).find((d) => d.event === event);
+    if (!what) throw refused("no-event", DECLARE_WORDS.noEvent);
+    if (what.problem) throw refused("no-event", what.problem);
+    const polygon = seen.sight.polygon, inSight = (p: Point) => insidePolygon(p, polygon);
+    // Who declares it is always whoever is asking: nothing they send can put someone else there.
+    const own = what.self && given[what.self];
+    if (own && (typeof own !== "object" || !("token" in own) || own.token !== me.id)) throw refused("not-yours", DECLARE_WORDS.notYours);
+    const carried: Record<string, unknown> = what.self ? { [what.self]: things.get(me.id) } : {};
+    const gave: string[] = []; // for the log: who and what they chose
+    for (const ask of what.asks) {
+      const got = given[ask.name], no = () => refused("not-given", `Choose the ${ask.label.toLowerCase()}.`);
+      if (typeof got !== "object") {
+        if (ask.type === "int" ? !Number.isInteger(got) : ask.type !== "text" || typeof got !== "string") throw no();
+        carried[ask.name] = got;
+        gave.push(String(got));
+      } else if ("token" in got) {
+        if (!ask.token || !seen.tokens.some((t) => t.id === got.token && t.level === me.level)) throw no();
+        carried[ask.name] = things.get(got.token);
+        gave.push(seen.tokens.find((t) => t.id === got.token)!.name);
+      } else if ("spot" in got) {
+        if (!ask.spot) throw no();
+        if (!inSight(got.spot)) throw refused("unseen", WALK_WORDS.unseen);
+        carried[ask.name] = { $is: "position", ...got.spot };
+      } else {
+        const id = got.option, option = ask.options.find((o) => o.id === id);
+        if (!option) throw no();
+        gave.push(option.name);
+        carried[ask.name] = ask.kind === "thing" ? others[Number(id)] : ask.kind === "yes-no" ? id === "true" : id;
+      }
+    }
+    const events = await this.andThen(scope, [], { event: { type: event, ...carried }, by: me, gave, inSight });
+    await recordInRun(this.repos, this.queue, this.gateway, scope, events);
+    return this.sightFor(scope, undefined, acting);
+  }
+
+  /** The things of the system on this level, by token, with their values; and the ones that aren't on the map. */
+  private async things(repos: Repos, scope: RunScope, level: string): Promise<{ things: Map<string, Thing>; others: Thing[] }> {
+    const system = await systemOf(repos, scope);
+    const things = new Map((await tokensOf(repos, scope)).filter((t) => t.level === level).map((t) => [t.id, system.thing(t)]));
+    return { things, others: this.values(things) };
+  }
+
+  /**
+   * What the system's rules make of it: a declared event, if there is one, and then each walk, told to them as the
+   * system's own "moved" events. A walk they ask for goes as every walk does (walls, traps, level links), as far as the
+   * rule lets it along the way it walks, and as near as there's a way to. It's all worked out before any of it is
+   * recorded, so rules that set each other off without end leave everything where it was.
+   */
+  private async andThen(scope: RunScope, start: RunEvent[], declared?: { event: { type: string; [k: string]: unknown }; by: SeenToken | Sight["tokens"][number]; gave: string[]; inSight: (p: Point) => boolean }): Promise<RunEvent[]> {
+    type Moved = Extract<RunEvent, { type: "TokenMoved" }>;
+    const out = [...start], system = await systemOf(this.repos, scope), ahead = withAhead(this.repos, out);
+    const moved = start.filter((e): e is Moved => e.type === "TokenMoved");
+    let asked = 0, stuck = 0, turns = 0;
+    const handle = async (event: { type: string; [k: string]: unknown }, about: { id: string; name: string }, own?: typeof declared) => {
+      if (++turns > DEPTH_CAP) throw refused("endless", DECLARE_WORDS.endless);
+      const got = system.happen(event);
+      if (got === "endless") throw refused("endless", DECLARE_WORDS.endless);
+      const say = (what: string, words: string) => out.push({ type: "RuleSaid", id: about.id, what, words });
+      if ("refused" in got) {
+        if (own) throw refused("rule", got.refused);
+        say(event.type, got.refused);
+        return;
+      }
+      for (const [i, e] of got.events.entries()) {
+        if (e.type !== "MoveAsked") {
+          const words = got.words[i];
+          // That something moved is in the log already; what a player declared says who.
+          if (words && (i || own)) say(e.type, i ? words : `${about.name}: ${words.replace(/\.$/, "")}${own!.gave.length ? ` (${own!.gave.join(", ")})` : ""}.`);
+          continue;
+        }
+        const token = (await tokensOf(ahead, scope)).find((t) => t.id === (e.thing as Thing).$token), to = e.to as Point;
+        if (!token || (await holdsOf(ahead, scope)).some((h) => h.token === token.id)) continue;
+        asked++;
+        const walls = await walkBlockersOn(ahead, scope, token.level, await speedsOf(ahead, scope, token));
+        const whole = pathToward(token.at, to, walls, own && token.id === own.by.id ? own.inSight : undefined, system.tokenReach());
+        const path = e.atMost == null ? whole : firstFeet(whole, Math.max(0, Number(e.atMost)));
+        const end = path.at(-1)!, far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y) >= 0.1;
+        if (path.length < 2 || !far(end, token.at)) { if (far(to, token.at)) stuck++; continue; }
+        const walk = await this.walk(scope, token, path, end, undefined, ahead), went = walk[0] as Moved;
+        const short = far(end, whole.at(-1)!) ? "limit" as const : far(end, to) ? "near" as const : undefined;
+        if (short && went.path === path) walk[0] = { ...went, short };
+        out.push(...walk);
+        moved.push(walk[0] as Moved);
+      }
+    };
+    if (declared) {
+      await handle(declared.event, { id: declared.by.of.id, name: declared.by.name }, declared);
+      if (asked && asked === stuck) throw refused("no-route", WALK_WORDS.noRoute);
+    }
+    for (const m of moved) {
+      const token = (await tokensOf(ahead, scope)).find((t) => t.id === m.token);
+      if (!token) continue;
+      // As it is by the time the rules hear of it: another walk may have come first.
+      const { things } = await this.things(ahead, scope, m.level), spot = (p: Point) => ({ $is: "position", x: p.x, y: p.y });
+      for (const e of things.has(m.token) ? system.movedEvents(things.get(m.token)!, spot(m.path[0]!), spot(m.path.at(-1)!)) : []) await handle(e, { id: token.of.id, name: token.name });
+    }
+    return out;
   }
 
   /** F6P8 (the old app's hold and drag): the GM puts a token down at once: no route, no traps, no walk to play. */
@@ -190,7 +321,7 @@ export class SightController {
     const token = (await tokensOf(this.repos, scope)).find((t) => t.id === hold.token);
     const path = how === "carry-on" && token ? shortestPath(token.at, hold.to, await walkBlockersOn(this.repos, scope, token.level, await speedsOf(this.repos, scope, token)), () => true, (await systemOf(this.repos, scope)).tokenReach()) : null;
     const going = token && path && path.length >= 2 && Math.hypot(hold.to.x - token.at.x, hold.to.y - token.at.y) >= 0.1;
-    await recordInRun(this.repos, this.queue, this.gateway, scope, going ? [settled, ...await this.walk(scope, token, path, hold.to)] : [settled]);
+    await recordInRun(this.repos, this.queue, this.gateway, scope, going ? await this.andThen(scope, [settled, ...await this.walk(scope, token, path, hold.to)]) : [settled]);
     return this.sightFor(signed(req).scope as RunScope);
   }
 
@@ -252,7 +383,7 @@ export class SightController {
       const back = offer.back;
       const step: RunEvent[] = back && token && Math.hypot(back.x - token.at.x, back.y - token.at.y) >= 0.1
         ? [{ type: "TokenMoved", token: token.id, name: token.name, level: token.level, path: [token.at, back], feetPerSecond: await walkingPace(this.repos, scope, token), by: scope.userId }] : [];
-      await recordInRun(this.repos, this.queue, this.gateway, scope, [{ type: "LevelLinkDeclined", ...base }, ...step]);
+      await recordInRun(this.repos, this.queue, this.gateway, scope, await this.andThen(scope, [{ type: "LevelLinkDeclined", ...base }, ...step]));
       return this.sightFor(scope, undefined, acting);
     }
     const back = (await this.repos.authoring.list(scope, "structure")).find((s) =>
@@ -268,19 +399,19 @@ export class SightController {
    * F6b3: a walk as events: where it went, cut short (and held) where the engine's rules say (walkStops.ts). F6b4a: one
    * cut short by a level link isn't held; it asks "Go to …?" instead (Loren, 2026-12-19).
    */
-  private async walk(scope: RunScope, token: SeenToken, path: Point[], to: Point, pace?: number): Promise<RunEvent[]> {
-    const found = await stopOf(this.repos, scope, token, path);
+  private async walk(scope: RunScope, token: SeenToken, path: Point[], to: Point, pace?: number, repos = this.repos): Promise<RunEvent[]> {
+    const found = await stopOf(repos, scope, token, path);
     const stop = found?.cause ? { ...found, cause: found.cause } : null;
     const moved: RunEvent = {
       type: "TokenMoved", token: token.id, name: token.name, level: token.level, path: stop ? stop.done : path,
-      feetPerSecond: pace ?? await walkingPace(this.repos, scope, token), by: scope.userId,
+      feetPerSecond: pace ?? await walkingPace(repos, scope, token), by: scope.userId,
     };
     const wentOff: RunEvent[] = (found?.wentOff ?? []).map((w) => ({ type: "WentOff", token: token.id, name: token.name, level: token.level,
       zone: { kind: w.zone.kind, id: w.zone.id, name: w.zone.name }, when: w.when, by: scope.userId }));
     // F6c3: the hazards it set off land on the walker (passed on the way, or where it stopped).
     const fired = [...(found?.wentOff ?? []).filter((w) => w.zone.kind === "hazard").map((w) => ({ id: w.zone.id, when: w.when })),
       ...(stop?.cause.kind === "hazard" && stop.cause.id ? [{ id: stop.cause.id, when: "enter" }] : [])];
-    const landing = await hazardsLand(this.repos, scope, token, fired);
+    const landing = await hazardsLand(repos, scope, token, fired);
     if (!stop) return [moved, ...wentOff, ...landing];
     if (stop.cause.kind === "link" && stop.leadsTo) {
       return [moved, ...wentOff, ...landing, { type: "LevelLinkOffered", offer: newId(), token: token.id, name: token.name, level: token.level, link: stop.cause.id ?? "", to: stop.leadsTo, toName: stop.cause.name, by: scope.userId, back: backFrom(stop.done) }];
@@ -389,6 +520,13 @@ export class SightController {
     return { ...seen, level: { id, name: String(lf.name ?? ""), background: String(lf.background ?? "#1b2129"), walls, map, tiles, illumination: Number(lf.illumination ?? 1), lights }, holds: await this.holds(scope), offers: await this.offers(scope), pings: await this.pings(scope, id) };
   }
 
+  private async canDeclare(scope: RunScope, me: SeenToken, watching: boolean) {
+    if (watching) return { declares: [], ruled: false };
+    const system = await systemOf(this.repos, scope), { things, others } = await this.things(this.repos, scope, me.level);
+    const declares = system.declarable(things.get(me.id)!, others);
+    return { declares: declares.map(({ event, words, asks, problem }) => ({ event, words, problem, asks: asks.map(({ kind: _, ...a }) => a) })), ruled: system.movesThings(declares) };
+  }
+
   /** F6b4b: the pings on a level from the last PING_MS, oldest first. */
   private async pings(scope: RunScope, level: string): Promise<Sight["pings"]> {
     const now = Date.now();
@@ -444,8 +582,22 @@ export class SightController {
     });
     // F6P5: the player's own speeds, for the Move and Run tiles ("No running speed").
     const speeds = watching || actor?.how === "watching" ? null : await speedsOf(this.repos, scope, me).then(({ walking, running }) => ({ walking, running }));
-    return { tokens: shown, sight: { token: me.id, level: me.level, at: me.at, polygon, walk, speeds }, watching: watching ? me.name : null, acting: actor };
+    // What this token's player can declare in the world's own system, and whether its rules are how it moves.
+    const can = await this.canDeclare(scope, me, !speeds);
+    return { tokens: shown, sight: { token: me.id, level: me.level, at: me.at, polygon, walk, speeds, ...can }, watching: watching ? me.name : null, acting: actor };
   }
+}
+
+/** The run as it will be once these are recorded: what reads the log finds them after what's in it. */
+function withAhead(repos: Repos, events: RunEvent[]): Repos {
+  const read: Repos["runs"]["read"] = async (...args) => {
+    const had = await repos.runs.read(...args), last = had.at(-1)?.position ?? 0;
+    return [...had, ...events.map((event, i) => ({ ...had.at(-1)!, event, position: last + i + 1, recordedAt: new Date() }))];
+  };
+  return { ...repos, runs: new Proxy(repos.runs, { get: (of, key) => {
+    const v = key === "read" ? read : Reflect.get(of, key);
+    return typeof v === "function" ? v.bind(of) : v;
+  } }) };
 }
 
 /** A level's sight rules (E6): its walls and closed doors, and whether a spot is seen from another (in line, and lit). */

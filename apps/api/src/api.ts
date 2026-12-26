@@ -5,7 +5,7 @@ import { APP_FILTER, APP_GUARD, NestFactory } from "@nestjs/core";
 import { AuthGuard } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
 import type { Verify } from "./auth/tokens.ts";
-import { DRAFTS, MAILER, OBJECTS, REPOS, SETTINGS, VERIFY, noDrafts, type Drafts, type Repos, type Settings } from "./deps.ts";
+import { DRAFTS, MAILER, OBJECTS, REPOS, SETTINGS, VALUES, VERIFY, noDrafts, noValues, type Drafts, type Repos, type Settings, type Values } from "./deps.ts";
 import { G3_CONTROLLERS } from "./authoring.routes.ts";
 import { Outbox, type Mailer } from "./mail/mailer.ts";
 import { G2_CONTROLLERS } from "./routes.ts";
@@ -46,7 +46,7 @@ class HealthController {
   }
 }
 
-export type ApiDeps = { repos: Repos; verify: Verify; settings: Settings; mailer?: Mailer; drafts?: Drafts; queue?: Partial<QueueSettings>; objects?: ObjectStore | null; presence?: Presence };
+export type ApiDeps = { repos: Repos; verify: Verify; settings: Settings; mailer?: Mailer; drafts?: Drafts; queue?: Partial<QueueSettings>; objects?: ObjectStore | null; presence?: Presence; values?: Values };
 
 /** The API from its parts: main.ts gives it PostgreSQL and Auth0; tests give it in-memory stores and their own keys. */
 export async function createApi(deps: ApiDeps, controllers: Type[] = []) {
@@ -60,6 +60,7 @@ export async function createApi(deps: ApiDeps, controllers: Type[] = []) {
       { provide: RUN_QUEUE, useValue: new RunQueue({ ...QUEUE_DEFAULTS, ...deps.queue }) },
       { provide: REPOS, useValue: deps.repos },
       { provide: PRESENCE, useValue: deps.presence ?? new Presence() },
+      { provide: VALUES, useValue: deps.values ?? noValues },
       { provide: VERIFY, useValue: deps.verify },
       { provide: OBJECTS, useValue: deps.objects ?? null },
       { provide: SETTINGS, useValue: deps.settings },

@@ -75,11 +75,16 @@ export type Run = { events: Event[]; fired: string[]; unbound: string[]; rejecte
 /** Thrown by a reject step, caught where the handling began: a refusal stops everything the event led to. */
 class Rejected { constructor(readonly r: Rejection) {} } // unbound: rules that heard an event that doesn't carry their inputs
 
+/** How long a chain of events may get before it's taken to have no end. */
+export const DEPTH_CAP = 50;
+/** Rules that set each other off without end. */
+export class TooDeep extends Error {}
+
 /** A change step's target, "character.resolve": the input, and the value it holds. */
 export const splitChange = (path: string): [string, string] => { const i = path.indexOf("."); return [path.slice(0, i), path.slice(i + 1)]; };
 
 export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?: number; fold?: (e: Event) => void } = {}) {
-  const depthCap = opts.depthCap ?? 50;
+  const depthCap = opts.depthCap ?? DEPTH_CAP;
   // The bundle is checked whole first: one that fails isn't loaded.
   const problems = validateBundle(bundle as never);
   if (problems.length) throw new BundleError(problems);
@@ -130,7 +135,7 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
       visit(ev, depth + 1);
     };
     const visit = (e: Event, depth: number) => {
-      if (depth > depthCap) throw new Error(`depth cap ${depthCap} passed at ${e.type}`);
+      if (depth > depthCap) throw new TooDeep(`depth cap ${depthCap} passed at ${e.type}`);
       const bad = badEntry(bundle as never, e);
       if (bad) throw new Rejected({ rule: e.type, what: e.type, say: bad });
       out.push(e);

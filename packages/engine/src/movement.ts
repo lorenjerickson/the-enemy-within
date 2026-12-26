@@ -79,6 +79,9 @@ const segmentGap = (p: Point, q: Point, s: Segment) =>
  */
 export const clearPath = (a: Point, b: Point, walls: Segment[], body = BODY) =>
   !walls.some((w) => {
+    // Most walls are nowhere near.
+    if (Math.min(w.a.x, w.b.x) - Math.max(a.x, b.x) > body || Math.min(a.x, b.x) - Math.max(w.a.x, w.b.x) > body
+      || Math.min(w.a.y, w.b.y) - Math.max(a.y, b.y) > body || Math.min(a.y, b.y) - Math.max(w.a.y, w.b.y) > body) return false;
     if (crosses(a, b, w)) return true;
     const gap = segmentGap(a, b, w);
     return gap < body - 1e-6 && gap < pointToSegment(a, w.a, w.b) - 1e-6;
@@ -127,16 +130,10 @@ export function squareRoute(
   return null;
 }
 
-/**
- * Free movement: the shortest path from a to b around walls and closed doors, through points `allowed` says are fine
- * (e.g. seen), for a token whose body reaches `body` from its centre. Waypoints sit just off wall ends, so paths hug
- * corners, and in the middle of narrow gaps between wall ends (doorways), so a gap as wide as the token still lets it
- * through. Null if there's none.
- */
-export function shortestPath(a: Point, b: Point, walls: Segment[], allowed: (p: Point) => boolean, body = BODY): Point[] | null {
-  if (clearPath(a, b, walls, body)) return [a, b];
+/** Where a walk may turn: just off each wall end, and through each doorway. */
+function waypoints(walls: Segment[], allowed: (p: Point) => boolean, body: number): Point[] {
   const OFF = body + 0.15; // diagonally off each wall end, clear of the token's body
-  const nodes: Point[] = [a, b];
+  const nodes: Point[] = [];
   const ends = walls.flatMap((w) => [w.a, w.b]);
   for (const p of ends) {
     for (const [dx, dy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
@@ -155,14 +152,17 @@ export function shortestPath(a: Point, b: Point, walls: Segment[], allowed: (p: 
       if (allowed(n)) nodes.push(n);
     }
   }
-  // Dijkstra over straight, clear hops between nodes.
+  return nodes;
+}
+
+/** Dijkstra from the first node over straight, clear hops between nodes, until `goal` (if there is one) is reached. */
+function routes(nodes: Point[], walls: Segment[], body: number, goal = -1) {
   const dist = nodes.map(() => Infinity), from = nodes.map(() => -1), done = nodes.map(() => false);
   dist[0] = 0;
   for (;;) {
     let u = -1;
     for (let i = 0; i < nodes.length; i++) if (!done[i] && dist[i] < Infinity && (u < 0 || dist[i] < dist[u])) u = i;
-    if (u < 0) return null;
-    if (u === 1) break;
+    if (u < 0 || u === goal) break;
     done[u] = true;
     for (let v = 0; v < nodes.length; v++) {
       if (done[v] || v === u) continue;
@@ -173,9 +173,62 @@ export function shortestPath(a: Point, b: Point, walls: Segment[], allowed: (p: 
       }
     }
   }
-  const path: Point[] = [];
-  for (let i = 1; i >= 0; i = from[i]) path.unshift(nodes[i]);
-  return path;
+  const to = (end: number) => { const path: Point[] = []; for (let i = end; i >= 0; i = from[i]) path.unshift(nodes[i]); return path; };
+  return { dist, to };
+}
+
+/**
+ * Free movement: the shortest path from a to b around walls and closed doors, through points `allowed` says are fine
+ * (e.g. seen), for a token whose body reaches `body` from its centre. Waypoints sit just off wall ends, so paths hug
+ * corners, and in the middle of narrow gaps between wall ends (doorways), so a gap as wide as the token still lets it
+ * through. Null if there's none.
+ */
+export function shortestPath(a: Point, b: Point, walls: Segment[], allowed: (p: Point) => boolean, body = BODY): Point[] | null {
+  if (clearPath(a, b, walls, body)) return [a, b];
+  const { dist, to } = routes([a, b, ...waypoints(walls, allowed, body)], walls, body, 1);
+  return dist[1] < Infinity ? to(1) : null;
+}
+
+const feet = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y);
+
+/**
+ * The shortest path from a toward b: all the way, or, where b can't be reached, to the nearest spot to it that can
+ * (looked for every half foot around b). Just [a] when nowhere nearer than a can be.
+ */
+export function pathToward(a: Point, b: Point, walls: Segment[], allowed: (p: Point) => boolean = () => true, body = BODY): Point[] {
+  if (allowed(b) && clearPath(a, b, walls, body)) return [a, b];
+  // Every turn a walk from a can get to, once; from one of those, a spot is a straight, clear hop away or can't be reached.
+  const nodes = [a, ...waypoints(walls, allowed, body)], { dist, to } = routes(nodes, walls, body);
+  const turns = nodes.flatMap((n, i) => (dist[i] < Infinity ? [{ n, i }] : []));
+  const reach = (p: Point) => {
+    if (!allowed(p)) return null;
+    const last = turns.map((t) => ({ ...t, far: dist[t.i] + feet(t.n, p) })).sort((x, y) => x.far - y.far).find((t) => clearPath(t.n, p, walls, body));
+    return last ? [...to(last.i), p] : null;
+  };
+  const whole = reach(b);
+  if (whole) return whole;
+  for (let r = 0.5; r < feet(a, b); r += 0.5) {
+    // Of the spots as near as each other, the one on the walker's side.
+    const ring = Array.from({ length: 32 }, (_, k) => ({ x: b.x + r * Math.cos((k * Math.PI) / 16), y: b.y + r * Math.sin((k * Math.PI) / 16) })).sort((p, q) => feet(a, p) - feet(a, q));
+    for (const p of ring) {
+      const path = walls.some((w) => pointToSegment(p, w.a, w.b) < body - 1e-6) ? null : reach(p);
+      if (path) return path;
+    }
+  }
+  return [a];
+}
+
+/** A path cut to its first so many feet. */
+export function firstFeet(path: Point[], most: number): Point[] {
+  const out = [path[0]!];
+  let left = most;
+  for (let i = 1; i < path.length; i++) {
+    const p = path[i - 1]!, q = path[i]!, d = feet(p, q);
+    if (d > left + 1e-9) { if (left > 1e-9) out.push({ x: p.x + ((q.x - p.x) * left) / d, y: p.y + ((q.y - p.y) * left) / d }); break; }
+    out.push(q);
+    left -= d;
+  }
+  return out;
 }
 
 /**

@@ -48,7 +48,7 @@ import { PropertyPicker } from "./PropertyPicker";
 import { choiceFor, editableDiagram, propertyChoices, propertySource } from "../lib/properties";
 import { isMany, relationshipLabel, setRelationshipTarget } from "../lib/relationships";
 import { saveDiagram } from "../app/diagram-actions";
-import {
+import { COMES, STANDS, standAs, type Stands,
   type Card,
   type Row,
   rulesView,
@@ -125,6 +125,15 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
             {parentChoices(doc, c).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           </select> : <b>{doc.cards.find((o) => o.id === c.kindOf)?.name}</b>}
           {c.kindOf && <Handle type="source" position={Position.Right} id="kind" isConnectable={false} className="sg-kind-port" />}
+        </div>
+      )}
+      {!rules && c.kind === "entity" && (editing || c.stands) && (
+        <div className="sg-kind">
+          <span>on a map</span>
+          {editing ? <select className="nodrag nopan" aria-label={"What " + c.name + " is on a map"} value={c.stands ?? ""} onChange={(e) => { const is = e.target.value as Stands | ""; change(c.id, (x, d) => standAs(d, x, is || undefined)); }}>
+            <option value="">Not a token</option>
+            {(Object.keys(STANDS) as Stands[]).map((k) => <option key={k} value={k}>{STANDS[k]}</option>)}
+          </select> : <b>{STANDS[c.stands!]}</b>}
         </div>
       )}
       {c.operation === "Publish event" && (
@@ -210,6 +219,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                     </b>
                     {origin && <div className="sg-muted">{origin}</div>}
                     {g === "Fields" && matchWords(doc, r) && <div className="sg-muted">{matchWords(doc, r)}</div>}
+                    {g === "Publishes" && r.comes && <div className="sg-muted">{COMES[r.comes]}</div>}
                     {g === "Publishes" && r.type && <div className="sg-muted">{listWords(r.type)}</div>}
                     {event && (
                       <button

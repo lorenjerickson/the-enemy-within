@@ -85,7 +85,7 @@ export function logLine(e: LogEntry): string {
     }
     case "discovery": return `${w.how === "made" ? "Made" : w.how === "changed" ? "Changed" : "Removed"} the discovery ${w.name} in this run`;
     case "reveal": return w.how === "revealed" ? `Revealed ${w.name} to ${w.count === 1 ? "a character" : `${w.count} characters`}` : `Took back ${w.name} from ${w.count === 1 ? "a character" : `${w.count} characters`}`;
-    case "moved": return w.put ? `${w.name} was moved` : `${w.name} moved ${w.feet} ft`;
+    case "moved": return w.put ? `${w.name} was moved` : `${w.name} moved ${w.feet} ft${w.short === "limit" ? ", as far as they could go" : w.short === "near" ? ", as near as there’s a way to" : ""}`;
     case "held": return `${w.name} was held for you: ${holdReason(w.cause)}`;
     // F6P6: the old GM log lines (mapTriggers.ts, hazards.ts); what it did comes with F6d.
     case "went-off": return w.kind === "trigger" ? `⚡ ${w.what} (activated by ${w.name}).` : `${w.name} activates ${w.what}.`;

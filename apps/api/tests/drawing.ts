@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { usingDice } from "@wanderlust/engine/dice";
 import { eventWords, fold } from "@wanderlust/engine/system/designer";
 import { loadSystem } from "@wanderlust/engine/system/interpreter";
+import type { Values } from "../src/deps.ts";
 import { setUp } from "./helpers.ts";
 
 export type Row = { id: string; [k: string]: unknown };
@@ -12,7 +13,7 @@ export const entity = (id: string, name: string, rows: Row[] = [], more: object 
 export const field = (id: string, name: string, type: string, fieldType: object): Row => ({ id, group: "Fields", name, type, fieldType });
 export const plain = (id: string, name: string, type = "Integer") => field(id, name, type, { kind: "primitive", name: type });
 export const link = (id: string, name: string, ref: string, type: string): Row => ({ id, group: "Relationships", name, ref, type });
-export const event = (id: string, name: string, type: string): Row => ({ id, group: "Publishes", name, type });
+export const event = (id: string, name: string, type: string, comes?: "declared" | "moved"): Row => ({ id, group: "Publishes", name, type, ...(comes ? { comes } : {}) });
 export const handles = (id: string, name: string, ref: string, of: string): Row => ({ id, group: "Handles", name, type: "", ref, event: of });
 const port = (group: string) => (id: string, name: string, type: string, more: object = {}): Row => ({ id, group, name, type, ...more });
 export const inp = port("Inputs"), out = port("Outputs");
@@ -37,8 +38,8 @@ export const wired = (...ws: string[]) => ws.map((w, i) => { const [a, b] = w.sp
 export const diagram = (cards: Drawn[], wires: object[] = []) => ({ version: 1, cards, wires });
 export const n = (id: string, kind: string, ins: object[], more: object = {}) => ({ id, kind, x: 0, y: 0, in: ins, ...more });
 
-export async function start() {
-  const t = await setUp([]), gm = await t.token("email|gm", "loren@example.test");
+export async function start(values?: Values, stores?: Parameters<typeof setUp>[2]) {
+  const t = await setUp([], undefined, stores, undefined, undefined, undefined, values), gm = await t.token("email|gm", "loren@example.test");
   const call = (path: string, json?: unknown, method = json === undefined ? "GET" : "POST") => t.call(path, gm, method === "GET" ? {} : { method, json });
   const ok = async (path: string, json?: unknown, method?: string) => { const r = await call(path, json, method); assert.ok(r.status < 300, `${path}: ${JSON.stringify(r.body)}`); return r.body; };
   const me = (await ok("/me")).id;

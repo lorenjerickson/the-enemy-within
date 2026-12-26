@@ -3,7 +3,8 @@ import { eventWords, fold, measurementOf } from "@wanderlust/engine/system/desig
 import type { SystemSummary } from "@wanderlust/contracts";
 import type { HealthChange } from "@wanderlust/engine/run";
 import { turnOfTheCentury } from "@wanderlust/engine/system/bundles";
-import { loadSystem, type Bundle, type Event, type Platform } from "@wanderlust/engine/system/interpreter";
+import { loadSystem, TooDeep, type Bundle, type Event, type Platform } from "@wanderlust/engine/system/interpreter";
+import { asksToMove, declarable, entityOf, movedEvents, type Declarable, type Thing } from "@wanderlust/engine/system/on-the-map";
 import { possession, type GearRules } from "@wanderlust/engine/gear";
 import { equipmentRules } from "@wanderlust/engine/system/equipment";
 import { notFound, type Scope } from "@wanderlust/services";
@@ -28,6 +29,10 @@ const being = (attributes: Record<string, number> = {}, health: Health = { max: 
 /** Something the system's rules published because someone's health changed, in the system's words ("Ada went down."). */
 export type Said = { what: string; words: string };
 
+/** The pace of a walk, in ft/s, when the system says nothing about it: only how it's shown and timed. */
+const PLAIN_SPEEDS = { walking: 5, running: 10, swimming: 0 };
+type Area = { steps?: { do: string }[]; stops?: boolean; once?: boolean };
+
 /** One system, as the API asks it things: the built-in one, or one a designer saved. */
 export function systemFrom(bundle: Bundle) {
   const said = (events: Event[]): Said[] => events.slice(events.findIndex((e) => e.type === "HealthChanged") + 1).map((e) => ({ what: e.type, words: eventWords(bundle, e, sys.words) }));
@@ -37,6 +42,10 @@ export function systemFrom(bundle: Bundle) {
   const sysPlayed = loadSystem(bundle, { ...platform, played: (c: unknown) => !!(c as { played?: boolean }).played, rolled: () => came }, { fold });
   const equipment = equipmentRules(sys);
   const lists = sys.lists as { attribute?: { values: string[] }; skill?: { byAttribute: Record<string, string[]> } };
+
+  // A system drawn from nothing has none of the formulas the platform once named: each has a plain default.
+  const has = (name: string) => Object.keys(bundle.formulas).some((sig) => sig.startsWith(name + "("));
+  let asks: boolean | undefined;
 
   const self = {
     id: bundle.system.id, bundle,
@@ -135,20 +144,42 @@ export function systemFrom(bundle: Bundle) {
     /** SYS2b: the system's equipment rules, as gearProblems takes them. */
     gearRules: (): GearRules => equipment,
     /** SYS3: a creature's speeds in ft/s, from its movement (none set: the system's defaults). */
-    speeds: (movement: unknown): { walking: number; running: number; swimming: number } => ({
+    speeds: (movement: unknown): { walking: number; running: number; swimming: number } => !has("speedOf") ? PLAIN_SPEEDS : ({
       walking: sys.formula("speedOf")(movement ?? null, "walking"), running: sys.formula("speedOf")(movement ?? null, "running"), swimming: sys.formula("speedOf")(movement ?? null, "swimming"),
     }),
     /** SYS3: how fast a walk plays out, in ft/s (never 0). */
-    walkingPace: (movement: unknown): number => sys.formula("walkingPace")(movement ?? null),
+    walkingPace: (movement: unknown): number => !has("walkingPace") ? PLAIN_SPEEDS.walking : sys.formula("walkingPace")(movement ?? null),
     /** SYS3: whether terrain with these traits blocks a walker with these speeds. */
-    blocksWalking: (traits: string[] | undefined, speeds: Record<string, number>): boolean => sys.formula("blocksWalking")(traits ?? [], speeds),
+    blocksWalking: (traits: string[] | undefined, speeds: Record<string, number>): boolean => has("blocksWalking") && sys.formula("blocksWalking")(traits ?? [], speeds),
     /** SYS3: whether a trigger or hazard holds a walk for the GM, and whether it goes off only once. */
-    zoneStops: (kind: "trigger" | "hazard", zone: unknown): boolean => sys.formula("zoneStops")(kind, zone),
-    zoneOnce: (kind: "trigger" | "hazard", zone: unknown): boolean => sys.formula("zoneOnce")(kind, zone),
+    zoneStops: (kind: "trigger" | "hazard", zone: unknown): boolean => has("zoneStops") ? sys.formula("zoneStops")(kind, zone) : kind === "trigger" ? ((zone as Area).steps ?? []).some((x) => x.do === "stop") : (zone as Area).stops === true,
+    zoneOnce: (kind: "trigger" | "hazard", zone: unknown): boolean => has("zoneOnce") ? sys.formula("zoneOnce")(kind, zone) : (zone as Area).once ?? kind === "trigger",
     /** SYS3: the system's walking refusals. */
-    walkWords: () => (bundle.moving as { words: { cantMove: string; cantRun: string } }).words,
+    walkWords: () => (bundle.moving as { words?: { cantMove: string; cantRun: string } } | undefined)?.words ?? { cantMove: "You can't move", cantRun: "You can't run" },
     /** Whether the system calls someone with this health down. One that says nothing about it has nobody down. */
-    isDown: (h: Health): boolean => Object.keys(bundle.formulas).some((sig) => sig.startsWith("isDown(")) && !!sys.formula("isDown")(being({}, h)),
+    isDown: (h: Health): boolean => has("isDown") && !!sys.formula("isDown")(being({}, h)),
+    /** What a token on the map is in this system, before its values: which entity, its name, and where it stands. */
+    thing: (t: { id: string; name: string; at: { x: number; y: number }; of: { kind: "character" | "creature" } }): Thing => {
+      const entity = entityOf(bundle, t.of.kind);
+      return { ...(entity ? { $is: entity } : {}), $token: t.id, $at: t.at, name: t.name };
+    },
+    /** What this thing's player can declare, given what isn't on the map. */
+    declarable: (thing: Thing, others: Thing[]) => declarable(bundle, thing.$is, others),
+    /** Whether how things move is up to the system's own rules: one asks for it, and there's something to declare. */
+    movesThings: (can: Declarable[]): boolean => can.some((d) => !d.problem) && (asks ??= asksToMove(bundle)),
+    /** What follows from something having moved, for the system's own rules to hear. */
+    movedEvents: (thing: Thing, from: object, to: object) => movedEvents(bundle, thing, from, to),
+    /** One event, everything it leads to in order, and the words of each that is the system's own; or why it was refused. */
+    happen(event: Event): { events: Event[]; words: (string | null)[] } | { refused: string } | "endless" {
+      try {
+        const run = sys.handle(event);
+        if (run.rejected) return { refused: run.rejected.say };
+        return { events: run.events, words: run.events.map((e) => ((bundle.events as Record<string, { drawn?: boolean }>)[e.type]?.drawn ? eventWords(bundle, e, sys.words) : null)) };
+      } catch (e) {
+        if (e instanceof TooDeep) return "endless";
+        throw e;
+      }
+    },
   };
   return self;
 }

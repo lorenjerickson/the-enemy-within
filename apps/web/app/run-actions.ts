@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import type { Accepted, AskedRoll, Command, MyRolls, RunAddress, Sight, Party } from "@wanderlust/contracts";
+import type { Accepted, AskedRoll, Command, Declare, MyRolls, RunAddress, Sight, Party } from "@wanderlust/contracts";
 import { api } from "../lib/api";
 import type { Outcome } from "./actions";
 
@@ -59,6 +59,12 @@ export async function sightOf(run: RunAddress, as?: string, playing?: string, ac
 /** F6b2: walks a token to a spot on the map. */
 export async function moveToken(run: RunAddress, token: string, to: { x: number; y: number }, playing?: string, running?: boolean, acting?: string): Promise<{ ok: true; value: Sight } | { ok: false; message: string }> {
   const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).moveToken(token, to, playing, running, acting);
+  return r.ok ? { ok: true, value: r.value } : { ok: false, message: r.error.message };
+}
+
+/** One of the system's own events, declared for the viewer's character. */
+export async function declareEvent(run: RunAddress, what: Declare, playing?: string, acting?: string): Promise<{ ok: true; value: Sight } | { ok: false; message: string }> {
+  const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).declare(what, playing, acting);
   return r.ok ? { ok: true, value: r.value } : { ok: false, message: r.error.message };
 }
 
