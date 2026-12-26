@@ -215,20 +215,21 @@ type Path = { path: string[]; label: string; type: string; choices?: string[]; m
 
 /** What a creature, an item, a modifier and so on hold, as a test can read them. */
 export function pathsOf(b: Bundle): Record<string, Path[]> {
-  const kinds = ((b as unknown as { kinds?: Record<string, { value?: boolean; fields?: Record<string, { type?: string; values?: string[]; optional?: boolean }> }> }).kinds ?? {});
+  const kinds = ((b as unknown as { kinds?: Record<string, { value?: boolean; drawn?: boolean; fields?: Record<string, { type?: string; name?: string; many?: boolean; values?: string[]; optional?: boolean }> }> }).kinds ?? {});
   const read = (kind: string, before: string[] = []): Path[] => Object.entries(kinds[kind]?.fields ?? {}).flatMap(([k, f]) => {
-    const type = (f.type ?? "").replace(/\?$/, ""), path = [...before, k], label = path.map(asWords).join(" · ");
+    const type = (f.type ?? "").replace(/\?$/, ""), path = [...before, k], label = f.name ? asWords(f.name) : path.map(asWords).join(" · ");
     if (kinds[type]?.value && !before.length) return read(type, path);
     if (/^map<\s*attribute/.test(type)) return listValues(b, "attribute").map((a) => ({ path: [...path, a.replace(/ /g, "_")], label: a, type: "int" }));
     const maybe = f.optional || f.type?.endsWith("?") ? { maybe: true } : {};
     if (SCALAR.has(type)) return [{ path, label, type, ...maybe }];
+    if (kinds[type]?.drawn && !f.many) return [{ path, label, type, ...maybe }];
     const choices = type === "enum" ? f.values : listValues(b, type);
     return [{ path, label, type: type !== "enum" && choices?.length ? type : choices?.length ? "text" : "other", ...maybe, ...(choices?.length ? { choices } : {}) }];
   });
   const out: Record<string, Path[]> = Object.fromEntries(Object.keys(kinds).map((k) => [k, read(k)]));
   // What the designer drew: an entity of their own, and the fields they gave the system's.
   const cards = drawnCards(b), scalar: Record<string, string> = { Integer: "int", Text: "text", Boolean: "bool" };
-  for (const c of cards.filter((x) => x.kind === "entity")) {
+  for (const c of cards.filter((x) => x.kind === "entity" && !kinds[x.id]?.drawn)) {
     const mine = out[c.id] ??= [], known = new Set(mine.flatMap((p) => [...p.path, p.label]));
     for (const r of c.rows.filter((x) => x.group === "Fields" || x.group === "Attributes")) {
       const key = /^[A-Za-z_]\w*$/.test(r.name) ? r.name : idFrom(r.name);
@@ -271,10 +272,12 @@ const drawnCards = (b: Bundle) => (b as { diagram?: Drawing }).diagram?.cards ??
 export function vocabularyOf(b: Bundle) {
   const paths = pathsOf(b), enums = enumsOf(b).map((e) => ({ id: e.id, name: e.name, values: e.values.map((v) => v.value) }));
   const own = [...domainOf(b).kinds.map((k) => k.id), ...drawnCards(b).filter((c) => c.kind === "entity").map((c) => c.id), ...enums.map((e) => e.id)];
+  // The platform's things are offered once the system has them: an empty system starts with plain values only.
+  const has = (type: string) => { const t = type === "creatures" ? "creature" : type.replace(/\[\]$/, ""); return !["creature", "hazard", "item"].includes(t) || own.includes(t) || (t === "creature" && own.includes("character")); };
   return {
-    types: [...TYPES.map(([id, label, canvas]) => ({ id, label, canvas })),
+    types: [...TYPES.filter(([id]) => has(id)).map(([id, label, canvas]) => ({ id, label, canvas })),
       ...[...new Set(own)].filter((id) => !TYPES.some(([t]) => t === id)).map((id) => ({ id, label: typeName(b, id), canvas: typeName(b, id) }))],
-    paths, enums, blocks: blocksOf(b, paths),
+    paths, enums, blocks: blocksOf(b, paths).filter((x) => has(x.gives) && x.inputs.every((i) => has(i.type))),
   };
 }
 /** Everything a graph can use as one closed block: the platform's facts, the system's conditions, filters and formulas, and what each gives. */

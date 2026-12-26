@@ -10,7 +10,7 @@ import { useConfirm } from "./Confirm";
  * character's maximum is rolled here once (the GM's Roll, each die shown); then the GM damages, heals, gives temporary
  * health or restores it. Every change is the run's only, recorded in its log.
  */
-export function RunRoster({ scope, base, initial }: { scope: ScopeRef; base: string; initial: RosterEntry[] }) {
+export function RunRoster({ scope, base, initial, rollsHealth }: { scope: ScopeRef; base: string; initial: RosterEntry[]; rollsHealth: boolean }) {
   const [roster, setRoster] = useState(initial);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [note, setNote] = useState<{ id: string; text: string; error?: boolean } | null>(null);
@@ -46,7 +46,7 @@ export function RunRoster({ scope, base, initial }: { scope: ScopeRef; base: str
                 {c.health.temporary ? ` · ${c.health.temporary} temporary` : ""}
                 <span className="muted"> · rolled {c.health.dice}: {c.health.rolls.join(" + ")}{c.health.plus ? ` ${c.health.plus > 0 ? "+" : "-"} ${Math.abs(c.health.plus)}` : ""}</span>
               </span>
-            ) : <span className="muted">Health not rolled in this run yet ({c.healthDice}).</span>}
+            ) : rollsHealth && <span className="muted">Health not rolled in this run yet ({c.healthDice}).</span>}
             <span className="above actions">
               {c.health ? (
                 <>
@@ -57,7 +57,7 @@ export function RunRoster({ scope, base, initial }: { scope: ScopeRef; base: str
                   <button type="button" className="secondary" disabled={busy} onClick={() => change(c, "temporary")}>Temporary</button>
                   <button type="button" className="secondary" disabled={busy || c.health.current === c.health.max} onClick={() => change(c, "restore")}>Restore</button>
                 </>
-              ) : <button type="button" disabled={busy} onClick={() => roll(c)}>Roll {c.healthDice}</button>}
+              ) : rollsHealth && <button type="button" disabled={busy} onClick={() => roll(c)}>Roll {c.healthDice}</button>}
             </span>
             {note?.id === c.id && <span role="status" className={note.error ? "error" : "done"}>{note.text}</span>}
           </span>

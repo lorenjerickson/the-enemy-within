@@ -6,6 +6,8 @@ import type { Bundle } from "./interpreter.ts";
 import { EDITABLE_LISTS, attributesOf, domainOf, durationsOf, idFrom, listName, listUsers, listValues, withListValues } from "./designer.ts";
 import { validateBundle } from "./validate.ts";
 import { runningRules } from "./rule-graph.ts";
+import { drawDomain, withDrawnDomain } from "./domain.ts";
+import { phraseOf } from "./phrases.ts";
 
 type Row = { id: string; name: string; type: string; group: string; fieldType?: { kind: string; id?: string } };
 type Card = { id: string; name: string; kind: string; list?: string; rows: Row[] };
@@ -21,9 +23,13 @@ const plain = (s: string) => s.trim().toLowerCase();
 /** Names the canvas already gives a field's type. */
 const TYPE_NAMES = ["integer", "text", "boolean", "any", "signal"];
 
+/** The conditions and filters that take this kind of thing and read this field of something. */
+const readers = (b: Bundle, kind: string, field: string) => Object.values((b as unknown as { formulas?: Record<string, { expr: string; condition?: Meta; filter?: Meta }> }).formulas ?? {})
+  .flatMap((f) => { const m = f.condition ?? f.filter; return m?.inputs.some((i) => i.type === kind) && new RegExp(`\\.${field}\\b`).test(f.expr) ? [m.name] : []; });
+
 /** Every list of plain values, as an enum: the ones a designer changes say what uses each value. */
 export function enumsOf(b: Bundle) {
-  const ids = [...new Set([...Object.keys(listsIn(b)), "damageType", "durationUnit"])];
+  const ids = Object.keys(listsIn(b));
   return ids.filter((id) => (id === "attribute" || listValues(b, id).length > 0 || isMine(b, id))).map((id) => {
     const editable = canChange(b, id);
     const values = id === "attribute" ? attributesOf(b) : id === "durationUnit" ? durationsOf(b) : listValues(b, id);
@@ -66,7 +72,6 @@ export function withDiagram<D extends Drawing>(b: Bundle, diagram: D): { ok: tru
 
   // What a condition or filter takes can't go from under it.
   const takers = (type: string) => Object.values((b as unknown as { formulas?: Record<string, { condition?: Meta; filter?: Meta }> }).formulas ?? {}).flatMap((f) => { const m = f.condition ?? f.filter; return m?.inputs.some((i) => i.type === type) || m?.enums?.includes(type) ? [m!.name] : []; });
-  for (const c of (b as { diagram?: Drawing }).diagram?.cards ?? []) if (c.kind === "entity" && !diagram.cards.some((x) => x.id === c.id) && !domainOf(b).kinds.some((k) => k.id === c.id) && takers(c.id).length) problems.push(`${c.name} is used by ${takers(c.id).join(" and ")}, so it can't be removed.`);
 
   // An enum of the designer's own that's gone from the drawing is gone from the system, unless something uses it.
   for (const gone of before) {
@@ -76,7 +81,7 @@ export function withDiagram<D extends Drawing>(b: Bundle, diagram: D): { ok: tru
     else delete lists()[gone.list];
   }
 
-  const kinds = domainOf(b).kinds.map((k) => plain(k.name));
+  const kinds = domainOf(b).kinds.filter((k) => !k.drawn).map((k) => plain(k.name));
   const entities = diagram.cards.filter((c) => c.kind === "entity").map((c) => plain(c.name));
   const taken = new Set<string>();
   for (const c of drawn) {
@@ -109,8 +114,11 @@ export function withDiagram<D extends Drawing>(b: Bundle, diagram: D): { ok: tru
     if (changed.ok) out = changed.bundle;
     else problems.push(...changed.problems);
   }
+  const domain = withDrawnDomain(out, linked, { phrase: (n) => phraseOf(b, n), uses: (kind, field) => (field === undefined ? takers(kind) : readers(b, kind, field)) });
+  out = domain.bundle;
+  problems.push(...domain.problems);
   if (problems.length) return { ok: false, problems };
-  (out as { diagram?: Drawing }).diagram = drawEnums(out, { ...diagram, cards: linked });
+  (out as { diagram?: Drawing }).diagram = drawDomain(out, drawEnums(out, { ...diagram, cards: linked }));
   // A drawn rule that runs takes the place of the written one with its name and event: there's one definition.
   const drawnNow = runningRules(out), same = (r: { name?: string; when: unknown }) => drawnNow.some((d) => plain(d.name) === plain(r.name ?? "") && [r.when].flat().join() === d.when);
   out.rules = out.rules.filter((r) => !same(r as { name?: string; when: unknown }));

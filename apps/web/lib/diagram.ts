@@ -154,6 +154,53 @@ export function setPublish(doc: Diagram, card: Card, owner: Card, event: Row) {
   card.rows = [...kept, ...carried, ...card.rows.filter((r) => r.group === "Outputs")];
   prune(doc);
 }
+/** One thing an event carries: its name, and its type as the canvas names it. */
+export type Part = { name: string; type: string };
+export const partsOf = (event: Row): Part[] => event.type.split(",").filter((p) => p.trim()).map((p) => { const [name = "", type = ""] = p.split(":"); return { name: name.trim(), type: type.trim() }; });
+/** The rules that react to an event or publish it. */
+export const eventUsers = (doc: Diagram, id: string) => [...new Set(doc.cards.flatMap((c) => [
+  ...c.rows.filter((r) => r.group === "Handles" && r.event === id).map((r) => r.name),
+  ...(c.publish?.event === id ? rulesAbove(doc, c.id) : []),
+]))];
+/** The rules a step is part of, by name: the handlers its wires lead back to. */
+function rulesAbove(doc: Diagram, id: string) {
+  const seen = new Set([id]);
+  for (const at of seen) for (const w of doc.wires) if (w.target === at) seen.add(w.source);
+  const names = doc.cards.filter((c) => c.rule && seen.has(c.id)).map((c) => c.name);
+  return names.length ? names : ["a Publish event step"];
+}
+/** Changes what an event carries, on every block that hears it or publishes it. What's kept stays connected. */
+export function setParts(doc: Diagram, event: Row, parts: Part[]) {
+  const before = partsOf(event);
+  event.type = parts.map((p) => p.name + ":" + p.type).join(", ");
+  const carried = (card: Card, group: "Inputs" | "Outputs", own: Row[]) => {
+    const old = card.rows.filter((r) => r.group === group && !own.includes(r));
+    return ports(group, event.type).map((p, i) => {
+      const was = old.find((r) => r.name === p.name) ?? (before.length === parts.length ? old.find((r) => r.name === before[i].name) : undefined);
+      return was ? { ...p, id: was.id } : p;
+    });
+  };
+  for (const h of doc.cards.flatMap((c) => c.rows).filter((r) => r.group === "Handles" && r.event === event.id)) {
+    const handler = doc.cards.find((c) => c.rule === h.id);
+    if (!handler) continue;
+    const triggered = handler.rows.find((r) => r.name === "triggered" && r.type === "Signal"), first = handler.rows.slice(0, 3);
+    handler.rows = [...first, ...carried(handler, "Outputs", [...first, ...(triggered ? [triggered] : [])]), ...(triggered ? [triggered] : [])];
+  }
+  for (const c of doc.cards.filter((x) => x.publish?.event === event.id)) {
+    const own = c.rows.filter((r) => r.group === "Inputs" && ((r.name === "when" && r.type === "Signal") || (r.name === "if" && r.type === "Boolean")));
+    c.rows = [...own, ...carried(c, "Inputs", own), ...c.rows.filter((r) => r.group === "Outputs")];
+  }
+}
+export function renameEvent(doc: Diagram, event: Row, name: string) {
+  event.name = name;
+  for (const c of doc.cards) if (c.publish?.event === event.id) c.name = name;
+}
+/** Renames an entity or enum, and the word for it everywhere on the canvas. */
+export function renameCard(doc: Diagram, card: Card, name: string) {
+  const old = card.name, now = (type: string) => (type === old ? name : type === old + "[]" ? name + "[]" : type);
+  card.name = name;
+  for (const c of doc.cards) for (const r of c.rows) r.type = r.group === "Publishes" ? partsOf(r).map((p) => p.name + ":" + now(p.type)).join(", ") : now(r.type);
+}
 export function subscriptions(doc: Diagram): Wire[] {
   return doc.cards.flatMap((c) =>
     c.rows.flatMap((r) =>

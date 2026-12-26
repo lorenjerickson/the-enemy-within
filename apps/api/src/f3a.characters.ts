@@ -318,7 +318,7 @@ export class RunCharactersController {
       return { id: c.id, name: c.fields.name, card: c.card, origin: c.origin, healthDice: c.sheet.health, health: h, down: h ? system.isDown(h) : false };
     });
     entries.sort((a, b) => Number(a.down) - Number(b.down) || a.name.localeCompare(b.name));
-    return { characters: entries };
+    return { characters: entries, rollsHealth: system.rollsHealth() };
   }
 
   /** F3d2 (decision 10): the GM's Roll for a character's maximum health in the run, once; each die kept. */
@@ -330,6 +330,7 @@ export class RunCharactersController {
     const system = await systemOf(this.repos, s);
     await this.health(s, (now) => {
       if (now.has(c.id)) throw refused("already-rolled", `${c.fields.name}'s health has been rolled in this run.`);
+      if (!system.rollsHealth()) throw refused("no-health-roll", "This world's system has no health roll.");
       const r = system.rollHealth(c.sheet.health);
       return [{ type: "CharacterHealthRolled", id: c.id, name: c.fields.name, dice: c.sheet.health, rolls: r.dice.map((d) => d.value), plus: r.plus, max: Math.max(1, r.total) }];
     });

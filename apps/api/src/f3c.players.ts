@@ -245,6 +245,7 @@ export class MyCharacterController {
         };
       }),
       images: await Promise.all(images.map(async (m) => ({ id: m.id, name: m.name, url: await url(m.id) }))),
+      rollsHealth: (await systemOf(this.repos, s)).rollsHealth(),
     };
   }
 
@@ -327,7 +328,9 @@ export class MyCharacterController {
     const { creature } = RollHealth.parse(body);
     const c = (await this.playable(s)).find((x) => x.id === creature);
     if (!c) throw invalid("Choose one of the creatures you can start as.");
-    const rolled = (await systemOf(this.repos, s)).rollHealth(c.fields.health);
+    const system = await systemOf(this.repos, s);
+    if (!system.rollsHealth()) throw invalid("This world's system has no health roll.");
+    const rolled = system.rollHealth(c.fields.health);
     await this.repos.scopes.recordHealthRoll(s, c.fields.health, rolled.dice.map((d) => d.value));
     return this.mine(s);
   }
@@ -404,8 +407,8 @@ export class MyCharacterController {
     const c = (await this.playable(s)).find((x) => x.id === m.creature);
     const problems: string[] = [];
     if (!c) problems.push("Choose one of the creatures you can start as.");
-    if (!health) problems.push("Roll your health first.");
-    else if (c && health.dice !== c.fields.health) problems.push(`You rolled health for ${health.dice}; choose a creature with those dice.`);
+    if (!health && (await systemOf(this.repos, s)).rollsHealth()) problems.push("Roll your health first.");
+    else if (c && health && health.dice !== c.fields.health) problems.push(`You rolled health for ${health.dice}; choose a creature with those dice.`);
     const w = await campaignWorld(this.repos, s);
     let rank: string | null = null;
     let gear: Gear | null = null;

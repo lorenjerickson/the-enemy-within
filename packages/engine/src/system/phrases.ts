@@ -4,6 +4,10 @@ export const nice = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** A name as words: "attackBonus" is "attack bonus". */
 export const asWords = (s: string) => s.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
 
+/** The name a rule reads something by: "health before" is healthBefore. */
+export const keyOf = (name: string) => (/^[A-Za-z_]\w*$/.test(name.trim()) ? name.trim()
+  : name.trim().toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/^[0-9 ]+/, "").split(/\s+/).filter(Boolean).map((w, i) => (i ? nice(w) : w)).join(""));
+
 /** An event in the system's words: its own phrase, or one guessed from its name and who it's about. */
 export function phraseOf(b: { events?: unknown }, name: string): string {
   const e = ((b.events ?? {}) as Record<string, { phrase?: string; owner?: string; roles?: Record<string, { kind?: string }> }>)[name];

@@ -4,7 +4,7 @@ import { editableDiagram, propertyChoices, propertySource } from "../lib/propert
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Diagram } from "@wanderlust/contracts";
-import { effectUse, poisonChain, upgradePoison, row, canUpgradeFilter, upgradeFilter, example, subscriptions, prune, compatible, rulesView, entity, step, cardPresentation, setPublish, shapes } from "../lib/diagram.ts";
+import { effectUse, poisonChain, upgradePoison, row, canUpgradeFilter, upgradeFilter, example, subscriptions, prune, compatible, rulesView, entity, step, cardPresentation, setPublish, shapes, bind, setParts, partsOf, renameEvent, renameCard, eventUsers } from "../lib/diagram.ts";
 
 test("independent handlers keep their publisher and payload across a save and a move", () => {
   const d = Diagram.parse(JSON.parse(JSON.stringify(example())));
@@ -441,4 +441,23 @@ test("choosing what a step publishes gives it what that event carries, and keeps
   setPublish(doc, publish, creature, hurt);
   assert.deepEqual(inputs(), ["when:Signal", "if:Boolean", "subject:Creature", "before:Integer"]);
   assert.ok(kept.every((id) => publish.rows.some((r) => r.id === id)));
+});
+
+test("an event's name and what it carries change everywhere it's heard or published, and what's kept stays connected", () => {
+  const owner = entity("Creature", 0, 0, [row("Publishes", "Health changed", "creature:Creature, before:Integer")]), event = owner.rows[0];
+  const doc: Diagram = { version: 1, cards: [owner], wires: [] };
+  const handler = bind(doc, owner, event, owner), out = step("Publish event", 0, 0);
+  doc.cards.push(out);
+  setPublish(doc, out, owner, event);
+  const port = (c: typeof owner, name: string) => c.rows.find((r) => r.name === name && r.group !== "Handles")!;
+  doc.wires.push({ id: "a", source: handler.id, sourceHandle: port(handler, "creature").id, target: out.id, targetHandle: port(out, "creature").id },
+    { id: "b", source: handler.id, sourceHandle: port(handler, "triggered").id, target: out.id, targetHandle: port(out, "when").id });
+  setParts(doc, event, [{ name: "who", type: "Creature" }, { name: "before", type: "Integer" }, { name: "cause", type: "Text" }].slice(0, 2));
+  setParts(doc, event, [...partsOf(event), { name: "cause", type: "Text" }]);
+  renameEvent(doc, event, "Got hurt");
+  renameCard(doc, owner, "Being");
+  prune(doc);
+  assert.deepEqual([event.type, out.name, doc.wires.length], ["who:Being, before:Integer, cause:Text", "Got hurt", 2 + doc.wires.filter((w) => w.target === handler.id).length]);
+  assert.deepEqual(handler.rows.slice(3).map((r) => r.name + ":" + r.type), ["who:Being", "before:Integer", "cause:Text", "triggered:Signal"]);
+  assert.deepEqual(eventUsers(doc, event.id), [handler.name]);
 });

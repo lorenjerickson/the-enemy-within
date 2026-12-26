@@ -19,8 +19,8 @@ export function scratchBundle(id: string, name: string, platform: unknown, measu
     $format: "wanderlust.system-bundle/0.1",
     // V4a: a system from nothing measures as its designer chose, and has no token's space until they set one.
     system: { id, name, version: "0.1.0", summary: "", requiresPlatform: clone(platform), measures, tokenSpace: null },
-    lists: { attribute: { values: [] }, skill: { byAttribute: {} } },
-    kinds: { character: { extends: "platform:character", fields: { attributes: { type: "map<attribute, int>", default: 10 } } } },
+    lists: {},
+    kinds: {},
     formulas: {},
     events: {},
     rules: [],
@@ -80,7 +80,7 @@ export function withAttributes(b: Bundle, next: string[]): { ok: true; bundle: B
 }
 
 type Fields = Record<string, { type?: string; default?: number; values?: string[]; link?: boolean }>;
-const kindsOf = (b: Bundle) => ((b as unknown as Loose).kinds ?? {}) as Record<string, { extends?: string; name?: string; mine?: boolean; fields?: Fields }>;
+const kindsOf = (b: Bundle) => ((b as unknown as Loose).kinds ?? {}) as Record<string, { extends?: string; name?: string; mine?: boolean; drawn?: boolean; fields?: Fields }>;
 
 /** A sample character as the system defines it: each attribute at its default, and the character's other data. */
 export function sampleCharacter(b: Bundle): { attributes: { name: string; value: number }[]; data: { name: string; type: string }[] } {
@@ -100,9 +100,9 @@ export function domainOf(b: Bundle) {
   const reacting = (e: string) => rules.filter((r) => (Array.isArray(r.when) ? r.when : [r.when]).includes(e)).length;
   const events = Object.entries((x.events ?? {}) as Record<string, Ev & { owner?: string }>);
   // V3: an event sits under its owner's kind; one with no owner yet, under its first role's kind (the SD2 design note).
-  const ownerKind = (e: Ev & { owner?: string }) => (e.owner ? e.roles?.[e.owner]?.kind : Object.values(e.roles ?? {})[0]?.kind);
+  const ownerKind = (e: Ev & { owner?: string; on?: string }) => (e.on ? e.on : e.owner ? e.roles?.[e.owner]?.kind : Object.values(e.roles ?? {})[0]?.kind);
   const kinds = Object.entries(kindsOf(b)).map(([id, k]) => ({
-    id, name: k.name ?? nice(asWords(id)), mine: !!k.mine,
+    id, name: k.name ?? nice(asWords(id)), mine: !!k.mine, drawn: !!k.drawn,
     platform: !!k.extends && (platform.kinds ?? []).includes(k.extends),
     fields: Object.entries(k.fields ?? {}).map(([name, f]) => ({ name, type: String(f.type ?? ""), ...(f.values ? { values: f.values } : {}), ...(f.link ? { link: true } : {}) })),
     events: events.filter(([, e]) => { const o = ownerKind(e); return o === id || (id === "character" && o === "creature"); })
@@ -506,12 +506,11 @@ type ModifierGroup = { name: string; each?: string; value?: string; label?: stri
 /** `mine`: an enum the designer made on the canvas, under its own `name`. */
 type ListDef = { name?: string; mine?: boolean; values?: string[]; groups?: ModifierGroup[] };
 /** What a system made before V3b lacks, filled from Turn of the Century when it's read, and written on its next save. */
-const DEFAULT_LISTS = (tew as unknown as { lists: Record<string, ListDef> }).lists;
 const LIST_NAMES: Record<string, string> = { damageType: "Damage types", durationUnit: "Durations", modifierTarget: "What modifiers change" };
 /** The lists a designer changes now; durations and what modifiers change wait for effects (Loren, 2026-12-22, question 1). */
 export const EDITABLE_LISTS = ["damageType"];
 export const listName = (id: string) => LIST_NAMES[id] ?? nice(asWords(id));
-const listDef = (b: Bundle, id: string): ListDef => (lists(b)[id] as ListDef | undefined) ?? DEFAULT_LISTS[id] ?? {};
+const listDef = (b: Bundle, id: string): ListDef => (lists(b)[id] as ListDef | undefined) ?? {};
 export const listValues = (b: Bundle, id: string): string[] => [...(listDef(b, id).values ?? [])];
 /** A field's type when it's one of the system's lists ("damageType?" is the damage types), else null. */
 export const listOfType = (b: Bundle, type: string) => { const id = type.replace(/\?$/, ""); return id in LIST_NAMES && listDef(b, id).values ? id : null; };
@@ -536,7 +535,7 @@ export function listUsers(b: Bundle, list: string, value: string): string[] {
 /** What modifiers can change, by group: built from the system's own lists (each attribute, skill, movement) and its fixed targets. */
 export function modifierTargetsOf(b: Bundle): { group: string; from?: string; targets: { value: string; label: string }[] }[] {
   const each = (from: string) => (from === "skill"
-    ? [...new Set(Object.values(((lists(b).skill ?? DEFAULT_LISTS.skill) as { byAttribute?: Record<string, string[]> }).byAttribute ?? {}).flat())].sort()
+    ? [...new Set(Object.values(((lists(b).skill ?? {}) as { byAttribute?: Record<string, string[]> }).byAttribute ?? {}).flat())].sort()
     : from === "attribute" ? attributesOf(b) : listValues(b, from));
   const fill = (t: string, v: string) => t.replace("{v}", v).replace("{V}", nice(v));
   return (listDef(b, "modifierTarget").groups ?? []).map((g) => ({
@@ -579,7 +578,6 @@ export function withListValues(b: Bundle, list: string, next: string[]): { ok: t
   const out = clone(b);
   const l = lists(out);
   if (!(out as unknown as Loose).lists) (out as unknown as Loose).lists = l;
-  for (const id of Object.keys(LIST_NAMES)) if (!l[id] && DEFAULT_LISTS[id]) l[id] = clone(DEFAULT_LISTS[id]);
   l[list] = { ...((l[list] ?? {}) as Loose), values: clean };
   const checked = validateBundle(out as never);
   return checked.length ? { ok: false, problems: checked } : { ok: true, bundle: out };

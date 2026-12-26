@@ -36,7 +36,7 @@ export function systemFrom(bundle: Bundle) {
   let came: number | undefined;
   const sysPlayed = loadSystem(bundle, { ...platform, played: (c: unknown) => !!(c as { played?: boolean }).played, rolled: () => came }, { fold });
   const equipment = equipmentRules(sys);
-  const lists = sys.lists as { attribute: { values: string[] }; skill: { byAttribute: Record<string, string[]> } };
+  const lists = sys.lists as { attribute?: { values: string[] }; skill?: { byAttribute: Record<string, string[]> } };
 
   const self = {
     id: bundle.system.id, bundle,
@@ -44,9 +44,9 @@ export function systemFrom(bundle: Bundle) {
     tokenReach: (): number => (measurementOf(bundle as never).tokenSpace ?? 5) / 2,
     name: (bundle.system as { name?: string }).name ?? bundle.system.id,
     /** The attributes, in the system's order. */
-    attributes: (): string[] => lists.attribute.values,
+    attributes: (): string[] => lists.attribute?.values ?? [],
     /** The skills, by the attribute (or attributes) they use. */
-    skillsByAttribute: (): Record<string, string[]> => lists.skill.byAttribute,
+    skillsByAttribute: (): Record<string, string[]> => lists.skill?.byAttribute ?? {},
     /** A check's bonus: `skill:<name>` the best of its attributes' modifiers, `attribute:<name>` that one's; other checks none. */
     checkBonus(scores: Record<string, number>, roll: string): number {
       const [kind, name] = roll.split(":") as [string, string];
@@ -105,7 +105,7 @@ export function systemFrom(bundle: Bundle) {
       const [kind, name] = roll.split(":") as [string, string];
       const cap = (s: string) => s.split("_").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
       const c = being(scores);
-      const attrs = kind === "skill" ? Object.entries(lists.skill.byAttribute).filter(([, ss]) => ss.includes(name)).map(([a]) => a) : [name];
+      const attrs = kind === "skill" ? Object.entries(self.skillsByAttribute()).filter(([, ss]) => ss.includes(name)).map(([a]) => a) : [name];
       const best = attrs.reduce<string | null>((b, a) => (b === null || sys.formula("attrMod")(c, a) > sys.formula("attrMod")(c, b) ? a : b), null);
       const parts = [{ formula: "1d20", source: `${cap(name)} ${kind === "save" ? "save" : "check"}` }];
       const bonus = self.rollBonus(scores, roll);
@@ -114,6 +114,7 @@ export function systemFrom(bundle: Bundle) {
     },
     /** The server's two d20s for a d20 test (the system rolls them for anyone who doesn't wait for a player). */
     /** A health roll (the system's `health` roll type): each die as it lands, the number added, the total. */
+    rollsHealth: (): boolean => !!(bundle as { dice?: { rollTypes?: Record<string, unknown> } }).dice?.rollTypes?.health,
     rollHealth: (dice: string) => sys.rollType("health", dice),
     /** Health dice already rolled, read again: their total. */
     healthTotal: (dice: string, rolls: number[]) => sys.rollType("health", dice, rolls).total,

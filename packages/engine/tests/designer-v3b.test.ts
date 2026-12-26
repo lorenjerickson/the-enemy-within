@@ -4,6 +4,7 @@ import { turnOfTheCentury } from "../src/system/bundles.ts";
 import {
   attributesOf, copyBundle, happen, listsOf, listValues, modifierTargetsOf, runExample, sentenceWords, thingsFrom, valuesInScope, withAttributes,
   withExample, withListValues, withRule, worldListsOf, type Example, type Sentence,
+  scratchBundle,
 } from "../src/system/designer.ts";
 import { MODIFIER_TARGET_GROUPS } from "../src/modifiers.ts";
 import { DAMAGE_TYPES, DURATION_UNITS } from "../src/actions.ts";
@@ -58,11 +59,7 @@ test("V3b: refusals in words: a locked list, twice, a value that isn't the list'
   assert.deepEqual((withRule(brine(), { ...stings, if: { ...stings.if!, is: "atLeast" } }) as { problems: string[] }).problems,
     [`A value from a list is compared with "is" or "is not".`, "Damage dealt carries no number called damage type."]);
   assert.deepEqual((withExample(base(), ex("brine", 3)) as { problems: string[] }).problems, ["Brine isn't one of the system's damage types."]);
-  const old = structuredClone(base()) as unknown as { lists: Record<string, unknown> };
-  delete old.lists.durationUnit; delete old.lists.modifierTarget;
-  assert.deepEqual(listValues(old as never, "durationUnit"), ["turn", "round", "short rest", "long rest"], "a system made before V3b reads Turn of the Century's");
-  const saved = ok(withListValues(old as never, "damageType", [...listValues(old as never, "damageType"), "brine"])).bundle as unknown as { lists: Record<string, unknown> };
-  assert.ok(saved.lists.durationUnit && saved.lists.modifierTarget, "and writes them on its next save");
+  assert.deepEqual(listValues(scratchBundle("s", "S", {}), "durationUnit"), [], "a system from nothing borrows no lists");
 });
 
 test("V3b: a world's GM chooses from its system's lists: Turn of the Century's are the code's, and a system with brine offers brine", () => {

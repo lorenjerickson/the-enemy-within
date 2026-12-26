@@ -21,7 +21,7 @@ import { readView, restoreView, sectionKey, toggleSection, writeView, type Studi
 import { updateMeasurements } from "../lib/node-measurements";
 import { removalProblem, typeLines, typeTarget } from "../lib/field-types";
 import { EnumEditor } from "./EnumEditor";
-import { FieldTypePicker } from "./FieldTypePicker";
+import { EntityRows, NameInput } from "./EntityEditor";
 import { CanvasControls } from "./CanvasControls";
 import { DiagramOutline, reveal } from "./DiagramOutline";
 import { BackTo, StudioSidebar } from "./StudioSidebar";
@@ -70,6 +70,8 @@ import {
   compatible,
   bind,
   prune,
+  eventUsers,
+  renameCard,
 } from "../lib/diagram";
 type Data = {
   collapsed: string[];
@@ -80,22 +82,26 @@ type Data = {
   focused: boolean;
   focus: (id: string) => void;
   publish: (card: string, owner: string, event: string) => void;
+  change: (card: string, fn: (c: Card, d: Diagram) => void) => void;
+  say: (words: string) => void;
   /** Whether this drawn rule runs in play, or what keeps it a draft, as it was last saved. */
   status?: { runs: boolean; words: string };
 };
-function Block({ data: { card: c, doc, rules, focused, focus, publish, status, collapsed, toggle }, selected }: NodeProps<Node<Data>>) {
+function Block({ data: { card: c, doc, rules, focused, focus, publish, change, say, status, collapsed, toggle }, selected }: NodeProps<Node<Data>>) {
   const { title, detail, slots } = cardPresentation(c);
   const choices = c.operation === "Read property" ? propertyChoices(doc, c) : [];
   const update = useUpdateNodeInternals();
   useLayoutEffect(() => update(c.id), [update, c.rows, c.id, rules, collapsed]);
   const target = (id: string) => <Handle type="target" position={Position.Left} id={id} />;
   const source = (id: string) => <Handle type="source" position={Position.Right} id={id} />;
+  // An entity is changed on its own node while it's chosen on the domain canvas.
+  const editing = selected && !rules && c.kind === "entity";
   return (
     <div className={"sg-card " + (selected ? "chosen" : "")}>
       <header>
         {!rules && target("entity")}
         <span>{c.kind === "entity" ? "◇" : c.kind === "enum" ? "≡" : "↳"}</span>
-        {title}
+        {editing ? <NameInput label="Entity name" value={c.name} change={(name) => change(c.id, (x, d) => (d.cards.some((o) => o !== x && o.kind !== "step" && o.name.trim().toLowerCase() === name.toLowerCase()) ? say("There's already something called " + name + ".") : renameCard(d, x, name)))} /> : title}
         {slots && <div className="sg-detail" title={detail}>{detail}</div>}
       </header>
       {c.operation === "Publish event" && (
@@ -147,6 +153,8 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, status, c
                 ))}
               </div>
             )}
+            {!folded && editing && (g === "Fields" || g === "Publishes") ? <EntityRows card={c} group={g} doc={doc} edit={(fn) => change(c.id, fn)} say={say}
+              port={(r) => typeTarget(r) && <Handle type="source" position={Position.Right} id={r.id} isConnectable={false} className="sg-type-port" />} /> : <>
             {!folded && rows.map((r) => {
               const owner = doc.cards.find((t) => t.id === r.ref);
               const origin = r.group === "Outputs" && choiceFor(r, choices)?.label;
@@ -195,6 +203,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, status, c
             ) : (
               !rows.length && <i>None</i>
             ))}
+            </>}
           </section>
         );
       })}
@@ -313,6 +322,12 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
   function edit(fn: (c: Card, d: Diagram) => void) {
     const d = editableDiagram(doc),
       c = d.cards.find((c) => c.id === selected);
+    if (!c) return;
+    fn(c, d);
+    applyEdit(d);
+  }
+  function change(id: string, fn: (c: Card, d: Diagram) => void) {
+    const d = editableDiagram(doc), c = d.cards.find((x) => x.id === id);
     if (!c) return;
     fn(c, d);
     applyEdit(d);
@@ -685,7 +700,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
             position: c.position,
             selected: c.id === selected && !link,
             data: {
-              card: c, doc, rules: !!rules, focused: !!view?.focused, focus, publish, status: rules ? statusOf(c.id) : undefined, collapsed,
+              card: c, doc, rules: !!rules, focused: !!view?.focused, focus, publish, change, say, status: rules ? statusOf(c.id) : undefined, collapsed,
               toggle: (key: string) => setCollapsed((keys) => toggleSection(keys, key)),
             },
           }))}
@@ -759,9 +774,9 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
             ? "Add steps, conditions and filters from the left. Connect triggered to what the rule does, and connect what the event carries to each input."
             : rules
             ? "Drag a published event to an empty Handles port. Name the rule, then connect its outputs to step inputs."
-            : "Drag from Relationships to another entity’s header. Name the relationship and choose One or Many here. Choose a field’s type here: a primitive, an enum or an entity."}
+            : "Drag from Relationships to another entity’s header. Name the relationship and choose One or Many here. Fields, events and what each event carries are changed on the block."}
         </p>
-        <p>Enums, Conditions and Filters are the system’s own, so saving changes them. A rule that says “Runs in play” is what worlds on this system play by, from the moment you save it, in place of the system’s own rule with the same name and event. One marked “Draft” doesn’t run yet, and says why.</p>
+        <p>Entities, events, enums, Conditions and Filters are the system’s own, so saving changes them. A rule that says “Runs in play” is what worlds on this system play by, from the moment you save it, in place of the system’s own rule with the same name and event. One marked “Draft” doesn’t run yet, and says why.</p>
       </aside>
       </div>
       {openedPiece()}
@@ -793,7 +808,8 @@ function Inspector({
   return (
     <>
       {card.kind === "enum" && <EnumEditor card={card} list={list} base={base} edit={edit} />}
-      {card.kind !== "enum" && !card.condition && !card.filter && !card.conditionId && !card.effectId && !card.action && card.operation !== "Publish event" && <label>
+      {card.kind === "entity" && <p>Change its name, fields and events on the block.</p>}
+      {card.kind !== "enum" && card.kind !== "entity" && !card.condition && !card.filter && !card.conditionId && !card.effectId && !card.action && card.operation !== "Publish event" && <label>
         {card.rule ? "Rule name" : card.kind === "step" ? "Step detail" : "Name"}
         <input
           value={card.name}
@@ -802,9 +818,6 @@ function Inspector({
             edit((c, d) => {
               c.name = e.target.value;
               if (c.rule) for (const t of d.cards) for (const r of t.rows) if (r.id === c.rule) r.name = c.name;
-              for (const t of d.cards)
-                for (const r of t.rows)
-                  if (r.ref === c.id && r.group === "Relationships") setRelationshipTarget(r, c);
             })
           }
         />
@@ -832,33 +845,18 @@ function Inspector({
         card.condition || card.filter || card.conditionId || card.filterBy ? <ConditionInfo card={card} doc={doc} condition={piece} open={openPiece} /> :
         card.operation === "Publish event" ? <p>Choose the event on the block. What it carries becomes the block’s inputs. Connect a condition to “if” to publish only when it’s yes.</p> :
         card.operation === "Read property" ? <PropertyPicker card={card} doc={doc} edit={edit} /> :
-        (card.kind === "entity" ? groups : card.kind === "enum" ? [] : (["Inputs", "Outputs"] as const)).map((g) => (
+        (card.kind === "entity" ? (["Relationships", "Handles"] as const) : card.kind === "enum" ? [] : (["Inputs", "Outputs"] as const)).map((g) => (
         <div key={g}>
           <small>{g}</small>
           {card.rows
             .filter((r) => r.group === g)
             .map((r) => {
               const owner = doc.cards.find((c) => c.id === r.ref);
-              const label = g === "Fields" ? fieldLabel(card, r) : r.name;
+              const label = r.name;
               function change(field: "name" | "type", value: string) {
                 edit((c, d) => {
                   const item = c.rows.find((i) => i.id === r.id)!;
                   item[field] = value;
-                  if (g === "Publishes" && field === "type") {
-                    for (const receiver of d.cards)
-                      for (const h of receiver.rows.filter((i) => i.event === item.id)) {
-                        const ctx = d.cards.find((t) => t.rule === h.id)!;
-                        const trigger = ctx.rows.find((r) => r.name === "triggered" && r.type === "Signal");
-                        const existing = ctx.rows.slice(3).filter((r) => r !== trigger);
-                        ctx.rows = [
-                          ...ctx.rows.slice(0, 3),
-                          ...ports("Outputs", value).map(
-                            (p) => existing.find((i) => i.name === p.name && i.type === p.type) ?? p,
-                          ),
-                          ...(trigger ? [trigger] : []),
-                        ];
-                      }
-                  }
                 });
               }
               if (g === "Handles")
@@ -907,11 +905,7 @@ function Inspector({
                         <option value="many">Many (1:N)</option>
                       </select>
                     </label>
-                  ) : g === "Fields" ? (
-                    <FieldTypePicker doc={doc} row={r} label={"Fields type · " + label}
-                      change={(fn) => edit((c, d) => fn(c.rows.find((i) => i.id === r.id)!, d))} />
                   ) : (
-                    g !== "Publishes" && (
                       <input
                         aria-label={g + " type" + (label !== r.name ? " · " + label : "")}
                         list="sg-types"
@@ -919,7 +913,6 @@ function Inspector({
                         maxLength={100}
                         onChange={(e) => change("type", e.target.value)}
                       />
-                    )
                   )}
                   <button
                     aria-label={"Remove " + label}
@@ -934,24 +927,13 @@ function Inspector({
                   {label !== r.name && (
                     <span className="sg-muted" style={{ gridColumn: "1/-1" }}>Duplicate name · {label}</span>
                   )}
-                  {g === "Publishes" && (
-                    <input
-                      style={{ gridColumn: "1/-1" }}
-                      aria-label="Payload"
-                      placeholder="amount:Integer, target:Creature"
-                      value={r.type}
-                      maxLength={160}
-                      onChange={(e) => change("type", e.target.value)}
-                    />
-                  )}
                 </div>
               );
             })}
-          {g === "Publishes" && <p>Payload fields use name:type, separated by commas.</p>}
           {!card.rule && g !== "Handles" && g !== "Relationships" && (
             <button
               onClick={() =>
-                edit((c) => c.rows.push(row(g, "New " + g.slice(0, -1).toLowerCase(), g === "Publishes" ? "" : "Integer")))
+                edit((c) => c.rows.push(row(g, "New " + g.slice(0, -1).toLowerCase(), "Integer")))
               }
             >
               ＋ Add {g.slice(0, -1).toLowerCase()}
@@ -975,7 +957,8 @@ function Inspector({
         <button
           className="sg-delete"
           onClick={() => {
-            const problem = removalProblem(doc, card);
+            const events = card.rows.filter((r) => r.group === "Publishes"), users = events.flatMap((r) => eventUsers(doc, r.id));
+            const problem = removalProblem(doc, card) ?? (users.length ? `${card.name} publishes what ${users.join(" and ")} uses, so it can't be removed.` : undefined);
             if (problem) return say(problem);
             // A list the system came with only leaves the canvas.
             if (card.kind === "enum" && list && !list.mine) return edit((c, d) => { d.cards = d.cards.filter((t) => t.id !== c.id); });

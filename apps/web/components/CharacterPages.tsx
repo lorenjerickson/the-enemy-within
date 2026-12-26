@@ -39,7 +39,7 @@ export async function CharactersPage({ p }: { p: Place }) {
       <p className="actions">{p.scope.campaignId
         ? <Link className={buttonClasses("primary")} href={`${p.base}/characters/new`}>{p.scope.runId ? "Add character" : "New character for this campaign"}</Link>
         : <Link className={buttonClasses("primary")} href={`${p.base}/characters/new`}>New character</Link>}</p>
-      {roster && characters.length > 0 ? <RunRoster key={JSON.stringify(roster.characters)} scope={p.scope} base={p.base} initial={roster.characters} /> : characters.length ? (
+      {roster && characters.length > 0 ? <RunRoster key={JSON.stringify(roster.characters)} scope={p.scope} base={p.base} initial={roster.characters} rollsHealth={roster.rollsHealth} /> : characters.length ? (
         <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
           {characters.map((c) => (
             <li key={c.id} className="flex items-center gap-3">

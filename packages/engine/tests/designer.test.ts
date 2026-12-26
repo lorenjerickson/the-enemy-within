@@ -14,10 +14,10 @@ test("V1: a copy is its source under a new id and name, and passes the checks", 
   assert.equal(tc.system.name, "Turn of the Century", "the source is untouched");
 });
 
-test("V1: nothing yet is the platform's concepts only, and passes the checks", () => {
+test("V1: a system from nothing is completely empty, and passes the checks", () => {
   const s = scratchBundle("s2", "Blank", tc.system.requiresPlatform);
   assert.deepEqual(validateBundle(s as never), []);
-  assert.deepEqual([attributesOf(s), domainOf(s).counts], [[], { kinds: 1, events: 0, rules: 0, examples: 0 }]);
+  assert.deepEqual([attributesOf(s), domainOf(s).counts], [[], { kinds: 0, events: 0, rules: 0, examples: 0 }]);
 });
 
 test("V1: an added attribute is kept and shows on the sample character; one in use can't be removed or renamed", () => {

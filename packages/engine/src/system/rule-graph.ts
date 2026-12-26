@@ -4,7 +4,7 @@
  *
  * What runs so far: a handler of one of the system's events, its conditions, and what it publishes.
  */
-import { phraseOf } from "./phrases.ts";
+import { keyOf, phraseOf } from "./phrases.ts";
 
 type Port = { id: string; name: string; type: string; group: string; ref?: string; event?: string };
 type Card = { id: string; name: string; kind: string; operation?: string; rule?: string; condition?: string; publish?: { entity: string; event: string }; rows: Port[] };
@@ -27,7 +27,7 @@ export function drawnRules(b: object): DrawnRule[] {
   /** The system's event that an entity's "Publishes" row stands for, by the words both use. */
   const eventOf = (entity: string | undefined, row: string | undefined) => {
     const words = port(cards.get(entity ?? ""), row ?? "", "Publishes")?.name;
-    return { words, name: words === undefined ? undefined : Object.keys(events).find((n) => phraseOf(b, n) === words) };
+    return { words, name: words === undefined ? undefined : events[row!] ? row : Object.keys(events).find((n) => phraseOf(b, n) === words) };
   };
 
   return [...cards.values()].filter((c) => c.rule).map((handler): DrawnRule => {
@@ -46,8 +46,9 @@ export function drawnRules(b: object): DrawnRule[] {
         if (!from || !out) throw new Draft(to, `Connect ${input.name} again.`);
         if (out.type !== input.type && input.type !== "Any" && out.type !== "Any") throw new Draft(to, `${input.name} takes ${input.type}, not ${out.type}.`);
         if (from === handler) {
-          if (!(out.name in heard.roles) && !(out.name in heard.fields)) throw new Draft(to, `Connect ${input.name} to something “${when.words}” carries.`);
-          return out.name;
+          const k = keyOf(out.name);
+          if (!(k in heard.roles) && !(k in heard.fields)) throw new Draft(to, `Connect ${input.name} to something “${when.words}” carries.`);
+          return k;
         }
         if (!from.condition) throw new Draft(from, `${from.operation ?? title(from)} can't run in a rule yet.`);
         if (above.includes(from)) throw new Draft(from, "This goes round in a circle.");
@@ -72,7 +73,7 @@ export function drawnRules(b: object): DrawnRule[] {
         const { roles, fields } = events[what.name]!, given: Record<string, string> = {};
         const inputs = step.rows.filter((r) => r.group === "Inputs"), test = inputs.find((r) => r.name === "if" && r.type === "Boolean");
         for (const [k, optional] of [...Object.entries(roles).map(([r, x]) => [r, x.count === "optional"] as const), ...Object.entries(fields).map(([f, t]) => [f, String(t).endsWith("?")] as const)]) {
-          const input = inputs.find((r) => r.name === k && r !== test);
+          const input = inputs.find((r) => keyOf(r.name) === k && r !== test);
           const v = input && value(step, input);
           if (v !== undefined) given[k] = v;
           else if (!optional) throw new Draft(step, `${title(step)} needs ${k}.`);

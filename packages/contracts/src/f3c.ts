@@ -90,6 +90,8 @@ export const MakeOptions = z.object({
   creatures: z.array(PlayableCreature),
   professions: z.array(StartingProfession),
   images: z.array(z.object({ id: Id, name: z.string(), url: z.string().nullable() })),
+  /** Whether the system rolls health at all. */
+  rollsHealth: z.boolean().default(true),
 });
 export type MakeOptions = z.infer<typeof MakeOptions>;
 

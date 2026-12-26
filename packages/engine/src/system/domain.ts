@@ -1,0 +1,111 @@
+/**
+ * The canvas's entities and events are the system's own: saving a diagram writes each drawn entity and event into the
+ * system, and the drawing only says where they sit. A drawn entity is known by its card and a drawn event by its row, so
+ * a new name changes nothing that uses them.
+ */
+import type { Bundle } from "./interpreter.ts";
+import { keyOf } from "./phrases.ts";
+
+type FieldType = { kind: string; id?: string; name?: string };
+type Row = { id: string; name: string; type: string; group: string; ref?: string; event?: string; fieldType?: FieldType };
+type Card = { id: string; name: string; kind: string; list?: string; publish?: { entity: string; event: string }; rows: Row[] };
+type Field = { type: string; name?: string; row?: string; link?: true; many?: true };
+type Kind = { name?: string; mine?: boolean; drawn?: true; fields?: Record<string, Field> };
+type Event = { mine?: boolean; drawn?: true; on?: string; phrase?: string; roles: Record<string, { kind: string; count: string }>; fields: Record<string, string>; say?: string };
+type Domain = { kinds?: Record<string, Kind>; events?: Record<string, Event> };
+type Said = {
+  /** An event in the system's words. */
+  phrase: (event: string) => string;
+  /** The conditions and filters that take a kind of thing, or that take it and read its field. */
+  uses: (kind: string, field?: string) => string[];
+};
+
+const WORDS: Record<string, string> = { Integer: "int", Text: "text", Boolean: "bool" };
+const CANVAS = Object.fromEntries(Object.entries(WORDS).map(([a, b]) => [b, a]));
+const plain = (s: string) => s.trim().toLowerCase();
+const and = (xs: string[]) => [...new Set(xs)].join(" and ");
+/** What an event carries, as its row writes it: "creature:Creature, before:Integer". */
+const carried = (r: Row) => r.type.split(",").filter((p) => p.trim()).map((p) => { const [name = "", type = ""] = p.split(":"); return { name: name.trim(), type: type.trim() }; });
+
+/** The system with the entities and events this drawing holds, and what stands in the way. */
+export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said): { bundle: Bundle; problems: string[] } {
+  const out = structuredClone(b), problems: string[] = [], domain = out as unknown as Domain;
+  const kinds = (domain.kinds ??= {}), events = (domain.events ??= {});
+  const entities = cards.filter((c) => c.kind === "entity");
+  const listOf = new Map(cards.flatMap((c) => (c.kind === "enum" && c.list ? [[c.id, c.list] as const] : [])));
+
+  for (const [id, k] of Object.entries(kinds)) if (k.drawn && !entities.some((c) => c.id === id)) {
+    const users = uses(id);
+    if (users.length) problems.push(`${k.name} is used by ${and(users)}, so it can't be removed.`);
+    delete kinds[id];
+  }
+  const names = new Set<string>();
+  for (const c of entities) {
+    const name = c.name.trim();
+    if (!name) problems.push("An entity needs a name.");
+    else if (names.has(plain(name))) problems.push(`There's already an entity called ${name}.`);
+    names.add(plain(name));
+    if (kinds[c.id] && !kinds[c.id]!.drawn) continue; // it came with the system
+    const before = kinds[c.id]?.fields ?? {}, fields: Record<string, Field> = {};
+    for (const r of c.rows.filter((x) => ["Fields", "Attributes", "Relationships"].includes(x.group))) {
+      // A field keeps the key it's read by when its name changes.
+      const key = Object.keys(before).find((k) => before[k]!.row === r.id) ?? keyOf(r.name);
+      if (!key) { problems.push(`${name}: a field's name needs letters.`); continue; }
+      if (fields[key]) { problems.push(`${name} already has ${r.name}.`); continue; }
+      const t = r.fieldType, link = r.group === "Relationships";
+      const type = link ? r.ref : t?.kind === "enum" ? listOf.get(t.id!) : t?.kind === "entity" ? t.id : WORDS[t?.name ?? r.type];
+      fields[key] = { type: type ?? "any", name: r.name, row: r.id, ...(link && type ? { link: true } : {}), ...(link && r.type.endsWith("[]") ? { many: true } : {}) };
+    }
+    for (const gone of Object.keys(before).filter((k) => !fields[k])) {
+      const users = uses(c.id, gone);
+      if (users.length) problems.push(`${name}'s ${before[gone]!.name} is used by ${and(users)}, so it can't be removed.`);
+    }
+    kinds[c.id] = { name, mine: true, drawn: true, fields };
+  }
+
+  /** What a word names: a drawn entity or enum, one that came with the system, or a plain type. */
+  const typeOf = (word: string): string | undefined => {
+    const many = word.endsWith("[]"), w = plain(many ? word.slice(0, -2) : word);
+    const card = cards.find((c) => (c.kind === "entity" || c.list) && plain(c.name) === w);
+    const id = card ? card.list ?? card.id : Object.entries(kinds).find(([k, x]) => plain(x.name ?? k) === w)?.[0] ?? Object.entries(WORDS).find(([x]) => plain(x) === w)?.[1];
+    return id && (many ? `list<${id}>` : id);
+  };
+  const rows = new Map(entities.flatMap((c) => c.rows.filter((r) => r.group === "Publishes").map((r) => [r.id, { c, r }] as const)));
+  const asked = cards.flatMap((c) => [...(c.publish ? [{ rule: "a Publish event step", event: c.publish.event }] : []),
+    ...c.rows.filter((r) => r.group === "Handles" && r.event).map((r) => ({ rule: r.name, event: r.event! }))]);
+  for (const [id, e] of Object.entries(events)) if (e.drawn && !rows.has(id)) {
+    const users = asked.filter((x) => x.event === id).map((x) => x.rule);
+    if (users.length) problems.push(`“${e.phrase}” is used by ${and(users)}, so it can't be removed.`);
+    delete events[id];
+  }
+  for (const [id, { c, r }] of rows) {
+    // An event that came with the system is known by its words.
+    if (!events[id] && Object.keys(events).some((n) => !events[n]!.drawn && phrase(n) === r.name)) continue;
+    const parts = carried(r).map((p) => ({ name: p.name, key: keyOf(p.name), is: typeOf(p.type) }));
+    if (!r.name.trim()) problems.push(`${c.name}: an event needs a name.`);
+    const twice = parts.find((p, i) => p.key && parts.findIndex((q) => q.key === p.key) !== i);
+    if (twice) problems.push(`“${r.name}” carries ${twice.name} twice.`);
+    // Until everything it carries is something the system has, it stays only a drawing.
+    if (parts.some((p) => !p.key || !p.is)) { delete events[id]; continue; }
+    events[id] = {
+      mine: true, drawn: true, on: c.id, phrase: r.name.trim(), say: r.name.trim() + ".",
+      roles: Object.fromEntries(parts.filter((p) => p.is! in kinds).map((p) => [p.key, { kind: p.is!, count: "one" }])),
+      fields: Object.fromEntries(parts.filter((p) => !(p.is! in kinds)).map((p) => [p.key, p.is!])),
+    };
+  }
+  return { bundle: out, problems };
+}
+
+/** The drawing with each drawn entity named and typed as the system has it now. */
+export function drawDomain<D extends { cards: { id: string; name: string; kind: string; list?: string; rows: { id: string; name: string; type: string }[] }[] }>(b: Bundle, diagram: D): D {
+  const kinds = (b as unknown as Domain).kinds ?? {}, enums = new Map(diagram.cards.flatMap((c) => (c.list ? [[c.list, c.name] as const] : [])));
+  return { ...diagram, cards: diagram.cards.map((c) => {
+    const k = c.kind === "entity" ? kinds[c.id] : undefined;
+    if (!k?.drawn) return c;
+    return { ...c, name: k.name ?? c.name, rows: c.rows.map((r) => {
+      const f = Object.values(k.fields ?? {}).find((x) => x.row === r.id);
+      const type = f && (CANVAS[f.type] ?? enums.get(f.type) ?? kinds[f.type]?.name);
+      return f ? { ...r, name: f.name ?? r.name, type: type ? type + (f.many ? "[]" : "") : r.type } : r;
+    }) };
+  }) };
+}

@@ -62,7 +62,7 @@ export function MakeCharacter({ w, c, options, mine }: { w: string; c: string; o
         </ul>
       </fieldset>
 
-      <fieldset>
+      {options.rollsHealth && <fieldset>
         <legend>Health</legend>
         {health ? (
           <p className="health-roll">
@@ -76,7 +76,7 @@ export function MakeCharacter({ w, c, options, mine }: { w: string; c: string; o
             <span className="muted">{chosen ? "You roll once, and keep what you roll." : "Choose what you are first."}</span>
           </p>
         )}
-      </fieldset>
+      </fieldset>}
 
       <label>Profession
         <select value={profession} onChange={(e) => setProfession(e.target.value)}>
@@ -110,7 +110,7 @@ export function MakeCharacter({ w, c, options, mine }: { w: string; c: string; o
       </fieldset>
 
       {error && <p className="error" role="alert">{error}</p>}
-      <button type="submit" disabled={busy || !name.trim() || !chosen || !health}>Make my character</button>
+      <button type="submit" disabled={busy || !name.trim() || !chosen || (options.rollsHealth && !health)}>Make my character</button>
       {!health && <span className="muted"> Roll your health first.</span>}
     </form>
   );

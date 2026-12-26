@@ -20,13 +20,15 @@ test("the system's lists are its enums; only those a designer may change are edi
   assert.ok(by("damageType").values.find((v) => v.value === "fire")!.users.length, "fire says which rule uses it");
   assert.deepEqual(by("durationUnit").values.slice(0, 3).map((v) => v.value), ["minute", "hour", "day"]);
   assert.ok(!all.some((e) => e.id === "skill"), "a list without plain values isn't an enum");
-  assert.ok(enumsOf(scratchBundle("s", "S", { functions: {}, events: [] })).some((e) => e.id === "attribute"));
+  assert.deepEqual(enumsOf(scratchBundle("s", "S", { functions: {}, events: [] })), [], "a system from nothing has none");
 });
 
-test("a drawing without enums is kept as it was, and the system's rules and lists with it", () => {
+test("a drawing without enums is kept as it was, its entity becomes the system's, and the rules and lists stay", () => {
   const b = base(), diagram = { cards: [{ id: "a", name: "A", kind: "entity", rows: [{ id: "r", name: "x", type: "damageType", group: "Fields" }] }] };
   const saved = ok(withDiagram(b, diagram));
-  assert.deepEqual(saved, { ...b, diagram });
+  const { kinds, ...rest } = saved as unknown as { kinds: Record<string, unknown> }, { kinds: had, ...before } = b as unknown as { kinds: Record<string, unknown> };
+  assert.deepEqual(rest, { ...before, diagram });
+  assert.deepEqual(Object.keys(kinds), [...Object.keys(had), "a"]);
   assert.equal(drawEnums(saved, diagram), diagram);
 });
 

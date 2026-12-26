@@ -95,7 +95,7 @@ export const RosterEntry = z.object({
   health: RunHealth.nullable(), down: z.boolean(),
 });
 export type RosterEntry = z.infer<typeof RosterEntry>;
-export const Roster = z.object({ characters: z.array(RosterEntry) });
+export const Roster = z.object({ characters: z.array(RosterEntry), /** Whether the system rolls health at all. */ rollsHealth: z.boolean().default(true) });
 export type Roster = z.infer<typeof Roster>;
 
 /** The GM changes a character's health in the run (restore needs no amount). */
