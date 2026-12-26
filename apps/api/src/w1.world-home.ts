@@ -1,12 +1,11 @@
 import { Controller, Get, Inject, Req } from "@nestjs/common";
 import type { SharedSystem, WorldHome, WorldLists } from "@wanderlust/contracts";
-import { turnOfTheCentury } from "@wanderlust/engine/system/bundles";
 import { worldListsOf } from "@wanderlust/engine/system/designer";
-import { worldMissing, type WorldFacts } from "@wanderlust/domain";
+import { worldMissing, type UserId, type WorldFacts } from "@wanderlust/domain";
 import { invalid, type FoldedLink, type WorldScope } from "@wanderlust/services";
 import { signed } from "./auth/guard.ts";
 import { REPOS, type Repos } from "./deps.ts";
-import { theSystem } from "./system.ts";
+import { systemOf, theSystem } from "./system.ts";
 
 /**
  * W1 (docs/figma-journeys.md, the first code slice): the shared systems a new world is played on, and World home.
@@ -16,9 +15,14 @@ export const SHARED_SYSTEMS: SharedSystem[] = [
   { id: theSystem.id, name: theSystem.name, line: "Investigation and peril at the turn of the 1900s." },
 ];
 
-/** A shared system's id, or a 400 naming the ones there are. */
-export function sharedSystem(id: string): SharedSystem {
-  const s = SHARED_SYSTEMS.find((x) => x.id === id);
+/** The systems someone can play a world on: the shared ones, then their own. */
+export async function playable(repos: Repos, me: UserId): Promise<SharedSystem[]> {
+  return [...SHARED_SYSTEMS, ...(await repos.systems.mine(me)).map((s) => ({ id: s.id, name: s.name, line: "Your own system, as you last saved it." }))];
+}
+
+/** A shared system's id or one of their own, or a 400 naming the shared ones. */
+export async function systemToPlay(repos: Repos, me: UserId, id: string): Promise<SharedSystem> {
+  const s = (await playable(repos, me)).find((x) => x.id === id);
   if (!s) throw invalid(`There's no shared system "${id}". The shared systems: ${SHARED_SYSTEMS.map((x) => x.name).join(", ")}.`);
   return s;
 }
@@ -27,9 +31,11 @@ const linkTo = (links: FoldedLink[], kind: string) => links.find((l) => l.kind =
 
 @Controller("systems")
 export class SystemsController {
+  constructor(@Inject(REPOS) private readonly repos: Repos) {}
+
   @Get()
-  list(): SharedSystem[] {
-    return SHARED_SYSTEMS;
+  list(@Req() req: unknown): Promise<SharedSystem[]> {
+    return playable(this.repos, signed(req).account.id);
   }
 }
 
@@ -57,7 +63,7 @@ export class WorldHomeController {
       if (!mapLevel.has(at)) mapLevel.set(at, l.id);
       if (lit.has(l.id)) litLocations.add(at);
     }
-    const system = SHARED_SYSTEMS.find((x) => x.id === world.systemId);
+    const system = await systemOf(this.repos, s);
     const facts: WorldFacts = {
       hasSystem: !!world.systemId,
       locations: locations.length,
@@ -74,7 +80,7 @@ export class WorldHomeController {
     const unmapped = first ? { id: first.id, name: named(first), level: unscaled.get(first.id) ?? null } : null;
     const dark = locations.find((l) => mapLevel.has(l.id) && !litLocations.has(l.id));
     const unlit = dark ? { id: dark.id, name: named(dark), level: mapLevel.get(dark.id)! } : null;
-    return { id: world.id, name: world.name, system: { id: world.systemId, name: system?.name ?? world.systemId }, facts, unmapped, unlit, missing: worldMissing(facts) };
+    return { id: world.id, name: world.name, system: { id: world.systemId, name: system.name }, facts, unmapped, unlit, missing: worldMissing(facts) };
   }
 }
 
@@ -82,12 +88,10 @@ export class WorldHomeController {
 export class WorldListsController {
   constructor(@Inject(REPOS) private readonly repos: Repos) {}
 
-  /** V3b: what the GM chooses from, from the world's system. Every world plays on Turn of the Century until V8. */
+  /** V3b: what the GM chooses from, from the world's system. */
   @Get()
   async lists(@Req() req: unknown): Promise<WorldLists> {
-    const world = await this.repos.scopes.world(signed(req).scope as WorldScope);
-    const bundles: Record<string, unknown> = { [turnOfTheCentury.system.id]: turnOfTheCentury };
-    return worldListsOf((bundles[world.systemId] ?? turnOfTheCentury) as never);
+    return worldListsOf((await systemOf(this.repos, signed(req).scope as WorldScope)).bundle);
   }
 }
 

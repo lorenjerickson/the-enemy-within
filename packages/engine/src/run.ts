@@ -54,6 +54,8 @@ export type RunEvent =
   | { type: "CharacterHealthRolled"; id: string; name: string; dice: string; rolls: number[]; plus: number; max: number }
   /** F3d2 (decision 9): the GM changed a character's health in the run; `current` and `temporary` are what it is now. */
   | { type: "CharacterHealthSet"; id: string; name: string; how: HealthChange; amount: number; current: number; temporary: number }
+  /** What one of the system's rules published when something changed for a character, in the system's words ("Ada went down."). */
+  | { type: "RuleSaid"; id: string; what: string; words: string }
   /** F4e (D8): the run's tokens, worked out from the placements and the party's start of the version it reads, when it's made or updated. */
   /** placed (F6P9, the old app): the GM placed a party character in the start area; name is theirs. */
   | { type: "TokensPlaced"; why: "made" | "updated" | "joined" | "left" | "placed"; tokens: RunToken[]; name?: string }
@@ -200,6 +202,7 @@ export function fold(s: RunState, e: RunEvent): RunState {
     case "RunCharacterGivenBack":
     case "CharacterHealthRolled":
     case "CharacterHealthSet":
+    case "RuleSaid":
     case "TokensPlaced":
     case "TokenMoved":
     case "WalkHeld":
@@ -238,7 +241,7 @@ export const gmOnly = (e: RunEvent) => e.type === "RunRebased" || e.type === "To
   e.type === "LevelLinkOffered" || e.type === "LevelLinkTaken" || e.type === "LevelLinkDeclined" || e.type === "Pinged" || e.type === "RunCharacterWritten" || e.type === "RunCharacterGivenBack" ||
   e.type === "RunDiscoveryWritten" || e.type === "RunDiscoveryRemoved" || e.type === "RunObjectiveWritten" || e.type === "RunObjectiveRemoved" ||
   e.type === "DiscoveryRevealed" || e.type === "RevealRetracted" || e.type === "ObjectiveAssigned" || e.type === "ObjectiveSettled" || e.type === "CheckRolled" || e.type === "RollAsked" || e.type === "RollAnswered" || e.type === "RollClosed" || e.type === "HazardLanded" ||
-  e.type === "CharacterHealthRolled" || e.type === "CharacterHealthSet" || ((e.type === "RollMade" || e.type === "Corrected") && e.visibility === "gm");
+  e.type === "CharacterHealthRolled" || e.type === "CharacterHealthSet" || e.type === "RuleSaid" || ((e.type === "RollMade" || e.type === "Corrected") && e.visibility === "gm");
 
 /** A snapshot is written after these (EV24: at least at every session's end). */
 export const snapshotAfter = (e: RunEvent) => e.type === "SessionEnded" || e.type === "RunEnded";

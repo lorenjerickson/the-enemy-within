@@ -5,6 +5,7 @@
 import type { Bundle } from "./interpreter.ts";
 import { EDITABLE_LISTS, attributesOf, domainOf, durationsOf, idFrom, listName, listUsers, listValues, withListValues } from "./designer.ts";
 import { validateBundle } from "./validate.ts";
+import { runningRules } from "./rule-graph.ts";
 
 type Row = { id: string; name: string; type: string; group: string; fieldType?: { kind: string; id?: string } };
 type Card = { id: string; name: string; kind: string; list?: string; rows: Row[] };
@@ -110,6 +111,9 @@ export function withDiagram<D extends Drawing>(b: Bundle, diagram: D): { ok: tru
   }
   if (problems.length) return { ok: false, problems };
   (out as { diagram?: Drawing }).diagram = drawEnums(out, { ...diagram, cards: linked });
+  // A drawn rule that runs takes the place of the written one with its name and event: there's one definition.
+  const drawnNow = runningRules(out), same = (r: { name?: string; when: unknown }) => drawnNow.some((d) => plain(d.name) === plain(r.name ?? "") && [r.when].flat().join() === d.when);
+  out.rules = out.rules.filter((r) => !same(r as { name?: string; when: unknown }));
   const checked = validateBundle(out as never);
   return checked.length ? { ok: false, problems: checked } : { ok: true, bundle: out };
 }

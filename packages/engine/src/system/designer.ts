@@ -7,6 +7,8 @@ import { loadSystem, type Bundle } from "./interpreter.ts";
 import { possession as gear } from "../gear.ts";
 import { validateBundle } from "./validate.ts";
 import { turnOfTheCentury as tew } from "./bundles.ts";
+import { article, asWords, nice, phraseOf } from "./phrases.ts";
+export { asWords, nice, phraseOf } from "./phrases.ts";
 
 type Loose = Record<string, unknown>;
 const clone = <T>(x: T): T => structuredClone(x);
@@ -37,9 +39,6 @@ const lists = (b: Bundle) => ((b as unknown as Loose).lists ?? {}) as Loose;
 export const attributesOf = (b: Bundle): string[] => [...((lists(b).attribute as { values?: string[] } | undefined)?.values ?? [])];
 
 const words = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
-export const nice = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-/** A name as words: "attackBonus" is "attack bonus". */
-export const asWords = (s: string) => s.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
 
 /** Where a system uses an attribute, in the designer's words: its skills, formulas, rules and examples. */
 export function attributeUsers(b: Bundle, attribute: string): string[] {
@@ -129,20 +128,6 @@ export const idFrom = (name: string) => name.trim().toLowerCase().replace(/[^a-z
 /** An event's name from its phrase: "an omen is revealed" is OmenRevealed. */
 export const eventNameFrom = (phrase: string) => phrase.toLowerCase().replace(/[^a-z0-9 ]/g, "").split(/\s+/).filter((w) => w && !ARTICLES.has(w)).map(nice).join("");
 
-/** An event in the system's words: its own phrase, or one guessed from its name and who it's about. */
-export function phraseOf(b: Bundle, name: string): string {
-  const e = eventsOf(b)[name] as (Ev & { phrase?: string; owner?: string }) | undefined;
-  if (e?.phrase) return e.phrase;
-  const roles = Object.entries(e?.roles ?? {});
-  const about = e?.owner ?? ["target", "subject"].find((r) => roles.some(([n]) => n === r)) ?? roles[0]?.[0];
-  const kind = about ? e?.roles?.[about]?.kind : undefined;
-  const who = kind === "creature" || kind === "character" ? "a character" : kind ? `${article(asWords(kind))} ${asWords(kind)}` : "something";
-  const w = asWords(name).split(" "), last = w.pop()!;
-  // A name is a noun, then what was done to it: "DamageDealt" is "damage is dealt", "Downed" is "a character is downed".
-  const done = /(ed|en|wn|lt|ught|ade|ound|hit|set)$/.test(last) && !["down", "own"].includes(last);
-  return !done ? asWords(name) : w.length ? `${w.join(" ")} ${/s$/.test(w.at(-1)!) && !/ss$/.test(w.at(-1)!) ? "are" : "is"} ${last}` : `${who} is ${last}`;
-}
-const article = (w: string) => (/^[aeiou]/.test(w) ? "an" : "a");
 
 /** The system with a kind of my own added: a name, no data yet; the platform's kinds stay as they are. */
 export function withKind(b: Bundle, name: string): { ok: true; bundle: Bundle; id: string } | { ok: false; problems: string[] } {

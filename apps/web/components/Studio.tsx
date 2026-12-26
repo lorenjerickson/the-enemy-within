@@ -54,6 +54,7 @@ import {
   upgradePoison,
   conditionCard,
   filterCard,
+  setPublish,
   canUpgradeFilter,
   upgradeFilter,
   uid,
@@ -78,8 +79,11 @@ type Data = {
   rules: boolean;
   focused: boolean;
   focus: (id: string) => void;
+  publish: (card: string, owner: string, event: string) => void;
+  /** Whether this drawn rule runs in play, or what keeps it a draft, as it was last saved. */
+  status?: { runs: boolean; words: string };
 };
-function Block({ data: { card: c, doc, rules, focused, focus, collapsed, toggle }, selected }: NodeProps<Node<Data>>) {
+function Block({ data: { card: c, doc, rules, focused, focus, publish, status, collapsed, toggle }, selected }: NodeProps<Node<Data>>) {
   const { title, detail, slots } = cardPresentation(c);
   const choices = c.operation === "Read property" ? propertyChoices(doc, c) : [];
   const update = useUpdateNodeInternals();
@@ -94,6 +98,19 @@ function Block({ data: { card: c, doc, rules, focused, focus, collapsed, toggle 
         {title}
         {slots && <div className="sg-detail" title={detail}>{detail}</div>}
       </header>
+      {c.operation === "Publish event" && (
+        <select className="nodrag nopan sg-choose" aria-label="Event to publish" value={c.publish ? c.publish.entity + "|" + c.publish.event : ""}
+          onChange={(e) => { const [owner, event] = e.target.value.split("|"); publish(c.id, owner, event); }}>
+          <option value="" disabled>Choose an event…</option>
+          {doc.cards.filter((o) => o.kind === "entity").map((o) => {
+            const events = o.rows.filter((r) => r.group === "Publishes");
+            return events.length ? <optgroup key={o.id} label={o.name}>
+              {events.map((r) => <option key={r.id} value={o.id + "|" + r.id}>{o.name} · {r.name}</option>)}
+            </optgroup> : null;
+          })}
+        </select>
+      )}
+      {status && <div className={"sg-status" + (status.runs ? " runs" : "")}>{status.words}</div>}
       {(c.effectId || c.action) && <div className="sg-action">{actionDetail(doc, c)}</div>}
       {(c.kind === "entity" ? groups : c.kind === "enum" ? ["Values"] : ["Inputs", "Outputs"]).map((g) => {
         const rows = c.rows.filter((r) => r.group === g);
@@ -206,6 +223,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
   const [revision, setRevision] = useState(system.revision);
   const [saved, setSaved] = useState(doc);
   const [busy, setBusy] = useState(false);
+  const [drawn, setDrawn] = useState(system.drawn);
   const [rules, setRules] = useState(initial.view.rules);
   // The Rules tab lists the rules first; opening one shows what it is built with.
   const [listing, setListing] = useState(true);
@@ -308,8 +326,9 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
   function add(op?: string) {
     const c = op ? step(op, right, 80) : entity("New entity", right, 80);
     replace({ ...doc, cards: [...doc.cards, c] });
-    if (rules) setRules("all");
-    focus(c.id);
+    select(c.id);
+    choose("");
+    fit(c.id);
   }
   function connect({ source, target, sourceHandle: a, targetHandle: b }: Connection) {
     const d = editableDiagram(doc),
@@ -358,6 +377,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
         const next = doc.conditions?.length && result.diagram ? result.diagram : doc;
         setSaved(next);
         setDoc((now) => (now === doc ? next : now));
+        setDrawn(result.drawn ?? []);
         say("Diagram saved.");
       } else say(result.error ?? "Save failed. Your edits are still here.");
     } catch {
@@ -372,7 +392,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
     e.id === (c.list ?? system.diagram?.cards.find((p) => p.id === c.id)?.list));
   // Choosing something this rule shows, such as an entity other rules share, stays on this rule.
   const shown = useRef(selected);
-  if (rules === true && (current?.kind === "step" || !rulesView(doc, shown.current).cards.some((c) => c.id === selected))) shown.current = selected;
+  if (rules === true && !rulesView(doc, shown.current).cards.some((c) => c.id === selected)) shown.current = selected;
   const view = rules ? rulesView(doc, shown.current, rules === "all") : null;
   const cards = view?.cards ?? doc.cards.filter((c) => c.kind !== "step");
   const wires = view
@@ -464,9 +484,22 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
     const x = point?.x ?? Math.max(0, ...doc.cards.map((n) => n.position.x + 385)), y = point?.y ?? 80;
     const c = "modifiers" in def ? effectUse(def, x, y) : "output" in def ? filterCard(def, x, y) : conditionCard(def, x, y);
     replace({ ...doc, cards: [...doc.cards, c] });
-    setRules("all");
+    setRules((now) => now || "all");
     select(c.id);
     if (!point) fit(c.id);
+  }
+  function publish(id: string, owner: string, event: string) {
+    const d = editableDiagram(doc), at = (i: string) => d.cards.find((c) => c.id === i)!;
+    setPublish(d, at(id), at(owner), at(owner).rows.find((r) => r.id === event)!);
+    applyEdit(d);
+    select(id);
+  }
+  /** Said on the card it's about; an unsaved change hasn't been checked yet. */
+  function statusOf(id: string) {
+    if (dirty) return undefined;
+    const stuck = drawn.find((r) => r.problem?.card === id)?.problem;
+    if (stuck) return { runs: false, words: "Draft: " + stuck.words };
+    return drawn.some((r) => r.card === id && !r.problem) ? { runs: true, words: "Runs in play" } : undefined;
   }
   function load() {
     const d = example(doc.conditions, doc.effects);
@@ -558,7 +591,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
       <div style={{ display: "contents" }} inert={!!piece}>
       <nav>
         <a href="/systems">Systems</a> / <strong>{system.name}</strong>
-        <span style={{ marginLeft: "auto" }}>{dirty ? "Unsaved" : "Graph draft"}</span>
+        <span style={{ marginLeft: "auto" }}>{dirty ? "Unsaved" : "Saved"}</span>
         <button
           disabled={!undo.current.length}
           onClick={() => {
@@ -652,7 +685,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
             position: c.position,
             selected: c.id === selected && !link,
             data: {
-              card: c, doc, rules: !!rules, focused: !!view?.focused, focus, collapsed,
+              card: c, doc, rules: !!rules, focused: !!view?.focused, focus, publish, status: rules ? statusOf(c.id) : undefined, collapsed,
               toggle: (key: string) => setCollapsed((keys) => toggleSection(keys, key)),
             },
           }))}
@@ -723,12 +756,12 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
         <small>Guide</small>
         <p>
           {view?.focused
-            ? "Only connected ports are shown. Choose Show all for wiring to edit connections."
+            ? "Add steps, conditions and filters from the left. Connect triggered to what the rule does, and connect what the event carries to each input."
             : rules
             ? "Drag a published event to an empty Handles port. Name the rule, then connect its outputs to step inputs."
             : "Drag from Relationships to another entity’s header. Name the relationship and choose One or Many here. Choose a field’s type here: a primitive, an enum or an entity."}
         </p>
-        <p>Enums, Conditions and Filters are the system’s own, so saving changes them. The rest of the diagram is a separate design draft. It does not run in play or change existing system rules.</p>
+        <p>Enums, Conditions and Filters are the system’s own, so saving changes them. A rule that says “Runs in play” is what worlds on this system play by, from the moment you save it, in place of the system’s own rule with the same name and event. One marked “Draft” doesn’t run yet, and says why.</p>
       </aside>
       </div>
       {openedPiece()}
@@ -760,7 +793,7 @@ function Inspector({
   return (
     <>
       {card.kind === "enum" && <EnumEditor card={card} list={list} base={base} edit={edit} />}
-      {card.kind !== "enum" && !card.condition && !card.filter && !card.conditionId && !card.effectId && !card.action && <label>
+      {card.kind !== "enum" && !card.condition && !card.filter && !card.conditionId && !card.effectId && !card.action && card.operation !== "Publish event" && <label>
         {card.rule ? "Rule name" : card.kind === "step" ? "Step detail" : "Name"}
         <input
           value={card.name}
@@ -797,6 +830,7 @@ function Inspector({
         </> :
         card.each ? <p>Connect a collection. For each sends one current item at a time. A false Filter advances to the next item.</p> :
         card.condition || card.filter || card.conditionId || card.filterBy ? <ConditionInfo card={card} doc={doc} condition={piece} open={openPiece} /> :
+        card.operation === "Publish event" ? <p>Choose the event on the block. What it carries becomes the block’s inputs. Connect a condition to “if” to publish only when it’s yes.</p> :
         card.operation === "Read property" ? <PropertyPicker card={card} doc={doc} edit={edit} /> :
         (card.kind === "entity" ? groups : card.kind === "enum" ? [] : (["Inputs", "Outputs"] as const)).map((g) => (
         <div key={g}>

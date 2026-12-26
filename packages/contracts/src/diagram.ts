@@ -69,6 +69,8 @@ const card = z.object({
   effectId: key.optional(),
   action: z.enum(["save", "apply", "write"]).optional(),
   mutation: mutation.optional(),
+  // What a Publish event publishes: an event of one of the entities.
+  publish: z.object({ entity: key, event: key }).optional(),
   position: point,
   rows: z.array(row).max(500),
 });

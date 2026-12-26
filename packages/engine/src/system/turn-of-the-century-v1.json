@@ -1757,6 +1757,7 @@
       "say": "{source ?? 'It'} deals {target} {amount}{damageType ? ' ' + damageType : ''} damage."
     },
     "HealthChanged": {
+      "phrase": "health changed",
       "roles": {
         "subject": {
           "kind": "creature",
@@ -1764,12 +1765,15 @@
         }
       },
       "fields": {
+        "before": "int",
         "current": "int",
-        "temporary": "int"
+        "temporary": "int",
+        "cause": "text"
       },
       "say": "{subject}: {current} health left{temporary ? ' (+' + temporary + ' temporary)' : ''}."
     },
     "Downed": {
+      "phrase": "went down",
       "roles": {
         "subject": {
           "kind": "creature",
@@ -1777,7 +1781,7 @@
         }
       },
       "fields": {},
-      "say": "{subject} is down."
+      "say": "{subject} went down."
     },
     "LevelLinkReached": {
       "roles": {
@@ -2544,6 +2548,8 @@
         {
           "emit": "HealthChanged",
           "with": {
+            "before": "target.health.current",
+            "cause": "'damage'",
             "subject": "target",
             "temporary": "target.health.temporary - fromTemp",
             "current": "max(0, target.health.current - (taken - fromTemp))"
@@ -2564,6 +2570,8 @@
         {
           "emit": "HealthChanged",
           "with": {
+            "before": "target.health.current",
+            "cause": "'healing'",
             "subject": "target",
             "temporary": "target.health.temporary",
             "current": "min(target.health.max, target.health.current + amount)"
@@ -2584,6 +2592,8 @@
         {
           "emit": "HealthChanged",
           "with": {
+            "before": "target.health.current",
+            "cause": "'temporary health'",
             "subject": "target",
             "temporary": "amount",
             "current": "target.health.current"
@@ -2605,6 +2615,8 @@
         {
           "emit": "HealthChanged",
           "with": {
+            "before": "target.health.current",
+            "cause": "'restored'",
             "subject": "target",
             "temporary": "target.health.temporary",
             "current": "target.health.max"
@@ -2702,13 +2714,14 @@
     },
     {
       "id": "health.down",
+      "name": "Going down",
       "when": "HealthChanged",
       "inputs": {
         "subject": {
           "kind": "creature"
         }
       },
-      "if": "current <= 0",
+      "if": "current <= 0 and before > 0",
       "then": [
         {
           "emit": "Downed",
@@ -2975,6 +2988,8 @@
               "if": "not isDown(subject) and m.heal",
               "emit": "HealthChanged",
               "with": {
+                "before": "subject.health.current",
+                "cause": "'an effect'",
                 "subject": "subject",
                 "current": "min(subject.health.max, subject.health.current + n)",
                 "temporary": "subject.health.temporary"
@@ -3020,6 +3035,8 @@
         {
           "emit": "HealthChanged",
           "with": {
+            "before": "subject.health.current",
+            "cause": "'an effect'",
             "subject": "subject",
             "current": "max(0, subject.health.current - (amount - fromTemp))",
             "temporary": "subject.health.temporary - fromTemp"
@@ -4040,6 +4057,8 @@
         {
           "emit": "HealthChanged",
           "with": {
+            "before": "subject.health.current",
+            "cause": "'more maximum health'",
             "subject": "subject",
             "current": "subject.health.current + by",
             "temporary": "subject.health.temporary"

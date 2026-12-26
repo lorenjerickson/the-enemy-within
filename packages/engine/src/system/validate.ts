@@ -11,6 +11,7 @@
  *   after a save, a forEach's `as` inside it), and the bundle's own data (`lists`, `time`, `round`, `progression`, `equipment`, `moving`).
  */
 import { freeNames, parse } from "./expr.ts";
+import { runningRules } from "./rule-graph.ts";
 
 type Step = { change?: string; by?: string; reject?: string; say?: string; emit?: string; with?: Record<string, string>; throw?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
   let?: Record<string, string>; save?: Record<string, string>; "save?"?: Record<string, string>; "check?"?: Record<string, string>; onPass?: Step[]; onFail?: Step[] };
@@ -74,7 +75,7 @@ export function validateBundle(b: BundleLike): string[] {
   // A roll type's result reads the faces thrown, the formula's number added, the mode and a bonus.
   for (const [n, t] of Object.entries(b.dice?.rollTypes ?? {})) check(`roll type ${n}`, t.result, new Set(["faces", "plus", "mode", "bonus"]));
 
-  for (const r of b.rules) {
+  for (const r of [...b.rules, ...(runningRules(b) as BundleLike["rules"])]) {
     const whens = Array.isArray(r.when) ? r.when : [r.when];
     const heard = new Set<string>(["type"]); // the event's own type is always in scope
     for (const w of whens) {

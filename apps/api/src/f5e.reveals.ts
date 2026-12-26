@@ -13,7 +13,7 @@ import { Needs } from "./auth/needs.ts";
 import { REPOS, type Repos } from "./deps.ts";
 import { checkedAt, discoveryFieldsOf, pathTarget, thingName } from "./f5a.discoveries.ts";
 import { serverDie } from "@wanderlust/services";
-import { theSystem } from "./system.ts";
+import { systemOf } from "./system.ts";
 import { hazardRolled } from "./f6c.hazards.ts";
 import { partyOf } from "./f3c.players.ts";
 import { objectiveFieldsOf } from "./f5b.objectives.ts";
@@ -294,7 +294,7 @@ export class RunChecksController extends RunRevealsController {
     const of_ = c.links.find((l) => l.kind === "creature")?.to;
     const creature = of_ ? await this.repos.authoring.get(s, "creature", of_ as ArtifactId) : undefined;
     const scores = { ...((creature?.fields as Record<string, unknown> | undefined)?.attributes as Record<string, number> | undefined), ...(own ?? {}) } as Record<string, number>;
-    const mod = theSystem.checkBonus(scores, roll);
+    const mod = (await systemOf(this.repos, s)).checkBonus(scores, roll);
     const d20 = serverDie(20);
     const total = d20 + mod;
     return this.settleCheck(s, { at, roll, character, name: String(c.fields.name), d20, mod, total });
@@ -352,11 +352,12 @@ export class RunChecksController extends RunRevealsController {
     const open = requestsOf(await this.events(s)).find((q) => q.asked.source === a.source && !q.answered);
     if (open) return { request: open.asked.request, answered: null };
     const scores = await this.scoresOf(s, a.character);
-    const asked = theSystem.askRoll(scores, !!a.player, a.roll, a.source, a.blind, a.dc, a.mode ?? null);
+    const system = await systemOf(this.repos, s);
+    const asked = system.askRoll(scores, !!a.player, a.roll, a.source, a.blind, a.dc, a.mode ?? null);
     const request = newId();
     const event: RunEvent = { type: "RollAsked", request, ...a, mode: asked.mode, by: s.userId };
     if (asked.waits) { await this.record(s, [event]); return { request, answered: null }; }
-    const modifier = theSystem.rollBonus(scores, a.roll), total = theSystem.d20Total(asked.faces, modifier, asked.mode);
+    const modifier = system.rollBonus(scores, a.roll), total = system.d20Total(asked.faces, modifier, asked.mode);
     const answered: RunEvent = { type: "RollAnswered", request, name: a.name, roll: a.roll, source: a.source, blind: a.blind, faces: asked.faces, modifier, total, by: s.userId };
     await this.record(s, [event, answered, { type: "RollClosed", request, by: s.userId }]);
     return { request, answered: { faces: asked.faces, modifier, total } };
@@ -381,8 +382,9 @@ export class RunChecksController extends RunRevealsController {
     if (!c) throw invalid("There's no such character in this run.");
     if (a.roll.startsWith("save:") && a.dc === null) throw invalid("Give the save a DC.");
     const [kind, name] = a.roll.split(":") as [string, string];
-    const known = kind === "skill" ? Object.values(theSystem.skillsByAttribute()).flat() : theSystem.attributes();
-    if (!known.includes(name)) throw invalid(`There's no ${kind === "skill" ? "skill" : "attribute"} called ${name} in ${theSystem.name}.`);
+    const system = await systemOf(this.repos, s);
+    const known = kind === "skill" ? Object.values(system.skillsByAttribute()).flat() : system.attributes();
+    if (!known.includes(name)) throw invalid(`There's no ${kind === "skill" ? "skill" : "attribute"} called ${name} in ${system.name}.`);
     const player = (await partyOf(this.repos, s)).members.find((m) => m.character.id === a.character);
     return this.ask(s, { character: a.character, name: String(c.fields.name), player: player?.userId ?? null, roll: a.roll, dc: a.dc, blind: a.blind, purpose: a.purpose, source: `adhoc:${newId()}`, mode: a.mode });
   }
@@ -393,7 +395,7 @@ export class RunChecksController extends RunRevealsController {
     const s = this.scope(req);
     if (!(await this.characterOf(s, character))) throw invalid("There's no such character in this run.");
     if (!/^(skill|attribute|save):[a-z_]+$/.test(roll ?? "")) throw invalid("That isn't a roll.");
-    return { mode: theSystem.presetMode(await this.scoresOf(s, character), roll) };
+    return { mode: (await systemOf(this.repos, s)).presetMode(await this.scoresOf(s, character), roll) };
   }
 
   /** F6c1: the rolls asked, for the GM: waiting or rolled; a blind roll's dice too (item 58: otherwise the report only). */
@@ -415,12 +417,13 @@ export class RunChecksController extends RunRevealsController {
     const open = mine.find((q) => q.answered) ?? mine[0] ?? null;
     if (!open) return { open: null, more: 0 };
     const scores = await this.scoresOf(s, open.asked.character);
-    const bonus = theSystem.rollBonus(scores, open.asked.roll);
+    const system = await systemOf(this.repos, s);
+    const bonus = system.rollBonus(scores, open.asked.roll);
     const a = open.answered;
     return {
       open: {
         id: open.asked.request, name: open.asked.name, roll: open.asked.roll, purpose: open.asked.purpose, formula: `1d20${bonus >= 0 ? "+" : ""}${bonus}`, mode: open.asked.mode ?? "normal", blind: open.asked.blind,
-        parts: theSystem.rollParts(scores, open.asked.roll), rolled: !!a,
+        parts: system.rollParts(scores, open.asked.roll), rolled: !!a,
         // Blind (Loren): they still roll, but never see the dice or the result.
         result: a && !open.asked.blind ? { faces: open.asked.mode && open.asked.mode !== "normal" ? a.faces : a.faces.slice(0, 1), kept: keptOf(a.faces, open.asked.mode), modifier: a.modifier, total: a.total, outcome: a.outcome ?? outcomeOf(open.asked, a.total) } : null,
       },
@@ -438,7 +441,8 @@ export class RunChecksController extends RunRevealsController {
     if (!q || q.asked.player !== s.userId) throw invalid("That roll isn't yours.");
     if (q.answered) throw invalid("You've rolled that already.");
     const scores = await this.scoresOf(s, q.asked.character);
-    const faces = [serverDie(20), serverDie(20)], modifier = theSystem.rollBonus(scores, q.asked.roll), total = theSystem.d20Total(faces, modifier, q.asked.mode);
+    const system = await systemOf(this.repos, s);
+    const faces = [serverDie(20), serverDie(20)], modifier = system.rollBonus(scores, q.asked.roll), total = system.d20Total(faces, modifier, q.asked.mode);
     // F6c3: a hazard's save: it lands now (the damage, the health left), and the player is told the old words.
     const land = await hazardRolled(this.repos, s, q.asked, total, null);
     await this.record(s, [{ type: "RollAnswered", request: id, name: q.asked.name, roll: q.asked.roll, source: q.asked.source, blind: q.asked.blind, faces, modifier, total, by: s.userId, ...(land ? { outcome: land.outcome } : {}) }, ...(land?.events ?? [])]);

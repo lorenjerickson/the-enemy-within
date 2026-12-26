@@ -212,7 +212,8 @@
   padding: 2px 6px;
 }
 .sg-card .sg-add select,
-.sg-card .sg-pick select {
+.sg-card .sg-pick select,
+.sg-card .sg-choose {
   padding: 5px;
   border: 1px solid #323b48;
   border-radius: 4px;
@@ -631,3 +632,6 @@
   align-items: center;
   gap: 8px;
 }
+.sg-card .sg-choose { width: calc(100% - 32px); margin: 10px 16px; font: inherit; }
+.studio .sg-status { padding: 6px 16px; color: #e9a23b; }
+.studio .sg-status.runs { color: #3db5a0; }

@@ -15,7 +15,7 @@ const repos = (played: boolean) => ({
     get: async (_s: unknown, kind: string, id: string) => (kind === "hazard" ? (hazards[id] ? { fields: hazards[id] } : undefined)
       : kind === "character" ? { fields: { name: "Wren", attributes: { agility: 10 } }, links: [] } : kind === "creature" ? { fields: { attributes: { agility: 1 } }, links: [] } : undefined),
   },
-  scopes: { world: async () => ({ gmUserId: "gm" }), prove: async (_u: unknown, a: unknown) => a, runPlayers: async () => (played ? [{ userId: "ada", characterId: "wren", joinedAt: new Date() }] : []) },
+  scopes: { world: async () => ({ gmUserId: "gm", systemId: "turn-of-the-century" }), prove: async (_u: unknown, a: unknown) => a, runPlayers: async () => (played ? [{ userId: "ada", characterId: "wren", joinedAt: new Date() }] : []) },
   accounts: { byId: async () => ({ name: "Ada" }) },
   runs: { read: async () => [{ event: { type: "CharacterHealthRolled", id: "wren", name: "Wren", dice: "", rolls: [], plus: 20, max: 20 } }], current: async () => ({ state: { status: "in-session", lobby: null } }) },
 }) as never;

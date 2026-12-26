@@ -6,7 +6,7 @@ import {
   type Account, type Invitation, type RunScope, type WorldScope,
 } from "@wanderlust/services";
 import { signed } from "./auth/guard.ts";
-import { sharedSystem } from "./w1.world-home.ts";
+import { systemToPlay } from "./w1.world-home.ts";
 import { RunsGateway } from "./runs.gateway.ts";
 import { Needs } from "./auth/needs.ts";
 import { MAILER, REPOS, SETTINGS, type Repos, type Settings } from "./deps.ts";
@@ -55,8 +55,8 @@ export class WorldsController {
   @Needs({ roles: ["gm"], changes: true })
   async create(@Req() req: unknown, @Body() body: unknown) {
     const { name, namingTheme, systemId } = CreateWorld.parse(body);
-    // W1 (GP1): on a shared system; a call naming none (the old app's form, scripts) gets Turn of the Century.
-    const system = sharedSystem(systemId ?? TURN_OF_THE_CENTURY);
+    // W1 (GP1): on a shared system or one of their own; a call naming none (the old app's form, scripts) gets Turn of the Century.
+    const system = await systemToPlay(this.repos, signed(req).account.id, systemId ?? TURN_OF_THE_CENTURY);
     const scope = await this.repos.scopes.createWorld(signed(req).account.id, name, namingTheme ?? null, system.id);
     const w = await this.repos.scopes.world(scope);
     return { id: w.id, name: w.name, namingTheme: w.namingTheme, systemId: w.systemId };

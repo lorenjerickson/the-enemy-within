@@ -50,6 +50,7 @@ const what = (e: RunEvent): LogEntry["what"] => {
     case "CheckRolled": return { type: "check", name: e.name, roll: e.roll, total: e.total, revealed: !!e.reveal };
     case "ObjectiveAssigned": return { type: "objective-state", how: "assigned", name: e.name };
     case "ObjectiveSettled": return { type: "objective-state", how: e.outcome, name: e.name };
+    case "RuleSaid": return { type: "rule", words: e.words };
     case "CharacterHealthSet": return { type: "health", name: e.name, how: e.how, amount: e.amount, current: e.current, temporary: e.temporary, rolls: [] };
   }
 };

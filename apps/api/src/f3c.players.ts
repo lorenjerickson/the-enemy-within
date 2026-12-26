@@ -6,7 +6,7 @@ import {
 import { decide, type Attendance, type RunCommand, type RunEvent } from "@wanderlust/engine/run";
 import type { ArtifactId, CampaignId, RunId, UserId } from "@wanderlust/domain";
 import { creatureLine } from "@wanderlust/engine/creatureCard";
-import { theSystem } from "./system.ts";
+import { systemOf, type PlayedSystem } from "./system.ts";
 import { fromEquipment, put, type Gear } from "@wanderlust/engine/gear";
 import {
   invalid, listMedia, mediaKey, notFound, refused, VIEW_SECONDS, type Account, type CampaignPlayerRow, type CampaignScope, type ObjectStore, type PlayerPlace, type RunScope, newId,
@@ -202,8 +202,8 @@ export class MyCampaignsController {
   }
 }
 
-const healthOf = (p: PlayerPlace): HealthRoll | null =>
-  p.healthDice && p.healthRolls ? { dice: p.healthDice, rolls: p.healthRolls, total: theSystem.healthTotal(p.healthDice, p.healthRolls) } : null;
+const healthOf = (system: PlayedSystem, p: PlayerPlace): HealthRoll | null =>
+  p.healthDice && p.healthRolls ? { dice: p.healthDice, rolls: p.healthRolls, total: system.healthTotal(p.healthDice, p.healthRolls) } : null;
 
 /**
  * F3c2a: a joined player making their character in the campaign (docs/spec/f3-tasks.md). They choose from the creatures
@@ -251,7 +251,7 @@ export class MyCharacterController {
   private async mine(s: CampaignScope): Promise<MyCharacter> {
     const [place, campaign] = await Promise.all([this.repos.scopes.myPlace(s), this.repos.scopes.campaign(s)]);
     const f = place.characterId ? await this.repos.authoring.get(s, "character", place.characterId) : undefined;
-    const health = healthOf(place);
+    const health = healthOf(await systemOf(this.repos, s), place);
     const history: HistoryEntry[] = [
       { at: place.invitedAt, text: `Invited to ${campaign.name}` },
       ...(place.joinedAt ? [{ at: place.joinedAt, text: `Joined ${campaign.name}` }] : []),
@@ -327,7 +327,7 @@ export class MyCharacterController {
     const { creature } = RollHealth.parse(body);
     const c = (await this.playable(s)).find((x) => x.id === creature);
     if (!c) throw invalid("Choose one of the creatures you can start as.");
-    const rolled = theSystem.rollHealth(c.fields.health);
+    const rolled = (await systemOf(this.repos, s)).rollHealth(c.fields.health);
     await this.repos.scopes.recordHealthRoll(s, c.fields.health, rolled.dice.map((d) => d.value));
     return this.mine(s);
   }
@@ -414,7 +414,7 @@ export class MyCharacterController {
       const first = w.ranks.find((r) => r.links.some((l) => l.kind === "profession" && l.to === m.profession) && !r.links.some((l) => l.kind === "follows"));
       rank = first?.id ?? null;
       const starts = first?.links.filter((l) => l.kind === "starts-with").map((l) => l.to as string) ?? [];
-      if (c && starts.length) gear = startingGear(c.fields.equipment, w.items.map((i) => gearItem({ id: i.id, fields: i.fields as Record<string, unknown> })), starts);
+      if (c && starts.length) gear = startingGear(await systemOf(this.repos, s), c.fields.equipment, w.items.map((i) => gearItem({ id: i.id, fields: i.fields as Record<string, unknown> })), starts);
     }
     const images = new Set((await listMedia(this.repos.authoring, this.repos.media, s, { kind: "image" })).map((i) => i.id as string));
     for (const [k, words] of [["image", "portrait"], ["tokenOverhead", "overhead token"], ["tokenSide", "side-on token"]] as const) {
@@ -445,7 +445,7 @@ function counts(g: Gear): Map<string, number> {
 }
 
 /** The creature's equipment, with each starting item put where it fits: an empty slot first, else a container with room. */
-function startingGear(equipment: Partial<Record<EquipSlot, string | null>>, items: ReturnType<typeof gearItem>[], starts: string[]): Gear {
+function startingGear(system: PlayedSystem, equipment: Partial<Record<EquipSlot, string | null>>, items: ReturnType<typeof gearItem>[], starts: string[]): Gear {
   let g = fromEquipment(equipment);
   const slots = Object.keys(equipment) as EquipSlot[];
   for (const id of starts) {
@@ -454,7 +454,7 @@ function startingGear(equipment: Partial<Record<EquipSlot, string | null>>, item
       ...slots.map((slot) => ({ slot })),
       ...slots.filter((slot) => g[slot]).map((slot) => ({ slot, into: [] as number[] })),
     ];
-    const at = places.find((t) => !theSystem.whyNot(g, slots, items, id, 1, t));
+    const at = places.find((t) => !system.whyNot(g, slots, items, id, 1, t));
     if (at) g = put(g, items, one, at);
   }
   return g;

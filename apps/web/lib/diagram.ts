@@ -25,17 +25,19 @@ export const shapes: Record<string, [string, string]> = {
   "Change value": ["target:Any,when:Signal", "changed:Signal"],
   "Apply effect": ["when:Signal,target:Creature,effect:Effect", "applied:Signal"],
   "Ask player": ["player:Player", "yes:Signal,no:Signal"],
-  "Publish event": ["when:Signal,publisher:Any", "published:Signal"],
+  "Publish event": ["when:Signal,if:Boolean", "published:Signal"],
   Constant: ["", "value:Integer"],
   End: ["when:Signal", ""],
 };
+/** The system's own words for a type, as the canvas names it. An event is about a creature, whatever kind of one it is. */
+const TYPE_NAMES: Record<string, string> = { int: "Integer", text: "Text", bool: "Boolean", character: "Creature", creature: "Creature" };
 export function ports(group: "Inputs" | "Outputs", spec: string) {
   return spec
     .split(",")
     .filter(Boolean)
     .map((v) => {
       const [name, type] = v.trim().split(":");
-      return row(group, name, type || "Any");
+      return row(group, name, TYPE_NAMES[type] ?? type ?? "Any");
     });
 }
 export function step(op: string, x: number, y: number): Card {
@@ -142,6 +144,15 @@ export function bind(doc: Diagram, source: Card, event: Row, target: Card, name 
     targetHandle: context.rows[0].id,
   });
   return context;
+}
+/** Chooses what a Publish event publishes: its inputs become what that event carries. */
+export function setPublish(doc: Diagram, card: Card, owner: Card, event: Row) {
+  card.publish = { entity: owner.id, event: event.id };
+  card.name = event.name;
+  const kept = ports("Inputs", shapes["Publish event"][0]).map((p) => card.rows.find((r) => r.group === "Inputs" && r.name === p.name && r.type === p.type) ?? p);
+  const carried = ports("Inputs", event.type).map((p) => card.rows.find((r) => r.group === "Inputs" && !kept.includes(r) && r.name === p.name && r.type === p.type) ?? p);
+  card.rows = [...kept, ...carried, ...card.rows.filter((r) => r.group === "Outputs")];
+  prune(doc);
 }
 export function subscriptions(doc: Diagram): Wire[] {
   return doc.cards.flatMap((c) =>
@@ -356,8 +367,14 @@ export function rulesView(doc: Diagram, selected: string, showAll = false) {
   const binding = bindings.find((w) => w.target === selected) ?? bindings.find((w) => w.source === selected);
   const start = neighbors.has(selected) ? selected : steps.find((c) => c.rule === (binding ?? bindings[0]).id)?.id;
   if (!start) return all;
-  const visible = new Set([start]);
-  for (const id of visible) for (const next of neighbors.get(id) ?? []) visible.add(next);
+  const reached = (...from: string[]) => {
+    const found = new Set(from);
+    for (const id of found) for (const next of neighbors.get(id) ?? []) found.add(next);
+    return found;
+  };
+  // Steps no rule reaches yet belong to the rule that's open, so they can be connected there.
+  const placed = reached(...steps.filter((c) => c.rule).map((c) => c.id));
+  const visible = new Set([...reached(start), ...steps.filter((c) => !placed.has(c.id)).map((c) => c.id)]);
   const handlers = new Set(steps.filter((c) => visible.has(c.id) && c.rule).map((c) => c.rule));
   if (!handlers.size) return all;
 
@@ -370,7 +387,7 @@ export function rulesView(doc: Diagram, selected: string, showAll = false) {
   const ports = new Set(wires.flatMap((w) => [w.sourceHandle, w.targetHandle]));
   const cards = doc.cards.filter((c) => visible.has(c.id)).map((c) => ({
     ...c,
-    rows: c.rows.filter((r) => ports.has(r.id) || (c.id === selected && r.property)),
+    rows: c.rows.filter((r) => c.kind === "step" || ports.has(r.id) || (c.id === selected && r.property)),
   }));
   return { cards, wires, focused: true };
 }
@@ -382,7 +399,7 @@ export function cardPresentation(card: Card) {
   const title = card.operation || "Step";
   const [inputs, outputs] = Object.hasOwn(shapes, title) ? shapes[title] : ["", ""];
   const count = (g: string) => card.rows.filter((r) => r.group === g).length;
-  const slots = card.condition || card.filter ? { Inputs: count("Inputs"), Outputs: 1 } : {
+  const slots = card.condition || card.filter || card.publish ? { Inputs: count("Inputs"), Outputs: 1 } : {
     Inputs: title === "Handler" ? 1 : inputs.split(",").filter(Boolean).length,
     // A property read may expose several selected values, as in the trap example.
     Outputs: Math.max(title === "Read property" || title === "Handler" ? 2 : 0, outputs.split(",").filter(Boolean).length),

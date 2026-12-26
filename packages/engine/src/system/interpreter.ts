@@ -13,6 +13,7 @@
 import { rollDice, rollEach } from "../dice.ts";
 import { compile, ExprError } from "./expr.ts";
 import { validateBundle } from "./validate.ts";
+import { runningRules } from "./rule-graph.ts";
 
 export type Bundle = {
   system: { id: string; version: string; requiresPlatform?: { functions?: Record<string, unknown>; events?: string[] } };
@@ -107,8 +108,10 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
     const bad = (ss: Step[] = []): string | null => { for (const s of ss) { const k = Object.keys(s).find((k) => !KNOWN.has(k)); if (k) return `step "${k}"`; const d = bad(s.do) ?? bad(s.onPass) ?? bad(s.onFail); if (d) return d; } return null; };
     return bad(r.then) ?? bad(r.else);
   };
-  const skipped = bundle.rules.flatMap((r) => { const w = why(r); return w ? [{ id: r.id, why: w }] : []; });
-  const runnable = bundle.rules.filter((r) => !skipped.some((x) => x.id === r.id));
+  // The rules drawn on the canvas run beside the written ones.
+  const rules = [...bundle.rules, ...(runningRules(bundle) as Rule[])];
+  const skipped = rules.flatMap((r) => { const w = why(r); return w ? [{ id: r.id, why: w }] : []; });
+  const runnable = rules.filter((r) => !skipped.some((x) => x.id === r.id));
   const rulesFor = (type: string) => runnable.filter((r) => (Array.isArray(r.when) ? r.when : [r.when]).includes(type));
 
   /** Handles one event and everything it leads to (depth first); returns every event in order. */

@@ -74,6 +74,8 @@ export const SystemView = z.object({
   /** V2: the rules written in the designer's words, each with the event it reacts to and whether all its examples pass. */
   written: z.array(z.object({ id: z.string(), name: z.string(), when: z.string(), examples: Count, passing: Count })),
   /** Every rule the system holds: its name and the entity events that trigger it. `written` ones open in their own editor. */
+  /** The rules drawn on the canvas, by their handler card: null when it runs in play, else the block in the way and why. */
+  drawn: z.array(z.object({ card: z.string(), problem: z.object({ card: z.string(), words: z.string() }).nullable() })).default([]),
   rules: z.array(z.object({ id: z.string(), name: z.string(), written: z.boolean(), when: z.array(z.object({ entity: z.string(), event: z.string() })) })),
 });
 export type SystemView = z.infer<typeof SystemView>;

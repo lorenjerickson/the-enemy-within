@@ -9,6 +9,7 @@ import {
 } from "@wanderlust/engine/system/designer";
 import { conditionsOf, gatherConditions, tryCondition, useProblems, vocabularyOf, withCondition, withoutCondition } from "@wanderlust/engine/system/conditions";
 import { filtersOf, tryFilter, withFilter, withoutFilter } from "@wanderlust/engine/system/filters";
+import { drawnRules } from "@wanderlust/engine/system/rule-graph";
 import { drawEnums, enumsOf, withDiagram } from "@wanderlust/engine/system/enums";
 import { invalid, newId, notFound, type StoredSystem } from "@wanderlust/services";
 import { signed } from "./auth/guard.ts";
@@ -33,7 +34,7 @@ const view = (s: StoredSystem): SystemView => {
     id: s.id, name: s.name, revision: s.revision, startedFrom: s.startedFrom,
     attributes: attributesOf(b).map((name) => ({ name, usedBy: attributeUsers(b, name) })),
     kinds: d.kinds, platformEvents: d.platformEvents, counts: d.counts, sample: sampleCharacter(b), lists: listsOf(b), enums: enumsOf(b), conditions: conditionsOf(b), filters: filtersOf(b), vocabulary: vocabularyOf(b), measurement: measurementOf(b),
-    rules: rulesListed(b),
+    rules: rulesListed(b), drawn: drawnRules(b).map((d) => ({ card: d.card, problem: "problem" in d ? d.problem : null })),
     written: writtenRules(b).map((r) => { const ex = examplesOf(b, r.id); return { id: r.id, name: r.name ?? r.id, when: String(r.when), examples: ex.length, passing: ex.filter((e) => runExample(b, e).passes).length }; }),
   };
 };

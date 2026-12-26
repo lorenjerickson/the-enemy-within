@@ -3,11 +3,13 @@ import assert from "node:assert/strict";
 import { shortestPath } from "@wanderlust/engine/movement";
 import { insidePolygon } from "@wanderlust/engine/visibility";
 import { WALK_WORDS, edgesOf, speedsOf, walkBlockersOn } from "../src/f6b.sight.ts";
+import { theSystem } from "../src/system.ts";
 
 const L = "level-1";
 const part = (fields: Record<string, unknown>, level = L) => ({ fields, links: [{ kind: "level", to: level }] });
 function repos(parts: Record<string, unknown[]>, creatures: Record<string, unknown> = {}) {
   return {
+    scopes: { world: async () => ({ gmUserId: "gm", systemId: theSystem.id }) },
     authoring: {
       list: async (_s: unknown, kind: string) => parts[kind] ?? [],
       get: async (_s: unknown, kind: string, id: string) => (kind === "creature" ? (creatures[id] ? { fields: creatures[id], links: [] } : null) : null),
@@ -50,6 +52,7 @@ test("F6P5: speeds from the creature, the old refusal words", async () => {
   assert.deepEqual(await speedsOf(r, scope, t("none")), { walking: 5, running: 10, swimming: 0 }, "no creature: 5 and 10 ft/s");
   assert.deepEqual(WALK_WORDS, {
     noSession: "Only during a session", notOnMap: "You're not on the map yet", unseen: "You haven't seen that spot",
-    noRoute: "You can't get there", cantMove: "You can't move", cantRun: "You can't run",
+    noRoute: "You can't get there",
   });
+  assert.deepEqual(theSystem.walkWords(), { cantMove: "You can't move", cantRun: "You can't run" }, "the system's own words");
 });

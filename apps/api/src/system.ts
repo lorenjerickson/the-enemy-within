@@ -1,15 +1,17 @@
 import { Controller, Get } from "@nestjs/common";
-import { measurementOf } from "@wanderlust/engine/system/designer";
+import { eventWords, fold, measurementOf } from "@wanderlust/engine/system/designer";
 import type { SystemSummary } from "@wanderlust/contracts";
 import type { HealthChange } from "@wanderlust/engine/run";
 import { turnOfTheCentury } from "@wanderlust/engine/system/bundles";
-import { loadSystem, type Platform } from "@wanderlust/engine/system/interpreter";
+import { loadSystem, type Bundle, type Event, type Platform } from "@wanderlust/engine/system/interpreter";
 import { possession, type GearRules } from "@wanderlust/engine/gear";
 import { equipmentRules } from "@wanderlust/engine/system/equipment";
+import { notFound, type Scope } from "@wanderlust/services";
+import type { Repos } from "./deps.ts";
 
 /**
- * SYS2: the game system the API runs, loaded once from its bundle (Turn of the Century). The API asks it instead of
- * importing rules: the attributes and skills, a check's bonus, the health roll, health changes and when a character is
+ * SYS2: the game systems the API runs, each loaded from its bundle: the built-in one (Turn of the Century), and the ones
+ * designers saved, for the worlds played on them. The API asks a world's system instead of importing rules: the attributes and skills, a check's bonus, the health roll, health changes and when a character is
  * down. A bundle that fails its checks stops the API at start, naming every problem.
  *
  * The platform side, for characters: their attributes and their health in the run, and possession (who holds what,
@@ -21,126 +23,153 @@ type Mode = "normal" | "advantage" | "disadvantage";
 type Being = { name: string; attributes: Record<string, number>; statuses: never[]; mods: never[]; items: never[]; concentratingOn: never[]; health: Health };
 
 const platform: Platform = { modifiers: () => [], worn: () => [], sees: () => true, creatures: () => [], effectsOn: () => [], alive: (c: unknown) => (c as Being).health.current > 0, ...possession };
-const sys = loadSystem(turnOfTheCentury, platform);
-// F6c1: the same system, told who a player plays (their rolls wait for them). F6c3: and a player's save total come in.
-let came: number | undefined;
-const sysPlayed = loadSystem(turnOfTheCentury, { ...platform, played: (c: unknown) => !!(c as { played?: boolean }).played, rolled: () => came });
-const being = (attributes: Record<string, number> = {}, health: Health = { max: 0, current: 0, temporary: 0 }): Being =>
-  ({ name: "", attributes, statuses: [], mods: [], items: [], concentratingOn: [], health });
-const equipment = equipmentRules(sys);
-const lists = sys.lists as { attribute: { values: string[] }; skill: { byAttribute: Record<string, string[]> } };
+const being = (attributes: Record<string, number> = {}, health: Health = { max: 0, current: 0, temporary: 0 }, name = ""): Being =>
+  ({ name, attributes, statuses: [], mods: [], items: [], concentratingOn: [], health });
+/** Something the system's rules published because someone's health changed, in the system's words ("Ada went down."). */
+export type Said = { what: string; words: string };
 
-export const theSystem = {
-  id: turnOfTheCentury.system.id,
-  /** G1a: how far a character token's body reaches from its centre, for walking past walls: half its space (feet). */
-  tokenReach: (): number => (measurementOf(turnOfTheCentury as never).tokenSpace ?? 5) / 2,
-  name: (turnOfTheCentury.system as { name?: string }).name ?? turnOfTheCentury.system.id,
-  /** The attributes, in the system's order. */
-  attributes: (): string[] => lists.attribute.values,
-  /** The skills, by the attribute (or attributes) they use. */
-  skillsByAttribute: (): Record<string, string[]> => lists.skill.byAttribute,
-  /** A check's bonus: `skill:<name>` the best of its attributes' modifiers, `attribute:<name>` that one's; other checks none. */
-  checkBonus(scores: Record<string, number>, roll: string): number {
-    const [kind, name] = roll.split(":") as [string, string];
-    const c = being(scores);
-    if (kind === "skill") return sys.formula("skillMod")(c, name);
-    if (kind === "attribute") return sys.formula("attrMod")(c, name);
-    return 0;
-  },
-  /** F6c1: a roll's bonus: a check's (as checkBonus), or a save's (`save:<attribute>`, the system's saveBonus). */
-  rollBonus(scores: Record<string, number>, roll: string): number {
-    const [kind, name] = roll.split(":") as [string, string];
-    return kind === "save" ? sys.formula("saveBonus")(being(scores), name) : theSystem.checkBonus(scores, roll);
-  },
-  /** F6c1: asks a roll of a creature through the system (its check.ask and save.ask rules): "waits" for a player's
-   * character (the system's CheckRequested or SaveRequested), else the faces the server rolled for it now. */
-  askRoll(scores: Record<string, number>, played: boolean, roll: string, source: string, blind: boolean, dc: number | null, mode: Mode | null = null): { waits: true; mode: Mode } | { waits: false; faces: number[]; mode: Mode } {
-    const [kind, name] = roll.split(":") as [string, string];
-    const subject = { ...being(scores), played };
-    const event = kind === "save" ? { type: "SaveAsked", subject, attribute: name, dc: dc ?? 0, purpose: "", source, blind, mode } : { type: "CheckAsked", subject, skill: roll, purpose: "", source, blind, mode };
-    const out = sysPlayed.handle(event).events;
-    const asked = out.find((e) => e.type === "CheckRequested" || e.type === "SaveRequested");
-    if (asked) return { waits: true, mode: asked.mode as Mode };
-    const rolled = out.find((e) => e.type === "CheckRolled" || e.type === "SaveRolled");
-    if (!rolled) throw new Error(`The system answered a ${kind} asked with no roll.`);
-    return { waits: false, faces: rolled.faces as number[], mode: rolled.mode as Mode };
-  },
-  /**
-   * F6c3: a hazard catching someone, through the system (its area.damage rule): a player's character's save "waits";
-   * else (the GM's creature, no save, or the player's total come in as `rolled`) the damage it did and the health left.
-   */
-  caught(c: { scores: Record<string, number>; played: boolean; health: Health | null; hazard: { name: string; damage: string; save: { ability: string; dc: number; half?: boolean } | null }; source: string; rolled?: number }):
-    { waits: true; attribute: string; dc: number; mode: Mode } | { waits: false; saved: boolean; total: number | null; amount: number; after: { current: number; temporary: number } | null } {
-    const h = c.hazard, attribute = h.save ? h.save.ability.trim().toLowerCase() : null;
-    const area = { name: h.name, damage: h.damage, damageType: "", save: attribute, dc: h.save?.dc ?? null, half: h.save?.half !== false };
-    const subject = { ...being(c.scores, c.health ?? { max: 0, current: 0, temporary: 0 }), played: c.played };
-    came = c.rolled;
-    try {
-      const out = sysPlayed.handle({ type: "CaughtInArea", subject, area, how: "enter", source: c.source }).events;
-      const asked = out.find((e) => e.type === "SaveRequested");
-      if (asked) return { waits: true, attribute: attribute!, dc: area.dc!, mode: asked.mode as Mode };
-      const rolled = out.find((e) => e.type === "SaveRolled"), dealt = out.find((e) => e.type === "DamageDealt"), changed = out.find((e) => e.type === "HealthChanged");
-      const total = c.rolled ?? (rolled ? theSystem.d20Total(rolled.faces as number[], theSystem.rollBonus(c.scores, `save:${attribute}`), rolled.mode as Mode) : null);
-      const before = c.health ? c.health.current + c.health.temporary : 0;
-      const after = c.health && changed ? { current: changed.current as number, temporary: changed.temporary as number } : null;
-      return { waits: false, saved: total !== null && area.dc !== null && total >= area.dc, total, amount: after ? before - after.current - after.temporary : Number(dealt?.amount ?? 0), after };
-    } finally { came = undefined; }
-  },
-  /** F6c2: the mode the system gives a roll from what grants advantage or disadvantage (the GM's ask starts on it). */
-  presetMode(scores: Record<string, number>, roll: string): Mode {
-    return (theSystem.askRoll(scores, true, roll, "preset", false, 0) as { mode: Mode }).mode;
-  },
-  /** F6c2: a d20 test's total from its two faces, the mode (the first kept, the higher, the lower) and the bonus. */
-  d20Total: (faces: number[], bonus: number, mode: Mode = "normal"): number => sys.rollType("d20Test", "2d20", faces.slice(0, 2), mode).total + bonus,
-  /** F6c2 (the old prompt's breakdown): where each part of a roll's formula comes from. */
-  rollParts(scores: Record<string, number>, roll: string): { formula: string; source: string }[] {
-    const [kind, name] = roll.split(":") as [string, string];
-    const cap = (s: string) => s.split("_").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
-    const c = being(scores);
-    const attrs = kind === "skill" ? Object.entries(lists.skill.byAttribute).filter(([, ss]) => ss.includes(name)).map(([a]) => a) : [name];
-    const best = attrs.reduce<string | null>((b, a) => (b === null || sys.formula("attrMod")(c, a) > sys.formula("attrMod")(c, b) ? a : b), null);
-    const parts = [{ formula: "1d20", source: `${cap(name)} ${kind === "save" ? "save" : "check"}` }];
-    const bonus = theSystem.rollBonus(scores, roll);
-    if (best && bonus !== 0) parts.push({ formula: String(bonus), source: `${cap(best)} ${scores[best] ?? 10} (${bonus > 0 ? "+" : ""}${bonus})` });
-    return parts;
-  },
-  /** The server's two d20s for a d20 test (the system rolls them for anyone who doesn't wait for a player). */
-  /** A health roll (the system's `health` roll type): each die as it lands, the number added, the total. */
-  rollHealth: (dice: string) => sys.rollType("health", dice),
-  /** Health dice already rolled, read again: their total. */
-  healthTotal: (dice: string, rolls: number[]) => sys.rollType("health", dice, rolls).total,
-  /** What a health change leaves, from the system's rules; a reason when it can't be made. */
-  changeHealth(h: Health, how: HealthChange, amount: number): { current: number; temporary: number } | string {
-    if (how !== "restore" && (!Number.isInteger(amount) || amount < 0)) return "Give a whole number, 0 or more.";
-    const target = being({}, { max: h.max, current: h.current, temporary: h.temporary });
-    const event = how === "damage" ? { type: "DamageDealt", target, amount, damageType: null }
-      : how === "heal" ? { type: "HealingGiven", target, amount }
-      : how === "temporary" ? { type: "TemporaryHealthGiven", target, amount }
-      : { type: "HealthRestored", target };
-    const changed = sys.handle(event).events.find((e) => e.type === "HealthChanged");
-    if (!changed) throw new Error(`The system answered a health change (${how}) with no new health.`);
-    return { current: changed.current as number, temporary: changed.temporary as number };
-  },
-  /** SYS2b: why an item can't go to a place in someone's gear, in the system's words, or null when it can. */
-  whyNot: equipment.whyNot,
-  /** SYS2b: the system's equipment rules, as gearProblems takes them. */
-  gearRules: (): GearRules => equipment,
-  /** SYS3: a creature's speeds in ft/s, from its movement (none set: the system's defaults). */
-  speeds: (movement: unknown): { walking: number; running: number; swimming: number } => ({
-    walking: sys.formula("speedOf")(movement ?? null, "walking"), running: sys.formula("speedOf")(movement ?? null, "running"), swimming: sys.formula("speedOf")(movement ?? null, "swimming"),
-  }),
-  /** SYS3: how fast a walk plays out, in ft/s (never 0). */
-  walkingPace: (movement: unknown): number => sys.formula("walkingPace")(movement ?? null),
-  /** SYS3: whether terrain with these traits blocks a walker with these speeds. */
-  blocksWalking: (traits: string[] | undefined, speeds: Record<string, number>): boolean => sys.formula("blocksWalking")(traits ?? [], speeds),
-  /** SYS3: whether a trigger or hazard holds a walk for the GM, and whether it goes off only once. */
-  zoneStops: (kind: "trigger" | "hazard", zone: unknown): boolean => sys.formula("zoneStops")(kind, zone),
-  zoneOnce: (kind: "trigger" | "hazard", zone: unknown): boolean => sys.formula("zoneOnce")(kind, zone),
-  /** SYS3: the system's walking refusals. */
-  walkWords: () => (turnOfTheCentury.moving as { words: { cantMove: string; cantRun: string } }).words,
-  /** At 0 health a character is down (the system's isDown). */
-  isDown: (h: Health): boolean => sys.formula("isDown")(being({}, h)),
-};
+/** One system, as the API asks it things: the built-in one, or one a designer saved. */
+export function systemFrom(bundle: Bundle) {
+  const said = (events: Event[]): Said[] => events.slice(events.findIndex((e) => e.type === "HealthChanged") + 1).map((e) => ({ what: e.type, words: eventWords(bundle, e, sys.words) }));
+  const sys = loadSystem(bundle, platform, { fold });
+  // F6c1: the same system, told who a player plays (their rolls wait for them). F6c3: and a player's save total come in.
+  let came: number | undefined;
+  const sysPlayed = loadSystem(bundle, { ...platform, played: (c: unknown) => !!(c as { played?: boolean }).played, rolled: () => came }, { fold });
+  const equipment = equipmentRules(sys);
+  const lists = sys.lists as { attribute: { values: string[] }; skill: { byAttribute: Record<string, string[]> } };
+
+  const self = {
+    id: bundle.system.id, bundle,
+    /** G1a: how far a character token's body reaches from its centre, for walking past walls: half its space (feet). */
+    tokenReach: (): number => (measurementOf(bundle as never).tokenSpace ?? 5) / 2,
+    name: (bundle.system as { name?: string }).name ?? bundle.system.id,
+    /** The attributes, in the system's order. */
+    attributes: (): string[] => lists.attribute.values,
+    /** The skills, by the attribute (or attributes) they use. */
+    skillsByAttribute: (): Record<string, string[]> => lists.skill.byAttribute,
+    /** A check's bonus: `skill:<name>` the best of its attributes' modifiers, `attribute:<name>` that one's; other checks none. */
+    checkBonus(scores: Record<string, number>, roll: string): number {
+      const [kind, name] = roll.split(":") as [string, string];
+      const c = being(scores);
+      if (kind === "skill") return sys.formula("skillMod")(c, name);
+      if (kind === "attribute") return sys.formula("attrMod")(c, name);
+      return 0;
+    },
+    /** F6c1: a roll's bonus: a check's (as checkBonus), or a save's (`save:<attribute>`, the system's saveBonus). */
+    rollBonus(scores: Record<string, number>, roll: string): number {
+      const [kind, name] = roll.split(":") as [string, string];
+      return kind === "save" ? sys.formula("saveBonus")(being(scores), name) : self.checkBonus(scores, roll);
+    },
+    /** F6c1: asks a roll of a creature through the system (its check.ask and save.ask rules): "waits" for a player's
+     * character (the system's CheckRequested or SaveRequested), else the faces the server rolled for it now. */
+    askRoll(scores: Record<string, number>, played: boolean, roll: string, source: string, blind: boolean, dc: number | null, mode: Mode | null = null): { waits: true; mode: Mode } | { waits: false; faces: number[]; mode: Mode } {
+      const [kind, name] = roll.split(":") as [string, string];
+      const subject = { ...being(scores), played };
+      const event = kind === "save" ? { type: "SaveAsked", subject, attribute: name, dc: dc ?? 0, purpose: "", source, blind, mode } : { type: "CheckAsked", subject, skill: roll, purpose: "", source, blind, mode };
+      const out = sysPlayed.handle(event).events;
+      const asked = out.find((e) => e.type === "CheckRequested" || e.type === "SaveRequested");
+      if (asked) return { waits: true, mode: asked.mode as Mode };
+      const rolled = out.find((e) => e.type === "CheckRolled" || e.type === "SaveRolled");
+      if (!rolled) throw new Error(`The system answered a ${kind} asked with no roll.`);
+      return { waits: false, faces: rolled.faces as number[], mode: rolled.mode as Mode };
+    },
+    /**
+     * F6c3: a hazard catching someone, through the system (its area.damage rule): a player's character's save "waits";
+     * else (the GM's creature, no save, or the player's total come in as `rolled`) the damage it did and the health left.
+     */
+    caught(c: { name: string; scores: Record<string, number>; played: boolean; health: Health | null; hazard: { name: string; damage: string; save: { ability: string; dc: number; half?: boolean } | null }; source: string; rolled?: number }):
+      { waits: true; attribute: string; dc: number; mode: Mode } | { waits: false; saved: boolean; total: number | null; amount: number; after: { current: number; temporary: number } | null; said: Said[] } {
+      const h = c.hazard, attribute = h.save ? h.save.ability.trim().toLowerCase() : null;
+      const area = { name: h.name, damage: h.damage, damageType: "", save: attribute, dc: h.save?.dc ?? null, half: h.save?.half !== false };
+      const subject = { ...being(c.scores, c.health ?? { max: 0, current: 0, temporary: 0 }, c.name), played: c.played };
+      came = c.rolled;
+      try {
+        const out = sysPlayed.handle({ type: "CaughtInArea", subject, area, how: "enter", source: c.source }).events;
+        const asked = out.find((e) => e.type === "SaveRequested");
+        if (asked) return { waits: true, attribute: attribute!, dc: area.dc!, mode: asked.mode as Mode };
+        const rolled = out.find((e) => e.type === "SaveRolled"), dealt = out.find((e) => e.type === "DamageDealt"), changed = out.find((e) => e.type === "HealthChanged");
+        const total = c.rolled ?? (rolled ? self.d20Total(rolled.faces as number[], self.rollBonus(c.scores, `save:${attribute}`), rolled.mode as Mode) : null);
+        const before = c.health ? c.health.current + c.health.temporary : 0;
+        const after = c.health && changed ? { current: changed.current as number, temporary: changed.temporary as number } : null;
+        return { waits: false, saved: total !== null && area.dc !== null && total >= area.dc, total, amount: after ? before - after.current - after.temporary : Number(dealt?.amount ?? 0), after, said: after ? said(out) : [] };
+      } finally { came = undefined; }
+    },
+    /** F6c2: the mode the system gives a roll from what grants advantage or disadvantage (the GM's ask starts on it). */
+    presetMode(scores: Record<string, number>, roll: string): Mode {
+      return (self.askRoll(scores, true, roll, "preset", false, 0) as { mode: Mode }).mode;
+    },
+    /** F6c2: a d20 test's total from its two faces, the mode (the first kept, the higher, the lower) and the bonus. */
+    d20Total: (faces: number[], bonus: number, mode: Mode = "normal"): number => sys.rollType("d20Test", "2d20", faces.slice(0, 2), mode).total + bonus,
+    /** F6c2 (the old prompt's breakdown): where each part of a roll's formula comes from. */
+    rollParts(scores: Record<string, number>, roll: string): { formula: string; source: string }[] {
+      const [kind, name] = roll.split(":") as [string, string];
+      const cap = (s: string) => s.split("_").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+      const c = being(scores);
+      const attrs = kind === "skill" ? Object.entries(lists.skill.byAttribute).filter(([, ss]) => ss.includes(name)).map(([a]) => a) : [name];
+      const best = attrs.reduce<string | null>((b, a) => (b === null || sys.formula("attrMod")(c, a) > sys.formula("attrMod")(c, b) ? a : b), null);
+      const parts = [{ formula: "1d20", source: `${cap(name)} ${kind === "save" ? "save" : "check"}` }];
+      const bonus = self.rollBonus(scores, roll);
+      if (best && bonus !== 0) parts.push({ formula: String(bonus), source: `${cap(best)} ${scores[best] ?? 10} (${bonus > 0 ? "+" : ""}${bonus})` });
+      return parts;
+    },
+    /** The server's two d20s for a d20 test (the system rolls them for anyone who doesn't wait for a player). */
+    /** A health roll (the system's `health` roll type): each die as it lands, the number added, the total. */
+    rollHealth: (dice: string) => sys.rollType("health", dice),
+    /** Health dice already rolled, read again: their total. */
+    healthTotal: (dice: string, rolls: number[]) => sys.rollType("health", dice, rolls).total,
+    /** What a health change leaves, and what the system's rules say followed from it; a reason when it can't be made. */
+    changeHealth(h: Health, how: HealthChange, amount: number, name = ""): { current: number; temporary: number; said: Said[] } | string {
+      if (how !== "restore" && (!Number.isInteger(amount) || amount < 0)) return "Give a whole number, 0 or more.";
+      const target = being({}, { max: h.max, current: h.current, temporary: h.temporary }, name);
+      const event = how === "damage" ? { type: "DamageDealt", target, amount, damageType: null }
+        : how === "heal" ? { type: "HealingGiven", target, amount }
+        : how === "temporary" ? { type: "TemporaryHealthGiven", target, amount }
+        : { type: "HealthRestored", target };
+      const out = sys.handle(event).events, changed = out.find((e) => e.type === "HealthChanged");
+      if (!changed) throw new Error(`The system answered a health change (${how}) with no new health.`);
+      return { current: changed.current as number, temporary: changed.temporary as number, said: said(out) };
+    },
+    /** SYS2b: why an item can't go to a place in someone's gear, in the system's words, or null when it can. */
+    whyNot: equipment.whyNot,
+    /** SYS2b: the system's equipment rules, as gearProblems takes them. */
+    gearRules: (): GearRules => equipment,
+    /** SYS3: a creature's speeds in ft/s, from its movement (none set: the system's defaults). */
+    speeds: (movement: unknown): { walking: number; running: number; swimming: number } => ({
+      walking: sys.formula("speedOf")(movement ?? null, "walking"), running: sys.formula("speedOf")(movement ?? null, "running"), swimming: sys.formula("speedOf")(movement ?? null, "swimming"),
+    }),
+    /** SYS3: how fast a walk plays out, in ft/s (never 0). */
+    walkingPace: (movement: unknown): number => sys.formula("walkingPace")(movement ?? null),
+    /** SYS3: whether terrain with these traits blocks a walker with these speeds. */
+    blocksWalking: (traits: string[] | undefined, speeds: Record<string, number>): boolean => sys.formula("blocksWalking")(traits ?? [], speeds),
+    /** SYS3: whether a trigger or hazard holds a walk for the GM, and whether it goes off only once. */
+    zoneStops: (kind: "trigger" | "hazard", zone: unknown): boolean => sys.formula("zoneStops")(kind, zone),
+    zoneOnce: (kind: "trigger" | "hazard", zone: unknown): boolean => sys.formula("zoneOnce")(kind, zone),
+    /** SYS3: the system's walking refusals. */
+    walkWords: () => (bundle.moving as { words: { cantMove: string; cantRun: string } }).words,
+    /** At 0 health a character is down (the system's isDown). */
+    isDown: (h: Health): boolean => sys.formula("isDown")(being({}, h)),
+  };
+  return self;
+}
+export type PlayedSystem = ReturnType<typeof systemFrom>;
+export const theSystem = systemFrom(turnOfTheCentury);
+
+/**
+ * The system a world is played on: the built-in one, or the one its GM designed, as last saved. A saved system is loaded
+ * once for each time it's saved.
+ */
+const loaded = new Map<string, { revision: number; system: PlayedSystem }>();
+export async function systemOf(repos: Repos, scope: Scope): Promise<PlayedSystem> {
+  const world = await repos.scopes.world(scope);
+  if (world.systemId === theSystem.id) return theSystem;
+  const stored = await repos.systems.byId(world.gmUserId, world.systemId);
+  if (!stored) throw notFound("The system this world is played on is gone.");
+  const had = loaded.get(stored.id);
+  if (had?.revision === stored.revision) return had.system;
+  const system = systemFrom(stored.bundle as unknown as Bundle);
+  loaded.set(stored.id, { revision: stored.revision, system });
+  return system;
+}
 
 /** SYS2: what the screens need of the system: its name, attributes and skills (the editors' lists), and its bundle, so the gear panel runs the same equipment rules at once (SYS2b). */
 @Controller("system")

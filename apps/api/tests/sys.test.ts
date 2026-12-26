@@ -31,10 +31,10 @@ test("a check's bonus comes from the system: a skill takes the best of its attri
 
 test("health from the system: changes, down, and a reason for a bad amount", () => {
   const h = { max: 20, current: 6, temporary: 3 };
-  assert.deepEqual(theSystem.changeHealth(h, "damage", 5), { current: 4, temporary: 0 });
-  assert.deepEqual(theSystem.changeHealth(h, "heal", 50), { current: 20, temporary: 3 });
-  assert.deepEqual(theSystem.changeHealth(h, "temporary", 2), { current: 6, temporary: 2 });
-  assert.deepEqual(theSystem.changeHealth(h, "restore", 0), { current: 20, temporary: 3 });
+  assert.deepEqual(theSystem.changeHealth(h, "damage", 5), { current: 4, temporary: 0, said: [] });
+  assert.deepEqual(theSystem.changeHealth(h, "heal", 50), { current: 20, temporary: 3, said: [] });
+  assert.deepEqual(theSystem.changeHealth(h, "temporary", 2), { current: 6, temporary: 2, said: [] });
+  assert.deepEqual(theSystem.changeHealth(h, "restore", 0), { current: 20, temporary: 3, said: [] });
   assert.equal(theSystem.changeHealth(h, "damage", -1), "Give a whole number, 0 or more.");
   assert.equal(theSystem.isDown({ max: 20, current: 0, temporary: 0 }), true);
   assert.equal(theSystem.isDown(h), false);

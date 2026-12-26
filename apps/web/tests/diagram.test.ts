@@ -4,7 +4,7 @@ import { editableDiagram, propertyChoices, propertySource } from "../lib/propert
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Diagram } from "@wanderlust/contracts";
-import { effectUse, poisonChain, upgradePoison, row, canUpgradeFilter, upgradeFilter, example, subscriptions, prune, compatible, rulesView, entity, step, cardPresentation, shapes } from "../lib/diagram.ts";
+import { effectUse, poisonChain, upgradePoison, row, canUpgradeFilter, upgradeFilter, example, subscriptions, prune, compatible, rulesView, entity, step, cardPresentation, setPublish, shapes } from "../lib/diagram.ts";
 
 test("independent handlers keep their publisher and payload across a save and a move", () => {
   const d = Diagram.parse(JSON.parse(JSON.stringify(example())));
@@ -36,7 +36,7 @@ test("a save cannot consume a collection", () => {
   assert.equal(compatible("Creature[]", "Any[]"), true);
 });
 
-test("each trap focuses only its own gas flow and connected ports without changing the draft", () => {
+test("each trap focuses only its own gas flow, with the steps still to connect, without changing the draft", () => {
   const a = example(), b = example();
   const pending = step("End", 0, 0);
   const doc = Diagram.parse({
@@ -52,7 +52,9 @@ test("each trap focuses only its own gas flow and connected ports without changi
     const view = rulesView(doc, ctx.id);
     assert.deepEqual(rulesView(doc, trap.id), view);
     assert.deepEqual(rulesView(doc, d.cards.find((c) => c.action === "save")!.id), view);
-    const ids = view.cards.map((c) => c.id);
+    // A step not connected yet can be connected in the rule that's open.
+    assert.equal(view.cards.at(-1)!.id, pending.id);
+    const ids = view.cards.slice(0, -1).map((c) => c.id);
     assert.equal(ids.length, 12);
     assert.ok(ids.every((id) => d.cards.some((c) => c.id === id)));
     assert.deepEqual(ids.slice(0, 2), [encounter.id, trap.id]);
@@ -78,10 +80,11 @@ test("each trap focuses only its own gas flow and connected ports without changi
       "Apply effect.applied → Effect applied.when",
     ]);
     const used = new Set(view.wires.flatMap((w) => [w.sourceHandle, w.targetHandle]));
-    assert.ok(view.cards.every((c) => c.rows.length && c.rows.every((r) => used.has(r.id))));
+    assert.ok(view.cards.filter((c) => c.kind === "entity").every((c) => c.rows.length && c.rows.every((r) => used.has(r.id))), "an entity shows only what this rule uses");
+    assert.ok(view.cards.filter((c) => c.kind === "step").every((c) => c.rows.length === doc.cards.find((o) => o.id === c.id)!.rows.length), "a step shows every port");
     const activate = d.cards.find((c) => c.name === "Activate trap")!;
     const focused = rulesView(doc, activate.id);
-    assert.deepEqual(focused.cards.map((c) => c.id), [plate.id, trap.id, activate.id, d.cards.find((c) => c.action === "write")!.id]);
+    assert.deepEqual(focused.cards.map((c) => c.id), [plate.id, trap.id, activate.id, d.cards.find((c) => c.action === "write")!.id, pending.id]);
     assert.equal(focused.wires.length, 4);
     assert.deepEqual(rulesView(doc, plate.id), focused);
     assert.deepEqual(rulesView(doc, trap.id, true).cards, doc.cards);
@@ -414,4 +417,28 @@ test("saved poison upgrades preserve the old domain field, other consumers and e
     assert.ok(before.every((id) => doc.wires.some((w) => w.id === id)));
     assert.ok(Diagram.safeParse(doc).success);
   }
+});
+
+test("steps joined to each other before the rule stay with the rule that's open", () => {
+  const doc = example(), rule = doc.cards.find((c) => c.rule)!;
+  const read = step("Constant", 0, 0), publish = step("Publish event", 0, 0);
+  doc.cards.push(read, publish);
+  doc.wires.push({ id: "loose", source: read.id, sourceHandle: read.rows.find((r) => r.group === "Outputs")!.id, target: publish.id, targetHandle: publish.rows[0].id });
+  const view = rulesView(doc, rule.id);
+  assert.ok(view.focused && [read, publish].every((c) => view.cards.some((v) => v.id === c.id)));
+});
+
+test("choosing what a step publishes gives it what that event carries, and keeps what still fits", () => {
+  const creature = entity("Creature", 0, 0), publish = step("Publish event", 0, 0);
+  const down = { id: "down", group: "Publishes" as const, name: "went down", type: "subject:character" };
+  const hurt = { id: "hurt", group: "Publishes" as const, name: "health changed", type: "subject:character, before:int" };
+  creature.rows.push(down, hurt);
+  const doc = { version: 1 as const, cards: [creature, publish], wires: [] };
+  const inputs = () => publish.rows.filter((r) => r.group === "Inputs").map((r) => r.name + ":" + r.type);
+  setPublish(doc, publish, creature, down);
+  assert.deepEqual([publish.publish, publish.name, inputs()], [{ entity: creature.id, event: "down" }, "went down", ["when:Signal", "if:Boolean", "subject:Creature"]]);
+  const kept = publish.rows.map((r) => r.id);
+  setPublish(doc, publish, creature, hurt);
+  assert.deepEqual(inputs(), ["when:Signal", "if:Boolean", "subject:Creature", "before:Integer"]);
+  assert.ok(kept.every((id) => publish.rows.some((r) => r.id === id)));
 });

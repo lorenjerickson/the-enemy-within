@@ -13,7 +13,7 @@ import {
 } from "@wanderlust/services";
 import type { RunEvent } from "@wanderlust/engine/run";
 import { healthIn, type RunHealth } from "@wanderlust/engine/health";
-import { theSystem } from "./system.ts";
+import { systemOf } from "./system.ts";
 import { RunsGateway } from "./runs.gateway.ts";
 import { RUN_QUEUE, type RunQueue } from "./runs.queue.ts";
 import { signed } from "./auth/guard.ts";
@@ -295,13 +295,13 @@ export class RunCharactersController {
    * F3d2: a health change decided against the run's health as its events have it, in the run's queue, appended only if
    * nothing was recorded since it read them (the expected position), then sent to its screens.
    */
-  private async health(s: RunScope, make: (now: Map<string, RunHealth>) => RunEvent) {
+  private async health(s: RunScope, make: (now: Map<string, RunHealth>) => RunEvent[]) {
     const appended = await this.queue.run(s.runId, s.userId, "health", async () => {
       const recorded = await this.repos.runs.read(s);
-      const event = make(healthIn(recorded.map((r) => r.event)));
+      const events = make(healthIn(recorded.map((r) => r.event)));
       return this.repos.runs.append(s, {
         idempotencyKey: newId(), expectedPosition: recorded.at(-1)?.position ?? 0,
-        decide: (st) => (st.status === "ended" ? { ok: false, reason: "run-ended", message: "This run has ended." } : { ok: true, events: [event] }),
+        decide: (st) => (st.status === "ended" ? { ok: false, reason: "run-ended", message: "This run has ended." } : { ok: true, events }),
       });
     });
     await this.gateway.published(s, appended);
@@ -311,11 +311,11 @@ export class RunCharactersController {
   @Get("roster")
   async roster(@Req() req: unknown): Promise<Roster> {
     const s = this.scope(req);
-    const [characters, recorded] = await Promise.all([this.list(req), this.repos.runs.read(s)]);
+    const [characters, recorded, system] = await Promise.all([this.list(req), this.repos.runs.read(s), systemOf(this.repos, s)]);
     const health = healthIn(recorded.map((r) => r.event));
     const entries: RosterEntry[] = characters.map((c) => {
       const h = health.get(c.id) ?? null;
-      return { id: c.id, name: c.fields.name, card: c.card, origin: c.origin, healthDice: c.sheet.health, health: h, down: h ? theSystem.isDown(h) : false };
+      return { id: c.id, name: c.fields.name, card: c.card, origin: c.origin, healthDice: c.sheet.health, health: h, down: h ? system.isDown(h) : false };
     });
     entries.sort((a, b) => Number(a.down) - Number(b.down) || a.name.localeCompare(b.name));
     return { characters: entries };
@@ -327,10 +327,11 @@ export class RunCharactersController {
   async rollHealth(@Req() req: unknown, @Param("id") id: string): Promise<Roster> {
     const s = this.scope(req);
     const c = characterView(await this.mine(s, id), await campaignWorld(this.repos, s));
+    const system = await systemOf(this.repos, s);
     await this.health(s, (now) => {
       if (now.has(c.id)) throw refused("already-rolled", `${c.fields.name}'s health has been rolled in this run.`);
-      const r = theSystem.rollHealth(c.sheet.health);
-      return { type: "CharacterHealthRolled", id: c.id, name: c.fields.name, dice: c.sheet.health, rolls: r.dice.map((d) => d.value), plus: r.plus, max: Math.max(1, r.total) };
+      const r = system.rollHealth(c.sheet.health);
+      return [{ type: "CharacterHealthRolled", id: c.id, name: c.fields.name, dice: c.sheet.health, rolls: r.dice.map((d) => d.value), plus: r.plus, max: Math.max(1, r.total) }];
     });
     return this.roster(req);
   }
@@ -343,12 +344,14 @@ export class RunCharactersController {
     const s = this.scope(req);
     const c = await this.mine(s, id);
     const name = String(c.fields.name);
+    const system = await systemOf(this.repos, s);
     await this.health(s, (now) => {
       const h = now.get(c.id);
       if (!h) throw refused("not-rolled", `Roll ${name}'s health first.`);
-      const after = theSystem.changeHealth(h, how, amount);
+      const after = system.changeHealth(h, how, amount, name);
       if (typeof after === "string") throw invalid(after);
-      return { type: "CharacterHealthSet", id: c.id, name, how, amount: how === "restore" ? h.max - h.current : amount, ...after };
+      const { said, ...left } = after;
+      return [{ type: "CharacterHealthSet", id: c.id, name, how, amount: how === "restore" ? h.max - h.current : amount, ...left }, ...said.map((x) => ({ type: "RuleSaid" as const, id: c.id, ...x }))];
     });
     return this.roster(req);
   }
@@ -427,7 +430,7 @@ export async function checkOwn(repos: Repos, s: ReadScope, creature: string, ran
   if (own.gear) {
     const items = (await repos.authoring.list(s, "item")).map((i) => gearItem({ id: i.id, fields: i.fields as Record<string, unknown> }));
     const slots = slotsOf(items);
-    problems.push(...gearProblems(own.gear, slots, items, theSystem.gearRules()).map((p) => p.replace(/\.$/, "").replace(/^./, (c) => c.toLowerCase())));
+    problems.push(...gearProblems(own.gear, slots, items, (await systemOf(repos, s)).gearRules()).map((p) => p.replace(/\.$/, "").replace(/^./, (c) => c.toLowerCase())));
   }
   if (rank && !(await repos.authoring.get(s, "rank", rank as ArtifactId))) problems.push("there's no such rank here");
   if (own.health !== undefined) problems.push(...creatureProblems({ health: own.health }));
