@@ -398,7 +398,7 @@ export function withGraph(b: Bundle, kind: Kind, draft: { name: string; inputs: 
   const cx = contextOf(vocabularyOf(b), draft.inputs, id, kind === "filter" ? "matches" : kind === "formula" ? "value" : "yesno"), problems = graphProblems(graph, cx);
   if (problems.length) return { ok: false, problems: problems.map((p) => p.text) };
   let node: Node;
-  try { node = formulaOf(graph, new Set([...globals(b), ...ids]), (x) => typeOf(graph, x, cx).type); } catch (e) { if (e instanceof TooBig) return { ok: false, problems: [`This is too much for one ${kind}. Move part of it into one of its own.`] }; throw e; }
+  try { node = formulaOf(graph, new Set([...globals(b), ...ids]), (x) => typeOf(graph, x, cx).type, cx.enums); } catch (e) { if (e instanceof TooBig) return { ok: false, problems: [`This is too much for one ${kind}. Move part of it into one of its own.`] }; throw e; }
   const next = withPiece(b, kind, draft, node, id);
   if (!next.ok) return next;
   // Where the nodes stand is kept beside the formula, in the order the formula reads back.

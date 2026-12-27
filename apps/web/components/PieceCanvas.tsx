@@ -360,7 +360,7 @@ function Answers({ graph, node: n, cx, draw }: { graph: Graph; node: GraphNode; 
           {!given && <LitEditor label={"case " + (i + 1)} type="any" fixed choices={all} value={c} change={(v) => draw(setCases(graph, n.id, cases.map((y, j) => (j === i ? v ?? null : y)), n.in.slice(2)))} />}
           {!given && !isWire(n.in[i + 2]) && <small>it gives</small>}
           {answer(i + 2, "when " + say(c))}
-          {!given && cases.length > 1 && <button onClick={() => draw(setCases(graph, n.id, cases.filter((_, j) => j !== i), n.in.slice(2).filter((_, j) => j !== i)))}>Remove this case</button>}
+          {cases.length > 1 && <button onClick={() => draw(setCases(graph, n.id, cases.filter((_, j) => j !== i), n.in.slice(2).filter((_, j) => j !== i)))}>Remove this case</button>}
         </div>
       ))}
       <div className="sg-case"><small>Otherwise</small>{answer(1, "otherwise")}</div>

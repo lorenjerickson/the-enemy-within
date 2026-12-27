@@ -317,13 +317,15 @@ export function wordsIn(n: Node): Extract<Node, { t: "lit" }>[] {
 }
 /** For each word in a formula, the enum a Select took it from. The formula holds only the word, so this is kept beside it; none if no word came from one. */
 export type Picks = (string | null)[];
+/** Before the enum's id when the word is a Pick by value's case, which no Select gave. */
+export const CASE = "case:";
 export function picksOf(n: Node): Picks | undefined {
   const from = wordsIn(n).map((w) => (w as { list?: string }).list ?? null);
   return from.some((x) => x) ? from : undefined;
 }
 /** The formula as a graph; null when it uses something the canvas has no node for. The same part read twice is one node. */
 export function graphOf(ast: Node, inputs: string[], picks: Picks = []): Graph | null {
-  const picked = new Map<Node, string>(wordsIn(ast).flatMap((w, i) => (picks[i] ? [[w, picks[i]!] as const] : [])));
+  const picked = new Map<Node, string>(wordsIn(ast).flatMap((w, i) => (picks[i] && !picks[i]!.startsWith(CASE) ? [[w, picks[i]!] as const] : [])));
   const nodes: GraphNode[] = [{ id: "inputs", kind: "inputs", x: 0, y: 0, in: [] }], made = new Map<string, string>();
   const put = (n: Omit<GraphNode, "id" | "x" | "y">, scope = ""): In => {
     const key = JSON.stringify([n, scope]);
@@ -417,7 +419,7 @@ export function graphOf(ast: Node, inputs: string[], picks: Picks = []): Graph |
 /** A graph that shares its wires so often that the formula it stands for would be enormous. */
 export class TooBig extends Error {}
 /** The graph as a formula. Call it on a graph with no problems. `taken`: words an item can't be called. `is`: the type of what's connected. */
-export function formulaOf(g: Graph, taken: Set<string>, is: (x: In) => string = () => "any"): Node {
+export function formulaOf(g: Graph, taken: Set<string>, is: (x: In) => string = () => "any", enums: Record<string, string[]> = {}): Node {
   const byId = new Map(g.nodes.map((n) => [n.id, n]));
   const name = (n: string): Node => ({ t: "name", n }), bin = (op: string, a: Node, b: Node): Node => ({ t: "bin", op, a, b });
   const call = (fn: string, ...args: Node[]): Node => ({ t: "call", f: name(fn), args, opt: false }), full = (n: Node) => (isFilled(n) ? n : call("filled", n));
@@ -446,7 +448,8 @@ export function formulaOf(g: Graph, taken: Set<string>, is: (x: In) => string = 
       case "else": return bin("??", w(0), w(1));
       case "branch": {
         const plain = n.cases!.length === 1 && n.cases![0] === true;
-        return n.cases!.reduceRight<Node>((rest, c, i) => ({ t: "cond", c: plain ? w(0) : bin("==", w(0), write({ value: c }, scope)), a: w(i + 2), b: rest }), w(1));
+        const list = is(n.in[0]!), word = (c: Lit): Node => (typeof c === "string" && enums[list]?.includes(c) ? { t: "lit", v: c, list: CASE + list } as Node : write({ value: c }, scope));
+        return n.cases!.reduceRight<Node>((rest, c, i) => ({ t: "cond", c: plain ? w(0) : bin("==", w(0), word(c)), a: w(i + 2), b: rest }), w(1));
       }
       case "cases": {
         const is = x.port === "else" ? null : x.port!.slice(1);

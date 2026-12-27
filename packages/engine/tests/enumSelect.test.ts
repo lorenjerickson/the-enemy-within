@@ -98,7 +98,7 @@ test("an If / else in a condition: a different check for two of an enum's values
   const drawn = ends(n("few", "compare", { value: 3 }, count), n("many", "compare", count, { value: 10 }), n("a", "all", by("=once"), { from: "few" }), n("b", "all", by("=every time"), { from: "many" }), n("or", "any", { from: "a" }, { from: "b" }), { id: "result", kind: "result", x: 0, y: 0, in: [{ from: "or" }] });
   const r = withCondition(base(), { name: "By type", inputs: more, graph: drawn, examples: [] });
   assert.ok(r.ok, JSON.stringify(r));
-  const got = (b: typeof r.bundle, type: string | null, count: number) => runConditionExample(b, r.id, { facts: { "zone.type": type, size: count }, expect: true }).got;
+  const got = (b: Bundle, type: string | null, count: number): boolean | null => runConditionExample(b, r.id, { facts: { "zone.type": type, size: count }, expect: true }).got;
   assert.deepEqual([got(r.bundle, "once", 1), got(r.bundle, "once", 11), got(r.bundle, "every time", 1), got(r.bundle, "every time", 11), got(r.bundle, null, 11)], [true, false, false, true, false]);
   const back = conditionsOf(r.bundle).find((c) => c.id === r.id)!.graph!.nodes.filter((x) => x.kind === "cases");
   assert.deepEqual(back.map((x) => [x.list, x.in.length, x.x]), [["zonetype", 1, 9]]);
@@ -112,7 +112,21 @@ test("an If / else in a condition: a different check for two of an enum's values
 test("an If / else with cases connected takes the first that's the same", () => {
   const nums = ["a", "b", "c"].map((id) => ({ id, name: id, type: "int" })), at = (port: string) => ({ from: "inputs", port });
   const graph = (port: string): Graph => ({ nodes: [{ id: "inputs", kind: "inputs", x: 0, y: 0, in: [] }, { id: "by", kind: "cases", x: 0, y: 0, in: [at("a"), at("b"), at("c")] }, { id: "result", kind: "result", x: 0, y: 0, in: [{ from: "by", port }] }] });
-  const got = ["=0", "=1", "else"].map((port) => { const r = withCondition(base(), { name: "Which", inputs: nums, graph: graph(port), examples: [] }); assert.ok(r.ok, JSON.stringify(r)); return [[1, 1, 1], [1, 2, 1], [1, 2, 3]].map(([a, b, c]) => runConditionExample(r.bundle, r.id, { facts: { a: a!, b: b!, c: c! }, expect: true }).got); });
+  const got = ["=0", "=1", "else"].map((port): (boolean | null)[] => { const r = withCondition(base(), { name: "Which", inputs: nums, graph: graph(port), examples: [] }); assert.ok(r.ok, JSON.stringify(r)); return [[1, 1, 1], [1, 2, 1], [1, 2, 3]].map(([a, b, c]) => runConditionExample(r.bundle, r.id, { facts: { a: a!, b: b!, c: c! }, expect: true }).got); });
   assert.deepEqual(got, [[true, false, false], [false, true, false], [false, false, true]]);
   assert.equal(withCondition(base(), { name: "Gone", inputs: nums, graph: graph("=2"), examples: [] }).ok, false);
+});
+
+test("an enum's value a Pick by value answers can't be renamed or removed, and one drawn before that still answers the same", () => {
+  const drawn: Graph = { nodes: [{ id: "inputs", kind: "inputs", x: 0, y: 0, in: [] }, { id: "read", kind: "read", path: ["type"], x: 0, y: 0, in: [{ from: "inputs", port: "zone" }] },
+    { id: "by", kind: "branch", cases: ["once"], x: 0, y: 0, in: [{ from: "read" }, { value: false }, { value: true }] }, { id: "result", kind: "result", x: 0, y: 0, in: [{ from: "by" }] }] };
+  const r = withCondition(base(), { name: "By type", inputs, graph: drawn, examples: [] });
+  assert.ok(r.ok, JSON.stringify(r));
+  const [once, every] = zoneType.rows, redraw = (b: Bundle, ...rows: object[]): ReturnType<typeof withDiagram> => withDiagram(b, drawing(zone, { ...zoneType, rows }));
+  for (const rows of [[{ ...once!, name: "one time" }, every!], [every!]]) { const x = redraw(r.bundle, ...rows); assert.ok(!x.ok); assert.match(x.problems.join(), /By type/); }
+  assert.ok(redraw(r.bundle, once!, { ...every!, name: "always" }).ok, "one it doesn't answer can be");
+  assert.deepEqual(conditionsOf(r.bundle).find((c) => c.id === r.id)!.graph!.nodes.map((n) => n.kind).sort(), ["branch", "inputs", "read", "result"]);
+  const older = structuredClone(r.bundle) as unknown as { formulas: Record<string, { condition?: { enums?: unknown } }> };
+  delete older.formulas[`${r.id}(zone)`]!.condition!.enums;
+  for (const b of [r.bundle, older as unknown as Bundle]) assert.deepEqual(["once", "every time"].map((v): boolean | null => runConditionExample(b, r.id, { facts: { "zone.type": v }, expect: true }).got), [true, false]);
 });
