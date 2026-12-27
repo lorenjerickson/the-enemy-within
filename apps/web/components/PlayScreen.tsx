@@ -12,9 +12,9 @@ import { useRouter } from "next/navigation";
 import { Attendance } from "./Attendance";
 import { NONE_PLAYED } from "../lib/sessionWords";
 import { GM_NO_MAP, PLAYER_NO_MAP, clampZoom, panHint, zoomLabel } from "../lib/mapWords";
-import { along, lengthOf, type Walking } from "../lib/walkView";
+import { along, goingOn, lengthOf, type Walking } from "../lib/walkView";
 import { pressTile, tileLabel, tileNote, tileTitle, type WalkMode } from "../lib/actionWords";
-import { nextAsk, type Declaring } from "../lib/declare";
+import { doingWords, nextAsk, type Declaring } from "../lib/declare";
 import { DeclareActions } from "./DeclareActions";
 import { imHere } from "../app/players-actions";
 import { actingLine, holdReason, linkWords, pingWords, placeLine } from "../lib/runWords";
@@ -139,7 +139,7 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
     for (const t of sight.tokens) {
       if (!t.walk || played.current.has(`${t.id}@${t.walk.position}`)) continue;
       played.current.add(`${t.id}@${t.walk.position}`);
-      walks.current.set(t.id, { path: t.walk.path, feetPerSecond: t.walk.feetPerSecond, start: performance.now(), length: lengthOf(t.walk.path), skip: t.walk.skip, seen: t.walk.seen });
+      walks.current.set(t.id, goingOn(walks.current.get(t.id), { path: t.walk.path, feetPerSecond: t.walk.feetPerSecond, start: performance.now(), length: lengthOf(t.walk.path), skip: t.walk.skip, seen: t.walk.seen }));
     }
     if (walks.current.size) setNow(performance.now());
     const t = Date.now();
@@ -387,6 +387,8 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
     setPlacingId(null);
     setSight(r.value);
   }
+  /** The action a token is doing, until its time is used up or a rule interrupts it. */
+  const doing = (token: string) => sight.doing.find((d) => d.token === token);
   // What the world's own system lets them declare, asked for one thing at a time; sent once it has everything.
   const can = sight.sight?.declares ?? [], what = declaring && can.find((d) => d.event === declaring.event), ask = what && nextAsk(what, declaring);
   async function take(next: Declaring) {
@@ -589,14 +591,15 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
           <>
             <h2>{picked.name}{picked.of.kind === "character" && playedBy(picked.of.id) ? ` · ${playedBy(picked.of.id)}` : ""}</h2>
             <p className="muted">{picked.walking != null ? "Walking" : held(picked.id) ? "Waiting for the GM" : status === "in-session" ? "Free movement" : "Waiting for the session"}</p>
-            <dl className="play-facts"><dt>Doing</dt><dd>{picked.walking != null ? "Walking" : held(picked.id) ? "Stopped" : status === "in-session" ? "Exploring" : "Resting"}</dd><dt>On</dt><dd>{level?.name}</dd></dl>
+            <dl className="play-facts"><dt>Doing</dt><dd>{doing(picked.id) ? doingWords(doing(picked.id)!) : picked.walking != null ? "Walking" : held(picked.id) ? "Stopped" : status === "in-session" ? "Exploring" : "Resting"}</dd><dt>On</dt><dd>{level?.name}</dd></dl>
             {acts && <p className="muted small">Click a token to act as it; hold and drag one to move it there at once.</p>}
           </>
         ) : <p className="muted">Choose a token on the map to see it here.</p>}
         {!acts && !watchingOnly && mineId && status === "in-session" && (
           <section className="play-actions" aria-label="Actions">
             <h2>Actions</h2>
-            {can.length > 0 && <DeclareActions can={can} now={declaring} busy={sending || held(mineId)} begin={(d) => { setProblem(null); if (d) void take({ event: d.event, given: {} }); else setDeclaring(null); }} give={give} />}
+            {doing(mineId) && <p role="status">{doingWords(doing(mineId)!)}</p>}
+            {can.length > 0 && <DeclareActions can={can} now={declaring} busy={sending || held(mineId) || !!doing(mineId)} begin={(d) => { setProblem(null); if (d) void take({ event: d.event, given: {} }); else setDeclaring(null); }} give={give} />}
             {!sight.sight?.ruled && <div className="play-tiles">
               {(["move", "run"] as const).map((id) => (
                 <button key={id} type="button" className={`play-tile${mode === id ? " on" : ""}`} aria-pressed={mode === id} title={tileTitle(id, running)}

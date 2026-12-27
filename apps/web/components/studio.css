@@ -652,6 +652,13 @@
 .studio .sg-kind > span { flex: none; color: #a7afba; font-size: 12px; }
 .studio .sg-kind select { flex: 1; min-width: 0; font: inherit; padding: 4px 2px; color: inherit; background: #101216; border: 1px solid #2b323c; border-radius: 4px; }
 .sg-card .react-flow__handle.sg-kind-port { background: #ede7db; }
+.studio .sg-values { display: grid; gap: 6px; }
+.studio .sg-value { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 6px; padding: 0 16px; }
+.studio .sg-value > span { overflow-wrap: anywhere; }
+.studio .sg-value > b { text-align: right; font-weight: 400; }
+.studio .sg-value > .sg-open-value { color: #7f8894; }
+.studio .sg-value input, .studio .sg-value select { width: 100%; min-width: 0; font: inherit; padding: 4px 6px; }
+.studio .sg-value select { padding: 4px 2px; color: inherit; background: #101216; border: 1px solid #2b323c; border-radius: 4px; }
 .sg-from { color: #7f8894; font-size: 12px; padding: 4px 16px 0; }
 .sg-got + :not(.sg-got, .sg-from) { margin-top: 6px; }
 .sg-row.sg-got b { color: #a7afba; font-style: italic; }

@@ -13,7 +13,7 @@
 import { freeNames, parse } from "./expr.ts";
 import { runningRules } from "./rule-graph.ts";
 
-type Step = { move?: string; change?: string; of?: string; by?: string; reject?: string; say?: string; emit?: string; with?: Record<string, string>; throw?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
+type Step = { move?: string; interrupt?: string; change?: string; of?: string; by?: string; reject?: string; say?: string; emit?: string; with?: Record<string, string>; throw?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
   let?: Record<string, string>; save?: Record<string, string>; "save?"?: Record<string, string>; "check?"?: Record<string, string>; onPass?: Step[]; onFail?: Step[] };
 type Rule = { id: string; when: string | string[]; where?: string; inputs: Record<string, { kind: string }>; let?: Record<string, string>; if?: string; then?: Step[]; else?: Step[] };
 type BundleLike = {
@@ -126,6 +126,7 @@ export function validateBundle(b: BundleLike): string[] {
           if (s.say) for (const m of s.say.matchAll(/\{([^{}]+)\}/g)) at(`${p}.say`, m[1], names);
         }
         if (s.move) { at(`${p}.move`, s.move, names); at(`${p}.to`, s.to, names); at(`${p}.by`, s.by, names); }
+        at(`${p}.interrupt`, s.interrupt, names);
         if (s.emit) {
           const e = b.events[s.emit];
           if (!e) problems.push(`${r.id}: emits undeclared ${s.emit}`);

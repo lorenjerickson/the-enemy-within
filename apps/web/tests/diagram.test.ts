@@ -101,7 +101,7 @@ test("operation titles and layout survive customization and rule focus", () => {
   for (const op of Object.keys(shapes)) {
     const base = step(op, 0, 0);
     const custom = { ...base, name: "Custom detail" };
-    assert.deepEqual(cardPresentation(custom), { ...cardPresentation(base), title: op === "Change value" ? "Mutation" : op === "Calculate" ? "Add" : op === "Join lists" ? "Combine lists" : op, detail: custom.name });
+    assert.deepEqual(cardPresentation(custom), { ...cardPresentation(base), title: { "Change value": "Change Value", "Ask to move": "Move Token", "Publish event": "Publish Event", Calculate: "Add", "Join lists": "Combine lists" }[op] ?? op, detail: custom.name });
     assert.equal(cardPresentation(base).detail, "");
   }
   const doc = example();
@@ -373,7 +373,7 @@ test("Mutation writes a typed field on the exact Trap, with trigger and completi
   const activate = doc.cards.find((c) => c.name === "Activate trap")!;
   const view = rulesView(doc, activate.id);
   assert.ok(view.cards.every((c) => !c.effectId));
-  assert.equal(cardPresentation(write).title, "Mutation");
+  assert.equal(cardPresentation(write).title, "Change Value");
   assert.equal(actionDetail(doc, write), "Trap.active becomes true");
   assert.deepEqual(write.rows.map((r) => r.name), ["target", "when", "if", "value", "changed"]);
   const inputs = doc.wires.filter((w) => w.target === write.id);

@@ -48,7 +48,7 @@ test("each block has the same name in every list and on its canvas, and is found
   const words = vocabularyOf(bare) as never, found = (q: string) => [offers(words, undefined, q), ruleOffers(none, [], q)].map((all) => all.flatMap(([, l]) => l.map((o) => o.label as string)));
   for (const q of ["look", "map", "key"]) for (const list of found(q)) assert.ok(list.includes("Look up"), q);
   for (const [q, is] of [["calculate", "Subtract"], ["join lists", "Combine lists"], ["filter", "First match"], ["not", "None of"]]) for (const list of found(q)) if (q !== "filter") assert.ok(list.includes(is), q);
-  for (const o of ruleOffers(none, []).flatMap(([, l]) => l)) if (o.step && !["Mutation", "Filter one, inside a For each"].includes(o.label)) assert.equal(cardPresentation({ ...step(o.step, 0, 0), ...(o.math ? { math: o.math } : {}) }).title, o.label);
+  for (const o of ruleOffers(none, []).flatMap(([, l]) => l)) if (o.step && !["Change Value", "Filter one, inside a For each"].includes(o.label)) assert.equal(cardPresentation({ ...step(o.step, 0, 0), ...(o.math ? { math: o.math } : {}) }).title, o.label);
 });
 
 const doc = (...cards: Card[]): Diagram => ({ version: 1, cards, wires: [] });

@@ -5,7 +5,7 @@ import { APP_FILTER, APP_GUARD, NestFactory } from "@nestjs/core";
 import { AuthGuard } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
 import type { Verify } from "./auth/tokens.ts";
-import { DRAFTS, MAILER, OBJECTS, REPOS, SETTINGS, VALUES, VERIFY, noDrafts, noValues, type Drafts, type Repos, type Settings, type Values } from "./deps.ts";
+import { DRAFTS, MAILER, OBJECTS, REPOS, SECOND, SETTINGS, VALUES, VERIFY, noDrafts, noValues, type Drafts, type Repos, type Settings, type Values } from "./deps.ts";
 import { G3_CONTROLLERS } from "./authoring.routes.ts";
 import { Outbox, type Mailer } from "./mail/mailer.ts";
 import { G2_CONTROLLERS } from "./routes.ts";
@@ -32,6 +32,7 @@ import { F2F_CONTROLLERS } from "./f2f.scripts.ts";
 import { F3A_CONTROLLERS } from "./f3a.characters.ts";
 import { F3C_CONTROLLERS } from "./f3c.players.ts";
 import { SystemController } from "./system.ts";
+import { ActionClock } from "./runs.clock.ts";
 import { SightController } from "./f6b.sight.ts";
 import type { ObjectStore } from "@wanderlust/services";
 import { QUEUE_DEFAULTS, RUN_QUEUE, RunQueue, type QueueSettings } from "./runs.queue.ts";
@@ -46,7 +47,7 @@ class HealthController {
   }
 }
 
-export type ApiDeps = { repos: Repos; verify: Verify; settings: Settings; mailer?: Mailer; drafts?: Drafts; queue?: Partial<QueueSettings>; objects?: ObjectStore | null; presence?: Presence; values?: Values };
+export type ApiDeps = { repos: Repos; verify: Verify; settings: Settings; mailer?: Mailer; drafts?: Drafts; queue?: Partial<QueueSettings>; objects?: ObjectStore | null; presence?: Presence; values?: Values; second?: number | null };
 
 /** The API from its parts: main.ts gives it PostgreSQL and Auth0; tests give it in-memory stores and their own keys. */
 export async function createApi(deps: ApiDeps, controllers: Type[] = []) {
@@ -61,6 +62,8 @@ export async function createApi(deps: ApiDeps, controllers: Type[] = []) {
       { provide: REPOS, useValue: deps.repos },
       { provide: PRESENCE, useValue: deps.presence ?? new Presence() },
       { provide: VALUES, useValue: deps.values ?? noValues },
+      { provide: SECOND, useValue: deps.second === undefined ? 1000 : deps.second },
+      ActionClock,
       { provide: VERIFY, useValue: deps.verify },
       { provide: OBJECTS, useValue: deps.objects ?? null },
       { provide: SETTINGS, useValue: deps.settings },

@@ -10,7 +10,7 @@
 import { comparisonCalled, isIn } from "./comparisons.ts";
 import { isDice } from "../dice.ts";
 import { numbered, type RoundTo } from "../numbers.ts";
-import { lineage } from "./kinds.ts";
+import { lineage, PLACE, POSITION } from "./kinds.ts";
 import { mapInWords, oneOfWords } from "./maps.ts";
 import { keyOf, phraseOf } from "./phrases.ts";
 import { ENDS, OR_DEFAULT, picksOf, stepTitle, TESTS, YES } from "./value-steps.ts";
@@ -20,7 +20,7 @@ type Card = { id: string; name: string; kind: string; kindOf?: string; operation
   mutation?: { owner: string; field: string; way: string; value: number | boolean }; enum?: string; pick?: string; publish?: { entity: string; event: string }; rows: Port[] };
 type Wire = { source: string; sourceHandle: string; target: string; targetHandle: string };
 type Event = { roles: Record<string, { kind: string; count: string }>; fields: Record<string, unknown> };
-type Step = { if?: string; do?: Step[]; forEach?: string; as?: string; emit?: string; with?: Record<string, string>; change?: string; of?: string; by?: string; to?: string; move?: string };
+type Step = { interrupt?: string; if?: string; do?: Step[]; forEach?: string; as?: string; emit?: string; with?: Record<string, string>; change?: string; of?: string; by?: string; to?: string; move?: string };
 const DICE = "Dice formula";
 /** What a value or a step needs around it: the For eachs whose item it uses, outermost first, and what has to be true. */
 type Needs = { loops: Card[]; guards: string[] };
@@ -159,7 +159,14 @@ export function drawnRules(b: object): DrawnRule[] {
         switch (from.operation) {
           case "Read property": {
             if (!out.property) throw new Draft(from, `Choose what ${title(from)} reads.`);
-            return [take(inputs[0]!), ...[out.property.via, out.property.field].flatMap((r) => (r ? [keyFor(r, from)] : []))].join(".");
+            const from_ = take(inputs[0]!);
+            if (out.property.field === PLACE) {
+              // Where it is, as the platform says: what needs it doesn't happen when it isn't on the map.
+              const via = out.property.via ? "." + keyFor(out.property.via, from) : "", place = `${from_}${via}.${POSITION}`;
+              needs.guards.push(...(via ? [`${from_}${via} != none`] : []), `${place} != none`);
+              return place;
+            }
+            return [from_, ...[out.property.via, out.property.field].flatMap((r) => (r ? [keyFor(r, from)] : []))].join(".");
           }
           case "Select": {
             const list = cards.get(wires.find((w) => w.target === from.id)?.source ?? "");
@@ -363,14 +370,16 @@ export function drawnRules(b: object): DrawnRule[] {
           does = { change: keyFor(m.field, step), of, ...(m.way === "becomes" ? { to } : { by: m.way === "lose" ? `-(${to})` : to }) }; then = "changed";
         } else if (step.operation === "Ask to move") {
           const [thing, to, most] = inputs.filter((r) => r !== test && r.type !== "Signal"), by = most && value(step, most, needs);
-          does = { move: needed(step, thing!, needs), to: needed(step, to!, needs), ...(by === undefined ? {} : { by }) }; then = "asked";
+          does = { move: needed(step, thing!, needs), to: needed(step, to!, needs), ...(by === undefined ? {} : { by }) }; then = "moved";
+        } else if (step.operation === "Interrupt Action") {
+          does = { interrupt: needed(step, inputs.find((r) => r !== test && r.type !== "Signal")!, needs) }; then = "interrupted";
         } else throw new Draft(step, `${step.operation ?? title(step)} can't run in a rule yet.`);
         const only = test && value(step, test, needs);
-        return { loops: needs.loops, run: (open) => all([...needs.guards, ...(only ? [only] : [])], [does, ...after(step, then, open, path)]) };
+        return { loops: needs.loops, run: (open) => all([...needs.guards, ...(only ? [only] : [])], [does, ...after(step, step.rows.find((r) => r.group === "Outputs" && r.type === "Signal")?.name ?? then, open, path)]) };
       };
 
       const then = after(handler, "triggered", [], [handler]);
-      if (!then.length) throw new Draft(handler, "Connect triggered to what the rule does, such as Publish event.");
+      if (!then.length) throw new Draft(handler, "Connect triggered to what the rule does, such as Move Token or Publish Event.");
 
       // Anything else wired into this rule would be drawn but not run, so it isn't passed over in silence.
       const near = new Set([handler.id]);

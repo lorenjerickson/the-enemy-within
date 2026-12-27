@@ -107,6 +107,8 @@ export const LogEntry = z.object({
     z.object({ type: z.literal("reveal"), how: z.enum(["revealed", "retracted"]), name: z.string(), count: z.number() }),
     z.object({ type: z.literal("party"), how: z.enum(["joined", "left"]), name: z.string(), taken: z.boolean() }),
     z.object({ type: z.literal("moved"), name: z.string(), feet: z.number().nonnegative(), put: z.boolean().default(false), short: z.enum(["limit", "near"]).optional() }),
+    /** An action someone chose: what was chosen for it, and how it ended, after how many seconds and feet. */
+    z.object({ type: z.literal("action"), name: z.string(), what: z.string(), how: z.enum(["started", "second", "completed", "interrupted"]), gave: z.array(z.string()), seconds: z.number().nonnegative(), feet: z.number().nonnegative() }),
     /** F6b3: a walk held for the GM (why), and how the GM settled it. */
     z.object({ type: z.literal("held"), name: z.string(), cause: z.object({ kind: z.enum(["trigger", "hazard", "link", "seen"]), name: z.string() }) }),
     /** F6P6: a trigger or hazard went off as someone walked (the GM's log). */
@@ -290,6 +292,8 @@ export const Sight = z.object({
       asks: z.array(z.object({ name: z.string(), label: z.string(), token: z.boolean(), spot: z.boolean(), options: z.array(z.object({ id: z.string(), name: z.string() })), type: z.enum(["int", "text"]).nullable() })) })).default([]),
     /** The system's rules say how it moves, so there's no plain Move or Run. */
     ruled: z.boolean().default(false) }).nullable(),
+  /** The actions active now, by who's doing them: how many seconds each has had, of the most it lasts. */
+  doing: z.array(z.object({ token: z.string(), words: z.string(), second: z.number(), seconds: z.number() })).default([]),
   /** F6b2: the GM watching as a character: its name. */
   watching: z.string().nullable(),
   /** F6P8 (the old app): the GM acting as a token: a creature they play (through its eyes), or a present player's

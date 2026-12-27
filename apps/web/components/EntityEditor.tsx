@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode, useEffect, useState } from "react";
 import type { Diagram } from "@wanderlust/contracts";
-import { type Card, COMES, eventUsers, inherited, partsOf, type Part, type Row, renameEvent, row, setParts } from "../lib/diagram";
+import { actionFields, type Card, COMES, eventUsers, inherited, lengths, partsOf, type Part, type Row, renameEvent, row, setComes, setParts } from "../lib/diagram";
 import { matchUsers, ONE_OF_POSITION, PRIMITIVES } from "../lib/field-types";
 import { oneOfWords } from "@wanderlust/engine/system/maps";
 import { ChoiceRows, FieldTypePicker, ListParts, MapParts, OneOfParts } from "./FieldTypePicker";
@@ -38,6 +38,37 @@ function PartType({ doc, type, label, list, change }: { doc: Diagram; type: stri
   );
 }
 
+/** What an action is before anyone chooses it; what's left open is asked for then. */
+export function ActionValues({ card, doc, editing, edit }: { card: Card; doc: Diagram; editing: boolean; edit: Edit }) {
+  const fields = actionFields(doc, card);
+  if (!fields.length) return null;
+  const set = (id: string, v?: number | string | boolean) => edit((c) => { const { [id]: _, ...rest } = c.values ?? {}; c.values = v === undefined ? rest : { ...rest, [id]: v }; });
+  return (
+    <section className="sg-values">
+      <small>When it’s chosen</small>
+      {fields.map(({ row: r, typed, list, own, from, words }) => {
+        const open = from ?? "asked for", label = "What " + r.name + " is";
+        return (
+          <label key={r.id} className="sg-value"><span>{r.name}</span>
+            {!editing || !typed ? <b className={own === undefined ? "sg-open-value" : ""}>{own === undefined ? open : words(own)}</b>
+              : typed === "enum" || typed === "Boolean" ? <select className="nodrag nopan" aria-label={label} value={own === undefined ? "" : String(own)} onChange={(e) => set(r.id, e.target.value === "" ? undefined : list ? e.target.value : e.target.value === "true")}>
+                <option value="">{open}</option>
+                {list ? list.rows.map((v) => <option key={v.id} value={v.id}>{v.name}</option>) : <><option value="true">Yes</option><option value="false">No</option></>}
+              </select>
+              : <ValueInput label={label} open={open} value={own === undefined ? "" : String(own)} change={(t) => { const n = Number(t); if (!t) set(r.id); else if (typed !== "Number") set(r.id, t); else if (Number.isFinite(n)) set(r.id, n); }} />}
+          </label>
+        );
+      })}
+    </section>
+  );
+}
+function ValueInput({ value, label, open, change }: { value: string; label: string; open: string; change: (text: string) => void }) {
+  const [text, setText] = useState(value);
+  useEffect(() => setText(value), [value]);
+  return <input className="nodrag nopan" aria-label={label} placeholder={open} value={text} maxLength={200} onChange={(e) => setText(e.target.value)} onBlur={() => { if (text.trim() !== value) change(text.trim()); }}
+    onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setText(value); }} />;
+}
+
 /** An entity's fields, or its events and what each carries, changed on its own node. */
 export function EntityRows({ card, group, doc, edit, say, port }: { card: Card; group: "Fields" | "Publishes"; doc: Diagram; edit: Edit; say: (words: string) => void; port: (r: Row) => ReactNode }) {
   const at = (c: Card, id: string) => c.rows.find((r) => r.id === id)!;
@@ -68,10 +99,15 @@ export function EntityRows({ card, group, doc, edit, say, port }: { card: Card; 
           {group === "Fields" && <OneOfParts doc={doc} row={r} change={(fn) => edit((c, d) => fn(at(c, r.id), d))} />}
           {group === "Publishes" && <>
             <label className="sg-map-part sg-part"><span>when</span>
-              <select className="nodrag nopan" aria-label={"When it happens · " + r.name} value={r.comes ?? ""} onChange={(e) => { const comes = e.target.value as keyof typeof COMES | ""; edit((c) => { const x = at(c, r.id); if (comes) x.comes = comes; else delete x.comes; }); }}>
+              <select className="nodrag nopan" aria-label={"When it happens · " + r.name} value={r.comes ?? ""} onChange={(e) => { const comes = e.target.value as keyof typeof COMES | ""; edit((c, d) => setComes(d, c, at(c, r.id), comes || undefined)); }}>
                 <option value="">A rule publishes it</option>
                 {(Object.keys(COMES) as (keyof typeof COMES)[]).map((k) => <option key={k} value={k}>{COMES[k]}</option>)}
               </select></label>
+            {r.comes === "second" && <label className="sg-map-part sg-part"><span>at most</span>
+              <select className="nodrag nopan" aria-label={"How many seconds it lasts at most · " + r.name} value={lengths(doc, card).some((f) => f.id === r.lasts) ? r.lasts : ""} onChange={(e) => { const lasts = e.target.value; edit((c) => { at(c, r.id).lasts = lasts; }); }}>
+                <option value="" disabled>{lengths(doc, card).length ? "Choose the field with its seconds" : "Add a Number field for its seconds"}</option>
+                {lengths(doc, card).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+              </select></label>}
             {partsOf(r).map((p, i, all) => (
               <Fragment key={i}><div className={"sg-edit-row sg-part" + (p.name.length > SHORT_NAME || (!isList(p.type) && !oneOfWords(p.type) && p.type.length > SHORT) ? " sg-long" : "")}>
                 <NameInput label={r.name + " carries · " + p.name} value={p.name} clean={(s) => s.replace(/[:,]/g, "")} change={(name) => parts(r, all.map((x, n) => (n === i ? { ...x, name } : x)))} />

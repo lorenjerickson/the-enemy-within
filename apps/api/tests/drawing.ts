@@ -13,7 +13,9 @@ export const entity = (id: string, name: string, rows: Row[] = [], more: object 
 export const field = (id: string, name: string, type: string, fieldType: object): Row => ({ id, group: "Fields", name, type, fieldType });
 export const plain = (id: string, name: string, type = "Number") => field(id, name, type, { kind: "primitive", name: type });
 export const link = (id: string, name: string, ref: string, type: string): Row => ({ id, group: "Relationships", name, ref, type });
-export const event = (id: string, name: string, type: string, comes?: "declared" | "moved"): Row => ({ id, group: "Publishes", name, type, ...(comes ? { comes } : {}) });
+export const event = (id: string, name: string, type: string, comes?: "declared" | "moved" | "second", lasts?: string): Row => ({ id, group: "Publishes", name, type, ...(comes ? { comes } : {}), ...(lasts ? { lasts } : {}) });
+/** An action an entity grants. */
+export const grants = (id: string, ref: string, name: string): Row => ({ id, group: "Grants", name, ref, type: name });
 export const handles = (id: string, name: string, ref: string, of: string): Row => ({ id, group: "Handles", name, type: "", ref, event: of });
 const port = (group: string) => (id: string, name: string, type: string, more: object = {}): Row => ({ id, group, name, type, ...more });
 export const inp = port("Inputs"), out = port("Outputs");
@@ -38,8 +40,8 @@ export const wired = (...ws: string[]) => ws.map((w, i) => { const [a, b] = w.sp
 export const diagram = (cards: Drawn[], wires: object[] = []) => ({ version: 1, cards, wires });
 export const n = (id: string, kind: string, ins: object[], more: object = {}) => ({ id, kind, x: 0, y: 0, in: ins, ...more });
 
-export async function start(values?: Values, stores?: Parameters<typeof setUp>[2]) {
-  const t = await setUp([], undefined, stores, undefined, undefined, undefined, values), gm = await t.token("email|gm", "loren@example.test");
+export async function start(values?: Values, stores?: Parameters<typeof setUp>[2], second?: number | null) {
+  const t = await setUp([], undefined, stores, undefined, undefined, undefined, values, second), gm = await t.token("email|gm", "loren@example.test");
   const call = (path: string, json?: unknown, method = json === undefined ? "GET" : "POST") => t.call(path, gm, method === "GET" ? {} : { method, json });
   const ok = async (path: string, json?: unknown, method?: string) => { const r = await call(path, json, method); assert.ok(r.status < 300, `${path}: ${JSON.stringify(r.body)}`); return r.body; };
   const me = (await ok("/me")).id;
@@ -73,6 +75,8 @@ export const apart = (id: string) => step(id, "Feet between", [inp(id + ".from",
 /** "toward", or "away from", another position. */
 export const pointing = (id: string, way: "toward" | "away from") => step(id, way === "toward" ? "Point toward" : "Point away", [inp(id + ".from", "from", "Position"), inp(id + ".other", way, "Position"), inp(id + ".feet", "feet", "Number"), out(id + ".position", "position", "Position")]);
 export const askMove = (id: string) => step(id, "Ask to move", [inp(id + ".when", "when", "Signal"), inp(id + ".if", "if", "Boolean"), inp(id + ".thing", "thing", "Any"), inp(id + ".to", "to", "Position"), inp(id + ".most", "at most", "Number"), out(id + ".asked", "asked", "Signal")]);
+/** Ends the action it's given, or the one whoever it's given is doing. */
+export const interrupts = (id: string) => step(id, "Interrupt Action", [inp(id + ".when", "when", "Signal"), inp(id + ".if", "if", "Boolean"), inp(id + ".action", "action", "Any"), out(id + ".interrupted", "interrupted", "Signal")]);
 /** A value and its cases, each with its own yes or no, and one for none of them. */
 export const ifElse = (id: string, type: string, cases: number) => { const all = Array.from({ length: cases }, (_, i) => i + 1); return step(id, "If / else", [inp(id + ".value", "value", type), ...all.map((i) => inp(`${id}.case${i}`, "case " + i, type)), ...all.map((i) => out(`${id}.then${i}`, "then " + i, "Boolean")), out(id + ".else", "else", "Boolean")]); };
 /** An enum and the one of its values picked, as `values` draws them. */

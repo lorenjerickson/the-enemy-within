@@ -2,7 +2,7 @@ import { COMPARISONS, comparisonCalled, isIn } from "@wanderlust/engine/system/c
 import { stepTitle, YES } from "@wanderlust/engine/system/value-steps";
 import { isValueStep, typeValueStep, valueStepProblem } from "./value-steps";
 import { oneOfWords, partsIn } from "@wanderlust/engine/system/maps";
-import { isPiece, goesAs, isEntityField, itemType, lineage, writeTarget } from "@wanderlust/contracts/diagram";
+import { everySecond, isPiece, goesAs, isEntityField, itemType, lineage, writeTarget } from "@wanderlust/contracts/diagram";
 import { poisonDraft, type EffectDraft } from "./diagram-actions";
 import { conditionConnection, defineCondition, type Definition } from "./conditions";
 import { caseProblem, IF_ELSE, typeCases, typeEnums } from "./cases";
@@ -13,7 +13,7 @@ export type Card = Diagram["cards"][number];
 export type Row = Card["rows"][number];
 export type Wire = Diagram["wires"][number];
 export const uid = () => crypto.randomUUID();
-export const groups = ["Fields", "Relationships", "Publishes", "Handles"] as const;
+export const groups = ["Fields", "Relationships", "Grants", "Publishes", "Handles"] as const;
 export function row(group: Row["group"], name: string, type = ""): Row {
   return { id: uid(), group, name, type };
 }
@@ -61,7 +61,8 @@ export const shapes: Record<string, [string, string]> = {
   "Feet between": ["from:Position,to:Position", "feet:Number"],
   "Point toward": ["from:Position,toward:Position,feet:Number", "position:Position"],
   "Point away": ["from:Position,away from:Position,feet:Number", "position:Position"],
-  "Ask to move": ["when:Signal,if:Boolean,thing:Any,to:Position,at most:Number", "asked:Signal"],
+  "Ask to move": ["when:Signal,if:Boolean,mover:Any,to:Position,at most:Number", "moved:Signal"],
+  "Interrupt Action": ["when:Signal,if:Boolean,action:Any", "interrupted:Signal"],
   End: ["when:Signal", ""],
 };
 /** The system's own words for a type, as the canvas names it. An event is about a creature, whatever kind of one it is. */
@@ -269,6 +270,7 @@ export function renameEvent(doc: Diagram, event: Row, name: string) {
 export function renameCard(doc: Diagram, card: Card, name: string) {
   const old = card.name, now = (type: string) => (type === old ? name : type === old + "[]" ? name + "[]" : oneOfWords(type)?.includes(old) ? "One of " + oneOfWords(type)!.map((t) => (t === old ? name : t)).join(", ") : type);
   card.name = name;
+  for (const c of doc.cards) for (const r of c.rows) if (r.group === "Grants" && r.ref === card.id) r.name = name;
   for (const c of doc.cards) for (const r of c.rows) r.type = r.group === "Publishes" ? partsOf(r).map((p) => p.name + ":" + now(p.type)).join(", ") : now(r.type);
 }
 export function subscriptions(doc: Diagram): Wire[] {
@@ -288,6 +290,12 @@ export function prune(doc: Diagram) {
   doc.cards = doc.cards.filter((c) => !c.rule || doc.cards.some((t) => t.rows.some((r) => r.id === c.rule)));
   const exists = (id: string, port: string) => doc.cards.some((c) => c.id === id && c.rows.some((r) => r.id === port));
   doc.wires = doc.wires.filter((w) => exists(w.source, w.sourceHandle) && exists(w.target, w.targetHandle));
+  // An action's own values go with the fields they're for.
+  for (const c of doc.cards) if (c.values) {
+    const fields = everySecond(doc.cards, c) ? lineage(doc.cards, c).flatMap((x) => x.rows).map((r) => r.id) : [];
+    c.values = Object.fromEntries(Object.entries(c.values).filter(([id]) => fields.includes(id)));
+    if (!Object.keys(c.values).length) delete c.values;
+  }
   syncFieldTypes(doc);
   syncProperties(doc, (a, b) => compatible(a, b, doc.cards));
   for (const c of doc.cards.filter((c) => c.mutation)) {
@@ -564,7 +572,7 @@ export function cardPresentation(card: Card) {
     // A property read may expose several selected values, as in the trap example.
     Outputs: Math.max(title === "Read property" || title === "Handler" ? 2 : 0, outputs.split(",").filter(Boolean).length),
   };
-  return { title: title === "Change value" ? "Mutation" : stepTitle(title, card.math), detail: card.name === title ? "" : card.name, slots };
+  return { title: stepTitle(title, card.math), detail: card.name === title ? "" : card.name, slots };
 }
 
 // Only offer the previous poison example's exact local chain. Keep the
@@ -632,4 +640,36 @@ export function standAs(doc: Diagram, card: Card, stands: Stands | undefined) {
   if (stands) card.stands = stands; else delete card.stands;
 }
 /** When an event happens, other than when a rule publishes it. */
-export const COMES: Record<NonNullable<Row["comes"]>, string> = { declared: "A player declares it", moved: "Something on the map moved" };
+export const COMES: Record<NonNullable<Row["comes"]>, string> = { declared: "A player declares it", moved: "Something on the map moved", second: "Every second of this action" };
+/** The fields that can say how long an action lasts, its own and those it gets. */
+export const lengths = (doc: Diagram, card: Card) => lineage(doc.cards, card).flatMap((c) => c.rows).filter((r) => isEntityField(r) && r.type === "Number");
+/** Says when an event happens. One that comes every second makes its entity an action, so it carries the action and who's doing it. */
+export function setComes(doc: Diagram, card: Card, event: Row, comes: Row["comes"]) {
+  delete event.lasts;
+  if (comes) event.comes = comes; else delete event.comes;
+  if (comes !== "second") return;
+  const most = lengths(doc, card), tokens = doc.cards.filter((c) => c.stands), parts = partsOf(event), is = (name: string, of: Card[]) => of.some((c) => c.name === name);
+  if (most.length === 1) event.lasts = most[0]!.id;
+  const who = tokens.find((t) => tokens.every((o) => lineage(doc.cards, o).includes(t))) ?? tokens[0];
+  setParts(doc, event, [...(parts.some((p) => is(p.type, lineage(doc.cards, card))) ? [] : [{ name: "action", type: card.name }]), ...(!who || parts.some((p) => is(p.type, lineage(doc.cards, who))) ? [] : [{ name: "who", type: who.name }]), ...parts]);
+}
+/** What can be given to an action's fields on its node; the rest is asked for when it's chosen. */
+export function actionFields(doc: Diagram, card: Card) {
+  if (!everySecond(doc.cards, card)) return [];
+  const line = lineage(doc.cards, card);
+  return line.toReversed().flatMap((of) => of.rows.filter((r) => isEntityField(r) && r.name !== "name" && !["list", "map", "condition"].includes(r.fieldType?.kind ?? "")).map((r) => {
+    const from = line.slice(1).find((c) => c.values && r.id in c.values), t = r.fieldType, list = t?.kind === "enum" ? doc.cards.find((c) => c.id === t.id) : undefined;
+    const typed = list ? "enum" as const : (["Number", "Text", "Boolean", "Dice formula"] as const).find((x) => x === r.type);
+    const words = (v: unknown) => (v === true ? "Yes" : v === false ? "No" : list ? list.rows.find((x) => x.id === v)?.name ?? "" : String(v));
+    return { row: r, typed, list, own: card.values?.[r.id], from: from && `${words(from.values![r.id])}, from ${from.name}`, words };
+  }));
+}
+/** Wires an entity to an action it grants, or says why not. */
+export function grant(doc: Diagram, card: Card, action: Card, moved?: Row): string | undefined {
+  if (!everySecond(doc.cards, action)) return `${action.name} isn’t an action. To make it one, give it an event that comes every second of it.`;
+  const had = lineage(doc.cards, card).find((c) => c.rows.some((r) => r !== moved && r.group === "Grants" && r.ref === action.id));
+  if (had) return had === card ? `${card.name} already grants ${action.name}.` : `${card.name} already grants ${action.name}, from ${had.name}.`;
+  const r = moved ?? row("Grants", "");
+  Object.assign(r, { ref: action.id, name: action.name, type: action.name });
+  if (!moved) card.rows.push(r);
+}

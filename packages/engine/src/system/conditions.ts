@@ -13,7 +13,7 @@ import { parse, type Node } from "./expr.ts";
 import { aThing } from "./phrases.ts";
 import { exprText } from "./exprText.ts";
 import { loadSystem, type Bundle } from "./interpreter.ts";
-import { fieldsOf, lineage } from "./kinds.ts";
+import { fieldsOf, lineage, onMap, POSITION } from "./kinds.ts";
 import { eachOf, manyOf, mapOf, oneOf } from "./maps.ts";
 import { INTERPRETER_NAMES, declaredPlatformFunctions, validateBundle } from "./validate.ts";
 
@@ -243,7 +243,7 @@ type Path = { path: string[]; label: string; type: string; choices?: string[]; m
 
 /** What a creature, an item, a modifier and so on hold, as a test can read them. */
 export function pathsOf(b: Bundle): Record<string, Path[]> {
-  const kinds = ((b as unknown as { kinds?: Record<string, { value?: boolean; drawn?: boolean; kindOf?: string; fields?: Record<string, { type?: string; name?: string; many?: boolean; values?: string[]; optional?: boolean }> }> }).kinds ?? {});
+  const kinds = ((b as unknown as { kinds?: Record<string, { value?: boolean; drawn?: boolean; kindOf?: string; stands?: string; fields?: Record<string, { type?: string; name?: string; many?: boolean; values?: string[]; optional?: boolean }> }> }).kinds ?? {});
   const read = (kind: string, before: string[] = []): Path[] => Object.entries(fieldsOf(kinds, kind)).flatMap(([k, f]) => {
     const type = (f.type ?? "").replace(/\?$/, ""), path = [...before, k], label = f.name ? asWords(f.name) : path.map(asWords).join(" · ");
     if (kinds[type]?.value && !before.length) return read(type, path);
@@ -257,7 +257,7 @@ export function pathsOf(b: Bundle): Record<string, Path[]> {
     const choices = type === "enum" ? f.values : listValues(b, type);
     return [{ path, label, type: type !== "enum" && choices?.length ? type : choices?.length ? "text" : "other", ...maybe, ...(choices?.length ? { choices } : {}) }];
   });
-  const out: Record<string, Path[]> = Object.fromEntries(Object.keys(kinds).map((k) => [k, read(k)]));
+  const out: Record<string, Path[]> = Object.fromEntries(Object.keys(kinds).map((k) => [k, [...read(k), ...(onMap(kinds, k) ? [{ path: [POSITION], label: POSITION, type: "position", maybe: true }] : [])]]));
   // What the designer drew: an entity of their own, and the fields they gave the system's.
   const cards = drawnCards(b), scalar: Record<string, string> = { Number: "int", Text: "text", Boolean: "bool", "Dice formula": "diceFormula", Position: "position" };
   for (const c of cards.filter((x) => x.kind === "entity" && !kinds[x.id]?.drawn)) {

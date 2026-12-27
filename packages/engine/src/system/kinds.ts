@@ -13,3 +13,11 @@ export function lineage(of: (id: string) => string | undefined, id: string): str
 /** Everything an entity has: what it gets from its parents, then its own. */
 export const fieldsOf = <F>(kinds: Kinds<F>, id: string): Record<string, F> =>
   Object.assign({}, ...lineage((k) => kinds[k]?.kindOf, id).reverse().map((k) => kinds[k]?.fields ?? {}));
+
+/** Where something on a map is, as everything that reads an entity's fields finds it: the platform says, and nothing changes it. */
+export const POSITION = "position";
+/** What a Read property on a rule has as its field when that's what it reads, which no row of an entity's says. */
+export const PLACE = "$position";
+/** Whether an entity, or one it's a kind of, is a token, so that the platform says where it is. A field of that name is its own. */
+export const onMap = (kinds: Record<string, { kindOf?: string; stands?: string; fields?: Record<string, unknown> } | undefined>, id: string): boolean =>
+  lineage((k) => kinds[k]?.kindOf, id).some((k) => kinds[k]?.stands) && !(POSITION in fieldsOf(kinds, id));

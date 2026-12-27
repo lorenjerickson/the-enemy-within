@@ -4,6 +4,8 @@ import type { Declarable, Declare } from "@wanderlust/contracts";
 export type Declaring = { event: string; given: Declare["given"] };
 type Ask = Declarable["asks"][number];
 
+/** An active action, and how much of its time is used: "Song: 3 of 6 seconds". */
+export const doingWords = (d: { words: string; second: number; seconds: number }) => `${d.words}: ${d.second} of ${d.seconds} ${d.seconds === 1 ? "second" : "seconds"}`;
 /** What's still to give, in the order the event carries it. */
 export const nextAsk = (can: Declarable, now: Declaring): Ask | undefined => can.asks.find((a) => !(a.name in now.given));
 /** What they're told to do for it: "Target: click someone or a spot on the map." */

@@ -14,9 +14,9 @@ const found = (q: string) => ruleOffers(system, cards, q).flatMap(([g, l]) => l.
 
 test("a rule's list has every condition, filter and formula, the enums and the steps, and one search finds any of them", () => {
   const all = ruleOffers(system, cards);
-  assert.deepEqual(all.map(([g]) => g), ["Enums", "Conditions", "Filters", "Formulae", "Steps", "Combine", "Compare", "Branch", "Math", "Values", "Collections", "From the map"]);
+  assert.deepEqual(all.map(([g]) => g), ["Enums", "Conditions", "Filters", "Formulae", "Commands", "Steps", "Combine", "Compare", "Branch", "Math", "Values", "Collections", "From the map"]);
   for (const [group, list] of [["Conditions", system.conditions], ["Filters", system.filters]] as const) assert.deepEqual(all.find(([g]) => g === group)![1].map((o) => o.label).sort(), list.map((p) => p.name).sort());
   assert.deepEqual([found("is DOWN"), found("reach"), found("weather"), found("mutation"), found("change value"), found("more than"), found("no such thing")],
-    [["Conditions: Is down"], ["Formulae: Reach"], ["Enums: Weather"], ["Steps: Mutation"], ["Steps: Mutation"], ["Compare: Greater than"], []]);
+    [["Conditions: Is down"], ["Formulae: Reach"], ["Enums: Weather"], ["Commands: Change Value"], ["Commands: Change Value"], ["Compare: Greater than"], []]);
   assert.ok(!found("").some((x) => /Steps: (Condition|Effect|Enum)$/.test(x)), "what stands for one of the others isn't offered twice");
 });

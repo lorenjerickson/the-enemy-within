@@ -73,7 +73,7 @@ test("Change value accepts old Number and Boolean properties by ID, rejects othe
 test("system imports and examples use a single group without merging same-name rows", () => {
   const doc = fromSystem({ kinds: [{ id: "character", name: "Character", mine: true, platform: false,
     fields: [{ name: "Power", type: "Text" }], events: [] }], attributes: [{ name: "Power", usedBy: [] }] });
-  assert.deepEqual(groups, ["Fields", "Relationships", "Publishes", "Handles"]);
+  assert.deepEqual(groups, ["Fields", "Relationships", "Grants", "Publishes", "Handles"]);
   const [a, b] = doc.cards[0].rows;
   assert.deepEqual([a.group, a.name, a.type, b.group, b.name, b.type], ["Fields", "Power", "Text", "Fields", "Power", "Number"]);
   assert.notEqual(a.id, b.id);

@@ -22,6 +22,9 @@ export type Values = (things: Map<string, import("@wanderlust/engine/system/on-t
 export const VALUES = Symbol("values");
 export const noValues: Values = () => [];
 
+/** How long a second of an active action is, in milliseconds; null in tests, which let each one pass themselves. */
+export const SECOND = Symbol("second");
+
 /** Where committed draft changes are announced (the gateway's drafts rooms, G3); a no-op until the gateway is up. */
 export type Drafts = { changed(change: import("@wanderlust/contracts").DraftsChanged): void };
 export const DRAFTS = Symbol("drafts");

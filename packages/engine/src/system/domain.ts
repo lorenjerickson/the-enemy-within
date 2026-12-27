@@ -4,18 +4,18 @@
  * a new name changes nothing that uses them.
  */
 import type { Bundle } from "./interpreter.ts";
-import { fieldsOf, lineage } from "./kinds.ts";
+import { fieldsOf, lineage, onMap, POSITION } from "./kinds.ts";
 import { eachOf, mapOf, oneOf, oneOfWords, partsIn } from "./maps.ts";
 import { keyOf } from "./phrases.ts";
 
 type FieldType = { kind: string; id?: string; name?: string; /** A map's. */ key?: string; value?: FieldType; match?: string; /** The entities it can be one of, or what a list is of. */ of?: string[] | FieldType };
-type Row = { id: string; name: string; type: string; group: string; ref?: string; event?: string; comes?: "declared" | "moved"; fieldType?: FieldType };
-type Card = { id: string; name: string; kind: string; kindOf?: string; stands?: Stands; list?: string; publish?: { entity: string; event: string }; rows: Row[] };
+type Row = { id: string; name: string; type: string; group: string; ref?: string; event?: string; comes?: "declared" | "moved" | "second"; lasts?: string; fieldType?: FieldType };
+type Card = { id: string; name: string; kind: string; kindOf?: string; stands?: Stands; values?: Record<string, unknown>; list?: string; publish?: { entity: string; event: string }; rows: Row[] };
 type Field = { type: string; name?: string; row?: string; link?: true; many?: true; /** In a map of things: the thing's field that has to be the key it's under. */ match?: string };
 /** Which tokens on a map an entity is. */
 type Stands = "characters" | "creatures" | "all";
-type Kind = { stands?: Stands; name?: string; /** The one this is a kind of. */ kindOf?: string; mine?: boolean; drawn?: true; fields?: Record<string, Field> };
-type Event = { mine?: boolean; drawn?: true; on?: string; comes?: "declared" | "moved"; phrase?: string; roles: Record<string, { kind: string; count: string }>; fields: Record<string, string>; say?: string };
+type Kind = { stands?: Stands; name?: string; /** The one this is a kind of. */ kindOf?: string; mine?: boolean; drawn?: true; fields?: Record<string, Field>; /** The actions it grants. */ grants?: string[]; /** As an action: what its fields are, unless they're asked for. */ values?: Record<string, unknown> };
+type Event = { mine?: boolean; drawn?: true; on?: string; comes?: "declared" | "moved" | "second"; /** The action's field that says how many seconds it lasts at most. */ lasts?: string; phrase?: string; roles: Record<string, { kind: string; count: string }>; fields: Record<string, string>; say?: string };
 type Domain = { kinds?: Record<string, Kind>; events?: Record<string, Event> };
 type Said = {
   /** An event in the system's words. */
@@ -71,17 +71,28 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
       const type = link ? r.ref : typed(t, r.type);
       fields[key] = { type: type ?? "any", name: r.name, row: r.id, ...(link && type ? { link: true } : {}), ...(link && r.type.endsWith("[]") ? { many: true } : {}) };
     }
-    kinds[c.id] = { name, mine: true, drawn: true, ...(c.kindOf ? { kindOf: c.kindOf } : {}), ...(c.stands ? { stands: c.stands } : {}), fields };
+    const grants = c.rows.flatMap((r) => (r.group === "Grants" && r.ref ? [r.ref] : []));
+    kinds[c.id] = { name, mine: true, drawn: true, ...(grants.length ? { grants } : {}), ...(c.kindOf ? { kindOf: c.kindOf } : {}), ...(c.stands ? { stands: c.stands } : {}), fields };
   }
   for (const [i, c] of entities.entries()) {
     const same = c.stands && entities.slice(0, i).find((x) => x.stands === c.stands);
     if (same) problems.push(`${same.name} and ${c.name} can't both be the same tokens on the map.`);
   }
+  // An action's own values, by the word each field is read by. One of another type than its field is now isn't kept.
+  for (const c of entities) if (kinds[c.id]?.drawn) {
+    const fields = Object.entries(fieldsOf(kinds, c.id)), values: Record<string, unknown> = {};
+    for (const [row, v] of Object.entries(c.values ?? {})) {
+      const [key, f] = fields.find(([, x]) => x.row === row) ?? [], list = cards.find((x) => x.list && x.list === f?.type);
+      const is = list ? list.rows.find((x) => x.id === v)?.name : f && typeof v === ({ int: "number", bool: "boolean", text: "string", diceFormula: "string" } as Record<string, string>)[f.type] ? v : undefined;
+      if (key && is !== undefined) values[key] = is;
+    }
+    if (Object.keys(values).length) kinds[c.id]!.values = values;
+  }
   // What's read of an entity has to stay, its own or what comes from what it's a kind of.
   const was = (b as unknown as Domain).kinds ?? {};
-  for (const [id, k] of Object.entries(kinds)) for (const [gone, field] of Object.entries(was[id] ? fieldsOf(was, id) : {})) {
-    if (fieldsOf(kinds, id)[gone]) continue;
-    const users = uses(id, gone), from = lineage((x) => was[x]?.kindOf, id).find((x) => was[x]?.fields?.[gone])!, owner = kinds[from]?.name ?? was[from]?.name;
+  for (const [id, k] of Object.entries(kinds)) for (const [gone, field] of Object.entries(was[id] ? { ...fieldsOf(was, id), ...(onMap(was, id) ? { [POSITION]: { type: "position", name: "position" } } : {}) } : {})) {
+    if (fieldsOf(kinds, id)[gone] || (gone === POSITION && onMap(kinds, id))) continue;
+    const users = uses(id, gone), from = lineage((x) => was[x]?.kindOf, id).find((x) => was[x]?.fields?.[gone]) ?? id, owner = kinds[from]?.name ?? was[from]?.name;
     if (!users.length) continue;
     problems.push(from === id ? `${k.name}'s ${field.name} is used by ${and(users)}, so it can't be removed.`
       : kinds[from]?.fields?.[gone] ? `${k.name} has to stay a kind of ${owner}: ${and(users)} reads its ${field.name}.`
@@ -123,8 +134,9 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
     if (twice) problems.push(`“${r.name}” carries ${twice.name} twice.`);
     // Until everything it carries is something the system has, it stays only a drawing.
     if (parts.some((p) => !p.key || !p.is)) { delete events[id]; continue; }
+    const lasts = r.lasts && Object.entries(fieldsOf(kinds, c.id)).find(([, f]) => f.row === r.lasts && f.type === "int")?.[0];
     events[id] = {
-      mine: true, drawn: true, on: c.id, ...(r.comes ? { comes: r.comes } : {}), phrase: r.name.trim(), say: r.name.trim() + ".",
+      mine: true, drawn: true, on: c.id, ...(r.comes ? { comes: r.comes } : {}), ...(lasts ? { lasts } : {}), phrase: r.name.trim(), say: r.name.trim() + ".",
       roles: Object.fromEntries(parts.filter((p) => p.is! in kinds).map((p) => [p.key, { kind: p.is!, count: "one" }])),
       fields: Object.fromEntries(parts.filter((p) => !(p.is! in kinds)).map((p) => [p.key, p.is!])),
     };

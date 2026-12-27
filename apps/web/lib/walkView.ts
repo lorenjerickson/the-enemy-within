@@ -22,3 +22,18 @@ export function along(w: Walking, seconds: number): { at: Point; done: number; s
   }
   return { at: w.path[w.path.length - 1]!, done: 1, shown };
 }
+
+/**
+ * A walk that goes on from the one still being played, as each second of an action does: what's left of the last one is
+ * walked with it in the same time, so the token never jumps ahead or falls behind.
+ */
+export function goingOn(was: Walking | undefined, next: Walking): Walking {
+  const end = was?.path.at(-1), from = next.path[0];
+  if (!was || !end || !from || was.skip || was.seen || next.skip || next.seen || Math.hypot(end.x - from.x, end.y - from.y) > 0.01) return next;
+  const now = along(was, (next.start - was.start) / 1000), seconds = next.feetPerSecond ? next.length / next.feetPerSecond : 0;
+  if (now.done >= 1 || !seconds) return next;
+  let gone = now.done * was.length;
+  const left = was.path.slice(1).filter((p, i) => { const d = Math.hypot(p.x - was.path[i]!.x, p.y - was.path[i]!.y), ahead = gone < d; gone -= d; return ahead; });
+  const path = [now.at, ...left, ...next.path.slice(1)], length = lengthOf(path);
+  return { ...next, path, length, feetPerSecond: length / seconds };
+}

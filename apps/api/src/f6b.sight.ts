@@ -4,7 +4,7 @@ import { z } from "zod";
 import { foldAll, type RunEvent, type RunToken } from "@wanderlust/engine/run";
 import { firstFeet, pathToward, shortestPath } from "@wanderlust/engine/movement";
 import { DEPTH_CAP } from "@wanderlust/engine/system/interpreter";
-import type { Thing } from "@wanderlust/engine/system/on-the-map";
+import { actionEvent, longest, type Thing } from "@wanderlust/engine/system/on-the-map";
 import { firstStop } from "@wanderlust/engine/walkStops";
 import { firedByStep, firedWhereStanding, type TrapArea, type Zone } from "@wanderlust/engine/traps";
 import type { LevelLink } from "@wanderlust/engine/levelLinks";
@@ -15,6 +15,8 @@ import { lightNow, sightMoment } from "@wanderlust/engine/flicker";
 import { blockers, litArea } from "@wanderlust/engine/structureLines";
 import { VIEW_SECONDS, mediaKey, newId, refused, type ObjectStore, type RunScope } from "@wanderlust/services";
 import { RUN_QUEUE, RunQueue } from "./runs.queue.ts";
+import { ActionClock } from "./runs.clock.ts";
+import { activeOf, carriedBy, ended, type Active } from "./f6b.actions.ts";
 import { RunsGateway } from "./runs.gateway.ts";
 import { signed } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
@@ -43,6 +45,8 @@ export type Sight = {
   tokens: SeenToken[];
   /** A player's: where their character is and what it sees (a polygon, in feet); null for the GM and spectators. */
   sight: { token: string; level: string; at: Point; polygon: Point[]; walk: { at: Point; polygon: Point[] }[] | null; speeds: { walking: number; running: number } | null } | null;
+  /** The active actions of the tokens this viewer sees. */
+  doing: { token: string; words: string; second: number; seconds: number }[];
   /** The GM watching as a character: its name (null when not). */
   watching: string | null;
   /** F6P8: the GM acting as a token (the old app's click on a token). */
@@ -64,7 +68,12 @@ export const PING_MS = 3000;
 export const DECLARE_WORDS = {
   declare: "Choose what you do first.", actAs: "Act as a token to do something as it.", noEvent: "That isn't something you can do.",
   notYours: "You can only do things as your own character.", endless: "The rules set each other off without end, so nothing happened.",
+  active: (name: string, words: string) => `${name}'s ${words} isn't over yet.`,
 } as const;
+/** One active action's event this second, whose it is, and which action. */
+type Heard = { event: { type: string; [k: string]: unknown }; about: { id: string; name: string }; action: string };
+/** What of a walk it is: all of it, a second on the way, or only its end. */
+type Part = "whole" | "on the way" | "end";
 type Held = Extract<RunEvent, { type: "WalkHeld" }>;
 type Cause = Held["cause"];
 
@@ -109,6 +118,7 @@ export class SightController {
     @Inject(RunsGateway) private readonly gateway: RunsGateway,
     @Inject(OBJECTS) private readonly store: ObjectStore | null,
     @Inject(VALUES) private readonly values: Values,
+    @Inject(ActionClock) private readonly clock: ActionClock,
   ) {}
 
   /**
@@ -191,36 +201,86 @@ export class SightController {
     const what = system.declarable(things.get(me.id)!, others).find((d) => d.event === event);
     if (!what) throw refused("no-event", DECLARE_WORDS.noEvent);
     if (what.problem) throw refused("no-event", what.problem);
+    if (what.action && scope.as === "gm" && foldAll((await this.repos.runs.read(scope)).map((r) => r.event)).status !== "in-session") throw refused("no-session", WALK_WORDS.noSession);
+    // What was chosen runs to its end, or until a rule interrupts it: nothing takes its place.
+    const busy = (await activeOf(this.repos, scope)).find((a) => a.token === me.id);
+    if (busy) throw refused("active", DECLARE_WORDS.active(busy.name, busy.words));
     const polygon = seen.sight.polygon, inSight = (p: Point) => insidePolygon(p, polygon);
     // Who declares it is always whoever is asking: nothing they send can put someone else there.
     const own = what.self && given[what.self];
     if (own && (typeof own !== "object" || !("token" in own) || own.token !== me.id)) throw refused("not-yours", DECLARE_WORDS.notYours);
-    const carried: Record<string, unknown> = what.self ? { [what.self]: things.get(me.id) } : {};
     const gave: string[] = []; // for the log: who and what they chose
     for (const ask of what.asks) {
       const got = given[ask.name], no = () => refused("not-given", `Choose the ${ask.label.toLowerCase()}.`);
       if (typeof got !== "object") {
         if (ask.type === "int" ? !Number.isFinite(got) : ask.type !== "text" || typeof got !== "string") throw no();
-        carried[ask.name] = got;
         gave.push(String(got));
       } else if ("token" in got) {
         if (!ask.token || !seen.tokens.some((t) => t.id === got.token && t.level === me.level)) throw no();
-        carried[ask.name] = things.get(got.token);
         gave.push(seen.tokens.find((t) => t.id === got.token)!.name);
       } else if ("spot" in got) {
         if (!ask.spot) throw no();
         if (!inSight(got.spot)) throw refused("unseen", WALK_WORDS.unseen);
-        carried[ask.name] = { $is: "position", ...got.spot };
       } else {
         const id = got.option, option = ask.options.find((o) => o.id === id);
         if (!option) throw no();
         gave.push(option.name);
-        carried[ask.name] = ask.kind === "thing" ? others[Number(id)] : ask.kind === "yes-no" ? id === "true" : id;
       }
     }
-    const events = await this.andThen(scope, [], { event: { type: event, ...carried }, by: me, gave, inSight });
+    const carried = carriedBy(what, given, things, others)!;
+    if (what.action) {
+      const seconds = longest(what, carried);
+      if (seconds === null) throw refused("not-given", `${what.words} has to last more than 0 seconds.`);
+      await recordInRun(this.repos, this.queue, this.gateway, scope, { type: "ActionStarted", action: newId(), token: me.id, name: me.name, kind: what.action.kind, words: what.words, given: Object.fromEntries(what.asks.map((a) => [a.name, given[a.name]])), gave, seconds, by: scope.userId });
+      return this.sightFor(scope, undefined, acting);
+    }
+    const events = await this.andThen(scope, [], { event: { type: event, ...(what.self ? { [what.self]: things.get(me.id) } : {}), ...carried }, by: me, gave, inSight });
     await recordInRun(this.repos, this.queue, this.gateway, scope, events);
     return this.sightFor(scope, undefined, acting);
+  }
+
+  /**
+   * One second of a run's active actions: those whose time is used up end, and the rules hear of each of the others,
+   * with everything chosen for it. Every one reads the run as it was when the second began; what they decide is then
+   * carried out in the order the actions were chosen. One whose token waits for an answer has no second. Whether any had.
+   */
+  async second(of: RunScope): Promise<boolean> {
+    const { gmUserId } = await this.repos.scopes.world(of);
+    const scope = await this.repos.scopes.prove(gmUserId, { worldId: of.worldId, campaignId: of.campaignId, runId: of.runId }, "gm");
+    return this.queue.run(scope.runId, "clock", "a second of actions", async () => {
+      const { state, position } = await this.repos.runs.current(scope), actions = state.status === "in-session" ? await activeOf(this.repos, scope) : [];
+      if (!actions.length) return false;
+      let events: RunEvent[];
+      try { events = await this.oneSecond(scope, actions); }
+      catch (e) {
+        // Rules that set each other off without end would do it again every second.
+        if ((e as { reason?: string }).reason !== "endless") throw e;
+        events = actions.flatMap((a): RunEvent[] => [{ type: "RuleSaid", id: a.token, what: a.words, words: `${a.name}'s ${a.words}: ${DECLARE_WORDS.endless}` }, ended(a, "interrupted")]);
+      }
+      if (!events.length) return false;
+      await this.gateway.published(scope, await this.repos.runs.append(scope, { idempotencyKey: newId(), expectedPosition: position, decide: () => ({ ok: true, events }) }));
+      return true;
+    });
+  }
+  private async oneSecond(scope: RunScope, actions: Active[]): Promise<RunEvent[]> {
+    const out: RunEvent[] = [], heard: Heard[] = [], system = await systemOf(this.repos, scope), waiting = new Set([...await holdsOf(this.repos, scope), ...await offersOf(this.repos, scope)].map((w) => w.token));
+    for (const a of actions) {
+      if (waiting.has(a.token)) continue;
+      const token = (await tokensOf(this.repos, scope)).find((t) => t.id === a.token);
+      if (token && a.second >= a.seconds) {
+        out.push(ended(a, "completed"));
+        // Where a move ends counts once, when the whole of it is over.
+        if (a.feet) out.push(...(await this.walk(scope, token, [token.at, token.at], token.at, undefined, this.repos, "end")).slice(1));
+        continue;
+      }
+      // Its own things for each, so that nothing one action's rules change is there for another's until it's carried out.
+      const { things, others } = token ? await this.things(this.repos, scope, token.level) : { things: new Map<string, Thing>(), others: [] }, me = things.get(a.token);
+      const what = me && system.declarable(me, others).find((d) => d.action?.kind === a.kind && !d.problem), carried = what && carriedBy(what, a.given as Declare["given"], things, others);
+      if (!token || !me || !carried) { out.push(ended(a, "interrupted")); continue; }
+      out.push({ type: "ActionSecond", action: a.action, second: a.second + 1 });
+      heard.push({ event: actionEvent(what, a.action, me, carried), about: { id: token.of.id, name: token.name }, action: a.action });
+    }
+    return this.andThen(scope, out, undefined, heard);
   }
 
   /** The things of the system on this level, by token, with their values; and the ones that aren't on the map. */
@@ -234,40 +294,51 @@ export class SightController {
    * What the system's rules make of it: a declared event, if there is one, and then each walk, told to them as the
    * system's own "moved" events. A walk they ask for goes as every walk does (walls, traps, level links), as far as the
    * rule lets it along the way it walks, and as near as there's a way to. It's all worked out before any of it is
-   * recorded, so rules that set each other off without end leave everything where it was.
+   * recorded, so rules that set each other off without end leave everything where it was. `heard` is a second of the active
+   * actions: they're all decided before any is carried out, and a walk goes as far as it gets in that second.
    */
-  private async andThen(scope: RunScope, start: RunEvent[], declared?: { event: { type: string; [k: string]: unknown }; by: SeenToken | Sight["tokens"][number]; gave: string[]; inSight: (p: Point) => boolean }): Promise<RunEvent[]> {
+  private async andThen(scope: RunScope, start: RunEvent[], declared?: { event: { type: string; [k: string]: unknown }; by: SeenToken | Sight["tokens"][number]; gave: string[]; inSight: (p: Point) => boolean }, heard: Heard[] = []): Promise<RunEvent[]> {
     type Moved = Extract<RunEvent, { type: "TokenMoved" }>;
     const out = [...start], system = await systemOf(this.repos, scope), ahead = withAhead(this.repos, out);
     const moved = start.filter((e): e is Moved => e.type === "TokenMoved");
     let asked = 0, stuck = 0, turns = 0;
-    const handle = async (event: { type: string; [k: string]: unknown }, about: { id: string; name: string }, own?: typeof declared) => {
+    const interrupt = async (id?: string) => { const a = (await activeOf(ahead, scope)).find((x) => x.action === id); if (a) out.push(ended(a, "interrupted")); };
+    const handle = async (event: { type: string; [k: string]: unknown }, about: { id: string; name: string }, own?: typeof declared, action?: string, decided?: ReturnType<typeof system.happen>) => {
       if (++turns > DEPTH_CAP) throw refused("endless", DECLARE_WORDS.endless);
-      const got = system.happen(event);
+      const got = decided ?? system.happen(event);
       if (got === "endless") throw refused("endless", DECLARE_WORDS.endless);
       const say = (what: string, words: string) => out.push({ type: "RuleSaid", id: about.id, what, words });
       if ("refused" in got) {
         if (own) throw refused("rule", got.refused);
         say(event.type, got.refused);
+        await interrupt(action);
         return;
       }
       for (const [i, e] of got.events.entries()) {
+        if (e.type === "InterruptAsked") {
+          const of = e.action as { $action?: string; $token?: string };
+          await interrupt((await activeOf(ahead, scope)).find((a) => a.action === of.$action || a.token === of.$token)?.action);
+          continue;
+        }
         if (e.type !== "MoveAsked") {
           const words = got.words[i];
           // That something moved is in the log already; what a player declared says who.
           if (words && (i || own)) say(e.type, i ? words : `${about.name}: ${words.replace(/\.$/, "")}${own!.gave.length ? ` (${own!.gave.join(", ")})` : ""}.`);
           continue;
         }
-        const token = (await tokensOf(ahead, scope)).find((t) => t.id === (e.thing as Thing).$token), to = e.to as Point;
+        const token = (await tokensOf(ahead, scope)).find((t) => t.id === (e.thing as Thing).$token), { x, y } = e.to as Point, to = { x, y };
         if (!token || (await holdsOf(ahead, scope)).some((h) => h.token === token.id)) continue;
         asked++;
         const walls = await walkBlockersOn(ahead, scope, token.level, await speedsOf(ahead, scope, token));
         // To a spot the player sees, by what they see, as every walk; one the rule worked out can be out of sight.
         const whole = pathToward(token.at, to, walls, own && token.id === own.by.id && own.inSight(to) ? own.inSight : undefined, system.tokenReach());
-        const path = e.atMost == null ? whole : firstFeet(whole, Math.max(0, Number(e.atMost)));
+        const most = e.atMost ?? (action ? await walkingPace(ahead, scope, token) : null), path = most == null ? whole : firstFeet(whole, Math.max(0, Number(most)));
         const end = path.at(-1)!, far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y) >= 0.1;
         if (path.length < 2 || !far(end, token.at)) { if (far(to, token.at)) stuck++; continue; }
-        const walk = await this.walk(scope, token, path, end, undefined, ahead), went = walk[0] as Moved;
+        // A second's walk is walked in that second, however far it is, and isn't where a move ends.
+        const inOne = path.slice(1).reduce((n, p, i) => n + Math.hypot(p.x - path[i]!.x, p.y - path[i]!.y), 0);
+        const walk = action ? await this.walk(scope, token, path, end, inOne, ahead, "on the way") : await this.walk(scope, token, path, end, undefined, ahead), went = walk[0] as Moved;
+        if (action) { walk[0] = { ...went, action }; out.push(...walk); moved.push(walk[0]); continue; }
         const short = far(end, whole.at(-1)!) ? "limit" as const : far(end, to) ? "near" as const : undefined;
         if (short && went.path === path) walk[0] = { ...went, short };
         out.push(...walk);
@@ -278,12 +349,14 @@ export class SightController {
       await handle(declared.event, { id: declared.by.of.id, name: declared.by.name }, declared);
       if (asked && asked === stuck) throw refused("no-route", WALK_WORDS.noRoute);
     }
+    const decided = heard.map((h) => system.happen(h.event));
+    for (const [i, h] of heard.entries()) await handle(h.event, h.about, undefined, h.action, decided[i]);
     for (const m of moved) {
       const token = (await tokensOf(ahead, scope)).find((t) => t.id === m.token);
       if (!token) continue;
       // As it is by the time the rules hear of it: another walk may have come first.
       const { things } = await this.things(ahead, scope, m.level), spot = (p: Point) => ({ $is: "position", x: p.x, y: p.y });
-      for (const e of things.has(m.token) ? system.movedEvents(things.get(m.token)!, spot(m.path[0]!), spot(m.path.at(-1)!)) : []) await handle(e, { id: token.of.id, name: token.name });
+      for (const e of things.has(m.token) ? system.movedEvents(things.get(m.token)!, spot(m.path[0]!), spot(m.path.at(-1)!)) : []) await handle(e, { id: token.of.id, name: token.name }, undefined, m.action);
     }
     return out;
   }
@@ -400,8 +473,8 @@ export class SightController {
    * F6b3: a walk as events: where it went, cut short (and held) where the engine's rules say (walkStops.ts). F6b4a: one
    * cut short by a level link isn't held; it asks "Go to …?" instead (Loren, 2026-12-19).
    */
-  private async walk(scope: RunScope, token: SeenToken, path: Point[], to: Point, pace?: number, repos = this.repos): Promise<RunEvent[]> {
-    const found = await stopOf(repos, scope, token, path);
+  private async walk(scope: RunScope, token: SeenToken, path: Point[], to: Point, pace?: number, repos = this.repos, part: Part = "whole"): Promise<RunEvent[]> {
+    const found = await stopOf(repos, scope, token, path, part);
     const stop = found?.cause ? { ...found, cause: found.cause } : null;
     const moved: RunEvent = {
       type: "TokenMoved", token: token.id, name: token.name, level: token.level, path: stop ? stop.done : path,
@@ -484,10 +557,13 @@ export class SightController {
   }
 
   private async sightFor(scope: RunScope, watch?: string, acting?: string): Promise<Sight> {
+    // Whoever looks finds the actions' seconds passing, as after a restart or once a walk's been settled.
+    const doing = (await activeOf(this.repos, scope)).map((a) => ({ token: a.token, words: a.words, second: a.second, seconds: a.seconds }));
+    if (doing.length) this.clock.keep(scope.runId, () => this.second(scope));
     // F6b2 (map parity J): the GM can watch the map as one character sees it.
     const watching = scope.as === "gm" && watch && !acting ? watch : null;
     const seen0 = await this.seen(scope, watching, await this.actor(scope, acting));
-    const seen = { ...seen0, place: await this.place(scope) };
+    const seen = { ...seen0, place: await this.place(scope), doing: doing.filter((d) => seen0.tokens.some((t) => t.id === d.token)) };
     const id = seen.sight?.level ?? (seen.place && !seen0.acting && !watching ? seen.place.level : seen.tokens[0]?.level);
     if (!id) return { ...seen, level: null, holds: await this.holds(scope), offers: await this.offers(scope), pings: [] };
     const [level, structures] = await Promise.all([this.repos.authoring.get(scope, "level", id as never), this.repos.authoring.list(scope, "structure")]);
@@ -556,7 +632,7 @@ export class SightController {
     return all.filter((h) => h.token === `party:${character}`).map((h) => ({ id: h.hold, token: h.token, name: h.name, at: h.at, cause: null }));
   }
 
-  private async seen(scope: RunScope, watching: string | null = null, actor: Acting | null = null): Promise<Omit<Sight, "level" | "holds" | "offers" | "pings" | "place">> {
+  private async seen(scope: RunScope, watching: string | null = null, actor: Acting | null = null): Promise<Omit<Sight, "level" | "holds" | "offers" | "pings" | "place" | "doing">> {
     const tokens = await tokensOf(this.repos, scope);
     if (scope.as === "gm" && !watching && !actor) return { tokens, sight: null, watching: null, acting: null };
     if (scope.as !== "player" && scope.as !== "gm") return { tokens: tokens.filter((t) => t.from === "party"), sight: null, watching: null, acting: null };
@@ -656,7 +732,7 @@ const WHO = { everyone: "", players: "party", creatures: "hostile" } as const;
  * party token, a creature coming into view. Null when nothing does.
  */
 type WentOff = { zone: Cause & { kind: "trigger" | "hazard"; id: string }; when: "enter" | "end-move" };
-async function stopOf(repos: Repos, scope: RunScope, token: SeenToken, path: Point[]): Promise<{ at: Point; done: Point[]; cause: Cause | null; leadsTo: string | null; wentOff: WentOff[] } | null> {
+async function stopOf(repos: Repos, scope: RunScope, token: SeenToken, path: Point[], part: Part = "whole"): Promise<{ at: Point; done: Point[]; cause: Cause | null; leadsTo: string | null; wentOff: WentOff[] } | null> {
   const system = await systemOf(repos, scope);
   const [tokens, events, triggers, hazards, levels, sight] = await Promise.all([
     tokensOf(repos, scope), repos.runs.read({ ...scope, as: "gm" } as RunScope),
@@ -675,7 +751,7 @@ async function stopOf(repos: Repos, scope: RunScope, token: SeenToken, path: Poi
     const area = areaOf(f.shape);
     const when = kind === "trigger" ? (f as { fires?: string[] }).fires ?? ["enter"] : (f as { catches?: string[] }).catches ?? ["enter"];
     const once = system.zoneOnce(kind, f);
-    const firesWhen = [...(when.includes("enter") ? ["enter" as const] : []), ...(when.includes("end-move") ? ["end" as const] : [])];
+    const firesWhen = [...(when.includes("enter") && part !== "end" ? ["enter" as const] : []), ...(when.includes("end-move") && part !== "on the way" ? ["end" as const] : [])];
     return area ? [{ area, firesWhen, who: WHO[f.whom ?? "everyone"] ?? "", often: once ? "once" as const : "always" as const,
       firedFor: firedFor(t.id), cause: { kind, id: t.id as string, name: String(f.name || "with no name") }, stops }] : [];
   });

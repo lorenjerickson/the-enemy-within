@@ -21,7 +21,7 @@ import { readView, restoreView, sectionKey, toggleSection, writeView, type Studi
 import { updateMeasurements } from "../lib/node-measurements";
 import { kindLines, listWords, matchWords, removalProblem, typeLines, typeTargets } from "../lib/field-types";
 import { EnumEditor } from "./EnumEditor";
-import { EntityRows, NameInput } from "./EntityEditor";
+import { ActionValues, EntityRows, NameInput } from "./EntityEditor";
 import { CanvasControls } from "./CanvasControls";
 import { DiagramOutline, reveal } from "./DiagramOutline";
 import { BackTo, StudioSidebar } from "./StudioSidebar";
@@ -31,7 +31,7 @@ import { addCase, casesOf, enumProblem, enumStep, IF_ELSE, removeCase, selectFro
 import { actionDetail, type EffectDraft } from "../lib/diagram-actions";
 import { EffectLibrary, effectMime } from "./EffectLibrary";
 import { MutationEditor } from "./MutationEditor";
-import { actionProblem, gateProblem, isPiece, unifyFields } from "@wanderlust/contracts/diagram";
+import { actionProblem, gateProblem, grantProblem, isPiece, unifyFields } from "@wanderlust/contracts/diagram";
 import type { Diagram, SystemView } from "@wanderlust/contracts";
 import { edgeTypes, measure } from "./DiagramEdges";
 import { arrange, route } from "../lib/layout";
@@ -56,7 +56,7 @@ import { PropertyPicker } from "./PropertyPicker";
 import { choiceFor, editableDiagram, propertyChoices, propertySource } from "../lib/properties";
 import { isMany, relationshipLabel, setRelationshipTarget } from "../lib/relationships";
 import { saveDiagram } from "../app/diagram-actions";
-import { COMES, STANDS, standAs, type Stands,
+import { grant, COMES, STANDS, standAs, type Stands,
   type Card,
   type Row,
   rulesView,
@@ -183,7 +183,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
         const key = sectionKey(c.id, g);
         const folded = !rules && collapsed.includes(key);
         // Keep each wire on its own original handle, even in the compact heading.
-        const ports = folded ? rows.filter((r) => (g === "Relationships" ? r.ref : typeTargets(r).length)) : [];
+        const ports = folded ? rows.filter((r) => (g === "Relationships" || g === "Grants" ? r.ref : typeTargets(r).length)) : [];
         return (
           <section key={g} style={layout}>
             {rules ? <small>{g}</small> : (
@@ -204,7 +204,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                 </button>
                 {ports.map((r, i) => (
                   <Handle key={r.id} type="source" position={Position.Right} id={r.id}
-                    title={g === "Relationships" ? relationshipLabel(r) : r.name + " · " + r.type} isConnectable={false} style={{ top: ((i + 0.5) * 100 / ports.length) + "%" }} />
+                    title={g === "Relationships" ? relationshipLabel(r) : g === "Grants" ? r.name : r.name + " · " + r.type} isConnectable={false} style={{ top: ((i + 0.5) * 100 / ports.length) + "%" }} />
                 ))}
               </div>
             )}
@@ -213,7 +213,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                 {from !== got[i - 1]?.from && <div className="sg-from">from {from.name}</div>}
                 <div className="sg-row sg-got">
                   <div><b>{g === "Publishes" ? "ϟ " : ""}{r.name}</b></div>
-                  {g !== "Publishes" && <span>{g === "Relationships" ? toOwner(r) : r.type}</span>}
+                  {g !== "Publishes" && g !== "Grants" && <span>{g === "Relationships" ? toOwner(r) : r.type}</span>}
                 </div>
               </Fragment>
             ))}
@@ -248,12 +248,13 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                     )}
                   </div>
                   {ownCases(c).length > 1 && ownCases(c).includes(r.id) && <button type="button" className="nodrag nopan" aria-label={"Remove " + r.name} onClick={(e) => { e.stopPropagation(); change(c.id, (x) => removePick(x, r.id)); }}>×</button>}
-                  {g !== "Publishes" && !event && (
+                  {g === "Grants" && editing && <button type="button" className="nodrag nopan" aria-label={"Stop granting " + r.name} onClick={(e) => { e.stopPropagation(); change(c.id, (x) => { x.rows = x.rows.filter((o) => o.id !== r.id); }); }}>×</button>}
+                  {g !== "Publishes" && g !== "Grants" && !event && (
                     <span>{g === "Relationships" ? toOwner(r) : (c.operation === "Select" || isValueStep(c) || comparisonCalled(c.operation)) && r.type === "Any" ? "" : listWords(connected(r) ?? r.type)}</span>
                   )}
                   {(g === "Outputs" ||
                     (rules && (g === "Publishes" || g === "Handles")) ||
-                    (!rules && g === "Relationships")) &&
+                    (!rules && (g === "Relationships" || g === "Grants"))) &&
                     source(r.id)}
                   {!rules && typeTargets(r).length > 0 &&
                     <Handle type="source" position={Position.Right} id={r.id} isConnectable={false} className="sg-type-port" />}
@@ -261,10 +262,10 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
               );
             })}
             {g === "Inputs" && ownCases(c).length > 0 && <button type="button" className="nodrag nopan sg-add-case" onClick={(e) => { e.stopPropagation(); change(c.id, addPick); }}>＋ Add a case</button>}
-            {!folded && ((rules && !focused && g === "Handles") || (!rules && g === "Relationships") ? (
+            {!folded && ((rules && !focused && g === "Handles") || (!rules && (g === "Relationships" || g === "Grants")) ? (
               <div className="sg-row sg-slot">
-                {rules ? target("new") : source("new")}
-                {rules ? "Drop event here" : "Drag to an entity"}
+                {rules ? target("new") : source(g === "Grants" ? "grant" : "new")}
+                {rules ? "Drop event here" : g === "Grants" ? "Drag to an action" : "Drag to an entity"}
               </div>
             ) : (
               !rows.length && !got.length && <i>None</i>
@@ -273,6 +274,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
           </section>
         );
       })}
+      {!rules && c.kind === "entity" && <ActionValues card={c} doc={doc} editing={editing} edit={(fn) => change(c.id, fn)} />}
     </div>
   );
 }
@@ -437,11 +439,11 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
   }
   function applyEdit(d: Diagram) {
     prune(d);
-    const problem = gateProblem(d) ?? actionProblem(d);
+    const problem = gateProblem(d) ?? actionProblem(d) ?? grantProblem(d);
     if (problem) return say(problem);
     const reads = new Set(doc.cards.filter((c) => c.operation === "Read property" || c.each).map((c) => c.id));
     const cleared = doc.cards.some((c) => c.mutation && d.cards.some((next) => next.id === c.id && !next.mutation));
-    if (cleared && !confirm("This change clears a Mutation field and value. Continue?")) return;
+    if (cleared && !confirm("This change clears the field a Change Value changes, and its value. Continue?")) return;
     const retained = new Set(d.wires.map((w) => w.id));
     const lost = doc.wires.filter((w) => reads.has(w.source) && w.id !== link && !retained.has(w.id));
     if (lost.length && !confirm(`This change removes ${lost.length} downstream connection(s). Continue?`)) return;
@@ -489,7 +491,11 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
     const out = s.rows.find((r) => r.id === a),
       input = t.rows.find((r) => r.id === b);
     if (t.kind === "enum") return say("Choose the enum as a field's type in the panel.");
-    if (!rules && b === "entity" && (a === "new" || out?.group === "Relationships")) {
+    if (!rules && b === "entity" && (a === "grant" || out?.group === "Grants")) {
+      const no = grant(d, s, t, out);
+      if (no) return say(no);
+      select(s.id);
+    } else if (!rules && b === "entity" && (a === "new" || out?.group === "Relationships")) {
       const r = out ?? row("Relationships", t.name.charAt(0).toLowerCase() + t.name.slice(1));
       setRelationshipTarget(r, t);
       if (!out) s.rows.push(r);
@@ -553,20 +559,20 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
     ? view.wires
     : [...kindLines(cards), ...typeLines(cards), ...cards.flatMap((c) =>
         c.rows
-          .filter((r) => r.group === "Relationships" && r.ref)
+          .filter((r) => (r.group === "Relationships" || r.group === "Grants") && r.ref)
           .map((r) => ({
             id: r.id,
             source: c.id,
             target: r.ref!,
             sourceHandle: r.id,
             targetHandle: "entity",
-            label: relationshipLabel(r),
+            label: r.group === "Grants" ? "grants" : relationshipLabel(r),
           })),
       )];
   // The outline names each connection by the event, output or relationship it leaves from.
   const flows = wires.map((w) => {
     const from = cards.find((c) => c.id === w.source)?.rows.find((r) => r.id === w.sourceHandle);
-    return { source: w.source, target: w.target, label: w.sourceHandle === "kind" ? "a kind of" : from && (from.group === "Relationships" ? relationshipLabel(from) : from.name) };
+    return { source: w.source, target: w.target, label: w.sourceHandle === "kind" ? "a kind of" : from && (from.group === "Relationships" ? relationshipLabel(from) : from.group === "Grants" ? "grants" : from.name) };
   });
   const scopes = rules ? loopScopes(cards, wires) : [];
   function cleanUp() {
@@ -923,7 +929,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
             ? "Add steps, conditions, filters and formulae from the left. Connect triggered to what the rule does, and connect what the event carries to each input."
             : rules
             ? "Drag a published event to an empty Handles port. Name the rule, then connect its outputs to step inputs."
-            : "Drag from Relationships to another entity’s header. Name the relationship and choose One or Many here. Fields, events and what each event carries are changed on the block."}
+            : "Drag from Relationships to another entity’s header. Name the relationship and choose One or Many here. Drag from Grants to an action’s header to give it that action; an action is an entity with an event that comes every second of it. Fields, events and what each event carries are changed on the block."}
         </p>
         <p>Entities, events, enums, Conditions, Filters and Formulae are the system’s own, so saving changes them. A rule that says “Runs in play” is what worlds on this system play by, from the moment you save it, in place of the system’s own rule with the same name and event. One marked “Draft” doesn’t run yet, and says why.</p>
       </aside>
@@ -965,11 +971,12 @@ function Inspector({
       {card.kind !== "enum" && card.kind !== "entity" && !isPiece(card) && !card.conditionId && !card.effectId && !card.action && card.operation !== "Publish event" && <label>
         {card.rule ? "Rule name" : card.kind === "step" ? "Step detail" : "Name"}
         <input
-          value={card.name}
+          value={!card.rule && card.name === card.operation ? "" : card.name}
+          placeholder={card.kind === "step" && !card.rule ? cardPresentation(card).title : undefined}
           maxLength={100}
           onChange={(e) =>
             edit((c, d) => {
-              c.name = e.target.value;
+              c.name = e.target.value || (!c.rule && c.operation) || "";
               if (c.rule) for (const t of d.cards) for (const r of t.rows) if (r.id === c.rule) r.name = c.name;
             })
           }
@@ -1021,7 +1028,8 @@ function Inspector({
         card.operation === "Feet between" ? <p>Connect two positions. It gives the feet between them in a straight line.</p> :
         card.operation === "Point toward" ? <p>The position so many feet from “from” toward the other one, never past it.</p> :
         card.operation === "Point away" ? <p>The position so many feet from “from”, straight away from the other one.</p> :
-        card.operation === "Ask to move" ? <p>Asks the platform to move something to a position. Connect “at most” to limit how far, in feet. The platform finds the way.</p> :
+        card.operation === "Ask to move" ? <p>Moves a token toward a position. Connect “at most” to limit how far, in feet; for an action, that’s how far it goes in this second. The platform finds the way.</p> :
+        card.operation === "Interrupt Action" ? <p>Ends an action before its time is used up. Connect the action, or whoever is doing it.</p> :
         card.operation === "Make dice" ? <p>Connect how many dice, and how many sides each has. They become a Dice formula.</p> :
         card.operation === "Total" ? <p>Connect a list of numbers or of Dice formulae. Everything in it is added up into one. An empty list is 0.</p> :
         card.operation === "Join lists" ? <p>Connect two lists of the same thing. They become one, the first one’s before the second’s.</p> :

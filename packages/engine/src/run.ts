@@ -62,7 +62,15 @@ export type RunEvent =
   /** F6b2: a token walked a route (its first point where it was, its last where it stopped), at a pace, moved by whom. */
   /** put (F6P8, the old app's drag): the GM put it there at once: no route, no traps, no walk to play. */
   /** short: one of the system's rules asked for this walk, and it ended before the position asked for: as far as the rule let it go ("limit"), or as near as there's a way to ("near"). */
-  | { type: "TokenMoved"; token: string; name: string; level: string; path: { x: number; y: number }[]; feetPerSecond: number; by: string; put?: boolean; short?: "limit" | "near" }
+  | { type: "TokenMoved"; token: string; name: string; level: string; path: { x: number; y: number }[]; feetPerSecond: number; by: string; put?: boolean; short?: "limit" | "near"; /** The active action this second of it was walked for. */ action?: string }
+  /**
+   * An action chosen for a token: active from now, with everything chosen for it (`given`), for `seconds` at most. Each
+   * second it's active the system's rules hear of it (ActionSecond), until its time is used up or a rule interrupts it.
+   */
+  | { type: "ActionStarted"; action: string; token: string; name: string; kind: string; words: string; given: Record<string, unknown>; gave: string[]; seconds: number; by: string }
+  | { type: "ActionSecond"; action: string; second: number }
+  /** seconds and feet: how long it was active, and how far its token went in that time. */
+  | { type: "ActionEnded"; action: string; token: string; name: string; words: string; how: "completed" | "interrupted"; seconds: number; feet: number }
   /**
    * F6b3: a walk cut short (by a trigger or hazard it entered, a level link it reached, or someone coming into view) is
    * held for the GM where it stopped; `to` is where it was going. The GM's only (a hidden trap's name is in it).
@@ -206,6 +214,9 @@ export function fold(s: RunState, e: RunEvent): RunState {
     case "RuleSaid":
     case "TokensPlaced":
     case "TokenMoved":
+    case "ActionStarted":
+    case "ActionSecond":
+    case "ActionEnded":
     case "WalkHeld":
     case "WentOff":
     case "HoldSettled":
@@ -238,7 +249,7 @@ export const foldAll = (events: Iterable<RunEvent>, from: RunState = EMPTY) => {
 };
 
 /** Whether an event can be seen by everyone in the run, or by the GM only (EV12). */
-export const gmOnly = (e: RunEvent) => e.type === "RunRebased" || e.type === "TokensPlaced" || e.type === "TokenMoved" || e.type === "WalkHeld" || e.type === "WentOff" || e.type === "HoldSettled" ||
+export const gmOnly = (e: RunEvent) => e.type === "RunRebased" || e.type === "TokensPlaced" || e.type === "TokenMoved" || e.type === "ActionStarted" || e.type === "ActionSecond" || e.type === "ActionEnded" || e.type === "WalkHeld" || e.type === "WentOff" || e.type === "HoldSettled" ||
   e.type === "LevelLinkOffered" || e.type === "LevelLinkTaken" || e.type === "LevelLinkDeclined" || e.type === "Pinged" || e.type === "RunCharacterWritten" || e.type === "RunCharacterGivenBack" ||
   e.type === "RunDiscoveryWritten" || e.type === "RunDiscoveryRemoved" || e.type === "RunObjectiveWritten" || e.type === "RunObjectiveRemoved" ||
   e.type === "DiscoveryRevealed" || e.type === "RevealRetracted" || e.type === "ObjectiveAssigned" || e.type === "ObjectiveSettled" || e.type === "CheckRolled" || e.type === "RollAsked" || e.type === "RollAnswered" || e.type === "RollClosed" || e.type === "HazardLanded" ||

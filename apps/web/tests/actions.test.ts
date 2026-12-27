@@ -1,0 +1,90 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { Diagram } from "@wanderlust/contracts";
+import { grantProblem } from "@wanderlust/contracts/diagram";
+import { actionFields, bind, COMES, entity, grant, inherited, lengths, prune, renameCard, row, setComes, step, type Card } from "../lib/diagram";
+import { doingWords } from "../lib/declare";
+import { setFieldType } from "../lib/field-types";
+import { editableDiagram, propertyChoices } from "../lib/properties";
+import { ruleOffers } from "../lib/rule-offers";
+import { logLine } from "../lib/runWords";
+import { along, goingOn, lengthOf } from "../lib/walkView";
+
+/** Beast and its kind Hound are tokens; Bark is an action with a number of seconds, Howl a kind of it. */
+function drawing() {
+  const beast = entity("Beast", 0, 0), hound = entity("Hound", 0, 0), bark = entity("Bark", 0, 0), howl = entity("Howl", 0, 0), rock = entity("Rock", 0, 0);
+  Object.assign(beast, { stands: "creatures" }); Object.assign(hound, { stands: "characters", kindOf: beast.id }); howl.kindOf = bark.id;
+  const doc: Diagram = { version: 1, cards: [beast, hound, bark, howl, rock], wires: [] };
+  const long = row("Fields", "seconds"), at = row("Fields", "at"), loud = row("Fields", "loud");
+  setFieldType(doc, long, { kind: "primitive", name: "Number" }); setFieldType(doc, at, { kind: "entity", id: beast.id }); setFieldType(doc, loud, { kind: "primitive", name: "Boolean" });
+  bark.rows.push(long, at, loud, row("Publishes", "barking"));
+  return { doc, beast, hound, bark, howl, rock, long, at, loud, barking: bark.rows.at(-1)! };
+}
+
+test("saying an event comes every second makes its entity an action, with who does it and how long it lasts", () => {
+  const { doc, bark, howl, long, barking, loud, at } = drawing();
+  assert.deepEqual(actionFields(doc, bark), []);
+  setComes(doc, bark, barking, "second");
+  assert.equal(COMES.second, "Every second of this action");
+  assert.deepEqual([barking.type, barking.lasts, lengths(doc, howl).map((r) => r.name)], ["action:Bark, who:Beast", long.id, ["seconds"]]);
+  setComes(doc, bark, barking, "second");
+  assert.equal(barking.type, "action:Bark, who:Beast", "said once");
+  bark.values = { [long.id]: 6 }; howl.values = { [loud.id]: true };
+  assert.deepEqual(actionFields(doc, howl).map((f) => [f.row.name, f.typed, f.own, f.from]), [["seconds", "Number", undefined, "6, from Bark"], ["at", undefined, undefined, undefined], ["loud", "Boolean", true, undefined]]);
+  assert.ok(Diagram.safeParse(doc).success);
+  bark.rows = bark.rows.filter((r) => r !== long); prune(doc);
+  assert.deepEqual([bark.values, howl.values], [undefined, { [loud.id]: true }], "a value goes with its field");
+  assert.ok(at);
+});
+
+test("an entity is wired to the actions it grants, its kinds get them, and nothing else can be granted", () => {
+  const { doc, beast, hound, bark, howl, rock, barking } = drawing();
+  assert.match(grant(doc, beast, bark)!, /^Bark isn’t an action/);
+  setComes(doc, bark, barking, "second");
+  assert.equal(grant(doc, beast, bark), undefined);
+  assert.equal(grant(doc, beast, bark), "Beast already grants Bark.");
+  assert.equal(grant(doc, hound, bark), "Hound already grants Bark, from Beast.");
+  assert.equal(grant(doc, hound, howl), undefined, "a kind of an action is one");
+  assert.match(grant(doc, beast, rock)!, /^Rock isn’t an action/);
+  assert.deepEqual(inherited(doc, hound).filter((x) => x.r.group === "Grants").map((x) => [x.from.name, x.r.name]), [["Beast", "Bark"]]);
+  renameCard(doc, bark, "Yap");
+  assert.deepEqual(beast.rows.find((r) => r.group === "Grants")!.name, "Yap");
+  assert.deepEqual([grantProblem(doc), Diagram.safeParse(doc).success], [undefined, true]);
+  setComes(doc, bark, barking, undefined);
+  assert.match(grantProblem(doc)!, /^Beast grants Yap, which isn't an action/);
+  assert.equal(Diagram.safeParse(doc).success, false);
+});
+
+test("a rule reads where a token is, from the entity itself, unless it has a position of its own", () => {
+  const { doc, beast, rock, bark, barking } = drawing();
+  setComes(doc, bark, barking, "second");
+  const rule = bind(doc, bark, barking, beast), read = step("Read property", 0, 0);
+  doc.cards.push(read);
+  const from = (type: string) => { doc.wires = [...doc.wires.filter((w) => w.target !== read.id), { id: "w", source: rule.id, sourceHandle: rule.rows.find((r) => r.type === type)!.id, target: read.id, targetHandle: read.rows[0]!.id }]; return propertyChoices(doc, read).filter((c) => c.name === "position").map((c) => [c.label, c.type, c.path.field]); };
+  assert.deepEqual(from("Beast"), [["Beast.position", "Position", "$position"]]);
+  assert.deepEqual(from("Bark"), []);
+  const own = row("Fields", "position"); setFieldType(doc, own, { kind: "primitive", name: "Position" }); beast.rows.push(own);
+  assert.deepEqual(from("Beast"), [["Beast.position", "Position", own.id]]);
+  assert.ok(rock);
+});
+
+test("commands are named as commands, and a move drawn before keeps its connections", () => {
+  const commands = ruleOffers({ conditions: [], filters: [], formulas: [] }, []).find(([g]) => g === "Commands")![1];
+  assert.deepEqual(commands.map((o) => o.label), ["Move Token", "Change Value", "Publish Event", "Interrupt Action"]);
+  const old = step("Ask to move", 0, 0), ids = old.rows.map((r) => r.id);
+  old.rows[2]!.name = "thing"; old.rows.at(-1)!.name = "asked";
+  const [now] = editableDiagram({ version: 1, cards: [old as Card], wires: [] }).cards;
+  assert.deepEqual([now!.rows.map((r) => r.id), now!.rows[2]!.name, now!.rows.at(-1)!.name], [ids, "mover", "moved"]);
+});
+
+test("seconds of one walk are played as one, and what an action did is said once it's over", () => {
+  const walk = (x: number, to: number, start: number) => ({ path: [{ x, y: 0 }, { x: to, y: 0 }], feetPerSecond: to - x, length: to - x, start });
+  const next = goingOn(walk(0, 10, 0), walk(10, 20, 900));
+  assert.deepEqual([next.path[0], next.path.at(-1), Math.round(next.length)], [{ x: 9, y: 0 }, { x: 20, y: 0 }, 11]);
+  assert.ok(Math.abs(along(next, 1).at.x - 20) < 1e-9 && lengthOf(next.path) === next.length, "there when that second is over");
+  assert.equal(goingOn(walk(0, 10, 0), walk(10, 20, 1000)).path.length, 2);
+  assert.deepEqual(goingOn(walk(0, 10, 0), walk(50, 60, 500)).path[0], { x: 50, y: 0 }, "put somewhere else: no walk there");
+  const e = (what: object) => logLine({ position: 1, at: "", gameTime: 0, by: null, visibility: "gm", what: { type: "action", name: "Ada", what: "Bark", gave: [], seconds: 6, feet: 0, ...what } } as never);
+  assert.deepEqual([e({ how: "started", gave: ["Bo"] }), e({ how: "completed", feet: 60 }), e({ how: "interrupted", seconds: 1 })], ["Ada: Bark (Bo)", "Ada: Bark is done after 6 seconds, 60 ft", "Ada: Bark was interrupted after 1 second"]);
+  assert.equal(doingWords({ words: "Bark", second: 3, seconds: 6 }), "Bark: 3 of 6 seconds");
+});

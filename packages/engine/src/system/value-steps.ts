@@ -1,8 +1,10 @@
 /** What a rule's value blocks are called and how their ports read, for the canvas that draws them and the engine that runs them. */
 
 const MATH: Record<string, string> = { "+": "Add", "-": "Subtract", "*": "Multiply", "/": "Divide" };
+/** What a rule has the platform or the system do. */
+export const COMMANDS: Record<string, string> = { "Ask to move": "Move Token", "Change value": "Change Value", "Publish event": "Publish Event", "Interrupt Action": "Interrupt Action" };
 /** A block's name on every canvas, where it's saved under another one. */
-export const stepTitle = (operation: string, math?: string) => (operation === "Calculate" ? MATH[math ?? "+"] ?? operation : operation === "Join lists" ? "Combine lists" : operation);
+export const stepTitle = (operation: string, math?: string) => (operation === "Calculate" ? MATH[math ?? "+"] ?? operation : operation === "Join lists" ? "Combine lists" : COMMANDS[operation] ?? operation);
 
 /** Any number of tests, and one yes or no. */
 export const TESTS = ["All of", "At least one of", "None of"];

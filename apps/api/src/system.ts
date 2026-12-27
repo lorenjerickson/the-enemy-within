@@ -5,6 +5,7 @@ import type { HealthChange } from "@wanderlust/engine/run";
 import { turnOfTheCentury } from "@wanderlust/engine/system/bundles";
 import { loadSystem, TooDeep, type Bundle, type Event, type Platform } from "@wanderlust/engine/system/interpreter";
 import { asksToMove, declarable, entityOf, movedEvents, type Declarable, type Thing } from "@wanderlust/engine/system/on-the-map";
+import { onMap, POSITION } from "@wanderlust/engine/system/kinds";
 import { possession, type GearRules } from "@wanderlust/engine/gear";
 import { equipmentRules } from "@wanderlust/engine/system/equipment";
 import { notFound, type Scope } from "@wanderlust/services";
@@ -161,7 +162,8 @@ export function systemFrom(bundle: Bundle) {
     /** What a token on the map is in this system, before its values: which entity, its name, and where it stands. */
     thing: (t: { id: string; name: string; at: { x: number; y: number }; of: { kind: "character" | "creature" } }): Thing => {
       const entity = entityOf(bundle, t.of.kind);
-      return { ...(entity ? { $is: entity } : {}), $token: t.id, $at: t.at, name: t.name };
+      const kinds = (bundle as { kinds?: Parameters<typeof onMap>[0] }).kinds ?? {};
+      return { ...(entity ? { $is: entity } : {}), $token: t.id, $at: t.at, ...(entity && onMap(kinds, entity) ? { [POSITION]: { $is: "position", x: t.at.x, y: t.at.y } } : {}), name: t.name };
     },
     /** What this thing's player can declare, given what isn't on the map. */
     declarable: (thing: Thing, others: Thing[]) => declarable(bundle, thing.$is, others),

@@ -30,7 +30,7 @@ test("the drawing becomes the steps the engine runs", () => {
 
 test("a drawing that can't run yet is a draft that names the block in the way", () => {
   const stuck = (...without: string[]) => { const [d] = drawnRules(drawn((w) => !without.includes(w.targetHandle!))); return "problem" in d! ? [d.problem.card, d.problem.words] : null; };
-  assert.deepEqual(stuck("then"), ["when", "Connect triggered to what the rule does, such as Publish event."]);
+  assert.deepEqual(stuck("then"), ["when", "Connect triggered to what the rule does, such as Move Token or Publish Event."]);
   assert.deepEqual(stuck("whom"), ["publish", "went down needs subject."]);
   assert.deepEqual(stuck("who"), ["test", "Is down needs creature."]);
   assert.deepEqual(stuck("if"), ["test", "Nothing in the rule uses Is down."]);

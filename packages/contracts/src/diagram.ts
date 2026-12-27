@@ -28,13 +28,15 @@ const row = z.object({
   id: key,
   name: label,
   type: z.string().max(4000),
-  group: z.enum(["Fields", "Attributes", "Relationships", "Publishes", "Handles", "Inputs", "Outputs", "Values"]),
+  group: z.enum(["Fields", "Attributes", "Relationships", "Grants", "Publishes", "Handles", "Inputs", "Outputs", "Values"]),
   ref: key.optional(),
   event: key.optional(),
   // On an If / else: the enum's value (its row) this case is, with nothing to connect.
   pick: key.optional(),
-  // Where an event comes from, when a rule doesn't publish it: a player declares it, or something on the map moved.
-  comes: z.enum(["declared", "moved"]).optional(),
+  // Where an event comes from, when a rule doesn't publish it: a player declares it, something on the map moved, or
+  // this entity is an action, and it happens every second the action is active, for as long as its field `lasts` says.
+  comes: z.enum(["declared", "moved", "second"]).optional(),
+  lasts: key.optional(),
   fieldType: fieldType.optional(),
   property: z.object({ root: key, via: key.optional(), owner: key, field: key }).optional(),
 });
@@ -76,6 +78,9 @@ const card = z.object({
   kindOf: key.optional(),
   // What this entity is on a map: a token of a player's character, of any other creature, or both.
   stands: z.enum(["characters", "creatures", "all"]).optional(),
+  // What an action's fields are, by the field, its own or what it gets from what it's a kind of. One that isn't here is
+  // asked for when the action is chosen. An enum's value is its row.
+  values: z.record(key, z.union([z.number().finite(), z.string().max(200), z.boolean()])).optional(),
   // The system list an enum card draws. A new enum has none until it is saved.
   list: key.optional(),
   rule: key.optional(),
@@ -147,6 +152,16 @@ export function itemType(cards: { id: string; name: string; rows: { id: string; 
   if (out.type.endsWith("[]")) return out.type.slice(0, -2);
   const t = out.property && cards.flatMap((c) => c.rows).find((r) => r.id === out.property!.field)?.fieldType;
   return t?.kind !== "map" ? undefined : t.value.kind === "primitive" ? t.value.name : cards.find((c) => c.id === (t.value as { id: string }).id)?.name;
+}
+/** What makes an entity an action: the event it has every second it's active, its own or from what it's a kind of. */
+export const everySecond = (cards: Diagram["cards"], card: Diagram["cards"][number]) => lineage(cards, card).flatMap((c) => c.rows).find((r) => r.group === "Publishes" && r.comes === "second");
+/** An entity that grants something that isn't an action, or isn't one any more. */
+export function grantProblem(doc: Diagram): string | undefined {
+  for (const c of doc.cards) for (const r of c.rows) if (r.group === "Grants") {
+    const to = doc.cards.find((x) => x.id === r.ref);
+    if (c.kind !== "entity" || to?.kind !== "entity" || !everySecond(doc.cards, to)) return `${c.name} grants ${to?.name ?? r.name}, which isn't an action. An action has an event that comes every second.`;
+    if (c.rows.some((x) => x !== r && x.group === "Grants" && x.ref === r.ref)) return `${c.name} grants ${to.name} twice.`;
+  }
 }
 export function isEntityField(row: Diagram["cards"][number]["rows"][number]) {
   return row.group === "Fields" || row.group === "Attributes";
@@ -254,6 +269,8 @@ export function actionProblem(doc: Diagram): string | undefined {
 }
 
 function typeProblem(doc: Diagram): string | undefined {
+  const granted = grantProblem(doc);
+  if (granted) return granted;
   const cards = new Map(doc.cards.map((c) => [c.id, c]));
   const lists = new Set<string>();
   for (const c of doc.cards) {
@@ -265,7 +282,8 @@ function typeProblem(doc: Diagram): string | undefined {
       if (c.kindOf === c.id || above.some((a) => a.kindOf === c.id)) return `${c.name} can't be a kind of itself.`;
       const had = above.flatMap((a) => a.rows.filter((r) => r.group !== "Handles").map((r) => ({ a, r })));
       for (const r of c.rows.filter((x) => x.group !== "Handles")) {
-        const twice = had.find((h) => (h.r.group === "Publishes") === (r.group === "Publishes") && h.r.name.trim().toLowerCase() === r.name.trim().toLowerCase());
+        const part = (x: typeof r) => (x.group === "Publishes" || x.group === "Grants" ? x.group : "Fields");
+        const twice = had.find((h) => part(h.r) === part(r) && h.r.name.trim().toLowerCase() === r.name.trim().toLowerCase());
         if (twice) return `${c.name} already has ${twice.r.name}, from ${twice.a.name}. Give its own another name.`;
       }
     }

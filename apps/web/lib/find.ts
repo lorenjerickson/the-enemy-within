@@ -8,7 +8,7 @@ export type Place = { card: string } | { piece: Kind; id: string; node?: string 
 export type Found = { key: string; name: string; what: string; place: Place };
 type Entry = Found & { names: string[]; holds: string[] };
 
-const HOLDS = ["Fields", "Attributes", "Relationships", "Values"];
+const HOLDS = ["Fields", "Attributes", "Relationships", "Grants", "Values"];
 const inside = (what: string, where?: string) => (where ? `${what}, in ${where}` : what);
 
 /** Everything on any of the system's canvases that has a name, the domain first, then the rules, then what's inside each drawing. */

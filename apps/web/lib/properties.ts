@@ -1,6 +1,7 @@
 import { isEntityField, lineage } from "@wanderlust/contracts/diagram";
 import { fieldLabel } from "./field-labels";
 import { typeWords } from "./field-types";
+import { PLACE } from "@wanderlust/engine/system/kinds";
 import { isMany } from "./relationships";
 import type { Diagram } from "@wanderlust/contracts";
 import type { Card, Row } from "./diagram";
@@ -53,6 +54,17 @@ export function propertyChoices(doc: Diagram, read: Card): Choice[] {
     if (owner) choices.push({ path: { root: rootId, owner: line.find((c) => c.rows.includes(r))!.id, field: r.id }, label: root.name + "." + r.name, name: r.name, type: owner.name + (isMany(r) ? "[]" : "") });
     if (owner && !isMany(r)) for (const c of lineage(doc.cards, owner)) fields(c, root.name + "." + r.name + " → " + owner.name, r.id);
   }
+  // Where something on a map is: the platform says, so no entity has a field for it.
+  const here = (of: Card, prefix: string, via?: string) => {
+    const all = lineage(doc.cards, of);
+    if (all.some((c) => c.stands) && !all.some((c) => c.rows.some((r) => isEntityField(r) && r.name.trim().toLowerCase() === "position")))
+      choices.push({ path: { root: rootId, ...(via ? { via } : {}), owner: of.id, field: PLACE }, label: prefix + ".position", name: "position", type: "Position" });
+  };
+  here(root, root.name);
+  for (const r of line.flatMap((c) => c.rows)) {
+    const of = r.group === "Relationships" && r.ref && !isMany(r) ? doc.cards.find((c) => c.kind === "entity" && c.id === r.ref) : undefined;
+    if (of) here(of, root.name + "." + r.name + " → " + of.name, r.id);
+  }
   return choices;
 }
 
@@ -69,6 +81,8 @@ export function editableDiagram(doc: Diagram) {
   // A change made before it could take its value, or whether it happens, from the canvas.
   for (const c of copy.cards) if (c.action === "write" && c.rows.length === 3)
     c.rows.splice(2, 0, { id: crypto.randomUUID(), group: "Inputs", name: "if", type: "Boolean" }, { id: crypto.randomUUID(), group: "Inputs", name: "value", type: c.mutation?.type ?? "Any" });
+  // A move asked for before it was a command.
+  for (const c of copy.cards) if (c.operation === "Ask to move") for (const r of c.rows) r.name = ({ thing: "mover", asked: "moved" } as Record<string, string>)[r.name] ?? r.name;
   for (const read of copy.cards.filter((c) => c.operation === "Read property")) {
     const choices = propertyChoices(copy, read);
     for (const r of read.rows) {
