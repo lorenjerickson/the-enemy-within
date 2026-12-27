@@ -108,6 +108,8 @@ export const LogEntry = z.object({
     z.object({ type: z.literal("party"), how: z.enum(["joined", "left"]), name: z.string(), taken: z.boolean() }),
     z.object({ type: z.literal("moved"), name: z.string(), feet: z.number().nonnegative(), put: z.boolean().default(false), short: z.enum(["limit", "near"]).optional() }),
     /** An action someone chose: what was chosen for it, and how it ended, after how many seconds and feet. */
+    /** A value of something on the map, or of something it has, that a rule changed: what it was and what it is. */
+    z.object({ type: z.literal("value"), name: z.string(), what: z.string(), from: z.union([z.number(), z.boolean()]).nullable(), to: z.union([z.number(), z.boolean()]) }),
     z.object({ type: z.literal("action"), name: z.string(), what: z.string(), how: z.enum(["started", "second", "completed", "interrupted"]), gave: z.array(z.string()), seconds: z.number().nonnegative(), feet: z.number().nonnegative() }),
     /** F6b3: a walk held for the GM (why), and how the GM settled it. */
     z.object({ type: z.literal("held"), name: z.string(), cause: z.object({ kind: z.enum(["trigger", "hazard", "link", "seen"]), name: z.string() }) }),

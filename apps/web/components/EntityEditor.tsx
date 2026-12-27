@@ -1,7 +1,8 @@
 import { Fragment, type ReactNode, useEffect, useState } from "react";
 import type { Diagram } from "@wanderlust/contracts";
-import { actionFields, type Card, COMES, eventUsers, inherited, lengths, partsOf, type Part, type Row, renameEvent, row, setComes, setParts } from "../lib/diagram";
+import { canBeInUse, type Card, COMES, eventUsers, inherited, lengths, partsOf, type Part, type Row, renameEvent, row, setComes, setParts, startFields } from "../lib/diagram";
 import { matchUsers, ONE_OF_POSITION, PRIMITIVES } from "../lib/field-types";
+import { everySecond } from "@wanderlust/contracts/diagram";
 import { oneOfWords } from "@wanderlust/engine/system/maps";
 import { ChoiceRows, FieldTypePicker, ListParts, MapParts, OneOfParts } from "./FieldTypePicker";
 
@@ -38,24 +39,24 @@ function PartType({ doc, type, label, list, change }: { doc: Diagram; type: stri
   );
 }
 
-/** What an action is before anyone chooses it; what's left open is asked for then. */
-export function ActionValues({ card, doc, editing, edit }: { card: Card; doc: Diagram; editing: boolean; edit: Edit }) {
-  const fields = actionFields(doc, card);
+/** What an entity starts with; for an action, what it is before anyone chooses it: what's left open is asked for then. */
+export function StartValues({ card, doc, editing, edit }: { card: Card; doc: Diagram; editing: boolean; edit: Edit }) {
+  const action = !!everySecond(doc.cards, card), fields = startFields(doc, card).filter((f) => action || editing || f.own !== undefined || f.from);
   if (!fields.length) return null;
-  const set = (id: string, v?: number | string | boolean) => edit((c) => { const { [id]: _, ...rest } = c.values ?? {}; c.values = v === undefined ? rest : { ...rest, [id]: v }; });
+  const set = (key: string, v?: number | string | boolean) => edit((c) => { const { [key]: _, ...rest } = c.values ?? {}; c.values = v === undefined ? rest : { ...rest, [key]: v }; });
   return (
     <section className="sg-values">
-      <small>When it’s chosen</small>
-      {fields.map(({ row: r, typed, list, own, from, words }) => {
-        const open = from ?? "asked for", label = "What " + r.name + " is";
+      <small>{action ? "When it’s chosen" : "Starts with"}</small>
+      {fields.map(({ key, name, typed, choices, own, from, words }) => {
+        const open = from ?? (action ? "asked for" : "nothing"), label = action ? "What " + name + " is" : "What " + name + " starts as";
         return (
-          <label key={r.id} className="sg-value"><span>{r.name}</span>
+          <label key={key} className="sg-value"><span>{name}</span>
             {!editing || !typed ? <b className={own === undefined ? "sg-open-value" : ""}>{own === undefined ? open : words(own)}</b>
-              : typed === "enum" || typed === "Boolean" ? <select className="nodrag nopan" aria-label={label} value={own === undefined ? "" : String(own)} onChange={(e) => set(r.id, e.target.value === "" ? undefined : list ? e.target.value : e.target.value === "true")}>
+              : choices || typed === "Boolean" ? <select className="nodrag nopan" aria-label={label} value={own === undefined ? "" : String(own)} onChange={(e) => set(key, e.target.value === "" ? undefined : choices ? e.target.value : e.target.value === "true")}>
                 <option value="">{open}</option>
-                {list ? list.rows.map((v) => <option key={v.id} value={v.id}>{v.name}</option>) : <><option value="true">Yes</option><option value="false">No</option></>}
+                {choices ? choices.map((v) => <option key={v.id} value={v.id}>{v.name}</option>) : <><option value="true">Yes</option><option value="false">No</option></>}
               </select>
-              : <ValueInput label={label} open={open} value={own === undefined ? "" : String(own)} change={(t) => { const n = Number(t); if (!t) set(r.id); else if (typed !== "Number") set(r.id, t); else if (Number.isFinite(n)) set(r.id, n); }} />}
+              : <ValueInput label={label} open={open} value={own === undefined ? "" : String(own)} change={(t) => { const n = Number(t); if (!t) set(key); else if (typed !== "Number") set(key, t); else if (Number.isFinite(n)) set(key, n); }} />}
           </label>
         );
       })}
@@ -97,6 +98,8 @@ export function EntityRows({ card, group, doc, edit, say, port }: { card: Card; 
           {group === "Fields" && <MapParts doc={doc} row={r} change={(fn) => edit((c, d) => fn(at(c, r.id), d))} />}
           {group === "Fields" && <ListParts doc={doc} row={r} change={(fn) => edit((c, d) => fn(at(c, r.id), d))} />}
           {group === "Fields" && <OneOfParts doc={doc} row={r} change={(fn) => edit((c, d) => fn(at(c, r.id), d))} />}
+          {group === "Fields" && canBeInUse(r) && <label className="sg-check sg-part sg-in-use"><input type="checkbox" className="nodrag nopan" aria-label={"In use · " + r.name} checked={!!r.inUse}
+            onChange={(e) => { const on = e.target.checked; edit((c) => { const x = at(c, r.id); if (on) x.inUse = true; else delete x.inUse; }); }} /> in use: grants its actions</label>}
           {group === "Publishes" && <>
             <label className="sg-map-part sg-part"><span>when</span>
               <select className="nodrag nopan" aria-label={"When it happens · " + r.name} value={r.comes ?? ""} onChange={(e) => { const comes = e.target.value as keyof typeof COMES | ""; edit((c, d) => setComes(d, c, at(c, r.id), comes || undefined)); }}>

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { foldAll, type RunEvent, type RunToken } from "@wanderlust/engine/run";
 import { firstFeet, pathToward, shortestPath } from "@wanderlust/engine/movement";
 import { DEPTH_CAP } from "@wanderlust/engine/system/interpreter";
-import { actionEvent, longest, type Thing } from "@wanderlust/engine/system/on-the-map";
+import { actionEvent, longest, markHeld, setValue, whereHeld, type Thing } from "@wanderlust/engine/system/on-the-map";
 import { firstStop } from "@wanderlust/engine/walkStops";
 import { firedByStep, firedWhereStanding, type TrapArea, type Zone } from "@wanderlust/engine/traps";
 import type { LevelLink } from "@wanderlust/engine/levelLinks";
@@ -275,7 +275,7 @@ export class SightController {
       }
       // Its own things for each, so that nothing one action's rules change is there for another's until it's carried out.
       const { things, others } = token ? await this.things(this.repos, scope, token.level) : { things: new Map<string, Thing>(), others: [] }, me = things.get(a.token);
-      const what = me && system.declarable(me, others).find((d) => d.action?.kind === a.kind && !d.problem), carried = what && carriedBy(what, a.given as Declare["given"], things, others);
+      const what = me && system.actionOf(a.kind, me, others), carried = what && carriedBy(what, a.given as Declare["given"], things, others);
       if (!token || !me || !carried) { out.push(ended(a, "interrupted")); continue; }
       out.push({ type: "ActionSecond", action: a.action, second: a.second + 1 });
       heard.push({ event: actionEvent(what, a.action, me, carried), about: { id: token.of.id, name: token.name }, action: a.action });
@@ -287,7 +287,11 @@ export class SightController {
   private async things(repos: Repos, scope: RunScope, level: string): Promise<{ things: Map<string, Thing>; others: Thing[] }> {
     const system = await systemOf(repos, scope);
     const things = new Map((await tokensOf(repos, scope)).filter((t) => t.level === level).map((t) => [t.id, system.thing(t)]));
-    return { things, others: this.values(things) };
+    const others = this.values(things);
+    // What has changed since, as the run's log has it.
+    for (const { event: e } of await repos.runs.read({ ...scope, as: "gm" } as RunScope)) if (e.type === "ValueSet" && things.has(e.token)) setValue(things.get(e.token)!, e.path, e.value, e.to);
+    for (const thing of things.values()) markHeld(thing);
+    return { things, others };
   }
 
   /**
@@ -318,6 +322,17 @@ export class SightController {
         if (e.type === "InterruptAsked") {
           const of = e.action as { $action?: string; $token?: string };
           await interrupt((await activeOf(ahead, scope)).find((a) => a.action === of.$action || a.token === of.$token)?.action);
+          continue;
+        }
+        if (e.type === "ValueChanged") {
+          // Kept as a change of what it is by now: another action's rules may have changed it in this same second.
+          const whose = whereHeld(e.thing as Thing), token = whose && (await tokensOf(ahead, scope)).find((t) => t.id === whose.token);
+          if (!whose || !token) continue;
+          const now = whose.path.reduce<unknown>((x, k) => (x as Thing | undefined)?.[k], (await this.things(ahead, scope, token.level)).things.get(token.id)) as Thing | undefined;
+          if (!now) continue;
+          const value = e.value as string, was = now[value], from = typeof was === "boolean" || typeof was === "number" ? was : null;
+          const to = e.added === undefined ? e.to as number | boolean : Math.round((Number(from ?? 0) + Number(e.added)) * 1e9) / 1e9;
+          if (to !== from) out.push({ type: "ValueSet", token: token.id, name: token.name, path: whose.path, value, words: system.valueWords(now, value), from, to, by: String(e.by) });
           continue;
         }
         if (e.type !== "MoveAsked") {

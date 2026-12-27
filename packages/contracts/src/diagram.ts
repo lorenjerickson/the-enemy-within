@@ -38,6 +38,8 @@ const row = z.object({
   comes: z.enum(["declared", "moved", "second"]).optional(),
   lasts: key.optional(),
   fieldType: fieldType.optional(),
+  // What this field holds is in use, so whoever has it has the actions it grants.
+  inUse: z.literal(true).optional(),
   property: z.object({ root: key, via: key.optional(), owner: key, field: key }).optional(),
 });
 const definition = z.object({
@@ -78,8 +80,9 @@ const card = z.object({
   kindOf: key.optional(),
   // What this entity is on a map: a token of a player's character, of any other creature, or both.
   stands: z.enum(["characters", "creatures", "all"]).optional(),
-  // What an action's fields are, by the field, its own or what it gets from what it's a kind of. One that isn't here is
-  // asked for when the action is chosen. An enum's value is its row.
+  // What an entity's fields start as, by the field, its own or what it gets from what it's a kind of; a map's by the field
+  // and one of its keys (`field/key`). An enum's value is its row; an entity it starts with is that entity. An action's
+  // that isn't here is asked for when it's chosen.
   values: z.record(key, z.union([z.number().finite(), z.string().max(200), z.boolean()])).optional(),
   // The system list an enum card draws. A new enum has none until it is saved.
   list: key.optional(),
@@ -292,6 +295,7 @@ function typeProblem(doc: Diagram): string | undefined {
       const t = r.fieldType;
       if (t && (c.kind !== "entity" || r.group !== "Fields")) return "Only an entity's field has a chosen type.";
       const held = t?.kind === "list" ? t.of : t;
+      if (r.inUse && !typeUses(t).some((u) => u.kind === "entity")) return `${c.name}'s ${r.name} doesn't hold anything that can be in use.`;
       if (held?.kind === "oneOf" && new Set(held.of).size < 2) return `${c.name}'s ${r.name} is one of several entities: choose at least two.`;
       if (typeUses(t).some((u) => cards.get(u.id)?.kind !== u.kind)) return `${c.name}'s ${r.name} has a type that's no longer on the canvas.`;
       if (t?.kind === "map" && t.match) {

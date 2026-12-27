@@ -2,7 +2,7 @@ import { COMPARISONS, comparisonCalled, isIn } from "@wanderlust/engine/system/c
 import { stepTitle, YES } from "@wanderlust/engine/system/value-steps";
 import { isValueStep, typeValueStep, valueStepProblem } from "./value-steps";
 import { oneOfWords, partsIn } from "@wanderlust/engine/system/maps";
-import { everySecond, isPiece, goesAs, isEntityField, itemType, lineage, writeTarget } from "@wanderlust/contracts/diagram";
+import { everySecond, isPiece, goesAs, isEntityField, itemType, lineage, typeUses, writeTarget } from "@wanderlust/contracts/diagram";
 import { poisonDraft, type EffectDraft } from "./diagram-actions";
 import { conditionConnection, defineCondition, type Definition } from "./conditions";
 import { caseProblem, IF_ELSE, typeCases, typeEnums } from "./cases";
@@ -290,13 +290,15 @@ export function prune(doc: Diagram) {
   doc.cards = doc.cards.filter((c) => !c.rule || doc.cards.some((t) => t.rows.some((r) => r.id === c.rule)));
   const exists = (id: string, port: string) => doc.cards.some((c) => c.id === id && c.rows.some((r) => r.id === port));
   doc.wires = doc.wires.filter((w) => exists(w.source, w.sourceHandle) && exists(w.target, w.targetHandle));
-  // An action's own values go with the fields they're for.
-  for (const c of doc.cards) if (c.values) {
-    const fields = everySecond(doc.cards, c) ? lineage(doc.cards, c).flatMap((x) => x.rows).map((r) => r.id) : [];
-    c.values = Object.fromEntries(Object.entries(c.values).filter(([id]) => fields.includes(id)));
+  syncFieldTypes(doc);
+  // What an entity starts with goes with the fields, keys and entities it's about, and so does what's in use.
+  for (const c of doc.cards) {
+    for (const r of c.rows) if (r.inUse && !canBeInUse(r)) delete r.inUse;
+    if (!c.values) continue;
+    const fields = startFields(doc, c);
+    c.values = Object.fromEntries(Object.entries(c.values).filter(([k, v]) => canStart(fields.find((f) => f.key === k), v)));
     if (!Object.keys(c.values).length) delete c.values;
   }
-  syncFieldTypes(doc);
   syncProperties(doc, (a, b) => compatible(a, b, doc.cards));
   for (const c of doc.cards.filter((c) => c.mutation)) {
     const root = writeTarget(doc, c), m = c.mutation!;
@@ -653,17 +655,32 @@ export function setComes(doc: Diagram, card: Card, event: Row, comes: Row["comes
   const who = tokens.find((t) => tokens.every((o) => lineage(doc.cards, o).includes(t))) ?? tokens[0];
   setParts(doc, event, [...(parts.some((p) => is(p.type, lineage(doc.cards, card))) ? [] : [{ name: "action", type: card.name }]), ...(!who || parts.some((p) => is(p.type, lineage(doc.cards, who))) ? [] : [{ name: "who", type: who.name }]), ...parts]);
 }
-/** What can be given to an action's fields on its node; the rest is asked for when it's chosen. */
-export function actionFields(doc: Diagram, card: Card) {
-  if (!everySecond(doc.cards, card)) return [];
-  const line = lineage(doc.cards, card);
-  return line.toReversed().flatMap((of) => of.rows.filter((r) => isEntityField(r) && r.name !== "name" && !["list", "map", "condition"].includes(r.fieldType?.kind ?? "")).map((r) => {
-    const from = line.slice(1).find((c) => c.values && r.id in c.values), t = r.fieldType, list = t?.kind === "enum" ? doc.cards.find((c) => c.id === t.id) : undefined;
-    const typed = list ? "enum" as const : (["Number", "Text", "Boolean", "Dice formula"] as const).find((x) => x === r.type);
-    const words = (v: unknown) => (v === true ? "Yes" : v === false ? "No" : list ? list.rows.find((x) => x.id === v)?.name ?? "" : String(v));
-    return { row: r, typed, list, own: card.values?.[r.id], from: from && `${words(from.values![r.id])}, from ${from.name}`, words };
+/** One of the values an entity starts with, as its node shows it: a field's, or a map's under one of its keys. */
+export type Start = { key: string; name: string; typed?: "enum" | "entity" | "Number" | "Text" | "Boolean" | "Dice formula"; choices?: { id: string; name: string }[]; own?: number | string | boolean; from?: string; words: (v: unknown) => string };
+/**
+ * What an entity's fields can start as, its own or what it gets from what it's a kind of. An action's are what it is when
+ * it's chosen: what's left open is asked for then, and so is anything it needs from the table (no `typed`).
+ */
+export function startFields(doc: Diagram, card: Card): Start[] {
+  const line = lineage(doc.cards, card), action = everySecond(doc.cards, card);
+  return line.toReversed().flatMap((of) => of.rows.filter((r) => isEntityField(r) && r.name !== "name").flatMap((r) => {
+    const t = r.fieldType, map = t?.kind === "map" ? t : undefined, is = map ? map.value : t, keys = map && doc.cards.find((c) => c.id === map.key)?.rows;
+    if (is?.kind === "list" || is?.kind === "condition" || (map && action)) return [];
+    const list = is?.kind === "enum" ? doc.cards.find((c) => c.id === is.id)?.rows : undefined, holds = is?.kind === "entity" ? [is.id] : is?.kind === "oneOf" ? is.of : [];
+    const choices = list ?? (holds.length && !action ? doc.cards.filter((c) => c.kind === "entity" && lineage(doc.cards, c).some((k) => holds.includes(k.id))) : undefined);
+    const typed = list ? "enum" as const : holds.length ? (action ? undefined : "entity" as const) : (["Number", "Text", "Boolean", "Dice formula"] as const).find((x) => x === (is?.kind === "primitive" ? is.name : r.type));
+    if (!typed && !action) return [];
+    const words = (v: unknown) => (v === true ? "Yes" : v === false ? "No" : choices ? choices.find((x) => x.id === v)?.name ?? "" : String(v));
+    return (keys ? keys.map((k) => ({ key: r.id + "/" + k.id, name: r.name + " · " + k.name })) : [{ key: r.id, name: r.name }]).map(({ key, name }) => {
+      const from = line.slice(1).find((c) => c.values && key in c.values);
+      return { key, name, typed, ...(choices ? { choices: choices.map((c) => ({ id: c.id, name: c.name })) } : {}), own: card.values?.[key], from: from && `${words(from.values![key])}, from ${from.name}`, words };
+    });
   }));
 }
+/** Whether a value is still one its field can start as. */
+const canStart = (f: Start | undefined, v: unknown) => !!f?.typed && (f.choices ? f.choices.some((c) => c.id === v) : typeof v === (f.typed === "Number" ? "number" : f.typed === "Boolean" ? "boolean" : "string"));
+/** Whether a field holds something that can be in use, so that its actions are for whoever has it. */
+export const canBeInUse = (r: Row) => typeUses(r.fieldType).some((u) => u.kind === "entity");
 /** Wires an entity to an action it grants, or says why not. */
 export function grant(doc: Diagram, card: Card, action: Card, moved?: Row): string | undefined {
   if (!everySecond(doc.cards, action)) return `${action.name} isn’t an action. To make it one, give it an event that comes every second of it.`;

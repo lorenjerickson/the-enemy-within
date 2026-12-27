@@ -21,7 +21,7 @@ import { readView, restoreView, sectionKey, toggleSection, writeView, type Studi
 import { updateMeasurements } from "../lib/node-measurements";
 import { kindLines, listWords, matchWords, removalProblem, typeLines, typeTargets } from "../lib/field-types";
 import { EnumEditor } from "./EnumEditor";
-import { ActionValues, EntityRows, NameInput } from "./EntityEditor";
+import { StartValues, EntityRows, NameInput } from "./EntityEditor";
 import { CanvasControls } from "./CanvasControls";
 import { DiagramOutline, reveal } from "./DiagramOutline";
 import { BackTo, StudioSidebar } from "./StudioSidebar";
@@ -233,6 +233,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                     </b>
                     {origin && <div className="sg-muted">{origin}</div>}
                     {g === "Fields" && matchWords(doc, r) && <div className="sg-muted">{matchWords(doc, r)}</div>}
+                    {g === "Fields" && r.inUse && <div className="sg-muted">in use: grants its actions</div>}
                     {g === "Publishes" && r.comes && <div className="sg-muted">{COMES[r.comes]}</div>}
                     {g === "Publishes" && r.type && <div className="sg-muted">{listWords(r.type)}</div>}
                     {event && (
@@ -274,7 +275,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
           </section>
         );
       })}
-      {!rules && c.kind === "entity" && <ActionValues card={c} doc={doc} editing={editing} edit={(fn) => change(c.id, fn)} />}
+      {!rules && c.kind === "entity" && <StartValues card={c} doc={doc} editing={editing} edit={(fn) => change(c.id, fn)} />}
     </div>
   );
 }
@@ -929,7 +930,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
             ? "Add steps, conditions, filters and formulae from the left. Connect triggered to what the rule does, and connect what the event carries to each input."
             : rules
             ? "Drag a published event to an empty Handles port. Name the rule, then connect its outputs to step inputs."
-            : "Drag from Relationships to another entity’s header. Name the relationship and choose One or Many here. Drag from Grants to an action’s header to give it that action; an action is an entity with an event that comes every second of it. Fields, events and what each event carries are changed on the block."}
+            : "Drag from Relationships to another entity’s header. Name the relationship and choose One or Many here. Drag from Grants to an action’s header to give it that action. Tick “in use” on a field, and whoever has what it holds has its actions too; an action is an entity with an event that comes every second of it. Fields, events and what each event carries are changed on the block."}
         </p>
         <p>Entities, events, enums, Conditions, Filters and Formulae are the system’s own, so saving changes them. A rule that says “Runs in play” is what worlds on this system play by, from the moment you save it, in place of the system’s own rule with the same name and event. One marked “Draft” doesn’t run yet, and says why.</p>
       </aside>

@@ -15,8 +15,8 @@ export const OBJECTS = Symbol("objects");
 
 /**
  * What a system's rules read of the things in a run besides their names and where they stand: given the things on the map
- * by token, it fills in their values and answers the things that aren't on it (what can be chosen from a list). Nothing
- * stores values for a drawn entity yet, so outside tests there are none.
+ * by token, it answers the things that aren't on it (what can be chosen from a list), and can give more values than their
+ * entities start with. Outside tests there are none.
  */
 export type Values = (things: Map<string, import("@wanderlust/engine/system/on-the-map").Thing>) => import("@wanderlust/engine/system/on-the-map").Thing[];
 export const VALUES = Symbol("values");

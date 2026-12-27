@@ -4,7 +4,7 @@ import type { SystemSummary } from "@wanderlust/contracts";
 import type { HealthChange } from "@wanderlust/engine/run";
 import { turnOfTheCentury } from "@wanderlust/engine/system/bundles";
 import { loadSystem, TooDeep, type Bundle, type Event, type Platform } from "@wanderlust/engine/system/interpreter";
-import { asksToMove, declarable, entityOf, movedEvents, type Declarable, type Thing } from "@wanderlust/engine/system/on-the-map";
+import { actionOf, asksToMove, declarable, entityOf, movedEvents, startsAs, valueWords, type Declarable, type Thing } from "@wanderlust/engine/system/on-the-map";
 import { onMap, POSITION } from "@wanderlust/engine/system/kinds";
 import { possession, type GearRules } from "@wanderlust/engine/gear";
 import { equipmentRules } from "@wanderlust/engine/system/equipment";
@@ -159,14 +159,18 @@ export function systemFrom(bundle: Bundle) {
     walkWords: () => (bundle.moving as { words?: { cantMove: string; cantRun: string } } | undefined)?.words ?? { cantMove: "You can't move", cantRun: "You can't run" },
     /** Whether the system calls someone with this health down. One that says nothing about it has nobody down. */
     isDown: (h: Health): boolean => has("isDown") && !!sys.formula("isDown")(being({}, h)),
-    /** What a token on the map is in this system, before its values: which entity, its name, and where it stands. */
+    /** What a token on the map is in this system: which entity, what that starts as, its name, and where it stands. */
     thing: (t: { id: string; name: string; at: { x: number; y: number }; of: { kind: "character" | "creature" } }): Thing => {
       const entity = entityOf(bundle, t.of.kind);
       const kinds = (bundle as { kinds?: Parameters<typeof onMap>[0] }).kinds ?? {};
-      return { ...(entity ? { $is: entity } : {}), $token: t.id, $at: t.at, ...(entity && onMap(kinds, entity) ? { [POSITION]: { $is: "position", x: t.at.x, y: t.at.y } } : {}), name: t.name };
+      return { ...startsAs(bundle, entity), ...(entity ? { $is: entity } : {}), $token: t.id, $at: t.at, ...(entity && onMap(kinds, entity) ? { [POSITION]: { $is: "position", x: t.at.x, y: t.at.y } } : {}), name: t.name };
     },
     /** What this thing's player can declare, given what isn't on the map. */
-    declarable: (thing: Thing, others: Thing[]) => declarable(bundle, thing.$is, others),
+    declarable: (thing: Thing, others: Thing[]) => declarable(bundle, thing, others),
+    /** An action that's active for this thing. */
+    actionOf: (kind: string, thing: Thing, others: Thing[]) => actionOf(bundle, kind, thing, others),
+    /** What one of a thing's values is called. */
+    valueWords: (thing: Thing, value: string) => valueWords(bundle, thing, value),
     /** Whether how things move is up to the system's own rules: one asks for it, and there's something to declare. */
     movesThings: (can: Declarable[]): boolean => can.some((d) => !d.problem) && (asks ??= asksToMove(bundle)),
     /** What follows from something having moved, for the system's own rules to hear. */

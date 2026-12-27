@@ -21,3 +21,25 @@ export const PLACE = "$position";
 /** Whether an entity, or one it's a kind of, is a token, so that the platform says where it is. A field of that name is its own. */
 export const onMap = (kinds: Record<string, { kindOf?: string; stands?: string; fields?: Record<string, unknown> } | undefined>, id: string): boolean =>
   lineage((k) => kinds[k]?.kindOf, id).some((k) => kinds[k]?.stands) && !(POSITION in fieldsOf(kinds, id));
+
+type Starting = Record<string, { name?: string; kindOf?: string; values?: Record<string, unknown> } | undefined>;
+const entry = (v: unknown): { $start?: string } | undefined => (v && typeof v === "object" ? v : undefined);
+/** What an entity's values say before any is made a thing: what it gets from its parents, then its own; a map's by its keys. */
+export function startingWith(kinds: Starting, id: string): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const k of lineage((x) => kinds[x]?.kindOf, id).reverse()) for (const [f, v] of Object.entries(kinds[k]?.values ?? {}))
+    out[f] = entry(v) && !entry(v)!.$start ? { ...(out[f] as object | undefined), ...(v as object) } : v;
+  return out;
+}
+const startsOf = (kinds: Starting, id: string) => Object.values(startingWith(kinds, id)).flatMap((v) => (entry(v)?.$start ? [v] : entry(v) ? Object.values(v as object) : [])).flatMap((v) => entry(v)?.$start ?? []);
+/** Whether something it starts with starts, sooner or later, with one of it again. */
+export function startsInside(kinds: Starting, id: string): boolean {
+  const seen = new Set<string>(), next = startsOf(kinds, id);
+  for (const k of next) { if (lineage((x) => kinds[x]?.kindOf, k).includes(id) || k === id) return true; if (!seen.has(k)) { seen.add(k); next.push(...startsOf(kinds, k)); } }
+  return false;
+}
+/** The values an entity starts with, with a thing of its own for each entity among them. */
+export function starting(kinds: Starting, id: string, above: string[] = []): Record<string, unknown> {
+  const made = (v: unknown) => { const of = entry(v)?.$start; return of === undefined ? v : above.includes(of) || !kinds[of] ? undefined : { $is: of, name: kinds[of]!.name ?? of, ...starting(kinds, of, [...above, id]) }; };
+  return Object.fromEntries(Object.entries(startingWith(kinds, id)).map(([f, v]) => [f, entry(v) && !entry(v)!.$start ? Object.fromEntries(Object.entries(v as object).map(([k, x]) => [k, made(x)])) : made(v)]));
+}

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Diagram } from "@wanderlust/contracts";
 import { grantProblem } from "@wanderlust/contracts/diagram";
-import { actionFields, bind, COMES, entity, grant, inherited, lengths, prune, renameCard, row, setComes, step, type Card } from "../lib/diagram";
+import { bind, COMES, entity, grant, inherited, lengths, prune, renameCard, row, setComes, startFields, step, type Card } from "../lib/diagram";
 import { doingWords } from "../lib/declare";
 import { setFieldType } from "../lib/field-types";
 import { editableDiagram, propertyChoices } from "../lib/properties";
@@ -23,14 +23,14 @@ function drawing() {
 
 test("saying an event comes every second makes its entity an action, with who does it and how long it lasts", () => {
   const { doc, bark, howl, long, barking, loud, at } = drawing();
-  assert.deepEqual(actionFields(doc, bark), []);
+  assert.deepEqual(startFields(doc, bark).map((f) => f.typed), ["Number", "entity", "Boolean"]);
   setComes(doc, bark, barking, "second");
   assert.equal(COMES.second, "Every second of this action");
   assert.deepEqual([barking.type, barking.lasts, lengths(doc, howl).map((r) => r.name)], ["action:Bark, who:Beast", long.id, ["seconds"]]);
   setComes(doc, bark, barking, "second");
   assert.equal(barking.type, "action:Bark, who:Beast", "said once");
   bark.values = { [long.id]: 6 }; howl.values = { [loud.id]: true };
-  assert.deepEqual(actionFields(doc, howl).map((f) => [f.row.name, f.typed, f.own, f.from]), [["seconds", "Number", undefined, "6, from Bark"], ["at", undefined, undefined, undefined], ["loud", "Boolean", true, undefined]]);
+  assert.deepEqual(startFields(doc, howl).map((f) => [f.name, f.typed, f.own, f.from]), [["seconds", "Number", undefined, "6, from Bark"], ["at", undefined, undefined, undefined], ["loud", "Boolean", true, undefined]]);
   assert.ok(Diagram.safeParse(doc).success);
   bark.rows = bark.rows.filter((r) => r !== long); prune(doc);
   assert.deepEqual([bark.values, howl.values], [undefined, { [loud.id]: true }], "a value goes with its field");
@@ -87,4 +87,20 @@ test("seconds of one walk are played as one, and what an action did is said once
   const e = (what: object) => logLine({ position: 1, at: "", gameTime: 0, by: null, visibility: "gm", what: { type: "action", name: "Ada", what: "Bark", gave: [], seconds: 6, feet: 0, ...what } } as never);
   assert.deepEqual([e({ how: "started", gave: ["Bo"] }), e({ how: "completed", feet: 60 }), e({ how: "interrupted", seconds: 1 })], ["Ada: Bark (Bo)", "Ada: Bark is done after 6 seconds, 60 ft", "Ada: Bark was interrupted after 1 second"]);
   assert.equal(doingWords({ words: "Bark", second: 3, seconds: 6 }), "Bark: 3 of 6 seconds");
+});
+
+test("what an entity starts with: by a map's keys, an entity that brings its own, from what it's a kind of, and gone with what it's about", () => {
+  const { doc, beast, hound, rock } = drawing();
+  const way = { ...entity("Way", 0, 0), kind: "enum" as const, rows: [row("Values", "walk"), row("Values", "swim")] }; doc.cards.push(way);
+  const speeds = row("Fields", "speeds"), den = row("Fields", "den"), size = row("Fields", "size");
+  setFieldType(doc, speeds, { kind: "map", key: way.id, value: { kind: "primitive", name: "Number" } }); setFieldType(doc, den, { kind: "entity", id: rock.id }); setFieldType(doc, size, { kind: "primitive", name: "Number" });
+  rock.rows.push(size); beast.rows.push(speeds, den); den.inUse = true;
+  const walk = `${speeds.id}/${way.rows[0]!.id}`, swim = `${speeds.id}/${way.rows[1]!.id}`;
+  beast.values = { [walk]: 5, [den.id]: rock.id }; hound.values = { [walk]: 8 };
+  assert.deepEqual(startFields(doc, hound).map((f) => [f.name, f.typed, f.own, f.from]), [["speeds · walk", "Number", 8, "5, from Beast"], ["speeds · swim", "Number", undefined, undefined], ["den", "entity", undefined, "Rock, from Beast"]]);
+  prune(doc);
+  assert.deepEqual([beast.values, hound.values, den.inUse, Diagram.safeParse(doc).success], [{ [walk]: 5, [den.id]: rock.id }, { [walk]: 8 }, true, true]);
+  way.rows.shift(); setFieldType(doc, den, { kind: "primitive", name: "Number" }); hound.values![swim] = 2; prune(doc);
+  assert.deepEqual([beast.values, hound.values, den.inUse], [undefined, { [swim]: 2 }, undefined]);
+  assert.equal(logLine({ position: 1, at: "", gameTime: 0, by: null, visibility: "gm", what: { type: "value", name: "Bo", what: "Health", from: 10, to: 7 } } as never), "Bo: Health 10 → 7");
 });

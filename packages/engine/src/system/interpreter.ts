@@ -259,7 +259,7 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
               const was = thing?.attributes?.[value] ?? thing?.[value], set = s.to !== undefined ? evaluate(s.to, here) : undefined;
               const from = typeof set === "boolean" ? !!was : Number(was ?? 0);
               const to = typeof set === "boolean" ? set : s.to !== undefined ? Number(set) : Number(from) + Number(evaluate(s.by ?? "0", here));
-              visit({ type: "ValueChanged", thing, value, from, to: clean(to), told: s.say ? fill(s.say, here) : null, by: r.id }, depth + 1);
+              visit({ type: "ValueChanged", thing, value, from, to: clean(to), ...(set === undefined ? { added: Number(to) - Number(from) } : {}), told: s.say ? fill(s.say, here) : null, by: r.id }, depth + 1);
             }
             // A command, for the platform to carry out: getting there, by which way and how far it can, is the platform's.
             // A limit that's connected but comes to nothing (no such speed) isn't "no limit": nothing is asked.

@@ -69,6 +69,11 @@ export type RunEvent =
    */
   | { type: "ActionStarted"; action: string; token: string; name: string; kind: string; words: string; given: Record<string, unknown>; gave: string[]; seconds: number; by: string }
   | { type: "ActionSecond"; action: string; second: number }
+  /**
+   * One of the system's rules changed a value: of the token's thing, or of something it has (`path`: the fields, and a
+   * map's keys, that lead there). What a thing's values are is what its entity starts with, and then each of these.
+   */
+  | { type: "ValueSet"; token: string; name: string; path: string[]; value: string; words: string; from: number | boolean | null; to: number | boolean; by: string }
   /** seconds and feet: how long it was active, and how far its token went in that time. */
   | { type: "ActionEnded"; action: string; token: string; name: string; words: string; how: "completed" | "interrupted"; seconds: number; feet: number }
   /**
@@ -216,6 +221,7 @@ export function fold(s: RunState, e: RunEvent): RunState {
     case "TokenMoved":
     case "ActionStarted":
     case "ActionSecond":
+    case "ValueSet":
     case "ActionEnded":
     case "WalkHeld":
     case "WentOff":
@@ -249,7 +255,7 @@ export const foldAll = (events: Iterable<RunEvent>, from: RunState = EMPTY) => {
 };
 
 /** Whether an event can be seen by everyone in the run, or by the GM only (EV12). */
-export const gmOnly = (e: RunEvent) => e.type === "RunRebased" || e.type === "TokensPlaced" || e.type === "TokenMoved" || e.type === "ActionStarted" || e.type === "ActionSecond" || e.type === "ActionEnded" || e.type === "WalkHeld" || e.type === "WentOff" || e.type === "HoldSettled" ||
+export const gmOnly = (e: RunEvent) => e.type === "RunRebased" || e.type === "TokensPlaced" || e.type === "TokenMoved" || e.type === "ActionStarted" || e.type === "ActionSecond" || e.type === "ValueSet" || e.type === "ActionEnded" || e.type === "WalkHeld" || e.type === "WentOff" || e.type === "HoldSettled" ||
   e.type === "LevelLinkOffered" || e.type === "LevelLinkTaken" || e.type === "LevelLinkDeclined" || e.type === "Pinged" || e.type === "RunCharacterWritten" || e.type === "RunCharacterGivenBack" ||
   e.type === "RunDiscoveryWritten" || e.type === "RunDiscoveryRemoved" || e.type === "RunObjectiveWritten" || e.type === "RunObjectiveRemoved" ||
   e.type === "DiscoveryRevealed" || e.type === "RevealRetracted" || e.type === "ObjectiveAssigned" || e.type === "ObjectiveSettled" || e.type === "CheckRolled" || e.type === "RollAsked" || e.type === "RollAnswered" || e.type === "RollClosed" || e.type === "HazardLanded" ||

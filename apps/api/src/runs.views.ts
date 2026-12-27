@@ -32,6 +32,7 @@ const what = (e: RunEvent): LogEntry["what"] => {
     case "LevelLinkOffered": return { type: "level-link", name: e.name, how: "reached", to: e.toName };
     case "LevelLinkTaken": return { type: "level-link", name: e.name, how: "went", to: e.toName };
     case "LevelLinkDeclined": return { type: "level-link", name: e.name, how: "stayed", to: e.toName };
+    case "ValueSet": return { type: "value", name: e.name, what: e.words, from: e.from, to: e.to };
     case "ActionStarted": return { type: "action", name: e.name, what: e.words, how: "started", gave: e.gave, seconds: e.seconds, feet: 0 };
     case "ActionEnded": return { type: "action", name: e.name, what: e.words, how: e.how, gave: [], seconds: e.seconds, feet: Math.round(e.feet) };
     case "ActionSecond": return { type: "action", name: "", what: "", how: "second", gave: [], seconds: e.second, feet: 0 };

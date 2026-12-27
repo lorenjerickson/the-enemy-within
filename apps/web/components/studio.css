@@ -652,6 +652,8 @@
 .studio .sg-kind > span { flex: none; color: #a7afba; font-size: 12px; }
 .studio .sg-kind select { flex: 1; min-width: 0; font: inherit; padding: 4px 2px; color: inherit; background: #101216; border: 1px solid #2b323c; border-radius: 4px; }
 .sg-card .react-flow__handle.sg-kind-port { background: #ede7db; }
+.studio .sg-edit .sg-in-use { margin-top: 0; color: #a7afba; font-size: 12px; }
+.studio .sg-edit .sg-in-use input { width: auto; }
 .studio .sg-values { display: grid; gap: 6px; }
 .studio .sg-value { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 6px; padding: 0 16px; }
 .studio .sg-value > span { overflow-wrap: anywhere; }

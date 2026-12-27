@@ -4,14 +4,14 @@
  * a new name changes nothing that uses them.
  */
 import type { Bundle } from "./interpreter.ts";
-import { fieldsOf, lineage, onMap, POSITION } from "./kinds.ts";
+import { fieldsOf, lineage, onMap, POSITION, startingWith, startsInside } from "./kinds.ts";
 import { eachOf, mapOf, oneOf, oneOfWords, partsIn } from "./maps.ts";
-import { keyOf } from "./phrases.ts";
+import { aThing, keyOf } from "./phrases.ts";
 
 type FieldType = { kind: string; id?: string; name?: string; /** A map's. */ key?: string; value?: FieldType; match?: string; /** The entities it can be one of, or what a list is of. */ of?: string[] | FieldType };
-type Row = { id: string; name: string; type: string; group: string; ref?: string; event?: string; comes?: "declared" | "moved" | "second"; lasts?: string; fieldType?: FieldType };
+type Row = { id: string; name: string; type: string; group: string; ref?: string; event?: string; comes?: "declared" | "moved" | "second"; lasts?: string; inUse?: true; fieldType?: FieldType };
 type Card = { id: string; name: string; kind: string; kindOf?: string; stands?: Stands; values?: Record<string, unknown>; list?: string; publish?: { entity: string; event: string }; rows: Row[] };
-type Field = { type: string; name?: string; row?: string; link?: true; many?: true; /** In a map of things: the thing's field that has to be the key it's under. */ match?: string };
+type Field = { type: string; name?: string; row?: string; link?: true; many?: true; /** What it holds is in use: its actions are for whoever has it. */ inUse?: true; /** In a map of things: the thing's field that has to be the key it's under. */ match?: string };
 /** Which tokens on a map an entity is. */
 type Stands = "characters" | "creatures" | "all";
 type Kind = { stands?: Stands; name?: string; /** The one this is a kind of. */ kindOf?: string; mine?: boolean; drawn?: true; fields?: Record<string, Field>; /** The actions it grants. */ grants?: string[]; /** As an action: what its fields are, unless they're asked for. */ values?: Record<string, unknown> };
@@ -69,7 +69,7 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
       if (fields[key]) { problems.push(`${name} already has ${r.name}.`); continue; }
       const t = r.fieldType, link = r.group === "Relationships";
       const type = link ? r.ref : typed(t, r.type);
-      fields[key] = { type: type ?? "any", name: r.name, row: r.id, ...(link && type ? { link: true } : {}), ...(link && r.type.endsWith("[]") ? { many: true } : {}) };
+      fields[key] = { type: type ?? "any", name: r.name, row: r.id, ...(r.inUse ? { inUse: true } : {}), ...(link && type ? { link: true } : {}), ...(link && r.type.endsWith("[]") ? { many: true } : {}) };
     }
     const grants = c.rows.flatMap((r) => (r.group === "Grants" && r.ref ? [r.ref] : []));
     kinds[c.id] = { name, mine: true, drawn: true, ...(grants.length ? { grants } : {}), ...(c.kindOf ? { kindOf: c.kindOf } : {}), ...(c.stands ? { stands: c.stands } : {}), fields };
@@ -78,13 +78,19 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
     const same = c.stands && entities.slice(0, i).find((x) => x.stands === c.stands);
     if (same) problems.push(`${same.name} and ${c.name} can't both be the same tokens on the map.`);
   }
-  // An action's own values, by the word each field is read by. One of another type than its field is now isn't kept.
+  // What an entity's fields start as, by the word each field is read by. One of another type than its field is now isn't kept.
   for (const c of entities) if (kinds[c.id]?.drawn) {
     const fields = Object.entries(fieldsOf(kinds, c.id)), values: Record<string, unknown> = {};
     for (const [row, v] of Object.entries(c.values ?? {})) {
-      const [key, f] = fields.find(([, x]) => x.row === row) ?? [], list = cards.find((x) => x.list && x.list === f?.type);
-      const is = list ? list.rows.find((x) => x.id === v)?.name : f && typeof v === ({ int: "number", bool: "boolean", text: "string", diceFormula: "string" } as Record<string, string>)[f.type] ? v : undefined;
-      if (key && is !== undefined) values[key] = is;
+      const [key, f] = fields.find(([, x]) => x.row === row || row.startsWith(x.row + "/")) ?? [], map = mapOf(f?.type ?? "");
+      if (!key || !f || (row !== f.row) !== !!map) continue;
+      const type = map ? map.value : f.type, list = cards.find((x) => x.list && x.list === type), choices = oneOf(type) ?? [type];
+      const is = list ? list.rows.find((x) => x.id === v)?.name : typeof v === "string" && kinds[v] && lineage((x) => kinds[x]?.kindOf, v).some((x) => choices.includes(x)) ? { $start: v }
+        : typeof v === ({ int: "number", bool: "boolean", text: "string", diceFormula: "string" } as Record<string, string>)[type] ? v : undefined;
+      if (is === undefined) continue;
+      if (!map) { values[key] = is; continue; }
+      const under = cards.find((x) => x.list === map.key)?.rows.find((x) => x.id === row.slice(f.row!.length + 1))?.name;
+      if (under !== undefined) values[key] = { ...(values[key] as object | undefined), [under]: is };
     }
     if (Object.keys(values).length) kinds[c.id]!.values = values;
   }
@@ -104,6 +110,15 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
     if (!field) continue;
     const held = fieldsOf(kinds, t!.value!.id!), named = entities.flatMap((x) => x.rows).find((x) => x.id === t!.match)?.name ?? "";
     field.match = Object.keys(held).find((k) => held[k]!.row === t!.match) ?? keyOf(named);
+  }
+
+  // What an entity starts with has to be able to be there, and to end somewhere.
+  for (const c of entities) if (kinds[c.id]?.drawn && kinds[c.id]!.values) {
+    if (startsInside(kinds, c.id)) { problems.push(`${kinds[c.id]!.name} can't start with something that starts with ${aThing(kinds[c.id]!.name ?? c.name)}.`); continue; }
+    for (const [key, f] of Object.entries(fieldsOf(kinds, c.id))) if (f.match) for (const [under, held] of Object.entries((kinds[c.id]!.values![key] ?? {}) as Record<string, { $start?: string }>)) {
+      const is = held.$start && startingWith(kinds, held.$start)[f.match];
+      if (held.$start && is !== under) problems.push(`${kinds[c.id]!.name}'s ${f.name} starts with ${aThing(kinds[held.$start]!.name ?? "")} under ${under}, but its ${fieldsOf(kinds, held.$start)[f.match]?.name ?? f.match} starts as ${is ?? "nothing"}.`);
+    }
   }
 
   /** What a word names: a drawn entity or enum, one that came with the system, or a plain type. */
