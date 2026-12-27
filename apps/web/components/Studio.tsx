@@ -499,7 +499,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
       const reading = t.operation === "Read property";
       const taken = enumProblem(s, t) ?? takenProblem(d, out, t, input);
       if (taken) return say(taken);
-      if (!reading && t.operation !== IF_ELSE && t.operation !== "Is set" && !comparisonCalled(t.operation) && t.operation !== "Select" && t.operation !== "Calculate" && t.operation !== "Total" && !(t.operation === "Collect" && out.type !== "Signal") && !(t.each && conditionConnection(s, out, t, input, d.cards)) && !compatible(out.type, input.type, d.cards))
+      if (!reading && t.operation !== IF_ELSE && t.operation !== "Is set" && t.operation !== "Look up" && !comparisonCalled(t.operation) && t.operation !== "Select" && t.operation !== "Calculate" && t.operation !== "Total" && !(t.operation === "Collect" && out.type !== "Signal") && !(t.each && conditionConnection(s, out, t, input, d.cards)) && !compatible(out.type, input.type, d.cards))
         return say("Connect compatible types: " + out.type + " cannot feed " + input.type + ".");
       d.wires = d.wires.filter((w) => w.target !== target || w.targetHandle !== b);
       d.wires.push({ id: uid(), source, target, sourceHandle: out.id, targetHandle: input.id });
@@ -1001,6 +1001,7 @@ function Inspector({
           <p>{comparisonCalled(card.operation)!.hint}. Connect both, from a Constant if it’s a value you type. If either is missing, the result is no. Both are passed on as outputs.</p>
         </> :
         card.operation === "Is set" ? <p>Connect anything that may be missing. “value” passes it on; what needs it happens only when there is one. “is set” gives yes when there is one and no when there’s nothing. Zero, no and an empty list are something.</p> :
+        card.operation === "Look up" ? <p>Connect a map to “in”, and which of its keys to look for to “for”. “value” is what the map holds there; what needs it happens only when there’s something.</p> :
         card.operation === "Enum" ? <p>All of this enum’s values. Connect it to a Select to choose one.</p> :
         card.operation === "Select" ? <p>Connect an enum, then choose one of its values on the block.</p> :
         card.operation === "Position of" ? <p>Connect something on the map. It gives where that is; what needs it happens only when it’s on the map.</p> :

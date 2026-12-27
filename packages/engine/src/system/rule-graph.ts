@@ -10,7 +10,7 @@
 import { comparisonCalled, isIn } from "./comparisons.ts";
 import { isDice } from "../dice.ts";
 import { lineage } from "./kinds.ts";
-import { oneOfWords } from "./maps.ts";
+import { mapInWords, oneOfWords } from "./maps.ts";
 import { keyOf, phraseOf } from "./phrases.ts";
 
 type Port = { id: string; name: string; type: string; group: string; ref?: string; event?: string; pick?: string; property?: { via?: string; field: string } };
@@ -51,6 +51,9 @@ export function drawnRules(b: object): DrawnRule[] {
     const of = [...cards.values()].find((c) => c.kind === "entity" && c.name === out);
     return out === taken || (!!of && lineage((id) => cards.get(id)?.kindOf, of.id).some((id) => cards.get(id)?.name === taken));
   };
+
+  /** The type of what's connected to an input. */
+  const typeAt = (c: Card, input: Port) => { const w = wires.find((w) => w.target === c.id && w.targetHandle === input.id); return w && port(cards.get(w.source), w.sourceHandle, "Outputs")?.type; };
 
   /** The word the engine reads a field by. */
   const keyFor = (row: string, by: Card) => {
@@ -161,6 +164,14 @@ export function drawnRules(b: object): DrawnRule[] {
             if (out.name === "is set") return set;
             needs.guards.push(set); // what needs the value happens only when there is one
             return v;
+          }
+          case "Look up": {
+            const [held, by] = inputs.map((r) => typeAt(from, r)), map = mapInWords(held ?? "", [...cards.values()].filter((c) => c.kind === "enum").map((c) => c.name));
+            if (held && held !== "Any" && !map) throw new Draft(from, `${title(from)} takes a map, not ${held}.`);
+            if (map && by && ![map.key, "Text", "Any"].includes(by)) throw new Draft(from, `${title(from)} looks for ${map.key}, not ${by}.`);
+            const found = `${take(inputs[0]!)}[${take(inputs[1]!)}]`;
+            needs.guards.push(`${found} != none`); // no map, no key or no entry: what needs the value doesn't happen
+            return found;
           }
           case "Constant": {
             if (typeof from.said === "string" && !from.said) throw new Draft(from, "Give this text a value.");

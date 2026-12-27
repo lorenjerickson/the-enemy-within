@@ -1,5 +1,5 @@
 import { COMPARISONS, comparisonCalled, isIn } from "@wanderlust/engine/system/comparisons";
-import { oneOfWords, partsIn } from "@wanderlust/engine/system/maps";
+import { mapInWords, oneOfWords, partsIn } from "@wanderlust/engine/system/maps";
 import { isPiece, goesAs, isEntityField, itemType, lineage, writeTarget } from "@wanderlust/contracts/diagram";
 import { poisonDraft, type EffectDraft } from "./diagram-actions";
 import { conditionConnection, defineCondition, type Definition } from "./conditions";
@@ -38,6 +38,7 @@ export const shapes: Record<string, [string, string]> = {
   "Is a": ["thing:Any", "is:Boolean,as:Any"],
   "Is set": ["value:Any", "value:Any,is set:Boolean"],
   ...Object.fromEntries(COMPARISONS.map((c) => { const [a, b] = c.inputs, type = c.inclusive ? "Integer" : "Any", of = `${a}:${type},${b}:${isIn(c) ? "Any[]" : type}`; return [c.title, [of, "result:Boolean," + of]]; })),
+  "Look up": ["in:Any,for:Any", "value:Any"],
   Constant: ["", "value:Integer"],
   "Only if": ["when:Signal,if:Boolean", "yes:Signal"],
   [IF_ELSE]: ["value:Any,case 1:Any", "then 1:Boolean,else:Boolean"],
@@ -184,10 +185,20 @@ export function isaChoices(doc: Diagram, c: Card): { id: string; name: string }[
   const from = oneOfWords(type) ?? [type];
   return [...(from.length > 1 && from.includes(ONE_OF_POSITION.name) ? [ONE_OF_POSITION] : []), ...doc.cards.filter((o) => o.kind === "entity" && o.name !== type && lineage(doc.cards, o).some((k) => from.includes(k.name)))];
 }
+/** The key and the value of a map, by its type's words. */
+const mapHeld = (doc: Diagram, type = "") => mapInWords(type, doc.cards.filter((c) => c.kind === "enum").map((c) => c.name));
 /** Why something can't be connected to one of the steps that take several types, or nothing. */
 export function takenProblem(doc: Diagram, out: Row, t: Card, input: Row): string | undefined {
   const words = listWords(out.type), of = itemType(doc.cards, out);
   if (t.operation === "Is set") return out.type === "Signal" ? "A signal says when something happens. Connect a value here." : undefined;
+  if (t.operation === "Look up") {
+    if (out.type === "Any") return undefined;
+    const first = input === t.rows[0], w = doc.wires.find((w) => w.target === t.id && w.targetHandle !== input.id), other = doc.cards.find((c) => c.id === w?.source)?.rows.find((r) => r.id === w?.sourceHandle)?.type;
+    const map = mapHeld(doc, first ? out.type : other), by = first ? other : out.type;
+    if (first && !map) return `Look up takes a map, not ${words}.`;
+    if (!first && !["Text", ...doc.cards.filter((c) => c.kind === "enum").map((c) => c.name)].includes(out.type)) return `Look up looks for one of an enum’s values, not ${words}.`;
+    return map && by && ![map.key, "Text", "Any"].includes(by) ? `This map’s keys are ${map.key}, not ${listWords(by)}.` : undefined;
+  }
   const comparison = comparisonCalled(t.operation);
   if (comparison) {
     if (out.type === "Signal") return "A signal says when something happens. Connect a value here.";
@@ -299,7 +310,7 @@ export function prune(doc: Diagram) {
   const given = (c: Card, i: number) => { const w = doc.wires.find((w) => w.target === c.id && w.targetHandle === c.rows[i].id); return w && cards.get(w.source)?.rows.find((r) => r.id === w.sourceHandle); };
   typeEnums(doc);
   // What these give follows from what's connected. A few passes, since one can feed another.
-  const shaped = doc.cards.filter((c) => ["Calculate", "Total", "Join lists", "Is a", "Constant", "Is set", IF_ELSE].includes(c.operation ?? "") || comparisonCalled(c.operation));
+  const shaped = doc.cards.filter((c) => ["Calculate", "Total", "Join lists", "Is a", "Constant", "Is set", "Look up", IF_ELSE].includes(c.operation ?? "") || comparisonCalled(c.operation));
   for (const _ of shaped) for (const c of shaped) {
     if (c.operation === IF_ELSE) typeCases(doc, c);
     const comparison = comparisonCalled(c.operation);
@@ -310,6 +321,12 @@ export function prune(doc: Diagram) {
       c.rows[1].type = c.rows[4].type = b ?? (list ? a && a + "[]" : a) ?? (list ? "Any[]" : "Any");
     }
     if (c.operation === "Is set") c.rows[0].type = c.rows[1].type = given(c, 0)?.type ?? "Any";
+    if (c.operation === "Look up") {
+      const held = given(c, 0)?.type, map = mapHeld(doc, held);
+      c.rows[0].type = held ?? "Any";
+      c.rows[1].type = given(c, 1)?.type ?? map?.key ?? "Any";
+      c.rows[2].type = map?.value ?? "Any";
+    }
     if (c.operation === "Constant") c.rows[0].type = typeof c.said === "string" ? "Text" : c.said !== undefined ? "Boolean" : c.dice === undefined ? "Integer" : "Dice formula";
     if (c.operation === "Calculate") {
       for (const i of [0, 1]) c.rows[i].type = given(c, i)?.type === "Dice formula" ? "Dice formula" : "Integer";

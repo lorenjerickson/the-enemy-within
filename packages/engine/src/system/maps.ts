@@ -14,6 +14,8 @@ type Field = { type: string; name?: string; match?: string };
 type System = { kinds?: Record<string, { name?: string; drawn?: boolean; kindOf?: string; fields?: Record<string, Field> }>; lists?: Record<string, { name?: string; values?: unknown }>; events?: Record<string, { drawn?: boolean; phrase?: string; roles?: Record<string, { kind: string }>; fields?: Record<string, unknown> }> };
 
 export const mapOf = (type: string) => { const m = /^map<([^,<>]+),([^,<>]+)>$/.exec(type); return m ? { key: m[1]!, value: m[2]! } : undefined; };
+/** The same for a type in the canvas's words, "Map of Color to Integer", by the names of the canvas's enums. */
+export const mapInWords = (type: string, enums: string[]) => { const key = enums.filter((e) => type.startsWith(`Map of ${e} to `)).sort((a, b) => b.length - a.length)[0]; return key === undefined ? undefined : { key, value: type.slice(`Map of ${key} to `.length) }; };
 export const oneOf = (type: string) => /^oneOf<([^<>]+)>$/.exec(type)?.[1]!.split(",");
 
 /** What an event carries, as its row writes it: "who:Entity, target:One of Entity, Place". Only a name with its colon starts another. */

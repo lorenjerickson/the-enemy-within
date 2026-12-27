@@ -7,6 +7,8 @@ import { heading, KINDS, piecesOf, type Piece } from "./piece-flow";
 /** Something a rule's list adds to its canvas: an enum of the diagram's, one of the system's own pieces, or a step. */
 export type RuleOffer = { key: string; group: string; label: string; hint: string; also?: string; enum?: Card; piece?: { kind: Kind; of: Piece }; step?: string };
 
+/** The same words a condition's list has for it. */
+const LOOK_UP = "The value a map holds for a key";
 /** What a step is called where it's called something else than it's saved as. */
 const CALLED: Record<string, string> = { "Change value": "Mutation", Filter: "Filter one, inside a For each" };
 const names = (spec: string) => spec.split(",").filter(Boolean).map((p) => p.slice(0, p.lastIndexOf(":"))).join(", ");
@@ -21,7 +23,7 @@ export function ruleOffers(system: Pick<SystemView, "conditions" | "filters" | "
     ...KINDS.flatMap(pieces),
     ...Object.entries(shapes).filter(([op]) => !["Enum", "Condition", "Effect"].includes(op)).map(([op, [a, b]]) => {
       const c = COMPARISONS.find((x) => x.title === op);
-      return { key: "step:" + op, group: "Steps", label: CALLED[op] ?? op, hint: c?.hint ?? flow(names(a), names(b)), also: c?.also ?? op, step: op };
+      return { key: "step:" + op, group: "Steps", label: CALLED[op] ?? op, hint: c?.hint ?? (op === "Look up" ? LOOK_UP : undefined) ?? flow(names(a), names(b)), also: c?.also ?? op, step: op };
     }),
   ];
   const out = new Map<string, RuleOffer[]>();
