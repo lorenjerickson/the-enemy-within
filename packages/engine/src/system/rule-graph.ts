@@ -12,6 +12,7 @@ import { isDice } from "../dice.ts";
 import { lineage } from "./kinds.ts";
 import { mapInWords, oneOfWords } from "./maps.ts";
 import { keyOf, phraseOf } from "./phrases.ts";
+import { ENDS, OR_DEFAULT, picksOf, stepTitle, TESTS, YES } from "./value-steps.ts";
 
 type Port = { id: string; name: string; type: string; group: string; ref?: string; event?: string; pick?: string; property?: { via?: string; field: string } };
 type Card = { id: string; name: string; kind: string; kindOf?: string; operation?: string; rule?: string; condition?: string; filter?: string; formula?: string; filterBy?: string; each?: boolean; number?: number; dice?: string; said?: string | boolean; inclusive?: boolean; isa?: string; math?: string;
@@ -31,7 +32,7 @@ export type DrawnRule = { card: string; name: string } & ({ rule: Compiled } | {
 
 class Draft { constructor(readonly card: Card, readonly words: string) {} }
 const quoted = (words: string) => `'${words.replace(/[\\']/g, "\\$&")}'`;
-const title = (c: Card) => c.name || c.operation || "This step";
+const title = (c: Card) => (c.operation && (!c.name || c.name === c.operation) ? stepTitle(c.operation, c.math) : c.name || "This step");
 
 export function drawnRules(b: object): DrawnRule[] {
   const { events, diagram, kinds = {} } = b as Drawn;
@@ -110,6 +111,35 @@ export function drawnRules(b: object): DrawnRule[] {
           for (const l of [...loop.loops, from]) if (!needs.loops.includes(l)) needs.loops.push(l);
           return loop.as;
         }
+        /** What comes in, or nothing when something it needs isn't there. */
+        const soft = (r: Port, own: Needs) => { const n: Needs = { loops: own.loops, guards: [] }, v = take(r, n); return { may: n.guards.length > 0, v: n.guards.length ? `(${n.guards.map((g) => `(${g})`).join(" && ")} ? ${v} : none)` : v }; };
+        /** A yes or no decided once, so what follows from it can't change it for the rest. */
+        const once = (own: Needs, test: string) => `chosen_('${from.id}', [${own.loops.map((l) => loops.get(l)!.as).join(", ")}], ${test}, [true]) == 0`;
+        const wiredTo = (r: Port) => wires.some((w) => w.target === from.id && w.targetHandle === r.id);
+        const alike = (types: string[]) => types.find((t) => types.every((o) => goes(o, t) || o === "Any"));
+        if (TESTS.includes(from.operation ?? "")) {
+          const own: Needs = { loops: [], guards: [] }, tests = inputs.filter(wiredTo).map((r) => `(${soft(r, own).v})`);
+          if (!tests.length) throw new Draft(from, `${title(from)} has nothing connected.`);
+          uses(own);
+          return once(own, from.operation === "All of" ? tests.join(" && ") : from.operation === "None of" ? `!(${tests.join(" || ")})` : tests.join(" || "));
+        }
+        if (ENDS.includes(from.operation ?? "")) {
+          // Ends the For each that's connected to it: one around that, or beside it, stays open for what comes next.
+          const each = cards.get(wires.find((w) => w.target === from.id && w.targetHandle === inputs[0]!.id)?.source ?? "");
+          if (!each?.each) throw new Draft(from, `${title(from)}: connect a For each's current to item.`);
+          const own: Needs = { loops: [], guards: [] }, item = take(inputs[0]!, own), test = soft(inputs[1]!, own).v, { list, loops: around, guards } = loops.get(each)!;
+          if (`${list}${test}`.includes("rolled(")) throw new Draft(from, `${title(from)} can't take dice yet.`);
+          const inner = own.loops.find((l) => l !== each && loops.get(l)!.loops.includes(each));
+          if (inner) throw new Draft(from, `${title(from)} uses a For each inside this one that hasn't ended.`);
+          const left: Needs = { loops: own.loops.filter((l) => l !== each), guards: [] }, all = guards.length ? `(${guards.map((g) => `(${g})`).join(" && ")} ? filled(${list}) : [])` : `filled(${list})`;
+          for (const l of around) if (!left.loops.includes(l)) left.loops.push(l);
+          uses(left);
+          const run = (method: string) => `${all}.${method}(${item} => ${test})`;
+          if (from.operation !== "First match") return once(left, from.operation === "Every item" ? run("every") : from.operation === "No item" ? `!${run("some")}` : run("some"));
+          const found = run("find");
+          needs.guards.push(`${found} != none`); // no match: what needs one doesn't happen
+          return found;
+        }
         const comparison = comparisonCalled(from.operation);
         if (comparison) {
           // Decided once, like an If / else. An operand that isn't there makes it a no; what needs that operand itself doesn't happen.
@@ -165,6 +195,38 @@ export function drawnRules(b: object): DrawnRule[] {
             needs.guards.push(set); // what needs the value happens only when there is one
             return v;
           }
+          case OR_DEFAULT: {
+            const types = inputs.flatMap((r) => typeAt(from, r) ?? []);
+            if (types.length === 2 && !alike(types)) throw new Draft(from, `${title(from)} takes two of the same type, not ${types[0]} and ${types[1]}.`);
+            const own: Needs = { loops: [], guards: [] }, given = soft(inputs[0]!, own), or = soft(inputs[1]!, own), v = `(${given.v} ?? ${or.v})`;
+            uses(own);
+            if (or.may) needs.guards.push(`${v} != none`);
+            return v;
+          }
+          case "Pick by value": {
+            // Which case it is, decided once. An answer with nothing connected is the same as otherwise.
+            const { value: tested, otherwise, cases } = picksOf(inputs), by: Needs = { loops: [], guards: [] }, v = soft(tested, by).v, is = typeAt(from, tested)!;
+            const each = cases.map(({ is: row, gives }) => {
+              if (!row) {
+                if (gives.pick === YES) { if (!["Boolean", "Any"].includes(is)) throw new Draft(from, `Connect ${title(from)}'s value again.`); return "true"; }
+                const list = [...cards.values()].find((c) => c.kind === "enum" && port(c, gives.pick ?? "", "Values"));
+                if (!list || (is !== list.name && is !== "Any")) throw new Draft(from, `Connect ${title(from)}'s value again.`);
+                return quoted(port(list, gives.pick!, "Values")!.name);
+              }
+              const t = typeAt(from, row), c = soft(row, by).v;
+              if (!alike([t!, is])) throw new Draft(from, `${title(from)}'s ${row.name} takes ${is}, not ${t}.`);
+              return c;
+            });
+            const answers = [otherwise, ...cases.map((c) => c.gives).filter(wiredTo)], types = answers.flatMap((r) => typeAt(from, r) ?? []);
+            if (types.length && !alike(types)) throw new Draft(from, `${title(from)} gives one type, not ${[...new Set(types)].join(" and ")}.`);
+            const nth = `chosen_('${from.id}', [${by.loops.map((l) => loops.get(l)!.as).join(", ")}], ${v}, [${each.join(", ")}])`, own: Needs = { loops: by.loops, guards: [] };
+            const given = new Map(answers.map((r) => [r, soft(r, own)]));
+            uses(own);
+            const picked = `(${cases.map((c, i) => (given.has(c.gives) ? `${nth} == ${i} ? ${given.get(c.gives)!.v} : ` : "")).join("")}${given.get(otherwise)!.v})`;
+            if ([...given.values()].some((g) => g.may)) needs.guards.push(`${picked} != none`);
+            return picked;
+          }
+          case "How many": return `filled(${take(inputs[0]!)}).length`;
           case "Look up": {
             const [held, by] = inputs.map((r) => typeAt(from, r)), map = mapInWords(held ?? "", [...cards.values()].filter((c) => c.kind === "enum").map((c) => c.name));
             if (held && held !== "Any" && !map) throw new Draft(from, `${title(from)} takes a map, not ${held}.`);

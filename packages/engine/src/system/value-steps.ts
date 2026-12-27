@@ -1,0 +1,21 @@
+/** What a rule's value blocks are called and how their ports read, for the canvas that draws them and the engine that runs them. */
+
+const MATH: Record<string, string> = { "+": "Add", "-": "Subtract", "*": "Multiply", "/": "Divide" };
+/** A block's name on every canvas, where it's saved under another one. */
+export const stepTitle = (operation: string, math?: string) => (operation === "Calculate" ? MATH[math ?? "+"] ?? operation : operation === "Join lists" ? "Combine lists" : operation);
+
+/** Any number of tests, and one yes or no. */
+export const TESTS = ["All of", "At least one of", "None of"];
+/** What ends a For each on a value: a yes or no, or the one that's found. */
+export const ENDS = ["At least one item", "Every item", "No item", "First match"];
+export const PICK = "Pick by value", OR_DEFAULT = "Use a default", LOOK_UP = "Look up", HOW_MANY = "How many";
+/** What a Pick by value has a case for when its value is a yes or no. */
+export const YES = "yes";
+
+type Port = { pick?: string };
+/** A Pick by value's inputs: its value, what it gives otherwise, and each case: a value of an enum's (or yes), or one that's connected (`is`). */
+export function picksOf<P extends Port>(inputs: P[]) {
+  const [value, otherwise, ...rest] = inputs, cases: { is?: P; gives: P }[] = [];
+  for (let i = 0; i < rest.length; i++) cases.push(rest[i]!.pick || !rest[i + 1] ? { gives: rest[i]! } : { is: rest[i]!, gives: rest[++i]! });
+  return { value: value!, otherwise: otherwise!, cases };
+}

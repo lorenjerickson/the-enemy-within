@@ -3,6 +3,7 @@ import { mapOf, oneOf } from "@wanderlust/engine/system/maps";
 import { COMPARISONS, comparisonOf, isIn, isInclusive } from "@wanderlust/engine/system/comparisons";
 import { PASSED, pairProblem, answersOf, closes, contextOf, takes, insideOf, isOpenEnded, isWire, pathAt, portsOf, reaches, say, titleOf, typeOf, type Block, type Context, type GraphNode, type In, type Lit } from "@wanderlust/engine/system/condition-graph";
 import type { Scope } from "./loop-scope";
+import { VALUE_NODES } from "./value-nodes";
 
 export type Graph = ConditionGraph;
 export type { Context, GraphNode, In, Lit };
@@ -27,44 +28,16 @@ export const contextFor = (words: ConditionVocabulary, inputs: ConditionDraft["i
 // ── What the panel offers ──
 
 export type Offer = { key: string; label: string; hint: string; group: string; /** Other words it's looked for by. */ also?: string; node: Omit<GraphNode, "id" | "x" | "y"> };
-const offer = (group: string, label: string, hint: string, node: Omit<GraphNode, "id" | "x" | "y" | "in"> & { in: number }): Offer =>
-  ({ key: label, group, label, hint, node: { ...node, in: Array.from({ length: node.in }, () => open) } });
-const own: Offer[] = [
-  offer("Combine", "All of", "Yes when every test is yes", { kind: "all", in: 0 }),
-  offer("Combine", "At least one of", "Yes when any test is yes", { kind: "any", in: 0 }),
-  offer("Combine", "None of", "Yes when no test is yes. With one test, it means not", { kind: "none", in: 0 }),
-  ...COMPARISONS.map((c) => ({ ...offer("Compare", c.title, c.hint, { kind: "compare", op: c.op, in: 2 }), also: c.also })),
-  offer("Branch", "If / else", "Branch on a value: a yes or no for each of an enum's values, or for each case", { kind: "cases", in: 2 }),
-  offer("Branch", "Pick by value", "A different answer for each value", { kind: "branch", cases: [true], in: 3 }),
-  offer("Branch", "Is set", "Whether there's a value: yes or no, and the value itself", { kind: "isset", in: 1 }),
-  offer("Branch", "Use a default", "What to use if not set", { kind: "else", in: 2 }),
-  offer("Math", "Add", "first + second: numbers or Dice formulae", { kind: "calc", op: "+", in: 2 }),
-  offer("Math", "Subtract", "first − second: numbers or Dice formulae", { kind: "calc", op: "-", in: 2 }),
-  offer("Math", "Multiply", "first × second", { kind: "calc", op: "*", in: 2 }),
-  offer("Math", "Divide", "first ÷ second", { kind: "calc", op: "/", in: 2 }),
-  offer("Math", "Total", "Adds up a list of numbers or of Dice formulae", { kind: "total", in: 1 }),
-  offer("Values", "Constant", "A value you type: a number, dice, text, or yes or no", { kind: "constant", value: 0, in: 0 }),
-  offer("Values", "Select", "One value of an enum", { kind: "select", in: 1 }),
-  offer("Values", "Read property", "One thing a creature, area or item holds", { kind: "read", path: [], in: 1 }),
-  offer("Values", "Is a", "Which entity something is, and that entity to read", { kind: "isa", in: 1 }),
-  offer("Values", "Look up", "The value a map holds for a key", { kind: "lookup", in: 2 }),
-  offer("Collections", "For each", "Takes a collection one item at a time", { kind: "each", item: "it", in: 1 }),
-  offer("Collections", "At least one item", "Ends a For each: yes when any item passes", { kind: "some", in: 2 }),
-  offer("Collections", "Every item", "Ends a For each: yes when all items pass", { kind: "every", in: 2 }),
-  offer("Collections", "No item", "Ends a For each: yes when none pass", { kind: "no", in: 2 }),
-  offer("Collections", "Filter", "Ends a For each: a list of the items that pass", { kind: "filter", in: 2 }),
-  offer("Collections", "First match", "Ends a For each: the first item that passes, or nothing", { kind: "first", in: 2 }),
-  offer("Collections", "Collect", "Ends a For each: a list of what each item comes to", { kind: "collect", in: 2 }),
-  offer("Collections", "How many", "Counts a collection", { kind: "count", in: 1 }),
-  offer("Collections", "Combine lists", "One collection from several places", { kind: "list", in: 0 }),
-];
+/** Those of the shared list a graph makes itself. The platform's blocks come with the system's own. */
+const own: Offer[] = VALUE_NODES.flatMap(({ title, group, hint, also, graph }) => (!graph || "block" in graph ? [] : [{ key: title, group, label: title, hint, ...(also ? { also } : {}), node: graph }]));
+const handed = new Map(VALUE_NODES.flatMap((v) => (v.graph && "block" in v.graph ? [[v.graph.block, v] as const] : [])));
 const GROUPS: Record<Block["group"], string> = { platform: "From the map", math: "Math", condition: "Conditions", filter: "Filters", formula: "Formulae", system: "System formulae" };
 
 /** Every node a condition, a filter or a formula can use, by group. Itself isn't one, and nothing that rolls dice is. */
 export function offers(words: ConditionVocabulary, self?: string, query = ""): [string, Offer[]][] {
   const q = query.trim().toLowerCase(), order = Object.values(GROUPS);
   const enums = words.enums.map((e): Offer => ({ key: "enum:" + e.id, group: "Enums", label: e.name, hint: e.values.slice(0, 4).join(", ") + (e.values.length > 4 ? "…" : ""), node: { kind: "enum", list: e.id, in: [] } }));
-  const blocks = words.blocks.filter((b) => b.fn !== self && !b.rolls).map((b): Offer => ({ key: b.fn, group: GROUPS[b.group], label: b.label,
+  const blocks = words.blocks.filter((b) => b.fn !== self && !b.rolls).map((b): Offer => ({ key: b.fn, group: GROUPS[b.group], label: b.label, ...(handed.get(b.fn)?.also ? { also: handed.get(b.fn)!.also } : {}),
     hint: (b.inputs.map((i) => i.name).join(", ") || "no inputs") + (b.gives === "any" ? "" : " → " + typeName(b.gives, words.types)), node: { kind: "call", fn: b.fn, in: b.inputs.map(() => open) } }));
   const out = new Map<string, Offer[]>();
   for (const o of [...own, ...enums, ...blocks.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group) || a.label.localeCompare(b.label))])

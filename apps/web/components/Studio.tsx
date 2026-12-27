@@ -47,6 +47,7 @@ import { PieceList } from "./PieceList";
 import { PiecePicker } from "./PiecePicker";
 import { grouped, asksOf, heading, isOpen, pieceCard, piecesOf, syncTiles, type Arrival, type Asks, type Level, type Piece, type Spot } from "../lib/piece-flow";
 import { ruleOffers, type RuleOffer } from "../lib/rule-offers";
+import { addPick, isValueStep, ownCases, removePick } from "../lib/value-steps";
 import { RuleList } from "./RuleList";
 import { listRules } from "../lib/rule-list";
 import { conditionConnection } from "../lib/conditions";
@@ -244,8 +245,9 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                       </button>
                     )}
                   </div>
+                  {ownCases(c).length > 1 && ownCases(c).includes(r.id) && <button type="button" className="nodrag nopan" aria-label={"Remove " + r.name} onClick={(e) => { e.stopPropagation(); change(c.id, (x) => removePick(x, r.id)); }}>×</button>}
                   {g !== "Publishes" && !event && (
-                    <span>{g === "Relationships" ? toOwner(r) : (c.operation === "Select" || comparisonCalled(c.operation)) && r.type === "Any" ? "" : listWords(connected(r) ?? r.type)}</span>
+                    <span>{g === "Relationships" ? toOwner(r) : (c.operation === "Select" || isValueStep(c) || comparisonCalled(c.operation)) && r.type === "Any" ? "" : listWords(connected(r) ?? r.type)}</span>
                   )}
                   {(g === "Outputs" ||
                     (rules && (g === "Publishes" || g === "Handles")) ||
@@ -256,6 +258,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                 </div>
               );
             })}
+            {g === "Inputs" && ownCases(c).length > 0 && <button type="button" className="nodrag nopan sg-add-case" onClick={(e) => { e.stopPropagation(); change(c.id, addPick); }}>＋ Add a case</button>}
             {!folded && ((rules && !focused && g === "Handles") || (!rules && g === "Relationships") ? (
               <div className="sg-row sg-slot">
                 {rules ? target("new") : source("new")}
@@ -461,9 +464,10 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
     select(c.id);
     fit(c.id);
   }
-  function add(op?: string, list?: Card, point?: { x: number; y: number }) {
+  function add(op?: string, list?: Card, point?: { x: number; y: number }, math?: Card["math"]) {
     const { x, y } = point ?? { x: right, y: 80 };
     const c = list ? enumStep(list, step("Enum", x, y)) : op ? step(op, x, y) : entity("New entity", x, y);
+    if (math) c.math = math;
     replace({ ...doc, cards: [...doc.cards, c] });
     select(c.id);
     choose("");
@@ -472,7 +476,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
   /** Pressed, or dropped where the pointer is. */
   function placeOffer(o: RuleOffer | Asks, client?: { x: number; y: number }) {
     const point = client && graph.screenToFlowPosition(client);
-    if (!("asks" in o)) return o.piece ? placeDefinition(o.piece.kind, o.piece.of, point) : add(o.step, o.enum, point);
+    if (!("asks" in o)) return o.piece ? placeDefinition(o.piece.kind, o.piece.of, point) : add(o.step, o.enum, point, o.math);
     const r = canvas.current!.getBoundingClientRect(), spot = client ?? { x: r.left + r.width / 2 - 146, y: r.top + r.height / 3 };
     ask({ kind: o.asks, client: spot, at: point ?? "next" });
   }
@@ -497,9 +501,9 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
       if (!conditionConnection(s, out, t, input, d.cards))
         return say(isPiece(t) ? "Connect compatible types: " + out.type + " cannot feed " + input.type + "." : "Feed a list to For each. Send current to both Creature inputs and the Boolean result to Filter.condition.");
       const reading = t.operation === "Read property";
-      const taken = enumProblem(s, t) ?? takenProblem(d, out, t, input);
+      const taken = enumProblem(s, t) ?? takenProblem(d, out, t, input, s);
       if (taken) return say(taken);
-      if (!reading && t.operation !== IF_ELSE && t.operation !== "Is set" && t.operation !== "Look up" && !comparisonCalled(t.operation) && t.operation !== "Select" && t.operation !== "Calculate" && t.operation !== "Total" && !(t.operation === "Collect" && out.type !== "Signal") && !(t.each && conditionConnection(s, out, t, input, d.cards)) && !compatible(out.type, input.type, d.cards))
+      if (!reading && t.operation !== IF_ELSE && t.operation !== "Is set" && !isValueStep(t) && !comparisonCalled(t.operation) && t.operation !== "Select" && t.operation !== "Calculate" && t.operation !== "Total" && !(t.operation === "Collect" && out.type !== "Signal") && !(t.each && conditionConnection(s, out, t, input, d.cards)) && !compatible(out.type, input.type, d.cards))
         return say("Connect compatible types: " + out.type + " cannot feed " + input.type + ".");
       d.wires = d.wires.filter((w) => w.target !== target || w.targetHandle !== b);
       d.wires.push({ id: uid(), source, target, sourceHandle: out.id, targetHandle: input.id });
@@ -1002,6 +1006,12 @@ function Inspector({
         </> :
         card.operation === "Is set" ? <p>Connect anything that may be missing. “value” passes it on; what needs it happens only when there is one. “is set” gives yes when there is one and no when there’s nothing. Zero, no and an empty list are something.</p> :
         card.operation === "Look up" ? <p>Connect a map to “in”, and which of its keys to look for to “for”. “value” is what the map holds there; what needs it happens only when there’s something.</p> :
+        card.operation === "All of" || card.operation === "At least one of" || card.operation === "None of" ? <p>Connect yes or no values. There’s always room for one more. One that’s missing counts as no.</p> :
+        card.operation === "Use a default" ? <p>Connect something that may be missing, and what to use instead when it is.</p> :
+        card.operation === "Pick by value" ? <p>Connect a value, and what to give for each thing it can be. An enum has one for each of its values. One you leave empty gives “otherwise”.</p> :
+        card.operation === "First match" ? <p>Connect a For each’s current to “item”, and a yes or no about it to “condition”. It gives the first item that’s a yes; what needs it happens only when there is one.</p> :
+        card.operation === "At least one item" || card.operation === "Every item" || card.operation === "No item" ? <p>Connect a For each’s current to “item”, and a yes or no about it to “condition”. It gives one yes or no for the whole list.</p> :
+        card.operation === "How many" ? <p>Connect a list. It gives how many things are in it; an empty list is 0.</p> :
         card.operation === "Enum" ? <p>All of this enum’s values. Connect it to a Select to choose one.</p> :
         card.operation === "Select" ? <p>Connect an enum, then choose one of its values on the block.</p> :
         card.operation === "Position of" ? <p>Connect something on the map. It gives where that is; what needs it happens only when it’s on the map.</p> :

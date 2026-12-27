@@ -101,7 +101,7 @@ test("operation titles and layout survive customization and rule focus", () => {
   for (const op of Object.keys(shapes)) {
     const base = step(op, 0, 0);
     const custom = { ...base, name: "Custom detail" };
-    assert.deepEqual(cardPresentation(custom), { ...cardPresentation(base), title: op === "Change value" ? "Mutation" : op, detail: custom.name });
+    assert.deepEqual(cardPresentation(custom), { ...cardPresentation(base), title: op === "Change value" ? "Mutation" : op === "Calculate" ? "Add" : op === "Join lists" ? "Combine lists" : op, detail: custom.name });
     assert.equal(cardPresentation(base).detail, "");
   }
   const doc = example();

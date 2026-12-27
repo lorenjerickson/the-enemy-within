@@ -1,5 +1,7 @@
 import { COMPARISONS, comparisonCalled, isIn } from "@wanderlust/engine/system/comparisons";
-import { mapInWords, oneOfWords, partsIn } from "@wanderlust/engine/system/maps";
+import { stepTitle, YES } from "@wanderlust/engine/system/value-steps";
+import { isValueStep, typeValueStep, valueStepProblem } from "./value-steps";
+import { oneOfWords, partsIn } from "@wanderlust/engine/system/maps";
 import { isPiece, goesAs, isEntityField, itemType, lineage, writeTarget } from "@wanderlust/contracts/diagram";
 import { poisonDraft, type EffectDraft } from "./diagram-actions";
 import { conditionConnection, defineCondition, type Definition } from "./conditions";
@@ -39,6 +41,16 @@ export const shapes: Record<string, [string, string]> = {
   "Is set": ["value:Any", "value:Any,is set:Boolean"],
   ...Object.fromEntries(COMPARISONS.map((c) => { const [a, b] = c.inputs, type = c.inclusive ? "Integer" : "Any", of = `${a}:${type},${b}:${isIn(c) ? "Any[]" : type}`; return [c.title, [of, "result:Boolean," + of]]; })),
   "Look up": ["in:Any,for:Any", "value:Any"],
+  "All of": ["test 1:Boolean", "result:Boolean"],
+  "At least one of": ["test 1:Boolean", "result:Boolean"],
+  "None of": ["test 1:Boolean", "result:Boolean"],
+  "Use a default": ["value:Any,default:Any", "value:Any"],
+  "Pick by value": ["value:Any,otherwise:Any,when yes:Any", "value:Any"],
+  "At least one item": ["item:Any,condition:Boolean", "result:Boolean"],
+  "Every item": ["item:Any,condition:Boolean", "result:Boolean"],
+  "No item": ["item:Any,condition:Boolean", "result:Boolean"],
+  "First match": ["item:Any,condition:Boolean", "match:Any"],
+  "How many": ["list:Any[]", "count:Integer"],
   Constant: ["", "value:Integer"],
   "Only if": ["when:Signal,if:Boolean", "yes:Signal"],
   [IF_ELSE]: ["value:Any,case 1:Any", "then 1:Boolean,else:Boolean"],
@@ -62,6 +74,7 @@ export function step(op: string, x: number, y: number): Card {
   return { ...entity(op, x, y, [...ports("Inputs", a), ...ports("Outputs", b)]), kind: "step", operation: op,
     ...(action ? { action } : {}),
     ...(op === "Constant" ? { number: 0 } : op === "Calculate" ? { math: "+" as const } : {}),
+    ...(op === "Pick by value" ? { rows: [...ports("Inputs", a).map((r, i) => (i === 2 ? { ...r, pick: YES } : r)), ...ports("Outputs", b)] } : {}),
     ...(op === "Filter" ? { filterBy: "item" as const } : {}),
     ...(op === "For each" ? { each: true as const } : {}) };
 }
@@ -185,20 +198,11 @@ export function isaChoices(doc: Diagram, c: Card): { id: string; name: string }[
   const from = oneOfWords(type) ?? [type];
   return [...(from.length > 1 && from.includes(ONE_OF_POSITION.name) ? [ONE_OF_POSITION] : []), ...doc.cards.filter((o) => o.kind === "entity" && o.name !== type && lineage(doc.cards, o).some((k) => from.includes(k.name)))];
 }
-/** The key and the value of a map, by its type's words. */
-const mapHeld = (doc: Diagram, type = "") => mapInWords(type, doc.cards.filter((c) => c.kind === "enum").map((c) => c.name));
 /** Why something can't be connected to one of the steps that take several types, or nothing. */
-export function takenProblem(doc: Diagram, out: Row, t: Card, input: Row): string | undefined {
+export function takenProblem(doc: Diagram, out: Row, t: Card, input: Row, source = doc.cards.find((c) => c.rows.includes(out))): string | undefined {
   const words = listWords(out.type), of = itemType(doc.cards, out);
   if (t.operation === "Is set") return out.type === "Signal" ? "A signal says when something happens. Connect a value here." : undefined;
-  if (t.operation === "Look up") {
-    if (out.type === "Any") return undefined;
-    const first = input === t.rows[0], w = doc.wires.find((w) => w.target === t.id && w.targetHandle !== input.id), other = doc.cards.find((c) => c.id === w?.source)?.rows.find((r) => r.id === w?.sourceHandle)?.type;
-    const map = mapHeld(doc, first ? out.type : other), by = first ? other : out.type;
-    if (first && !map) return `Look up takes a map, not ${words}.`;
-    if (!first && !["Text", ...doc.cards.filter((c) => c.kind === "enum").map((c) => c.name)].includes(out.type)) return `Look up looks for one of an enum’s values, not ${words}.`;
-    return map && by && ![map.key, "Text", "Any"].includes(by) ? `This map’s keys are ${map.key}, not ${listWords(by)}.` : undefined;
-  }
+  if (isValueStep(t)) return valueStepProblem(doc, source, out, t, input);
   const comparison = comparisonCalled(t.operation);
   if (comparison) {
     if (out.type === "Signal") return "A signal says when something happens. Connect a value here.";
@@ -212,10 +216,11 @@ export function takenProblem(doc: Diagram, out: Row, t: Card, input: Row): strin
   if (t.operation === IF_ELSE) return caseProblem(doc, t, input, out.type);
   if (t.operation === "Calculate") return ["Integer", "Dice formula"].includes(out.type) ? undefined : `${words} can't be calculated with. Connect an Integer or a Dice formula.`;
   if (t.operation === "Total") return of === "Integer" || of === "Dice formula" ? undefined : `Total adds up a list of Integers or of Dice formulae, not ${words}.`;
+  if (t.operation === "How many") return out.type.endsWith("[]") || out.type === "Any" ? undefined : `How many counts a list, not ${words}.`;
   if (t.operation !== "Join lists") return undefined;
-  if (!out.type.endsWith("[]")) return `Join lists takes two lists, not ${words}.`;
+  if (!out.type.endsWith("[]")) return `Combine lists takes two lists, not ${words}.`;
   const other = doc.wires.find((w) => w.target === t.id && w.targetHandle !== input.id), has = other && doc.cards.find((c) => c.id === other.source)?.rows.find((r) => r.id === other.sourceHandle)?.type;
-  return has && has !== out.type ? `Join lists takes two lists of the same thing: ${listWords(has)} and ${words} differ.` : undefined;
+  return has && has !== out.type ? `Combine lists takes two lists of the same thing: ${listWords(has)} and ${words} differ.` : undefined;
 }
 /** What an entity gets from what it's a kind of, each with where it's from. */
 export const inherited = (doc: Diagram, card: Card) => lineage(doc.cards, card).slice(1).reverse().flatMap((from) => from.rows.filter((r) => r.group !== "Handles").map((r) => ({ from, r })));
@@ -310,7 +315,7 @@ export function prune(doc: Diagram) {
   const given = (c: Card, i: number) => { const w = doc.wires.find((w) => w.target === c.id && w.targetHandle === c.rows[i].id); return w && cards.get(w.source)?.rows.find((r) => r.id === w.sourceHandle); };
   typeEnums(doc);
   // What these give follows from what's connected. A few passes, since one can feed another.
-  const shaped = doc.cards.filter((c) => ["Calculate", "Total", "Join lists", "Is a", "Constant", "Is set", "Look up", IF_ELSE].includes(c.operation ?? "") || comparisonCalled(c.operation));
+  const shaped = doc.cards.filter((c) => ["Calculate", "Total", "Join lists", "Is a", "Constant", "Is set", IF_ELSE].includes(c.operation ?? "") || isValueStep(c) || comparisonCalled(c.operation));
   for (const _ of shaped) for (const c of shaped) {
     if (c.operation === IF_ELSE) typeCases(doc, c);
     const comparison = comparisonCalled(c.operation);
@@ -321,12 +326,7 @@ export function prune(doc: Diagram) {
       c.rows[1].type = c.rows[4].type = b ?? (list ? a && a + "[]" : a) ?? (list ? "Any[]" : "Any");
     }
     if (c.operation === "Is set") c.rows[0].type = c.rows[1].type = given(c, 0)?.type ?? "Any";
-    if (c.operation === "Look up") {
-      const held = given(c, 0)?.type, map = mapHeld(doc, held);
-      c.rows[0].type = held ?? "Any";
-      c.rows[1].type = given(c, 1)?.type ?? map?.key ?? "Any";
-      c.rows[2].type = map?.value ?? "Any";
-    }
+    if (isValueStep(c)) typeValueStep(doc, c);
     if (c.operation === "Constant") c.rows[0].type = typeof c.said === "string" ? "Text" : c.said !== undefined ? "Boolean" : c.dice === undefined ? "Integer" : "Dice formula";
     if (c.operation === "Calculate") {
       for (const i of [0, 1]) c.rows[i].type = given(c, i)?.type === "Dice formula" ? "Dice formula" : "Integer";
@@ -563,7 +563,7 @@ export function cardPresentation(card: Card) {
     // A property read may expose several selected values, as in the trap example.
     Outputs: Math.max(title === "Read property" || title === "Handler" ? 2 : 0, outputs.split(",").filter(Boolean).length),
   };
-  return { title: title === "Change value" ? "Mutation" : title, detail: card.name === title ? "" : card.name, slots };
+  return { title: title === "Change value" ? "Mutation" : stepTitle(title, card.math), detail: card.name === title ? "" : card.name, slots };
 }
 
 // Only offer the previous poison example's exact local chain. Keep the

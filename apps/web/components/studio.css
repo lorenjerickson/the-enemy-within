@@ -684,3 +684,5 @@
 .sg-picker li .sg-muted { display: block; }
 .sg-picker p { margin: 0; padding: 7px 9px; }
 .studio .sg-card .sg-open { width: auto; margin: 0; padding: 6px 16px; border: 0; background: none; color: #e9a23b; text-align: left; }
+.studio .sg-card .sg-add-case { width: auto; margin: 0 12px 6px; padding: 0 4px; border: 0; background: none; }
+.studio .sg-card .sg-row > button[aria-label^="Remove case"] { width: auto; margin: 0; padding: 0 4px; border: 0; background: none; }
