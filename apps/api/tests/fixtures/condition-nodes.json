@@ -145,11 +145,11 @@
      {
       "id": "c1",
       "name": "health",
-      "type": "Integer",
+      "type": "Number",
       "group": "Fields",
       "fieldType": {
        "kind": "primitive",
-       "name": "Integer"
+       "name": "Number"
       }
      }
     ]
@@ -166,11 +166,11 @@
      {
       "id": "y1",
       "name": "teeth",
-      "type": "Integer",
+      "type": "Number",
       "group": "Fields",
       "fieldType": {
        "kind": "primitive",
-       "name": "Integer"
+       "name": "Number"
       }
      }
     ]
@@ -252,11 +252,11 @@
      {
       "id": "d2",
       "name": "thickness",
-      "type": "Integer",
+      "type": "Number",
       "group": "Fields",
       "fieldType": {
        "kind": "primitive",
-       "name": "Integer"
+       "name": "Number"
       }
      }
     ]
@@ -338,10 +338,10 @@
       "id": "k3:input3",
       "group": "Inputs",
       "name": "turns",
-      "type": "Integer",
+      "type": "Number",
       "fieldType": {
        "kind": "primitive",
-       "name": "Integer"
+       "name": "Number"
       }
      }
     ],
@@ -360,10 +360,10 @@
       "id": "k4:input",
       "group": "Inputs",
       "name": "bell",
-      "type": "Integer",
+      "type": "Number",
       "fieldType": {
        "kind": "primitive",
-       "name": "Integer"
+       "name": "Number"
       }
      }
     ],

@@ -15,10 +15,11 @@ import { addDice, diceFrom, rollDice, rollEach, takeDice, throwDice } from "../d
 import { compile, ExprError } from "./expr.ts";
 import { validateBundle } from "./validate.ts";
 import { badEntry, filled, isA } from "./maps.ts";
+import { rounded, same, tidy } from "../numbers.ts";
 import { feetBetween, pointAway, pointToward, positionOf } from "./position.ts";
 import { runningRules } from "./rule-graph.ts";
 
-const nthOf = (value: unknown, cases: unknown[]) => (value == null ? -1 : cases.findIndex((c) => c != null && c == value));
+const nthOf = (value: unknown, cases: unknown[]) => (value == null ? -1 : cases.findIndex((c) => c != null && same(c, value)));
 
 export type Bundle = {
   system: { id: string; version: string; requiresPlatform?: { functions?: Record<string, unknown>; events?: string[] } };
@@ -112,7 +113,7 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
     // A Constant in a formula, so that it reads back as one and not as a value written on an input.
     constant_: (value: unknown) => value, words_: (value: unknown) => value,
     // One of the six comparisons, and an operand it passes on.
-    compared_: compared, operand_: (_op: string, a: unknown, b: unknown, i: number) => (i ? b : a),
+    rounded_: rounded, compared_: compared, operand_: (_op: string, a: unknown, b: unknown, i: number) => (i ? b : a),
     isA: (x: unknown, entity: string) => isA(bundle as never, x, entity), asA: (x: unknown, entity: string) => (isA(bundle as never, x, entity) ? x : null),
     ...platform,
   };
@@ -172,6 +173,8 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
         const steps = ok ? r.then : r.else;
         if (!steps) continue;
         fired.push(r.id);
+        // What a drawn rule gives the rest of the system has none of a computer's own noise in it.
+        const clean = <T,>(v: T): T => (r.id.startsWith("drawn:") ? tidy(v) : v);
         // A drawn rule's dice are thrown when something first needs them, once: for the event, or for each item they depend on.
         type Thrown = { as: string; totals: Map<string, number> }[];
         const roller = (within: Thrown) => (id: string, items: string, formula: unknown) => {
@@ -256,15 +259,15 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
               const was = thing?.attributes?.[value] ?? thing?.[value], set = s.to !== undefined ? evaluate(s.to, here) : undefined;
               const from = typeof set === "boolean" ? !!was : Number(was ?? 0);
               const to = typeof set === "boolean" ? set : s.to !== undefined ? Number(set) : Number(from) + Number(evaluate(s.by ?? "0", here));
-              visit({ type: "ValueChanged", thing, value, from, to, told: s.say ? fill(s.say, here) : null, by: r.id }, depth + 1);
+              visit({ type: "ValueChanged", thing, value, from, to: clean(to), told: s.say ? fill(s.say, here) : null, by: r.id }, depth + 1);
             }
             // Asked, not done: getting there, by which way and how far it can, is the platform's.
             // A limit that's connected but comes to nothing (no such speed) isn't "no limit": nothing is asked.
             if (s.move) {
               const thing = evaluate(s.move, here), to = evaluate(s.to!, here), atMost = s.by === undefined ? null : evaluate(s.by, here) ?? null;
-              if (thing && to && (s.by === undefined || atMost !== null)) visit({ type: "MoveAsked", thing, to, atMost, by: r.id }, depth + 1);
+              if (thing && to && (s.by === undefined || atMost !== null)) visit({ type: "MoveAsked", thing, to, atMost: clean(atMost), by: r.id }, depth + 1);
             }
-            if (s.emit && !waits) emit(s.emit, Object.fromEntries(Object.entries(s.with ?? {}).map(([k, x]) => [k, evaluate(x, here)])), depth, r.id);
+            if (s.emit && !waits) emit(s.emit, Object.fromEntries(Object.entries(s.with ?? {}).map(([k, x]) => [k, clean(evaluate(x, here))])), depth, r.id);
           }
         };
         run(steps, scope);

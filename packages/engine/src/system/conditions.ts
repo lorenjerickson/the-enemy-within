@@ -6,6 +6,7 @@
  */
 import { turnOfTheCentury } from "./bundles.ts";
 import { TooBig, contextOf, formulaOf, graphOf, graphProblems, layoutOf, picksOf, sameGraph, typeOf, withLayout, type Block, type Graph, type Layout, type Picks } from "./condition-graph.ts";
+import { numbered, tidy } from "../numbers.ts";
 import { asWords, domainOf, idFrom, listName, listValues, nice, rulesOf } from "./designer.ts";
 import { enumsOf } from "./enums.ts";
 import { parse, type Node } from "./expr.ts";
@@ -67,7 +68,7 @@ const OP_WORDS: Record<string, string> = { "==": "is", "!=": "is not", ">": "is 
 /** The platform calls these itself, so their inputs stay as it gives them. It does without "isDown" in a system that has none. */
 const PLATFORM_CALLS = new Set(["isDown", "blocksWalking", "zoneStops", "zoneOnce"]), PLATFORM_NEEDS = new Set(["blocksWalking", "zoneStops", "zoneOnce"]);
 /** An input's type, and how the canvas names it. */
-const TYPES: [string, string, string][] = [["creature", "Creature", "Creature"], ["creatures", "List of creatures", "Creature[]"], ["hazard", "Area", "Area"], ["item", "Item", "Item"], ["int", "Number", "Integer"], ["text", "Text", "Text"], ["bool", "Yes or no", "Boolean"], ["diceFormula", "Dice formula", "Dice formula"], ["position", "Position", "Position"]];
+const TYPES: [string, string, string][] = [["creature", "Creature", "Creature"], ["creatures", "List of creatures", "Creature[]"], ["hazard", "Area", "Area"], ["item", "Item", "Item"], ["int", "Number", "Number"], ["text", "Text", "Text"], ["bool", "Yes or no", "Boolean"], ["diceFormula", "Dice formula", "Dice formula"], ["position", "Position", "Position"]];
 const SCALAR = new Set(["int", "text", "bool", "diceFormula", "position"]);
 /** What anything can work out from where things are (position.ts), in any system. */
 const PLACES: Record<string, { label: string; inputs: [string, string][]; gives: string; say: string }> = {
@@ -123,6 +124,7 @@ export function words(n: Node, called: Map<string, string>, as: Record<string, s
       if (fn === "here" || fn === "filled" || fn === "given_" || fn === "constant_" || fn === "words_") return args(n.args)[0] ?? "here";
       if (fn === "compared_") { const [, a, b] = args(n.args), op = (n.args[0] as { v: string }).v; return `${a} ${OP_WORDS[op] ?? op} ${b}`; }
       if (fn === "operand_") return args(n.args)[(n.args[3] as { v: number }).v + 1]!;
+      if (fn === "rounded_") { const [to, x] = args(n.args); return `${x} rounded ${to === "nearest" ? "to the nearest" : to}`; }
       if (PLACES[fn]) return fill(PLACES[fn].say, args(n.args));
       const cond = called.get(fn);
       return FACTS[fn] ? fill(FACTS[fn].say, args(n.args)) : `${cond ? `“${cond}”` : asWords(fn)}${n.args.length ? ` (${args(n.args).join(", ")})` : ""}`;
@@ -257,7 +259,7 @@ export function pathsOf(b: Bundle): Record<string, Path[]> {
   });
   const out: Record<string, Path[]> = Object.fromEntries(Object.keys(kinds).map((k) => [k, read(k)]));
   // What the designer drew: an entity of their own, and the fields they gave the system's.
-  const cards = drawnCards(b), scalar: Record<string, string> = { Integer: "int", Text: "text", Boolean: "bool", "Dice formula": "diceFormula", Position: "position" };
+  const cards = drawnCards(b), scalar: Record<string, string> = { Number: "int", Text: "text", Boolean: "bool", "Dice formula": "diceFormula", Position: "position" };
   for (const c of cards.filter((x) => x.kind === "entity" && !kinds[x.id]?.drawn)) {
     const mine = out[c.id] ??= [], known = new Set(mine.flatMap((p) => [...p.path, p.label]));
     for (const r of c.rows.filter((x) => x.group === "Fields" || x.group === "Attributes")) {
@@ -566,7 +568,7 @@ export function answerOf(b: Bundle, id: string, facts: Record<string, Fact>, of?
   try {
     const sys = loadSystem(b, { ...platform, here: (c: unknown) => c } as never);
     const args = inputs.map(({ id: p, type }) => { if (eachOf(type)) return listed(p, eachOf(type)!); return paths[type] || type === "any" || type === "position" ? thing(p, type) : said(p, type, listValues(b, type)); });
-    const got: unknown = sys.formula(id)(...args);
+    const got: unknown = tidy(sys.formula(id)(...args));
     return { got, need: null, ...back() };
   } catch (e) {
     const open = e instanceof Unsaid ? asked.get(e.key)! : null;
@@ -601,8 +603,8 @@ function plainConditions(b: Bundle): Bundle {
  * The first list Filter's tests stay with it until the designer upgrades that Filter.
  */
 export function gatherConditions(b0: Bundle): Bundle {
-  const b = plainConditions(b0);
-  const drawing = (b as { diagram?: Drawing }).diagram;
+  const read = plainConditions(b0), drawing = numbered((read as { diagram?: Drawing }).diagram);
+  const b = drawing ? { ...read, diagram: drawing } as Bundle : read;
   if (!drawing) return b;
   let out = b;
   const moved = new Map<string, string>();

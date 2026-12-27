@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { askMove, type Drawn, diagram, entity, event, field, handler, handles, inp, out, picked, plain, publish, read, start, step, tile, n, values, wired } from "./drawing.ts";
 
 const enumOf = (id: string, name: string, of: string, words: string) => field(id, name, words, { kind: "enum", id: of });
-const numbers = (id: string, name: string, key: string, words: string) => field(id, name, `Map of ${words} to Integer`, { kind: "map", key, value: { kind: "primitive", name: "Integer" } });
+const numbers = (id: string, name: string, key: string, words: string) => field(id, name, `Map of ${words} to Number`, { kind: "map", key, value: { kind: "primitive", name: "Number" } });
 const lookUp = (id: string, map: string, key: string, value: string): Drawn => step(id, "Look up", [inp(id + ".in", "in", map), inp(id + ".for", "for", key), out(id + ".value", "value", value)]);
 const spot = { x: 40, y: 0 };
 
@@ -13,8 +13,8 @@ test("Look up on a rule: a declared movement goes as far as the creature's speed
   try {
     const model = [values("how", "Method", "walk", "fly"), entity("move", "Move", [enumOf("m1", "method", "how", "Method")]), entity("movement", "Movement", [numbers("v1", "speeds", "how", "Method")]),
       entity("creature", "Creature", [plain("c1", "name", "Text"), field("c2", "movement", "Movement", { kind: "entity", id: "movement" }), event("dec", "movement declared", "mover:Creature, move:Move, to:Position"), handles("h", "Move", "creature", "dec")], { stands: "creatures" })];
-    const steps = [handler("on", "h", [["mover", "Creature"], ["move", "Move"], ["to", "Position"]]), read("its", "Creature", ["movement", "Movement", { root: "creature", owner: "creature", field: "c2" }]), read("all", "Movement", ["speeds", "Map of Method to Integer", { root: "movement", owner: "movement", field: "v1" }]),
-      read("by", "Move", ["method", "Method", { root: "move", owner: "move", field: "m1" }]), lookUp("speed", "Map of Method to Integer", "Method", "Integer"), askMove("go")];
+    const steps = [handler("on", "h", [["mover", "Creature"], ["move", "Move"], ["to", "Position"]]), read("its", "Creature", ["movement", "Movement", { root: "creature", owner: "creature", field: "c2" }]), read("all", "Movement", ["speeds", "Map of Method to Number", { root: "movement", owner: "movement", field: "v1" }]),
+      read("by", "Move", ["method", "Method", { root: "move", owner: "move", field: "m1" }]), lookUp("speed", "Map of Method to Number", "Method", "Number"), askMove("go")];
     const wires = ["on.mover > its.source", "its.movement > all.source", "all.speeds > speed.in", "on.move > by.source", "by.method > speed.for", "speed.value > go.most", "on.triggered > go.when", "on.mover > go.thing", "on.to > go.to"];
     await s.draw(diagram([...model, ...steps], wired(...wires)));
     assert.deepEqual(s.problems(), [null]);
@@ -33,9 +33,9 @@ test("Look up on a rule: a declared movement goes as far as the creature's speed
 test("Look up on a rule in another model: by a chosen value of an enum, for an entity whose own values are read", async () => {
   const s = await start();
   try {
-    const model = [values("sh", "Shelf", "top", "bottom"), entity("pot", "Pot", [plain("p1", "glazes")]), entity("kiln", "Kiln", [field("k1", "pots", "Map of Shelf to Pot", { kind: "map", key: "sh", value: { kind: "entity", id: "pot" } }), event("lit", "lit", "kiln:Kiln"), event("fired", "pot fired", "pot:Pot, glazes:Integer"), event("over", "firing over", "kiln:Kiln"), handles("h", "Fire", "kiln", "lit")])];
-    await s.draw(diagram([...model, handler("on", "h", [["kiln", "Kiln"]]), read("its", "Kiln", ["pots", "Map of Shelf to Pot", { root: "kiln", owner: "kiln", field: "k1" }]), ...picked("top", "sh", "Shelf", "top"), lookUp("pot1", "Map of Shelf to Pot", "Shelf", "Pot"), read("n", "Pot", ["glazes", "Integer", { root: "pot", owner: "pot", field: "p1" }]),
-      publish("p", "kiln", "fired", [["pot", "Pot"], ["glazes", "Integer"]]), publish("o", "kiln", "over", [["kiln", "Kiln"]])], wired("on.kiln > its.source", "topAll.values > top.enum", "its.pots > pot1.in", "top.value > pot1.for", "pot1.value > n.source", "on.triggered > p.when", "pot1.value > p.pot", "n.glazes > p.glazes", "on.triggered > o.when", "on.kiln > o.kiln")));
+    const model = [values("sh", "Shelf", "top", "bottom"), entity("pot", "Pot", [plain("p1", "glazes")]), entity("kiln", "Kiln", [field("k1", "pots", "Map of Shelf to Pot", { kind: "map", key: "sh", value: { kind: "entity", id: "pot" } }), event("lit", "lit", "kiln:Kiln"), event("fired", "pot fired", "pot:Pot, glazes:Number"), event("over", "firing over", "kiln:Kiln"), handles("h", "Fire", "kiln", "lit")])];
+    await s.draw(diagram([...model, handler("on", "h", [["kiln", "Kiln"]]), read("its", "Kiln", ["pots", "Map of Shelf to Pot", { root: "kiln", owner: "kiln", field: "k1" }]), ...picked("top", "sh", "Shelf", "top"), lookUp("pot1", "Map of Shelf to Pot", "Shelf", "Pot"), read("n", "Pot", ["glazes", "Number", { root: "pot", owner: "pot", field: "p1" }]),
+      publish("p", "kiln", "fired", [["pot", "Pot"], ["glazes", "Number"]]), publish("o", "kiln", "over", [["kiln", "Kiln"]])], wired("on.kiln > its.source", "topAll.values > top.enum", "its.pots > pot1.in", "top.value > pot1.for", "pot1.value > n.source", "on.triggered > p.when", "pot1.value > p.pot", "n.glazes > p.glazes", "on.triggered > o.when", "on.kiln > o.kiln")));
     assert.deepEqual(s.problems(), [null]);
     const fire = async (pots?: object) => { const r = await s.send({ type: "lit", kiln: { $is: "kiln", ...(pots ? { pots } : {}) } }); return [r.types.slice(1).join(), r.events.find((e) => e.type === "fired")?.glazes]; };
     assert.deepEqual([await fire({ top: { $is: "pot", glazes: 2 }, bottom: { $is: "pot", glazes: 9 } }), await fire({ bottom: { $is: "pot", glazes: 9 } }), await fire()], [["pot fired,firing over", 2], ["firing over", undefined], ["firing over", undefined]]);
@@ -56,11 +56,11 @@ for (const m of MODELS) test(`each value block on a rule about a ${m.thing}: wha
   try {
     const model = [values("en", m.list, ...m.of), entity("part", Part, [plain("p1", m.size), plain("p2", m.ok, "Boolean")]),
       entity("thing", Thing, [plain("t1", m.open, "Boolean"), plain("t2", m.lit, "Boolean"), plain("t3", m.wide), plain("t4", m.spare), enumOf("t5", m.kind, "en", m.list), field("t6", m.parts, "List of " + Part, { kind: "list", of: { kind: "entity", id: "part" } }),
-        event("ev", "began", `it:${Thing}`), event("num", "a number", "n:Integer"), event("yes", "yes", `it:${Thing}`), event("one", "a part", `part:${Part}`), handles("h", "Begin", "thing", "ev")])];
+        event("ev", "began", `it:${Thing}`), event("num", "a number", "n:Number"), event("yes", "yes", `it:${Thing}`), event("one", "a part", `part:${Part}`), handles("h", "Begin", "thing", "ev")])];
     const its = (f: string, name: string, type: string) => [name, type, { root: "thing", owner: "thing", field: f }] as [string, string, object];
-    const base = [handler("on", "h", [["it", Thing]]), read("r", Thing, its("t1", "open", "Boolean"), its("t2", "lit", "Boolean"), its("t3", "wide", "Integer"), its("t4", "spare", "Integer"), its("t5", "kind", m.list), its("t6", "parts", Part + "[]"))];
+    const base = [handler("on", "h", [["it", Thing]]), read("r", Thing, its("t1", "open", "Boolean"), its("t2", "lit", "Boolean"), its("t3", "wide", "Number"), its("t4", "spare", "Number"), its("t5", "kind", m.list), its("t6", "parts", Part + "[]"))];
     const loop = [step("e", "For each", [inp("e.in", "collection", "Any[]"), out("e.current", "current", Part), out("e.done", "done", "Signal")], { each: true }), read("ok", Part, [m.ok, "Boolean", { root: "part", owner: "part", field: "p2" }])], looped = ["r.parts > e.in", "e.current > ok.source", "e.current > x.0", `ok.${m.ok} > x.1`];
-    const say = { n: publish("say", "thing", "num", [["n", "Integer"]]), yes: publish("say", "thing", "yes", [["it", Thing]]), part: publish("say", "thing", "one", [["part", Part]]) };
+    const say = { n: publish("say", "thing", "num", [["n", "Number"]]), yes: publish("say", "thing", "yes", [["it", Thing]]), part: publish("say", "thing", "one", [["part", Part]]) };
     /** Draws a rule with one block, "x", and says what it published for each thing it's sent. */
     const rule = async (x: Drawn[], wires: string[], gives: keyof typeof say) => {
       await s.draw(diagram([...model, ...base, ...x, say[gives]], wired("on.it > r.source", ...wires, ...(gives === "yes" ? ["x.out > say.when", "on.it > say.it"] : ["on.triggered > say.when", `x.out > say.${gives}`]))));
@@ -72,9 +72,9 @@ for (const m of MODELS) test(`each value block on a rule about a ${m.thing}: wha
     assert.deepEqual(await (await rule([tests("x", "At least one of", 2)], both, "yes"))(...bits), [true, true, true, false, false]);
     assert.deepEqual(await (await rule([tests("x", "None of", 2)], both, "yes"))(...bits), [false, false, false, true, true]);
     const w = m.wide, sp = m.spare, k = m.kind, [a, b, c] = m.of as [string, string, string];
-    assert.deepEqual(await (await rule([result("x", "Use a default", [["value", "Integer"], ["default", "Integer"]], ["value", "Integer"])], ["r.wide > x.0", "r.spare > x.1"], "n"))({ [w]: 4, [sp]: 9 }, { [w]: 0, [sp]: 9 }, { [sp]: 9 }), [4, 0, 9]);
+    assert.deepEqual(await (await rule([result("x", "Use a default", [["value", "Number"], ["default", "Number"]], ["value", "Number"])], ["r.wide > x.0", "r.spare > x.1"], "n"))({ [w]: 4, [sp]: 9 }, { [w]: 0, [sp]: 9 }, { [sp]: 9 }), [4, 0, 9]);
     // An enum's values: one left empty, and nothing there, are both otherwise.
-    const pick = (...cases: string[]) => result("x", "Pick by value", [["value", "Any"], ["otherwise", "Integer"], ...cases.map((n): [string, string] => [n, "Integer"])], ["value", "Integer"]), five = step("five", "Constant", [out("five.v", "value", "Integer")], { number: 5 });
+    const pick = (...cases: string[]) => result("x", "Pick by value", [["value", "Any"], ["otherwise", "Number"], ...cases.map((n): [string, string] => [n, "Number"])], ["value", "Number"]), five = step("five", "Constant", [out("five.v", "value", "Number")], { number: 5 });
     assert.deepEqual(await (await rule([pick("when " + a, "when " + b, "when " + c), five], ["r.kind > x.0", "r.spare > x.1", "r.wide > x.2", "five.v > x.3"], "n"))({ [k]: a, [w]: 1, [sp]: 2 }, { [k]: b, [w]: 1, [sp]: 2 }, { [k]: c, [w]: 1, [sp]: 2 }, { [w]: 1, [sp]: 2 }), [1, 5, 2, 2]);
     assert.deepEqual(await (await rule([pick("when yes")], ["r.open > x.0", "r.spare > x.1", "r.wide > x.2"], "n"))({ [m.open]: true, [w]: 1, [sp]: 2 }, { [m.open]: false, [w]: 1, [sp]: 2 }, { [w]: 1, [sp]: 2 }), [1, 2, 2]);
     assert.deepEqual(await (await rule([pick("case 1", "when case 1"), five], ["r.wide > x.0", "r.spare > x.1", "five.v > x.2", "five.v > x.3"], "n"))({ [w]: 5, [sp]: 2 }, { [w]: 6, [sp]: 2 }), [5, 2]);
@@ -84,10 +84,10 @@ for (const m of MODELS) test(`each value block on a rule about a ${m.thing}: wha
     assert.deepEqual(await (await rule([...loop, ends("x", "Every item", Part)], looped, "yes"))(...lists), [true, false, false, true, true]);
     assert.deepEqual(await (await rule([...loop, ends("x", "No item", Part)], looped, "yes"))(...lists), [false, false, true, true, true]);
     assert.deepEqual(await (await rule([...loop, ends("x", "First match", Part)], looped, "part"))(...lists), [1, 2, undefined, undefined, undefined]);
-    assert.deepEqual(await (await rule([result("x", "How many", [["list", "Any[]"]], ["count", "Integer"])], ["r.parts > x.0"], "n"))(...lists), [2, 2, 2, 0, 0]);
+    assert.deepEqual(await (await rule([result("x", "How many", [["list", "Any[]"]], ["count", "Number"])], ["r.parts > x.0"], "n"))(...lists), [2, 2, 2, 0, 0]);
     // Several together: a missing look for a part is what the default is for.
-    const size = read("size", Part, [m.size, "Integer", { root: "part", owner: "part", field: "p1" }]);
-    assert.deepEqual(await (await rule([...loop, ends("f", "First match", Part), size, result("x", "Use a default", [["value", "Integer"], ["default", "Integer"]], ["value", "Integer"])], ["r.parts > e.in", "e.current > ok.source", "e.current > f.0", `ok.${m.ok} > f.1`, "f.out > size.source", `size.${m.size} > x.0`, "r.spare > x.1"], "n"))({ ...lists[1], [sp]: 7 }, { ...lists[2], [sp]: 7 }), [2, 7]);
+    const size = read("size", Part, [m.size, "Number", { root: "part", owner: "part", field: "p1" }]);
+    assert.deepEqual(await (await rule([...loop, ends("f", "First match", Part), size, result("x", "Use a default", [["value", "Number"], ["default", "Number"]], ["value", "Number"])], ["r.parts > e.in", "e.current > ok.source", "e.current > f.0", `ok.${m.ok} > f.1`, "f.out > size.source", `size.${m.size} > x.0`, "r.spare > x.1"], "n"))({ ...lists[1], [sp]: 7 }, { ...lists[2], [sp]: 7 }), [2, 7]);
     // What isn't finished says so.
     await s.draw(diagram([...model, ...base, tests("x", "All of", 0), say.yes], wired("x.out > say.when", "on.it > say.it", "on.it > r.source")));
     assert.deepEqual(s.problems().map((p: unknown) => typeof p), ["string"]);
@@ -100,9 +100,9 @@ test("a For each around another: what ends the inner one answers for each of the
   const s = await start();
   try {
     const model = [entity("bed", "Bed", [plain("b1", "made", "Boolean")]), entity("room", "Room", [plain("r1", "number"), field("r2", "beds", "List of Bed", { kind: "list", of: { kind: "entity", id: "bed" } })]),
-      entity("inn", "Inn", [field("n1", "rooms", "List of Room", { kind: "list", of: { kind: "entity", id: "room" } }), event("ev", "asked", "inn:Inn"), event("ready", "room ready", "number:Integer"), handles("h", "Ask", "inn", "ev")])];
+      entity("inn", "Inn", [field("n1", "rooms", "List of Room", { kind: "list", of: { kind: "entity", id: "room" } }), event("ev", "asked", "inn:Inn"), event("ready", "room ready", "number:Number"), handles("h", "Ask", "inn", "ev")])];
     const loop = (id: string, of: string) => step(id, "For each", [inp(id + ".in", "collection", "Any[]"), out(id + ".current", "current", of), out(id + ".done", "done", "Signal")], { each: true });
-    await s.draw(diagram([...model, handler("on", "h", [["inn", "Inn"]]), read("a", "Inn", ["rooms", "Room[]", { root: "inn", owner: "inn", field: "n1" }]), loop("rooms", "Room"), read("b", "Room", ["beds", "Bed[]", { root: "room", owner: "room", field: "r2" }], ["number", "Integer", { root: "room", owner: "room", field: "r1" }]), loop("beds", "Bed"), read("c", "Bed", ["made", "Boolean", { root: "bed", owner: "bed", field: "b1" }]), ends("x", "Every item", "Bed"), publish("say", "inn", "ready", [["number", "Integer"]])],
+    await s.draw(diagram([...model, handler("on", "h", [["inn", "Inn"]]), read("a", "Inn", ["rooms", "Room[]", { root: "inn", owner: "inn", field: "n1" }]), loop("rooms", "Room"), read("b", "Room", ["beds", "Bed[]", { root: "room", owner: "room", field: "r2" }], ["number", "Number", { root: "room", owner: "room", field: "r1" }]), loop("beds", "Bed"), read("c", "Bed", ["made", "Boolean", { root: "bed", owner: "bed", field: "b1" }]), ends("x", "Every item", "Bed"), publish("say", "inn", "ready", [["number", "Number"]])],
       wired("on.inn > a.source", "a.rooms > rooms.in", "rooms.current > b.source", "b.beds > beds.in", "beds.current > c.source", "beds.current > x.0", "c.made > x.1", "x.out > say.when", "b.number > say.number")));
     assert.deepEqual(s.problems(), [null]);
     const beds = (...made: boolean[]) => made.map((x) => ({ $is: "bed", made: x }));
@@ -116,7 +116,7 @@ for (const m of MODELS) test(`the same blocks in a formula and in a filter about
   try {
     const model = [values("en", m.list, ...m.of), entity("part", Part, [plain("p1", m.size), plain("p2", m.ok, "Boolean")]),
       entity("thing", Thing, [plain("t1", m.open, "Boolean"), plain("t2", m.lit, "Boolean"), plain("t3", m.wide), plain("t4", m.spare), enumOf("t5", m.kind, "en", m.list), field("t6", m.parts, "List of " + Part, { kind: "list", of: { kind: "entity", id: "part" } }), numbers("t7", "table", "en", m.list),
-        event("ev", "began", `it:${Thing}`), event("num", "a number", "n:Integer"), event("one", "a part", `part:${Part}`), handles("h", "Begin", "thing", "ev")])];
+        event("ev", "began", `it:${Thing}`), event("num", "a number", "n:Number"), event("one", "a part", `part:${Part}`), handles("h", "Begin", "thing", "ev")])];
     await s.draw(diagram(model));
     const get = (id: string, f: string, from: object = it) => n(id, "read", [from], { path: [f] }), end = (from: object) => n("result", "result", [from]), each = [get("ps", m.parts), n("e", "each", [at("ps")]), get("ok", m.ok, at("e"))];
     const inputs = [{ id: "it", name: "it", type: "thing" }], bits = [get("a", m.open), get("b", m.lit)], one = (from: string) => [n("p", "branch", [at(from), { value: 0 }, { value: 1 }], { cases: [true] }), end(at("p"))];
@@ -129,7 +129,7 @@ for (const m of MODELS) test(`the same blocks in a formula and in a filter about
     const on = handler("on", "h", [["it", Thing]]);
     for (const [name, nodes, is] of graphs) {
       const f = await s.make("formula", "Works out " + name, inputs, nodes);
-      await s.draw(diagram([...model, on, tile("f", f), publish("say", "thing", "num", [["n", "Integer"]])], wired("on.it > f.it", "f.result > say.n", "on.triggered > say.when")));
+      await s.draw(diagram([...model, on, tile("f", f), publish("say", "thing", "num", [["n", "Number"]])], wired("on.it > f.it", "f.result > say.n", "on.triggered > say.when")));
       assert.deepEqual([name, s.problems(), (await s.send({ type: "ev", it: full })).events[1]?.n], [name, [null], is]);
     }
     const used = (nodes: any[]): any[] => { const left = nodes.filter((x) => x.kind === "result" || nodes.some((y) => y.in.some((i: any) => i.from === x.id))); return left.length === nodes.length ? nodes : used(left); };

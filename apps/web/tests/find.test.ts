@@ -19,7 +19,7 @@ const says = (d: Diagram, q: string, system = none) => find(findable(d, system),
 
 const fight = doc([
   card("cr", "entity", "Creature", [row("f1", "Fields", "armor", "Armor"), row("e1", "Publishes", "attack declared", "attacker:Creature, action:Action"), row("h1", "Handles", "Creature · attack declared", "", { ref: "cr", event: "e1" })]),
-  card("ar", "entity", "Armor", [row("f2", "Fields", "protection", "Dice formula")]), card("at", "entity", "Attributes", [row("f3", "Fields", "agility", "Integer")]),
+  card("ar", "entity", "Armor", [row("f2", "Fields", "protection", "Dice formula")]), card("at", "entity", "Attributes", [row("f3", "Fields", "agility", "Number")]),
   card("dt", "enum", "Damage type", [row("v1", "Values", "slashing")]),
   card("on", "step", "Resolve attack", [row("on.t", "Outputs", "triggered", "Signal"), row("on.a", "Outputs", "attacker", "Creature")], { operation: "Handler", rule: "h1" }),
   card("ro", "step", "Roll dice", [row("ro.f", "Inputs", "formula", "Dice formula")], { operation: "Roll dice" }), card("lo", "step", "Total", [], { operation: "Total" }),
@@ -38,7 +38,7 @@ test("a step says which rule it's in, and one that no rule reaches says only tha
   assert.deepEqual(find(findable(fight, none), "roll")[0]!.place, { card: "ro" });
 });
 test("another model works the same way", () => {
-  const library = doc([card("sh", "entity", "Bookshelf", [row("f", "Fields", "books", "Integer")]), card("bo", "entity", "Book", [row("g", "Fields", "shelf", "Bookshelf")]), card("ge", "enum", "Genre", [row("v", "Values", "travel")])]);
+  const library = doc([card("sh", "entity", "Bookshelf", [row("f", "Fields", "books", "Number")]), card("bo", "entity", "Book", [row("g", "Fields", "shelf", "Bookshelf")]), card("ge", "enum", "Genre", [row("v", "Values", "travel")])]);
   assert.deepEqual(says(library, "book"), ["Bookshelf | entity", "Book | entity"]);
   assert.deepEqual(says(library, "shelf"), ["Bookshelf | entity", "Book | entity, has shelf"]);
 });

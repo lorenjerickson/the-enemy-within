@@ -20,7 +20,7 @@ export function DeclareActions({ can, now, busy, begin, give }: { can: Declarabl
       {ask && ask.options.length > 0 && <div className="play-tiles">{ask.options.map((o) => <button key={o.id} type="button" className="play-tile" onClick={() => give(ask.name, { option: o.id })}><strong>{o.name}</strong></button>)}</div>}
       {ask?.type && (
         <form className="row" onSubmit={(e) => { e.preventDefault(); if (typed != null) { setText(""); give(ask.name, typed); } }}>
-          <input aria-label={ask.label} value={text} maxLength={2000} inputMode={ask.type === "int" ? "numeric" : "text"} autoFocus onChange={(e) => setText(e.target.value)} />
+          <input aria-label={ask.label} value={text} maxLength={2000} inputMode={ask.type === "int" ? "decimal" : "text"} autoFocus onChange={(e) => setText(e.target.value)} />
           <button type="submit" className="small" disabled={typed == null}>OK</button>
         </form>
       )}

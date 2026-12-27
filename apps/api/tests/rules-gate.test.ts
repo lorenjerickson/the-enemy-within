@@ -10,7 +10,7 @@ test("one event says what was chosen, whatever it is, and each choice has its ow
     const kinds = ["evade", "follow", "pursue"];
     const model = [values("st", "Strategy", ...kinds), entity("action", "Action", [plain("a1", "name", "Text")]), entity("move", "Move", [enumOf("m1", "strategy", "st", "Strategy")], { kindOf: "action" }), entity("shout", "Shout", [], { kindOf: "action" }),
       entity("place", "Place", [plain("p1", "x"), plain("p2", "y")]), entity("room", "Room"),
-      entity("creature", "Creature", [plain("c1", "tired"), event("dec", "movement declared", "mover:Creature, action:Action, target:One of Creature, Place, pace:Integer"),
+      entity("creature", "Creature", [plain("c1", "tired"), event("dec", "movement declared", "mover:Creature, action:Action, target:One of Creature, Place, pace:Number"),
         event("by", "moved by someone", "mover:Creature, how:Text, who:Creature"), event("to", "went to a place", "mover:Creature, place:Place"), event("tell", "told", "about:One of Creature, Place"),
         handles("r-go", "Go", "creature", "dec"), ...kinds.map((k) => handles("r-" + k, k, "creature", "dec"))])];
     await s.draw(diagram(model));
@@ -18,9 +18,9 @@ test("one event says what was chosen, whatever it is, and each choice has its ow
     const strategy = (name: string, test: (x: string) => object[]) => s.make("condition", name, [{ id: "act", name: "act", type: "action" }], [n("as", "isa", [{ from: "inputs", port: "act" }], { pick: "move" }), n("r", "read", [{ from: "as" }], { path: ["strategy"] }), ...test("r")]);
     const is = Object.fromEntries(await Promise.resolve(kinds).then(async (ks) => { const all: [string, any][] = []; for (const k of ks) all.push([k, await strategy("Strategy is " + k, (r) => [n("l", "enum", [], { list }), n("p", "select", [{ from: "l" }], { pick: k }), n("e", "equals", [{ from: r }, { from: "p" }]), n("result", "result", [{ from: "e" }])])]); return all; }));
     const plainMove = await strategy("No strategy", (r) => [n("e", "equals", [{ from: r }, { value: null }]), n("b", "all", [{ from: "as", port: "is" }, { from: "e" }]), n("result", "result", [{ from: "b" }])]);
-    const carried: [string, string][] = [["mover", "Creature"], ["action", "Action"], ["target", "One of Creature, Place"], ["pace", "Integer"]];
+    const carried: [string, string][] = [["mover", "Creature"], ["action", "Action"], ["target", "One of Creature, Place"], ["pace", "Number"]];
     const rule = (k: string, c: any, more: Drawn[], ...wires: string[]): [Drawn[], string[]] => [[handler(k, "r-" + k, carried), asks(k + "If", c), onlyIf(k + "Gate"), ...more], [`${k}.triggered > ${k}Gate.when`, `${k}.action > ${k}If.act`, `${k}If.result > ${k}Gate.if`, ...wires]];
-    const tired = (k: string) => change(k + "Tire", { type: "Integer", owner: "creature", field: "c1", way: "gain", value: 1 });
+    const tired = (k: string) => change(k + "Tire", { type: "Number", owner: "creature", field: "c1", way: "gain", value: 1 });
     const parts = [
       rule("go", plainMove, [isa("goAs", "place", "Place"), publish("goTo", "creature", "to", [["mover", "Creature"], ["place", "Place"]])], "goGate.yes > goTo.when", "go.target > goAs.thing", "go.mover > goTo.mover", "goAs.as > goTo.place"),
       // Two steps that don't follow one another, behind the one gate.
@@ -38,7 +38,7 @@ test("one event says what was chosen, whatever it is, and each choice has its ow
     // Its choices follow a new name, and what isn't one of them doesn't go in.
     const all = [...model, ...parts.flatMap(([c]) => c)], bad = wired(...parts.flatMap(([, w]) => w)).filter((w) => w.targetHandle !== "evadeBy.about");
     await s.draw(diagram(all, [...bad, ...wired("evade.pace > evadeBy.about")]));
-    assert.equal(s.problems()[1] ?? s.problems().find(Boolean), "about takes One of Creature, Place, not Integer.");
+    assert.equal(s.problems()[1] ?? s.problems().find(Boolean), "about takes One of Creature, Place, not Number.");
   } finally { await s.t.app.close(); }
 });
 

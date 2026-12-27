@@ -10,6 +10,7 @@ import { arrange, route } from "../lib/layout";
 import { updateMeasurements } from "../lib/node-measurements";
 import { AmountInput } from "./AmountInput";
 import { ConstantValue } from "./ConstantValue";
+import { RoundWay } from "./RoundWay";
 import { DefaultValue } from "./DefaultValue";
 import { comparisonOf, isInclusive } from "@wanderlust/engine/system/comparisons";
 import type { Diagram } from "@wanderlust/contracts/diagram";
@@ -181,6 +182,7 @@ function Composer({ kind, system, revision, piece, placed, close, saved, doc, st
       </select></section> };
     }
     if (n.kind === "constant") return { own: <section className="sg-pick nodrag nopan nowheel"><ConstantValue kind={n.words ? "text" : typeof n.value === "boolean" ? "yesno" : "amount"} value={n.value as number | string | boolean} change={(kind, value) => draw(change(graph, n.id, (x) => ({ ...x, value, words: kind === "text" || undefined })))} /></section> };
+    if (n.kind === "round") return { own: <section className="sg-pick nodrag nopan nowheel"><RoundWay value={n.pick} change={(pick) => draw(change(graph, n.id, (x) => ({ ...x, pick })))} /></section> };
     if (n.kind === "else") return isWire(n.in[1]) ? {} : { own: <DefaultValue type={typeOf(graph, n.in[0], cx).type} choices={choicesFor(graph, n, 1, cx)} value={n.in[1] && "value" in n.in[1] ? n.in[1].value : undefined} change={(v) => draw(setIn(graph, n.id, 1, v === undefined ? { open: true } : { value: v }))} /> };
     if (n.kind === "branch") return { own: <Answers graph={graph} node={n} cx={cx} draw={draw} /> };
     if (n.kind === "cases" && !n.list) return { own: <section className="sg-pick nodrag nopan nowheel">
@@ -438,7 +440,7 @@ function LitEditor({ label, type, choices, value, change, fixed }: { label: stri
         {!fixed && <option value="">Connect a wire, or write…</option>}
         {offered.map(([k, words]) => <option key={k} value={k}>{k === "number" && dice ? "Number or dice" : words}</option>)}
       </select>
-      {kind === "number" && dice ? <AmountInput label={label + " number"} value={value as number | string} change={change} /> : typeof value === "number" && <input type="number" aria-label={label + " number"} value={typing ?? value} onChange={(e) => { setTyping(e.target.value); if (e.target.value !== "" && Number.isFinite(Number(e.target.value))) change(Number(e.target.value)); }} onBlur={() => setTyping(null)} />}
+      {kind === "number" && dice ? <AmountInput label={label + " number"} value={value as number | string} change={change} /> : typeof value === "number" && <input type="number" step="any" aria-label={label + " number"} value={typing ?? value} onChange={(e) => { setTyping(e.target.value); if (e.target.value !== "" && Number.isFinite(Number(e.target.value))) change(Number(e.target.value)); }} onBlur={() => setTyping(null)} />}
       {typeof value === "string" && kind !== "number" && (choices ? <select aria-label={label + " choice"} value={value} onChange={(e) => change(e.target.value)}>{!choices.includes(value) && <option value={value}>{say(value)}</option>}{choices.map((c) => <option key={c} value={c}>{c}</option>)}</select>
         : <input aria-label={label + " text"} value={value} maxLength={100} onChange={(e) => change(e.target.value)} />)}
     </div>

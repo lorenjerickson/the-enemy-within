@@ -25,14 +25,14 @@ const resolving = ({ what, kind, ask, done }: Side, condition: string) => [handl
   each("items", "Item"), isa("isa", kind, what), read("own", what, ["formula", DICE, { root: kind, owner: kind, field: kind + "1" }]), collect("worn", DICE),
   each("mods", "Modifier"), step("test", "Condition", [inp("test.mod", "mod", "Modifier"), out("test.result", "result", "Boolean")], { condition }),
   step("gate", "Filter", [inp("gate.item", "item", "Modifier"), inp("gate.condition", "condition", "Boolean"), out("gate.passed", "passed", "Modifier")], { filterBy: "item" }), read("amount", "Modifier", ["amount", DICE, { root: "mod", owner: "mod", field: "m2" }]), collect("more", DICE),
-  join("parts", DICE), total("all", DICE), throwing("roll"), publish("tell", "creature", done, [["who", "Creature"], ["formula", DICE], ["parts", DICE + "[]"], ["total", "Integer"]])];
+  join("parts", DICE), total("all", DICE), throwing("roll"), publish("tell", "creature", done, [["who", "Creature"], ["formula", DICE], ["parts", DICE + "[]"], ["total", "Number"]])];
 const resolvingWires = ["on.who > has.source", "has.equipment > items.collection", "items.current > isa.thing", "isa.as > own.source", "own.formula > worn.each", "has.modifiers > mods.collection", "mods.current > test.mod", "mods.current > gate.item", "test.result > gate.condition", "gate.passed > amount.source", "amount.amount > more.each",
   "worn.all > parts.first", "more.all > parts.second", "parts.all > all.list", "all.total > roll.formula", "on.triggered > tell.when", "on.who > tell.who", "all.total > tell.formula", "parts.all > tell.parts", "roll.total > tell.total"];
 
 for (const side of [{ what: "Armor", kind: "armor", ask: "a1", done: "a2" }, { what: "Weapon", kind: "weapon", ask: "d1", done: "d2" }] as Side[]) test(`${side.what}: what's equipped and what modifies it are added up when it's asked for, and thrown once`, async () => {
   const s = await start();
   try {
-    const affects = side.kind === "armor" ? "defense" : "damage", carries = `who:Creature, formula:${DICE}, parts:${DICE}[], total:Integer`;
+    const affects = side.kind === "armor" ? "defense" : "damage", carries = `who:Creature, formula:${DICE}, parts:${DICE}[], total:Number`;
     const model = [values("slot", "Slot", "chest", "hand", "arm"), values("affects", "Affects", "defense", "damage"), entity("item", "Item", [plain("i1", "weight")]), entity("armor", "Armor", [dice("armor1", "formula")], { kindOf: "item" }), entity("weapon", "Weapon", [dice("weapon1", "formula")], { kindOf: "item" }),
       entity("mod", "Modifier", [field("m1", "affects", "Affects", { kind: "enum", id: "affects" }), dice("m2", "amount")]),
       entity("creature", "Creature", [mapOf("c1", "equipment", ["slot", "Slot"], ["item", "Item"]), listOf("c2", "modifiers", "mod", "Modifier"), event("a1", "defense asked for", "who:Creature"), event("a2", "defense resolved", carries), event("d1", "damage asked for", "who:Creature"), event("d2", "damage resolved", carries), handles("r", "Resolve", "creature", side.ask)])];
@@ -65,14 +65,14 @@ test("an unrelated model: numbers total, a formula is made, added to and taken f
   const s = await start();
   try {
     const cards = (...more: Drawn[]) => [values("soil", "Soil", "clay", "sand"), entity("row", "Row", [plain("w1", "vines"), plain("w2", "sides")]), entity("farm", "Farm", [listOf("f1", "rows", "row", "Row"), field("f2", "luck", "Map of Soil to Dice formula", { kind: "map", key: "soil", value: { kind: "primitive", name: DICE } }), plain("f3", "grapes"),
-      event("day", "harvest day", "farm:Farm, bonus:Integer"), event("got", "harvest in", `farm:Farm, formula:${DICE}, vines:Integer, total:Integer`), handles("r", "Harvest", "farm", "day")]), ...more];
+      event("day", "harvest day", "farm:Farm, bonus:Number"), event("got", "harvest in", `farm:Farm, formula:${DICE}, vines:Number, total:Number`), handles("r", "Harvest", "farm", "day")]), ...more];
     await s.draw(diagram(cards()));
     const constant = step("base", "Constant", [out("base.value", "value", DICE)], { dice: "1d4 + 2" });
-    const make = step("make", "Make dice", [inp("make.count", "count", "Integer"), inp("make.sides", "sides", "Integer"), out("make.formula", "formula", DICE)]);
+    const make = step("make", "Make dice", [inp("make.count", "count", "Number"), inp("make.sides", "sides", "Number"), out("make.formula", "formula", DICE)]);
     const calc = (id: string, math: string, second: string) => { const c = sum(id, math); c.rows[0]!.type = c.rows[2]!.type = DICE; c.rows[1]!.type = second; return c; };
-    const rule = [handler("on", "r", [["farm", "Farm"], ["bonus", "Integer"]]), read("farm_", "Farm", ["rows", "Row[]", { root: "farm", owner: "farm", field: "f1" }], ["luck", "Map of Soil to Dice formula", { root: "farm", owner: "farm", field: "f2" }]),
-      each("rows", "Row"), read("one", "Row", ["vines", "Integer", { root: "row", owner: "row", field: "w1" }], ["sides", "Integer", { root: "row", owner: "row", field: "w2" }]), make, collect("dice", DICE), collect("vines", "Integer"), total("made", DICE), total("many", "Integer"), total("luck", DICE), constant,
-      calc("a", "+", DICE), calc("b", "+", DICE), calc("c", "-", "Integer"), throwing("roll"), change("add", { owner: "farm", field: "f3", type: "Integer", way: "gain", value: 0 }), publish("tell", "farm", "got", [["farm", "Farm"], ["formula", DICE], ["vines", "Integer"], ["total", "Integer"]])];
+    const rule = [handler("on", "r", [["farm", "Farm"], ["bonus", "Number"]]), read("farm_", "Farm", ["rows", "Row[]", { root: "farm", owner: "farm", field: "f1" }], ["luck", "Map of Soil to Dice formula", { root: "farm", owner: "farm", field: "f2" }]),
+      each("rows", "Row"), read("one", "Row", ["vines", "Number", { root: "row", owner: "row", field: "w1" }], ["sides", "Number", { root: "row", owner: "row", field: "w2" }]), make, collect("dice", DICE), collect("vines", "Number"), total("made", DICE), total("many", "Number"), total("luck", DICE), constant,
+      calc("a", "+", DICE), calc("b", "+", DICE), calc("c", "-", "Number"), throwing("roll"), change("add", { owner: "farm", field: "f3", type: "Number", way: "gain", value: 0 }), publish("tell", "farm", "got", [["farm", "Farm"], ["formula", DICE], ["vines", "Number"], ["total", "Number"]])];
     const wires = ["on.farm > farm_.source", "farm_.rows > rows.collection", "rows.current > one.source", "one.vines > make.count", "one.sides > make.sides", "make.formula > dice.each", "one.vines > vines.each", "dice.all > made.list", "vines.all > many.list", "farm_.luck > luck.list",
       "made.total > a.first", "base.value > a.second", "a.value > b.first", "luck.total > b.second", "b.value > c.first", "on.bonus > c.second", "c.value > roll.formula", "on.triggered > add.when", "on.farm > add.target", "roll.total > add.value", "add.changed > tell.when", "on.farm > tell.farm", "c.value > tell.formula", "many.total > tell.vines", "roll.total > tell.total"];
     await s.draw(diagram(cards(...rule), wired(...wires)));

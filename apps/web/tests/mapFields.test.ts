@@ -5,7 +5,7 @@ import { entity, enumCard, prune, row } from "../lib/diagram";
 import { mapType, matchUsers, matchWords, removalProblem, setFieldType, typeLines } from "../lib/field-types";
 
 test("a map field names its key and what it holds, matches the one field it can, and draws a line to both", () => {
-  const slots = enumCard("Slot", 0, 0), item = entity("Item", 0, 0, [row("Fields", "slot", "Integer")]), creature = entity("Creature", 0, 0, [row("Fields", "equipment", "Integer")]);
+  const slots = enumCard("Slot", 0, 0), item = entity("Item", 0, 0, [row("Fields", "slot", "Number")]), creature = entity("Creature", 0, 0, [row("Fields", "equipment", "Number")]);
   const doc = { version: 1, cards: [slots, item, creature], wires: [] } as Diagram;
   setFieldType(doc, item.rows[0], { kind: "enum", id: slots.id });
   const field = creature.rows[0], holds = { kind: "entity", id: item.id } as const;

@@ -13,6 +13,8 @@
  * `__proto__` are refused when parsing. `in` asks whether a list or string holds a value, or an object has a key.
  */
 
+import { same, tidy } from "../numbers.ts";
+
 export type Node =
   | { t: "lit"; v: unknown }
   | { t: "name"; n: string }
@@ -292,9 +294,10 @@ export function evaluate(n: Node, look: Lookup): unknown {
       if (n.op === "??") { const a = ev(n.a); return a ?? ev(n.b); }
       const a = ev(n.a) as any, b = ev(n.b) as any;
       switch (n.op) {
-        case "+": return a + b; case "-": return a - b; case "*": return a * b; case "/": return a / b; case "%": return a % b;
+        case "+": return a + b; case "-": return a - b; case "*": return a * b; case "/": return tidy(Number(b)) === 0 ? null : a / b; // by nothing, there is no answer
+        case "%": return a % b;
         case "<": return a < b; case "<=": return a <= b; case ">": return a > b; case ">=": return a >= b;
-        case "==": return a == b; case "!=": return a != b; case "===": return a === b; case "!==": return a !== b;
+        case "==": return same(a, b); case "!=": return !same(a, b); case "===": return a === b; case "!==": return a !== b;
         case "in":
           if (Array.isArray(b) || typeof b === "string") return b.includes(a);
           if (b && typeof b === "object") return own(b, String(a));

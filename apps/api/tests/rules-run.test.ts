@@ -12,9 +12,9 @@ const fight = (cards: Drawn[], ...own: Row[]) => [metals,
   entity("creature", "Creature", [link("c1", "health", "health", "Health"), plain("c2", "down", "Boolean"), event("hurt", "health changed", says(about)), event("fell", "went down", says(about)), handles("r1", "Deal damage", "action", "used"), handles("r2", "Going down", "creature", "hurt"), ...own]), ...cards];
 const deal = [handler("on", "r1", used),
   read("what", "Action", ["damage", "Damage", { root: "action", owner: "action", field: "a1" }]),
-  read("dice", "Damage", ["count", "Integer", { root: "damage", owner: "damage", field: "d1" }], ["sides", "Integer", { root: "damage", owner: "damage", field: "d2" }]),
-  roll("roll"), read("life", "Creature", ["current", "Integer", { root: "creature", via: "c1", owner: "health", field: "h1" }]),
-  sum("left", "-"), change("hit", { owner: "health", field: "h1", type: "Integer", way: "lose", value: 0 }), publish("tell", "creature", "hurt", about)];
+  read("dice", "Damage", ["count", "Number", { root: "damage", owner: "damage", field: "d1" }], ["sides", "Number", { root: "damage", owner: "damage", field: "d2" }]),
+  roll("roll"), read("life", "Creature", ["current", "Number", { root: "creature", via: "c1", owner: "health", field: "h1" }]),
+  sum("left", "-"), change("hit", { owner: "health", field: "h1", type: "Number", way: "lose", value: 0 }), publish("tell", "creature", "hurt", about)];
 const dealWires = ["on.action > what.source", "what.damage > dice.source", "dice.count > roll.count", "dice.sides > roll.sides", "on.triggered > hit.when", "roll.total > hit.value", "hit.changed > tell.when", "on.target > tell.who"];
 /** The creature's health is an entity of its own, so it's read first and then changed. */
 const whole = read("whose", "Creature", ["health", "Health", { root: "creature", owner: "creature", field: "c1" }]);
@@ -43,13 +43,13 @@ test("an action's own dice lower its target's health, and reaching 0 runs the ne
 });
 
 const bells = (...cards: Drawn[]) => [entity("bell", "Bell", [plain("b1", "rings"), plain("b2", "cracked", "Boolean")]),
-  entity("tower", "Tower", [field("t1", "bells", "List of Bell", { kind: "list", of: { kind: "entity", id: "bell" } }), event("hour", "hour struck", "tower:Tower, hour:Integer"), event("rang", "bell rang", "bell:Bell, times:Integer"), event("quiet", "all quiet", "tower:Tower"), handles("r", "Ring out", "tower", "hour")]), ...cards];
-const hour = handler("on", "r", [["tower", "Tower"], ["hour", "Integer"]]);
+  entity("tower", "Tower", [field("t1", "bells", "List of Bell", { kind: "list", of: { kind: "entity", id: "bell" } }), event("hour", "hour struck", "tower:Tower, hour:Number"), event("rang", "bell rang", "bell:Bell, times:Number"), event("quiet", "all quiet", "tower:Tower"), handles("r", "Ring out", "tower", "hour")]), ...cards];
+const hour = handler("on", "r", [["tower", "Tower"], ["hour", "Number"]]);
 const each = step("each", "For each", [inp("each.collection", "collection", "Any[]"), out("each.current", "current", "Bell"), out("each.done", "done", "Signal")], { each: true });
 const list = read("list", "Tower", ["bells", "Bell[]", { root: "tower", owner: "tower", field: "t1" }]);
 const gate = step("gate", "Filter", [inp("gate.item", "item", "Bell"), inp("gate.condition", "condition", "Boolean"), out("gate.passed", "passed", "Bell")], { filterBy: "item" });
-const add = change("add", { owner: "bell", field: "b1", type: "Integer", way: "gain", value: 0 });
-const rang = publish("rang", "tower", "rang", [["bell", "Bell"], ["times", "Integer"]]), quiet = publish("calm", "tower", "quiet", [["tower", "Tower"]]);
+const add = change("add", { owner: "bell", field: "b1", type: "Number", way: "gain", value: 0 });
+const rang = publish("rang", "tower", "rang", [["bell", "Bell"], ["times", "Number"]]), quiet = publish("calm", "tower", "quiet", [["tower", "Tower"]]);
 
 test("For each runs its steps for every item, a gate skips some, a sum and a die feed them, and done comes last", async () => {
   const s = await start();
@@ -66,12 +66,12 @@ test("For each runs its steps for every item, a gate skips some, a sum and a die
     const [a, b, c] = [{ rings: 1, cracked: false }, { rings: 1, cracked: true }, { rings: 5, cracked: false }];
     const r = await s.send({ type: "hour", tower: { bells: [a, b, c] }, hour: 7 }, [4]);
     assert.deepEqual(r.types, ["hour struck", "DiceRolled", "ValueChanged", "bell rang", "ValueChanged", "bell rang", "all quiet"], "one die, thrown once: nothing it needs changes from bell to bell");
-    assert.deepEqual([a.rings, b.rings, c.rings], [4, 1, 8], "7 × 2 ÷ 4, rounded down");
+    assert.deepEqual([a.rings, b.rings, c.rings], [4.5, 1, 8.5], "7 × 2 ÷ 4");
     assert.deepEqual((await s.send({ type: "hour", tower: {}, hour: 7 })).types, ["hour struck", "all quiet"]);
     assert.deepEqual((await s.send({ type: "hour", tower: { bells: [b] }, hour: 7 })).types, ["hour struck", "all quiet"], "no die is thrown that nothing needs");
 
     // Dice that depend on the item are thrown for each one.
-    const own = read("own", "Bell", ["rings", "Integer", { root: "bell", owner: "bell", field: "b1" }]);
+    const own = read("own", "Bell", ["rings", "Number", { root: "bell", owner: "bell", field: "b1" }]);
     await s.draw(diagram([...cards, own], wired(...wires.filter((w) => !w.startsWith("one.")), "each.current > own.source", "own.rings > die.count").filter((w) => w.source !== "one")));
     const [x, y] = [{ rings: 1, cracked: false }, { rings: 2, cracked: false }];
     const many = await s.send({ type: "hour", tower: { bells: [x, y] }, hour: 7 }, [2, 3, 4]);

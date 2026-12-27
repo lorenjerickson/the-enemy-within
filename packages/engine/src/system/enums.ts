@@ -22,7 +22,7 @@ const isMine = (b: Bundle, id: string) => !!listsIn(b)[id]?.mine;
 const canChange = (b: Bundle, id: string) => isMine(b, id) || EDITABLE_LISTS.includes(id);
 const plain = (s: string) => s.trim().toLowerCase();
 /** Names the canvas already gives a field's type. */
-const TYPE_NAMES = ["integer", "text", "boolean", "any", "signal"];
+const TYPE_NAMES = ["number", "integer", "text", "boolean", "any", "signal"];
 
 /** The conditions and filters that take this kind of thing and read this field of something. */
 const readers = (b: Bundle, kind: string, field: string) => Object.values((b as unknown as { formulas?: Record<string, { expr: string; condition?: Meta; filter?: Meta; formula?: Meta }> }).formulas ?? {})

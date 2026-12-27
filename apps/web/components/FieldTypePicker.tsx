@@ -38,7 +38,7 @@ const heldType = (kind: string, id: string): Held => (kind === "oneOf" ? { kind,
 
 export function FieldTypePicker({ doc, row, label, change }: { doc: Diagram; row: Row; label: string; change: Change }) {
   return <TypeSelect doc={doc} type={row.fieldType} words={row.type} label={label} more={["map", "list", "oneOf", "condition"]} change={(kind, id) => change((r, d) =>
-    setFieldType(d, r, kind === "map" ? mapType(d, cards(d, "enum")[0].id, { kind: "primitive", name: "Integer" }) : kind === "list" ? { kind, of: { kind: "primitive", name: "Text" } } : heldType(kind, id)))} />;
+    setFieldType(d, r, kind === "map" ? mapType(d, cards(d, "enum")[0].id, { kind: "primitive", name: "Number" }) : kind === "list" ? { kind, of: { kind: "primitive", name: "Text" } } : heldType(kind, id)))} />;
 }
 
 /** What a map is from and to, and which field of what it holds has to be the key it's under. */

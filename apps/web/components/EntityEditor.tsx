@@ -84,11 +84,11 @@ export function EntityRows({ card, group, doc, edit, say, port }: { card: Card; 
                 set={(of) => parts(r, all.map((x, n) => (n === i ? { ...x, type: "One of " + of.join(", ") } : x)))} />}
               </Fragment>
             ))}
-            <button type="button" className="nodrag sg-part" onClick={() => parts(r, [...partsOf(r), { name: free("value", partsOf(r).map((p) => p.name)), type: "Integer" }])}>＋ Carries</button>
+            <button type="button" className="nodrag sg-part" onClick={() => parts(r, [...partsOf(r), { name: free("value", partsOf(r).map((p) => p.name)), type: "Number" }])}>＋ Carries</button>
           </>}
         </Fragment>
       ))}
-      <button type="button" className="nodrag" onClick={() => edit((c) => c.rows.push(row(group, free(group === "Fields" ? "field" : "Something happened", [...rows, ...inherited(doc, card).map((x) => x.r)].map((r) => r.name)), group === "Fields" ? "Integer" : "")))}>
+      <button type="button" className="nodrag" onClick={() => edit((c) => c.rows.push(row(group, free(group === "Fields" ? "field" : "Something happened", [...rows, ...inherited(doc, card).map((x) => x.r)].map((r) => r.name)), group === "Fields" ? "Number" : "")))}>
         ＋ {group === "Fields" ? "Add field" : "Add event"}
       </button>
     </div>

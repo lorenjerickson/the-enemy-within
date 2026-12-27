@@ -10,7 +10,7 @@ export async function fourMoves(s: Awaited<ReturnType<typeof start>>) {
   const kinds = ["evade", "follow", "pursue"], rules = ["go", ...kinds];
   const model = [values("how", "Method", "walk", "fly"), values("st", "Strategy", ...kinds),
     entity("action", "Action", [plain("a1", "name", "Text")]), entity("move", "Move", [enumOf("m1", "strategy", "st", "Strategy"), enumOf("m2", "method", "how", "Method")], { kindOf: "action" }),
-    entity("movement", "Movement", [field("v1", "speeds", "Map of Method to Integer", { kind: "map", key: "how", value: { kind: "primitive", name: "Integer" } }), listOf("v2", "actions", "action", "Action")]),
+    entity("movement", "Movement", [field("v1", "speeds", "Map of Method to Number", { kind: "map", key: "how", value: { kind: "primitive", name: "Number" } }), listOf("v2", "actions", "action", "Action")]),
     entity("character", "Character", [], { kindOf: "creature", stands: "characters" }),
     entity("creature", "Creature", [plain("c1", "name", "Text"), field("c2", "movement", "Movement", { kind: "entity", id: "movement" }), listOf("c3", "followers", "creature", "Creature"),
       event("dec", "movement declared", "mover:Creature, action:Action, target:One of Creature, Position", "declared"), event("moved", "moved", "who:Creature", "moved"),

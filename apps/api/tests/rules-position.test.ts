@@ -32,15 +32,15 @@ test("positions in a system with no movement at all: fields, lists, maps, events
   try {
     const position = { kind: "primitive", name: "Position" };
     const model = [values("ph", "Phase", "dawn", "dusk"), entity("lamp", "Lamp", [plain("l1", "stands", "Position"), field("l2", "posts", "List of Position", { kind: "list", of: position }), field("l3", "by phase", "Map of Phase to Position", { kind: "map", key: "ph", value: position }),
-      event("lit", "lit", "lamp:Lamp, at:Position, past:Position[]"), event("lights", "lights as far as", "lamp:Lamp, feet:Integer, straight:Integer"), handles("h", "Light", "lamp", "lit")])];
+      event("lit", "lit", "lamp:Lamp, at:Position, past:Position[]"), event("lights", "lights as far as", "lamp:Lamp, feet:Number, straight:Number"), handles("h", "Light", "lamp", "lit")])];
     await s.draw(diagram(model));
     assert.deepEqual(Object.values(s.sys.vocabulary.types).filter((t: any) => t.canvas === "Position").length, 1);
     const far = await s.make("formula", "How far", [{ id: "a", name: "a", type: "position" }, { id: "b", name: "b", type: "position" }], [n("f", "call", [{ from: "inputs", port: "a" }, { from: "inputs", port: "b" }], { fn: "feetBetween" }), n("result", "result", [{ from: "f" }])]);
-    const cards = [...model, handler("on", "h", [["lamp", "Lamp"], ["at", "Position"], ["past", "Position[]"]]), read("r", "Lamp", ["stands", "Position", { root: "lamp", path: [], owner: "lamp", field: "l1" }]), tile("far", far), apart("same"), publish("p", "lamp", "lights", [["lamp", "Lamp"], ["feet", "Integer"], ["straight", "Integer"]])];
+    const cards = [...model, handler("on", "h", [["lamp", "Lamp"], ["at", "Position"], ["past", "Position[]"]]), read("r", "Lamp", ["stands", "Position", { root: "lamp", path: [], owner: "lamp", field: "l1" }]), tile("far", far), apart("same"), publish("p", "lamp", "lights", [["lamp", "Lamp"], ["feet", "Number"], ["straight", "Number"]])];
     await s.draw(diagram(cards, wired("on.triggered > p.when", "on.lamp > p.lamp", "on.lamp > r.source", "r.stands > far.a", "on.at > far.b", "r.stands > same.from", "on.at > same.to", "far.result > p.feet", "same.feet > p.straight")));
     assert.deepEqual(s.problems(), [null]);
     const { events } = await s.send({ type: "lit", lamp: { stands: spot(0, 0) }, at: spot(3, 4.5), past: [spot(1, 1)] });
-    assert.deepEqual([events[1].feet, events[1].straight], [6, 6], "5.4 feet is not within 5");
+    assert.deepEqual([events[1].feet, events[1].straight], [5.408327, 5.408327], "as far as it is");
     await assert.rejects(s.send({ type: "lit", lamp: { stands: spot(0, 0) }, at: spot(3, 4), past: [spot(1, 1), { x: 2 }] }), /“lit”: past: entry 2 isn.t a position/);
   } finally { await s.t.app.close(); }
 });

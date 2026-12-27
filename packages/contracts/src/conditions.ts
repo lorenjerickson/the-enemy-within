@@ -9,7 +9,7 @@ const GraphIn = z.union([
 ]);
 export const ConditionGraph = z.object({ nodes: z.array(z.object({
   id: z.string().min(1).max(60), x: z.number().finite(), y: z.number().finite(), in: z.array(GraphIn).max(30),
-  kind: z.enum(["inputs", "result", "all", "any", "none", "equals", "compare", "calc", "enum", "select", "branch", "else", "read", "lookup", "count", "each", "some", "every", "no", "filter", "first", "collect", "total", "list", "call", "isa", "cases", "isset", "constant"]),
+  kind: z.enum(["inputs", "result", "all", "any", "none", "equals", "compare", "calc", "enum", "select", "branch", "else", "read", "lookup", "count", "each", "some", "every", "no", "filter", "first", "collect", "total", "list", "call", "isa", "cases", "isset", "constant", "round"]),
   op: z.enum(["==", "!=", ">", ">=", "<", "<=", "+", "-", "*", "/", "in", "not in"]).optional(), fn: word.optional(), item: word.optional(), list: word.optional(), pick: z.string().max(100).optional(),
   /** A Constant's, and whether it's words: dice are written as words too. */ value: Lit.optional(), words: z.boolean().optional(), /** An older Equal to: also yes when neither side is set. */ neither: z.boolean().optional(),
   path: z.array(word).max(6).optional(), cases: z.array(Lit).max(20).optional(),

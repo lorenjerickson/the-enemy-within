@@ -21,10 +21,10 @@ const drawing = (condition: string, checked = true) => ({
     ] },
     { id: "when", name: "Going down", kind: "step", operation: "Handler", rule: "handles", position: { x: 400, y: 0 }, rows: [
       port("event", "Inputs", "event", "Event"), port("publisher", "Outputs", "publisher", "Character"), port("self", "Outputs", "self", "Character"),
-      port("subject", "Outputs", "subject", "Creature"), port("before", "Outputs", "before", "Integer"), port("triggered", "Outputs", "triggered", "Signal"),
+      port("subject", "Outputs", "subject", "Creature"), port("before", "Outputs", "before", "Number"), port("triggered", "Outputs", "triggered", "Signal"),
     ] },
     { id: "test", name: "Just went down", kind: "step", operation: "Condition", condition, position: { x: 800, y: 0 }, rows: [
-      port("who", "Inputs", "creature", "Creature"), port("was", "Inputs", "before", "Integer"), port("result", "Outputs", "result", "Boolean"),
+      port("who", "Inputs", "creature", "Creature"), port("was", "Inputs", "before", "Number"), port("result", "Outputs", "result", "Boolean"),
     ] },
     { id: "publish", name: "went down", kind: "step", operation: "Publish event", publish: { entity: "creature", event: "down" }, position: { x: 1200, y: 0 }, rows: [
       port("then", "Inputs", "when", "Signal"), port("if", "Inputs", "if", "Boolean"), port("whom", "Inputs", "subject", "Creature"), port("published", "Outputs", "published", "Signal"),

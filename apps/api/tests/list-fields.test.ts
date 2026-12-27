@@ -9,7 +9,7 @@ type Row = { id: string; [k: string]: unknown };
 type Drawn = { id: string; name: string; kind: string; rows: Row[]; [k: string]: unknown };
 const field = (id: string, name: string, type: string, fieldType: object): Row => ({ id, group: "Fields", name, type, fieldType });
 const plain = (name: string) => ({ kind: "primitive", name }), thing = (id: string) => ({ kind: "entity", id });
-const int = (id: string, name: string) => field(id, name, "Integer", plain("Integer"));
+const int = (id: string, name: string) => field(id, name, "Number", plain("Number"));
 const list = (id: string, name: string, of: object) => field(id, name, "List of …", { kind: "list", of });
 const entity = (id: string, name: string, rows: Row[] = [], more: object = {}): Drawn => ({ id, name, kind: "entity", ...at, rows, ...more });
 const event = (id: string, name: string, type: string): Row => ({ id, group: "Publishes", name, type });
@@ -93,14 +93,14 @@ test("a condition counts and searches a list, the entity's own Many relationship
 test("an event carries a list, a rule passes it to a condition and on to the event it publishes, and each entry has to fit", async () => {
   const s = await start();
   try {
-    const bell = entity("e-bell", "Bell", [event("rung", "rung", "bell:Bell, heard:Key[], times:Integer[]"), event("still", "still", "bell:Bell, heard:Key[]")]);
+    const bell = entity("e-bell", "Bell", [event("rung", "rung", "bell:Bell, heard:Key[], times:Number[]"), event("still", "still", "bell:Bell, heard:Key[]")]);
     await s.draw(diagram([...ring(), bell]));
     assert.deepEqual((await s.bundle()).events.rung.fields, { heard: "list<e-key>", times: "list<int>" });
     const many = await s.make("Heard by several", [{ id: "who", name: "who", type: "e-key[]" }], [n("count", "count", [{ from: "inputs", port: "who" }]), n("more", "compare", [{ from: "count" }, { value: 1 }], { op: ">" }), n("result", "result", [{ from: "more" }])]);
     const port = (group: string) => (id: string, name: string, type: string): Row => ({ id, group, name, type }), out = port("Outputs"), inp = port("Inputs");
     const wire = (source: string, sourceHandle: string, target: string, targetHandle: string) => ({ id: sourceHandle + targetHandle, source, sourceHandle, target, targetHandle });
     await s.draw(diagram([...ring(), { ...bell, rows: [...bell.rows, { id: "h1", group: "Handles", name: "Settle", type: "", event: "rung", ref: "e-bell" }] },
-      { id: "r1", name: "Settle", kind: "step", operation: "Handler", rule: "h1", ...at, rows: [inp("r-e", "event", "Event"), out("r-p", "publisher", "Bell"), out("r-s", "self", "Bell"), out("r-b", "bell", "Bell"), out("r-h", "heard", "Key[]"), out("r-n", "times", "Integer[]"), out("r-t", "triggered", "Signal")] },
+      { id: "r1", name: "Settle", kind: "step", operation: "Handler", rule: "h1", ...at, rows: [inp("r-e", "event", "Event"), out("r-p", "publisher", "Bell"), out("r-s", "self", "Bell"), out("r-b", "bell", "Bell"), out("r-h", "heard", "Key[]"), out("r-n", "times", "Number[]"), out("r-t", "triggered", "Signal")] },
       { id: "u1", name: "Heard by several", kind: "step", operation: "Condition", condition: many.id, ...at, rows: [inp("u-w", "who", "Key[]"), out("u-r", "result", "Boolean")] },
       { id: "p1", name: "still", kind: "step", operation: "Publish event", publish: { entity: "e-bell", event: "still" }, ...at, rows: [inp("p-w", "when", "Signal"), inp("p-i", "if", "Boolean"), inp("p-b", "bell", "Bell"), inp("p-h", "heard", "Key[]"), out("p-o", "published", "Signal")] }],
     [wire("r1", "r-t", "p1", "p-w"), wire("r1", "r-b", "p1", "p-b"), wire("r1", "r-h", "p1", "p-h"), wire("r1", "r-h", "u1", "u-w"), wire("u1", "u-r", "p1", "p-i")]));
@@ -110,6 +110,6 @@ test("an event carries a list, a rule passes it to a condition and on to the eve
     assert.deepEqual(two.events.filter((e: any) => e.type === "still").map((e: any) => e.heard), [[{ teeth: 1 }, { teeth: 2 }]]);
     assert.equal((await ringing({ heard: [{ teeth: 1 }] })).events.filter((e: any) => e.type === "still").length, 0);
     assert.equal((await ringing({ heard: [{}, { $is: "e-door" }] })).rejected.say, "“rung”: heard: entry 2 isn't one Key.");
-    assert.equal((await ringing({ times: [1, "two"] })).rejected.say, "“rung”: times: entry 2 isn't a whole number.");
+    assert.equal((await ringing({ times: [1, "two"] })).rejected.say, "“rung”: times: entry 2 isn't a number.");
   } finally { await s.t.app.close(); }
 });

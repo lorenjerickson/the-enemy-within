@@ -5,7 +5,7 @@ import { entity, partsOf, prune, renameCard, row, setParts } from "../lib/diagra
 import { listWords, removalProblem, setFieldType, typeLines } from "../lib/field-types";
 
 test("a list says what it's of, points to it, follows its name, and keeps it from being removed", () => {
-  const key = entity("Key", 0, 0), door = entity("Door", 0, 0), ring = entity("Ring", 0, 0, [row("Fields", "keys", "Integer"), row("Fields", "opens", "Integer")]), doc = { version: 1, cards: [key, door, ring], wires: [] } as Diagram, [keys, opens] = ring.rows;
+  const key = entity("Key", 0, 0), door = entity("Door", 0, 0), ring = entity("Ring", 0, 0, [row("Fields", "keys", "Number"), row("Fields", "opens", "Number")]), doc = { version: 1, cards: [key, door, ring], wires: [] } as Diagram, [keys, opens] = ring.rows;
   setFieldType(doc, keys, { kind: "list", of: { kind: "entity", id: key.id } });
   setFieldType(doc, opens, { kind: "list", of: { kind: "oneOf", of: [key.id, door.id] } });
   assert.deepEqual([keys.type, opens.type], ["List of Key", "List of One of Key, Door"]);

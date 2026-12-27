@@ -5,7 +5,7 @@ import { type FieldType, lineage, type PlainType, typeUses } from "@wanderlust/c
 type Card = Diagram["cards"][number];
 type Row = Card["rows"][number];
 
-export const PRIMITIVES = ["Integer", "Text", "Boolean", "Dice formula", "Position"] as const;
+export const PRIMITIVES = ["Number", "Text", "Boolean", "Dice formula", "Position"] as const;
 /** What a field or an event can be one of: the entities, and a position. */
 export const ONE_OF_POSITION = { id: "position", name: "Position" };
 

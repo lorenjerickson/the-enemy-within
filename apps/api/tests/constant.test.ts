@@ -9,7 +9,7 @@ test("a map's value against a Constant 0: yes above it, no at it, no when it's m
   for (const [thing, map, kind, all] of [["creature", "speeds", "Gait", ["walk", "swim"]], ["kiln", "heats", "Glaze", ["matte", "clear"]]] as [string, string, string, string[]][]) {
     const s = await start(), Thing = thing[0]!.toUpperCase() + thing.slice(1), key = all[0]!;
     try {
-      const model = [values("en", kind, ...all), entity(thing, Thing, [{ ...mapOf("f1", map, ["en", kind], ["", "Integer"]), fieldType: { kind: "map", key: "en", value: { kind: "primitive", name: "Integer" } } } as never,
+      const model = [values("en", kind, ...all), entity(thing, Thing, [{ ...mapOf("f1", map, ["en", kind], ["", "Number"]), fieldType: { kind: "map", key: "en", value: { kind: "primitive", name: "Number" } } } as never,
         event("ev", "began", `who:${Thing}`), event("yes", "allowed", `who:${Thing}`), handles("h", "Begin", thing, "ev")])];
       await s.draw(diagram(model));
       const list = s.sys.enums.find((e: any) => e.name === kind).id, head = [n("m", "read", [at("inputs", "who")], { path: [map] }), n("e", "enum", [], { list }), n("k", "select", [at("e")], { pick: key }), n("l", "lookup", [at("m"), at("k")])];
@@ -25,9 +25,9 @@ test("a map's value against a Constant 0: yes above it, no at it, no when it's m
 test("each kind of Constant, in a formula and on a rule, comes to what was typed", async () => {
   const s = await start();
   try {
-    const DICE = "Dice formula", model = [entity("thing", "Thing", [plain("t1", "weight"), event("ev", "began", "who:Thing"), event("said", "said", `n:Integer, t:Text, y:Boolean, d:${DICE}, fn:Integer, ft:Text, fy:Boolean, fd:${DICE}`), handles("h", "Begin", "thing", "ev")])];
+    const DICE = "Dice formula", model = [entity("thing", "Thing", [plain("t1", "weight"), event("ev", "began", "who:Thing"), event("said", "said", `n:Number, t:Text, y:Boolean, d:${DICE}, fn:Number, ft:Text, fy:Boolean, fd:${DICE}`), handles("h", "Begin", "thing", "ev")])];
     await s.draw(diagram(model));
-    const kinds = [["n", "Integer", -5, { number: -5 }], ["t", "Text", "it's 2", { said: "it's 2" }], ["y", "Boolean", false, { said: false }], ["d", DICE, "1d6 + 2", { dice: "1d6 + 2" }]] as const;
+    const kinds = [["n", "Number", -5, { number: -5 }], ["t", "Text", "it's 2", { said: "it's 2" }], ["y", "Boolean", false, { said: false }], ["d", DICE, "1d6 + 2", { dice: "1d6 + 2" }]] as const;
     const made = [];
     for (const [id, , value] of kinds) made.push(await s.make("formula", "Of " + id, [], [typed("v", value, id === "t"), n("result", "result", [at("v")])]));
     assert.deepEqual(made.map((f) => f.output.type), kinds.map((k) => k[1]));

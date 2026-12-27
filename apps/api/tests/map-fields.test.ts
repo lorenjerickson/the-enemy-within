@@ -6,7 +6,7 @@ import { setUp } from "./helpers.ts";
 
 const at = { position: { x: 0, y: 0 } };
 const field = (id: string, name: string, type: string, fieldType: object) => ({ id, group: "Fields", name, type, fieldType });
-const int = (id: string, name: string) => field(id, name, "Integer", { kind: "primitive", name: "Integer" });
+const int = (id: string, name: string) => field(id, name, "Number", { kind: "primitive", name: "Number" });
 const slot = (id: string, name = "slotType") => field(id, name, "Equipment Slot Type", { kind: "enum", id: "slots" });
 const link = (id: string, name: string, ref: string, type: string) => ({ id, group: "Relationships", name, ref, type });
 const event = (id: string, name: string, type: string) => ({ id, group: "Publishes", name, type });
@@ -84,8 +84,8 @@ test("Creature.equipment is a map of slot type to item, and an item goes only un
     await draw(model({ map: equipment({}) }));
     assert.equal(await play({ head: { slotType: "feet" } }), null);
     sys = await ok(`/systems/${sys.id}/conditions/${sys.conditions[0].id}/remove`, { revision: sys.revision });
-    await draw(model({ map: equipment({ value: { kind: "primitive", name: "Integer" } }) }));
+    await draw(model({ map: equipment({ value: { kind: "primitive", name: "Number" } }) }));
     assert.deepEqual([cardIn(sys, "creature").rows[0].type, await play({ head: 2 }), await play({ head: "two" })],
-      ["Map of Equipment Slot Type to Integer", null, "Creature's equipment: what's under head isn't a whole number."]);
+      ["Map of Equipment Slot Type to Number", null, "Creature's equipment: what's under head isn't a number."]);
   } finally { await t.app.close(); }
 });

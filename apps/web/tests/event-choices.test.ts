@@ -5,11 +5,11 @@ import { bind, compatible, entity, isaChoices, partsOf, renameCard, row, setPart
 import { removalProblem } from "../lib/field-types.ts";
 
 test("an event carries one of several entities, and everything that hears it follows", () => {
-  const cat = entity("Cat", 0, 0), door = entity("Door", 0, 0), house = entity("House", 0, 0, [row("Publishes", "knocked", "by:One of Cat, Door, times:Integer")]);
+  const cat = entity("Cat", 0, 0), door = entity("Door", 0, 0), house = entity("House", 0, 0, [row("Publishes", "knocked", "by:One of Cat, Door, times:Number")]);
   const doc = { version: 1, cards: [cat, door, house], wires: [] } as unknown as Diagram, event = house.rows[0];
-  assert.deepEqual(partsOf(event), [{ name: "by", type: "One of Cat, Door" }, { name: "times", type: "Integer" }]);
+  assert.deepEqual(partsOf(event), [{ name: "by", type: "One of Cat, Door" }, { name: "times", type: "Number" }]);
   const on = bind(doc, house, event, house), by = on.rows.find((r) => r.name === "by")!;
-  assert.deepEqual(on.rows.filter((r) => r.group === "Outputs").map((r) => r.type), ["House", "House", "One of Cat, Door", "Integer", "Signal"]);
+  assert.deepEqual(on.rows.filter((r) => r.group === "Outputs").map((r) => r.type), ["House", "House", "One of Cat, Door", "Number", "Signal"]);
   assert.deepEqual([compatible("Cat", by.type, doc.cards), compatible("House", by.type, doc.cards), compatible(by.type, "Cat", doc.cards)], [true, false, false]);
 
   const is = step("Is a", 0, 0);
@@ -18,10 +18,10 @@ test("an event carries one of several entities, and everything that hears it fol
   assert.deepEqual(isaChoices(doc, is).map((c) => c.name), ["Cat", "Door"]);
 
   renameCard(doc, door, "Gate");
-  assert.equal(event.type, "by:One of Cat, Gate, times:Integer");
+  assert.equal(event.type, "by:One of Cat, Gate, times:Number");
   assert.equal(on.rows.find((r) => r.name === "by")!.type, "One of Cat, Gate");
   assert.match(removalProblem(doc, door)!, /House\.knocked/);
-  setParts(doc, event, [{ name: "by", type: "One of" }, { name: "times", type: "Integer" }]);
-  assert.deepEqual(partsOf(event), [{ name: "by", type: "One of" }, { name: "times", type: "Integer" }], "while they choose");
+  setParts(doc, event, [{ name: "by", type: "One of" }, { name: "times", type: "Number" }]);
+  assert.deepEqual(partsOf(event), [{ name: "by", type: "One of" }, { name: "times", type: "Number" }], "while they choose");
   assert.equal(on.rows.find((r) => r.name === "by")!.id, by.id, "still connected");
 });

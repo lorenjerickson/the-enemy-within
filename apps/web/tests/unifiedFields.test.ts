@@ -8,7 +8,7 @@ import { choiceFor, editableDiagram, propertyChoices } from "../lib/properties.t
 function legacy() {
   const doc = example();
   const trap = doc.cards[2], cloud = doc.cards[3];
-  trap.rows.push(row("Attributes", "roundsRemaining", "Integer"), row("Attributes", "label", ""));
+  trap.rows.push(row("Attributes", "roundsRemaining", "Number"), row("Attributes", "label", ""));
   cloud.rows[0].group = "Attributes";
   return doc;
 }
@@ -39,10 +39,10 @@ test("direct duplicate names, legacy output ambiguity and related reads retain d
   assert.deepEqual(matches.map((c) => c.label), ["Trap.roundsRemaining (1 of 2)", "Trap.roundsRemaining (2 of 2)"]);
   assert.deepEqual(matches.map((c) => c.path.field), [trap.rows[1].id, trap.rows.at(-2)!.id]);
   assert.equal(choiceFor(read.rows[1], choices)?.path.via, trap.rows[2].id);
-  const ambiguous = row("Outputs", "roundsRemaining", "Integer");
+  const ambiguous = row("Outputs", "roundsRemaining", "Number");
   assert.equal(choiceFor(ambiguous, choices), undefined);
   read.rows.push(ambiguous, row("Outputs", "value", "Any"),
-    { ...row("Outputs", "roundsRemaining", "Integer"), property: matches[1].path });
+    { ...row("Outputs", "roundsRemaining", "Number"), property: matches[1].path });
   const copy = editableDiagram(unifyFields(doc));
   prune(copy);
   const outputs = copy.cards.find((c) => c.id === read.id)!.rows;
@@ -51,13 +51,13 @@ test("direct duplicate names, legacy output ambiguity and related reads retain d
   assert.deepEqual(copy.wires, doc.wires);
 });
 
-test("Change value accepts old Integer and Boolean properties by ID, rejects other types and links", () => {
+test("Change value accepts old Number and Boolean properties by ID, rejects other types and links", () => {
   const doc = legacy(), trap = doc.cards[2];
   const write = doc.cards.find((c) => c.action === "write")!;
   trap.rows[0].group = "Attributes";
   assert.ok(Diagram.safeParse(doc).success);
   const field = trap.rows.at(-2)!;
-  write.mutation = { owner: trap.id, field: field.id, type: "Integer", way: "gain", value: 3 };
+  write.mutation = { owner: trap.id, field: field.id, type: "Number", way: "gain", value: 3 };
   prune(doc);
   assert.equal(actionDetail(doc, write), "Trap.roundsRemaining (2 of 2) gain 3");
   const saved = SaveDiagram.parse({ diagram: doc, revision: 1 }).diagram;
@@ -75,7 +75,7 @@ test("system imports and examples use a single group without merging same-name r
     fields: [{ name: "Power", type: "Text" }], events: [] }], attributes: [{ name: "Power", usedBy: [] }] });
   assert.deepEqual(groups, ["Fields", "Relationships", "Publishes", "Handles"]);
   const [a, b] = doc.cards[0].rows;
-  assert.deepEqual([a.group, a.name, a.type, b.group, b.name, b.type], ["Fields", "Power", "Text", "Fields", "Power", "Integer"]);
+  assert.deepEqual([a.group, a.name, a.type, b.group, b.name, b.type], ["Fields", "Power", "Text", "Fields", "Power", "Number"]);
   assert.notEqual(a.id, b.id);
   assert.ok(example().cards.every((c) => c.rows.every((r) => r.group !== "Attributes")));
 });

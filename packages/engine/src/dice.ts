@@ -1,3 +1,5 @@
+import { tidy, whole } from "./numbers.ts";
+
 /** Min/max of a dice formula like "2d6", "d8-1" or "3d4+2" (also plain numbers like "+2"). */
 export function diceRange(formula: string): { min: number; max: number } {
   const m = formula.replace(/\s/g, "").match(/^([+-]?)(\d*)d(\d+)([+-]\d+)?$/i);
@@ -114,9 +116,9 @@ export function totalOf(formula: string, rolled: number[]): number {
 
 type Term = { minus: boolean; count?: number; sides?: number; flat?: number };
 function termsOf(formula: unknown): Term[] | undefined {
-  const text = String(formula ?? 0).replace(/\s/g, "");
-  if (!/^[+-]?(\d*d[1-9]\d*|\d+)([+-](\d*d[1-9]\d*|\d+))*$/i.test(text)) return undefined;
-  return [...text.matchAll(/([+-]?)(?:(\d*)d(\d+)|(\d+))/gi)].map(([, sign, count, sides, flat]) =>
+  const text = String(tidy(formula) ?? 0).replace(/\s/g, "");
+  if (!/^[+-]?(\d*d[1-9]\d*|\d+(\.\d+)?)([+-](\d*d[1-9]\d*|\d+(\.\d+)?))*$/i.test(text)) return undefined;
+  return [...text.matchAll(/([+-]?)(?:(\d*)d(\d+)|(\d+(?:\.\d+)?))/gi)].map(([, sign, count, sides, flat]) =>
     ({ minus: sign === "-", ...(flat === undefined ? { count: Number(count || 1), sides: Number(sides) } : { flat: Number(flat) }) }));
 }
 const known = (formula: unknown): Term[] => { const t = termsOf(formula); if (!t) throw new Error(`Not a dice formula: ${String(formula)}`); return t; };
@@ -132,8 +134,8 @@ export const hasDice = (v: unknown): v is string => isDice(v) && /d/i.test(v);
 export const addDice = (all: unknown[]): string => written(all.flatMap(known));
 /** One formula or number less another. */
 export const takeDice = (from: unknown, less: unknown): string => written([...known(from), ...known(less).map((t) => ({ ...t, minus: !t.minus }))]);
-/** So many dice of so many sides. */
-export const diceFrom = (count: number, sides: number): string => (count > 0 && sides > 0 ? `${count}d${sides}` : "0");
+/** So many dice of so many sides, both whole. */
+export const diceFrom = (count: number, sides: number): string => (whole(count) > 0 && whole(sides) > 0 ? `${whole(count)}d${whole(sides)}` : "0");
 /** A formula thrown: what each term came to, with its dice, and what they come to together, whatever that is. */
 export function throwDice(formula: unknown) {
   const text = addDice([formula]);
@@ -142,5 +144,5 @@ export function throwDice(formula: unknown) {
     const value = faces ? faces.reduce((a, v) => a + v, 0) : t.flat!;
     return { term: (t.minus ? "-" : "") + said(t), ...(faces ? { faces } : {}), value: t.minus && value ? -value : value };
   });
-  return { formula: text, terms, total: terms.reduce((a, t) => a + t.value, 0) };
+  return { formula: text, terms, total: tidy(terms.reduce((a, t) => a + t.value, 0)) };
 }

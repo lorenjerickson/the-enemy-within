@@ -7,6 +7,7 @@ import {
   valuesInScope, withAttributes, withExample, listsOf, withListValues, measurementOf, withMeasurement, withTokenSpace, withRule, rulesListed, writtenRules, type Example, type Sentence,
   phraseOf, withEvent, withFields, withKind, withPhrase,
 } from "@wanderlust/engine/system/designer";
+import { numbered } from "@wanderlust/engine/numbers";
 import { conditionsOf, gatherConditions, tryCondition, useProblems, vocabularyOf, withCondition, withoutCondition } from "@wanderlust/engine/system/conditions";
 import { drawnFormulasOf, withFormula, withoutFormula } from "@wanderlust/engine/system/drawn-formulas";
 import { filtersOf, tryFilter, withFilter, withoutFilter } from "@wanderlust/engine/system/filters";
@@ -88,7 +89,7 @@ export class MySystemsController {
   @Put(":id/diagram")
   @Needs({ roles: ["designer"], changes: true })
   async saveDiagram(@Req() req: unknown, @Param("id") id: string, @Body() body: unknown) {
-    const { diagram, revision } = SaveDiagram.parse(body);
+    const { diagram, revision } = SaveDiagram.parse(numbered(body));
     return this.change(req, id, revision, (b) => {
       const next = withDiagram(b, diagram);
       if (!next.ok) return next;

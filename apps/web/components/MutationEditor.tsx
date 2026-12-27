@@ -7,7 +7,7 @@ export function MutationEditor({ card, doc, edit }: {
   card: Card; doc: Diagram; edit: (fn: (c: Card) => void) => void;
 }) {
   const owner = writeTarget(doc, card);
-  const fields = owner && lineage(doc.cards, owner).flatMap((of) => of.rows.filter((r) => isEntityField(r) && ["Boolean", "Integer"].includes(r.type)).map((r) => ({ ...r, of })));
+  const fields = owner && lineage(doc.cards, owner).flatMap((of) => of.rows.filter((r) => isEntityField(r) && ["Boolean", "Number"].includes(r.type)).map((r) => ({ ...r, of })));
   const m = card.mutation;
   const wired = doc.wires.some((w) => w.target === card.id && w.targetHandle === card.rows.find((r) => r.name === "value")?.id);
   return (
@@ -21,7 +21,7 @@ export function MutationEditor({ card, doc, edit }: {
             if (!f) delete c.mutation;
             else c.mutation = f.type === "Boolean"
               ? { owner: f.of.id, field: f.id, type: "Boolean", way: "becomes", value: true }
-              : { owner: f.of.id, field: f.id, type: "Integer", way: "becomes", value: 0 };
+              : { owner: f.of.id, field: f.id, type: "Number", way: "becomes", value: 0 };
           });
         }}>
           <option value="">Choose a field</option>
@@ -33,16 +33,16 @@ export function MutationEditor({ card, doc, edit }: {
           <option>true</option><option>false</option>
         </select>
       </label>}
-      {m?.type === "Integer" && <>
+      {m?.type === "Number" && <>
         <select aria-label="Operation" value={m.way} onChange={(e) => edit((c) => {
           c.mutation = { ...m, way: e.target.value as typeof m.way, value: Math.abs(m.value) };
         })}>
           <option>becomes</option><option>gain</option><option>lose</option>
         </select>
-        {!wired && <input type="number" key={m.field + m.way} aria-label="Integer value" defaultValue={m.value}
+        {!wired && <input type="number" key={m.field + m.way} aria-label="Number value" step="any" defaultValue={m.value}
           min={m.way === "becomes" ? undefined : 0} onChange={(e) => {
             const value = e.target.valueAsNumber;
-            if (Number.isSafeInteger(value) && e.target.validity.valid) edit((c) => { c.mutation = { ...m, value }; });
+            if (Number.isFinite(value) && e.target.validity.valid) edit((c) => { c.mutation = { ...m, value }; });
           }} onBlur={(e) => { e.target.value = String(m.value); }} />}
       </>}
     </section>

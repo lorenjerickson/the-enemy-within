@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { type Drawn, asks, diagram, entity, event, field, handler, handles, inp, link, listOf, n, number, out, plain, publish, read, start, step, wired } from "./drawing.ts";
 
 const at = (from: string, port?: string) => ({ from, ...(port ? { port } : {}) });
-const NUMBERS = { type: "List of Integer", fieldType: { kind: "list", of: { kind: "primitive", name: "Integer" } } };
+const NUMBERS = { type: "List of Number", fieldType: { kind: "list", of: { kind: "primitive", name: "Number" } } };
 const block = (id: string, called: string, a: string, b: string, more: object = {}): Drawn => { const [x, y] = /n$/.test(called) && !/than$/.test(called) ? ["item", "collection"] : ["first", "second"];
   return step(id, called, [inp(id + ".a", x!, a), inp(id + ".b", y!, b), out(id + ".result", "result", "Boolean"), out(id + ".x", x!, a), out(id + ".y", y!, b)], more); };
 /** Each with what it's called, the condition's own word for it, and its answers for: size under the limit, at it, over it; size missing; the other side missing. */
@@ -19,15 +19,15 @@ for (const [thing, size, limit, marks] of [["creature", "speed", "burden", "scar
   test(`each of the six, inclusive and not, in a condition and on a rule about a ${thing}`, async () => {
     const s = await start(), Thing = thing[0]!.toUpperCase() + thing.slice(1);
     try {
-      const model = [entity(thing, Thing, [plain("f1", size), plain("f2", limit), field("f3", marks, NUMBERS.type, NUMBERS.fieldType), event("ev", "began", `who:${Thing}`), event("c", "condition says so", `who:${Thing}`), event("r", "rule says so", `who:${Thing}`), event("p", "passed on", "it:Integer"), handles("h", "Begin", thing, "ev")])];
+      const model = [entity(thing, Thing, [plain("f1", size), plain("f2", limit), field("f3", marks, NUMBERS.type, NUMBERS.fieldType), event("ev", "began", `who:${Thing}`), event("c", "condition says so", `who:${Thing}`), event("r", "rule says so", `who:${Thing}`), event("p", "passed on", "it:Number"), handles("h", "Begin", thing, "ev")])];
       await s.draw(diagram(model));
-      const props = (id: string, to: string, list: boolean) => read(id, Thing, [size, "Integer", { root: thing, owner: thing, field: "f1" }], [list ? marks : limit, list ? "Integer[]" : "Integer", { root: thing, owner: thing, field: list ? "f3" : "f2" }]);
+      const props = (id: string, to: string, list: boolean) => read(id, Thing, [size, "Number", { root: thing, owner: thing, field: "f1" }], [list ? marks : limit, list ? "Number[]" : "Number", { root: thing, owner: thing, field: list ? "f3" : "f2" }]);
       for (const [i, [called, op, more, want]] of SIX.entries()) {
         const list = /in$/.test(op), other = list ? marks : limit;
         const c = await s.make("condition", "Test " + i, [{ id: "who", name: "who", type: thing }], [n("a", "read", [at("inputs", "who")], { path: [size] }), n("b", "read", [at("inputs", "who")], { path: [other] }), n("c", "compare", [at("a"), at("b")], { op }), n("result", "result", [at("c")])]);
         assert.deepEqual(c.graph.nodes.filter((x: any) => x.kind === "compare").map((x: any) => x.op), [op]);
-        await s.draw(diagram([...model, handler("on", "h", [["who", Thing]]), props("its", thing, list), block("is", called, "Integer", list ? "Integer[]" : "Integer", more), asks("q", c),
-          publish("p1", thing, "c", [["who", Thing]]), publish("p2", thing, "r", [["who", Thing]]), publish("p3", thing, "p", [["it", "Integer"]])],
+        await s.draw(diagram([...model, handler("on", "h", [["who", Thing]]), props("its", thing, list), block("is", called, "Number", list ? "Number[]" : "Number", more), asks("q", c),
+          publish("p1", thing, "c", [["who", Thing]]), publish("p2", thing, "r", [["who", Thing]]), publish("p3", thing, "p", [["it", "Number"]])],
           wired(`on.who > its.source`, `its.${size} > is.a`, `its.${other} > is.b`, "is.result > p2.when", "is.x > p3.it", "is.result > p3.when", "on.who > p2.who", "on.who > q.who", "q.result > p1.when", "on.who > p1.who")));
         assert.deepEqual(s.problems(), [null], called);
         const go = async (held: object) => { const r = await s.send({ type: "ev", who: { $is: thing, ...held } }); return [r.types.includes("condition says so"), r.types.includes("rule says so"), r.events.find((e) => e.type === "p")?.it]; };
@@ -60,7 +60,7 @@ test("an operand passed on is used further along; zero is a value; two of the sa
     assert.deepEqual([await run(between, tom, kit), await run(between, kit, tom), await run(friend, sam, tom), await run(friend, sam, kit), await run(friend, tom, sam), await run(itself, tom, tom), await run(itself, tom, kit)], [true, false, true, false, false, true, false]);
     // Two that can't be compared are refused, in words that say why.
     const refused = await s.t.call(`/systems/${s.sys.id}/conditions`, s.gm, { method: "POST", json: { revision: s.sys.revision, condition: { name: "Odd", examples: [], inputs: cats, graph: { nodes: [n("inputs", "inputs", []), n("l", "read", [at("inputs", "who")], { path: ["lives"] }), n("e", "compare", [at("l"), at("inputs", "other")], { op: "==" }), n("result", "result", [at("e")])] } } } });
-    assert.match((refused.body as any).message, /Equal to takes two of the same type: Integer and Cat differ/);
+    assert.match((refused.body as any).message, /Equal to takes two of the same type: Number and Cat differ/);
   } finally { await s.t.app.close(); }
 });
 
@@ -68,8 +68,8 @@ test("on a rule, what a step changes doesn't change what a comparison said", asy
   const s = await start();
   try {
     const model = [entity("jar", "Jar", [plain("j1", "beans"), event("ev", "opened", "jar:Jar"), event("a", "had some", "jar:Jar"), event("b", "still counted", "jar:Jar"), handles("h", "Open", "jar", "ev")])];
-    await s.draw(diagram([...model, handler("on", "h", [["jar", "Jar"]]), read("its", "Jar", ["beans", "Integer", { root: "jar", owner: "jar", field: "j1" }]), number("zero", 0), block("is", "Greater than", "Integer", "Integer"),
-      step("w", "Change value", [inp("w.target", "target", "Any"), inp("w.when", "when", "Signal"), inp("w.if", "if", "Boolean"), inp("w.value", "value", "Integer"), out("w.changed", "changed", "Signal")], { action: "write", mutation: { owner: "jar", field: "j1", type: "Integer", way: "becomes", value: 0 } }),
+    await s.draw(diagram([...model, handler("on", "h", [["jar", "Jar"]]), read("its", "Jar", ["beans", "Number", { root: "jar", owner: "jar", field: "j1" }]), number("zero", 0), block("is", "Greater than", "Number", "Number"),
+      step("w", "Change value", [inp("w.target", "target", "Any"), inp("w.when", "when", "Signal"), inp("w.if", "if", "Boolean"), inp("w.value", "value", "Number"), out("w.changed", "changed", "Signal")], { action: "write", mutation: { owner: "jar", field: "j1", type: "Number", way: "becomes", value: 0 } }),
       publish("p", "jar", "a", [["jar", "Jar"]]), publish("q", "jar", "b", [["jar", "Jar"]])],
       wired("on.jar > its.source", "its.beans > is.a", "zero.value > is.b", "is.result > p.when", "on.jar > p.jar", "on.triggered > w.when", "on.jar > w.target", "zero.value > w.value", "w.changed > q.when", "is.result > q.if", "on.jar > q.jar")));
     assert.deepEqual(s.problems(), [null]);

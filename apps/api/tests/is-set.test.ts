@@ -10,7 +10,7 @@ test("in a condition: a map's value goes to a check, and nothing there to anothe
   for (const [thing, map, kind, all] of [["creature", "speeds", "Gait", ["walk", "swim"]], ["kiln", "heats", "Glaze", ["matte", "clear"]]] as [string, string, string, string[]][]) {
     const s = await start(), Thing = thing[0]!.toUpperCase() + thing.slice(1);
     try {
-      const model = [values("en", kind, ...all), entity(thing, Thing, [{ ...mapOf("f1", map, ["en", kind], ["", "Integer"]), fieldType: { kind: "map", key: "en", value: { kind: "primitive", name: "Integer" } } } as never, plain("f2", "size"),
+      const model = [values("en", kind, ...all), entity(thing, Thing, [{ ...mapOf("f1", map, ["en", kind], ["", "Number"]), fieldType: { kind: "map", key: "en", value: { kind: "primitive", name: "Number" } } } as never, plain("f2", "size"),
         event("ev", "began", `who:${Thing}`), event("yes", "allowed", `who:${Thing}`), handles("h", "Begin", thing, "ev")])];
       await s.draw(diagram(model));
       const list = s.sys.enums.find((e: any) => e.name === kind).id;
@@ -31,11 +31,11 @@ test("in a condition: a map's value goes to a check, and nothing there to anothe
 test("on a rule: the value and whether it is set lead to different steps; zero is something", async () => {
   const s = await start();
   try {
-    const model = [entity("thing", "Thing", [plain("t1", "weight"), event("ev", "began", "thing:Thing"), event("known", "weighed", "thing:Thing, weight:Integer"), event("yes", "has a weight", "thing:Thing"), event("no", "not weighed", "thing:Thing"), handles("h", "Begin", "thing", "ev")])];
+    const model = [entity("thing", "Thing", [plain("t1", "weight"), event("ev", "began", "thing:Thing"), event("known", "weighed", "thing:Thing, weight:Number"), event("yes", "has a weight", "thing:Thing"), event("no", "not weighed", "thing:Thing"), handles("h", "Begin", "thing", "ev")])];
     // What turns a no into a yes on a rule today: a condition of one None of.
     await s.draw(diagram(model));
     const not = await s.make("condition", "Is not so", [{ id: "it", name: "it", type: "bool" }], [n("n", "none", [at("inputs", "it")]), n("result", "result", [at("n")])]);
-    const steps = [handler("on", "h", [["thing", "Thing"]]), read("its", "Thing", ["weight", "Integer", { root: "thing", owner: "thing", field: "t1" }]), isSet("set", "Integer"), asks("not", not), publish("c", "thing", "yes", [["thing", "Thing"]]), publish("a", "thing", "known", [["thing", "Thing"], ["weight", "Integer"]]), publish("b", "thing", "no", [["thing", "Thing"]])];
+    const steps = [handler("on", "h", [["thing", "Thing"]]), read("its", "Thing", ["weight", "Number", { root: "thing", owner: "thing", field: "t1" }]), isSet("set", "Number"), asks("not", not), publish("c", "thing", "yes", [["thing", "Thing"]]), publish("a", "thing", "known", [["thing", "Thing"], ["weight", "Number"]]), publish("b", "thing", "no", [["thing", "Thing"]])];
     await s.draw(diagram([...model, ...steps], wired("on.thing > its.source", "its.weight > set.value", "on.triggered > a.when", "set.given > a.weight", "set.is > c.when", "on.thing > c.thing", "set.is > not.it", "not.result > b.when", "on.thing > a.thing", "on.thing > b.thing")));
     assert.deepEqual(s.problems(), [null]);
     const run = async (more: object) => (await s.send({ type: "ev", thing: { $is: "thing", ...more } })).types.slice(1).sort();

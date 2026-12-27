@@ -32,14 +32,15 @@ export const shapes: Record<string, [string, string]> = {
   "Apply effect": ["when:Signal,target:Creature,effect:Effect", "applied:Signal"],
   "Ask player": ["player:Player", "yes:Signal,no:Signal"],
   "Publish event": ["when:Signal,if:Boolean", "published:Signal"],
-  Calculate: ["first:Integer,second:Integer", "value:Integer"],
-  "Roll dice": ["formula:Dice formula", "total:Integer"],
-  "Make dice": ["count:Integer,sides:Integer", "formula:Dice formula"],
+  Round: ["value:Number", "result:Number"],
+  Calculate: ["first:Number,second:Number", "value:Number"],
+  "Roll dice": ["formula:Dice formula", "total:Number"],
+  "Make dice": ["count:Number,sides:Number", "formula:Dice formula"],
   Total: ["list:Any[]", "total:Any"],
   "Join lists": ["first:Any[],second:Any[]", "all:Any[]"],
   "Is a": ["thing:Any", "is:Boolean,as:Any"],
   "Is set": ["value:Any", "value:Any,is set:Boolean"],
-  ...Object.fromEntries(COMPARISONS.map((c) => { const [a, b] = c.inputs, type = c.inclusive ? "Integer" : "Any", of = `${a}:${type},${b}:${isIn(c) ? "Any[]" : type}`; return [c.title, [of, "result:Boolean," + of]]; })),
+  ...Object.fromEntries(COMPARISONS.map((c) => { const [a, b] = c.inputs, type = c.inclusive ? "Number" : "Any", of = `${a}:${type},${b}:${isIn(c) ? "Any[]" : type}`; return [c.title, [of, "result:Boolean," + of]]; })),
   "Look up": ["in:Any,for:Any", "value:Any"],
   "All of": ["test 1:Boolean", "result:Boolean"],
   "At least one of": ["test 1:Boolean", "result:Boolean"],
@@ -50,21 +51,21 @@ export const shapes: Record<string, [string, string]> = {
   "Every item": ["item:Any,condition:Boolean", "result:Boolean"],
   "No item": ["item:Any,condition:Boolean", "result:Boolean"],
   "First match": ["item:Any,condition:Boolean", "match:Any"],
-  "How many": ["list:Any[]", "count:Integer"],
-  Constant: ["", "value:Integer"],
+  "How many": ["list:Any[]", "count:Number"],
+  Constant: ["", "value:Number"],
   "Only if": ["when:Signal,if:Boolean", "yes:Signal"],
   [IF_ELSE]: ["value:Any,case 1:Any", "then 1:Boolean,else:Boolean"],
   Enum: ["", "values:Any"],
   Select: ["enum:Enum", "value:Any"],
   "Position of": ["thing:Any", "position:Position"],
-  "Feet between": ["from:Position,to:Position", "feet:Integer"],
-  "Point toward": ["from:Position,toward:Position,feet:Integer", "position:Position"],
-  "Point away": ["from:Position,away from:Position,feet:Integer", "position:Position"],
-  "Ask to move": ["when:Signal,if:Boolean,thing:Any,to:Position,at most:Integer", "asked:Signal"],
+  "Feet between": ["from:Position,to:Position", "feet:Number"],
+  "Point toward": ["from:Position,toward:Position,feet:Number", "position:Position"],
+  "Point away": ["from:Position,away from:Position,feet:Number", "position:Position"],
+  "Ask to move": ["when:Signal,if:Boolean,thing:Any,to:Position,at most:Number", "asked:Signal"],
   End: ["when:Signal", ""],
 };
 /** The system's own words for a type, as the canvas names it. An event is about a creature, whatever kind of one it is. */
-const TYPE_NAMES: Record<string, string> = { int: "Integer", text: "Text", bool: "Boolean", diceFormula: "Dice formula", position: "Position", character: "Creature", creature: "Creature" };
+const TYPE_NAMES: Record<string, string> = { int: "Number", text: "Text", bool: "Boolean", diceFormula: "Dice formula", position: "Position", character: "Creature", creature: "Creature" };
 export function ports(group: "Inputs" | "Outputs", spec: string) {
   return partsIn(spec).map(({ name, type }) => row(group, name, TYPE_NAMES[type] ?? (type || "Any")));
 }
@@ -73,7 +74,7 @@ export function step(op: string, x: number, y: number): Card {
   const action = op === "Request save" ? "save" : op === "Apply effect" ? "apply" : op === "Change value" ? "write" : undefined;
   return { ...entity(op, x, y, [...ports("Inputs", a), ...ports("Outputs", b)]), kind: "step", operation: op,
     ...(action ? { action } : {}),
-    ...(op === "Constant" ? { number: 0 } : op === "Calculate" ? { math: "+" as const } : {}),
+    ...(op === "Constant" ? { number: 0 } : op === "Calculate" ? { math: "+" as const } : op === "Round" ? { round: "down" as const } : {}),
     ...(op === "Pick by value" ? { rows: [...ports("Inputs", a).map((r, i) => (i === 2 ? { ...r, pick: YES } : r)), ...ports("Outputs", b)] } : {}),
     ...(op === "Filter" ? { filterBy: "item" as const } : {}),
     ...(op === "For each" ? { each: true as const } : {}) };
@@ -107,7 +108,7 @@ export function fromSystem(sys: Pick<SystemView, "kinds" | "attributes"> & Parti
   const cards: Card[] = sys.kinds.map((k, i) => ({
     ...entity(k.name, (i % 3) * 390, Math.floor(i / 3) * 850, [
       ...k.fields.map((f) => row(f.link ? "Relationships" : "Fields", f.name, f.type)),
-      ...(k.id === "character" ? sys.attributes.map((a) => row("Fields", a.name, "Integer")) : []),
+      ...(k.id === "character" ? sys.attributes.map((a) => row("Fields", a.name, "Number")) : []),
       ...k.events.map((e) =>
         row(
           "Publishes",
@@ -127,7 +128,7 @@ export function fromSystem(sys: Pick<SystemView, "kinds" | "attributes"> & Parti
     }
   // The system's own words for a type become the canvas's, and the lists its fields use are drawn beside them.
   const doc: Diagram = { version: 1, cards, wires: [] };
-  const primitives: Record<string, (typeof PRIMITIVES)[number]> = { int: "Integer", text: "Text", bool: "Boolean", diceFormula: "Dice formula", position: "Position" };
+  const primitives: Record<string, (typeof PRIMITIVES)[number]> = { int: "Number", text: "Text", bool: "Boolean", diceFormula: "Dice formula", position: "Position" };
   let y = 0;
   for (const r of cards.flatMap((c) => c.rows)) {
     if (r.group !== "Fields") continue;
@@ -207,15 +208,15 @@ export function takenProblem(doc: Diagram, out: Row, t: Card, input: Row, source
   if (comparison) {
     if (out.type === "Signal") return "A signal says when something happens. Connect a value here.";
     const second = t.rows.indexOf(input) === 1, wired = doc.wires.find((w) => w.target === t.id && w.targetHandle !== input.id), other = wired && doc.cards.find((c) => c.id === wired.source)?.rows.find((r) => r.id === wired.sourceHandle)?.type;
-    if (comparison.inclusive) return out.type === "Integer" ? undefined : `${t.operation} takes two Integers, not ${words}.`;
+    if (comparison.inclusive) return out.type === "Number" ? undefined : `${t.operation} takes two numbers, not ${words}.`;
     if (isIn(comparison) && second && !out.type.endsWith("[]")) return `${t.operation} looks in a list, not ${words}.`;
     if (!other) return undefined;
     const [a, b] = !isIn(comparison) ? [out.type, other] : second ? [other, out.type.slice(0, -2)] : [out.type, other.replace(/\[\]$/, "")];
     return compatible(a, b, doc.cards) || compatible(b, a, doc.cards) ? undefined : isIn(comparison) ? `${t.operation} looks for one of what the list holds: ${listWords(a)} and ${listWords(b)} differ.` : `${t.operation} takes two of the same type: ${listWords(a)} and ${listWords(b)} differ.`;
   }
   if (t.operation === IF_ELSE) return caseProblem(doc, t, input, out.type);
-  if (t.operation === "Calculate") return ["Integer", "Dice formula"].includes(out.type) ? undefined : `${words} can't be calculated with. Connect an Integer or a Dice formula.`;
-  if (t.operation === "Total") return of === "Integer" || of === "Dice formula" ? undefined : `Total adds up a list of Integers or of Dice formulae, not ${words}.`;
+  if (t.operation === "Calculate") return ["Number", "Dice formula"].includes(out.type) ? undefined : `${words} can't be calculated with. Connect a Number or a Dice formula.`;
+  if (t.operation === "Total") return of === "Number" || of === "Dice formula" ? undefined : `Total adds up a list of numbers or of Dice formulae, not ${words}.`;
   if (t.operation === "How many") return out.type.endsWith("[]") || out.type === "Any" ? undefined : `How many counts a list, not ${words}.`;
   if (t.operation !== "Join lists") return undefined;
   if (!out.type.endsWith("[]")) return `Combine lists takes two lists, not ${words}.`;
@@ -327,9 +328,9 @@ export function prune(doc: Diagram) {
     }
     if (c.operation === "Is set") c.rows[0].type = c.rows[1].type = given(c, 0)?.type ?? "Any";
     if (isValueStep(c)) typeValueStep(doc, c);
-    if (c.operation === "Constant") c.rows[0].type = typeof c.said === "string" ? "Text" : c.said !== undefined ? "Boolean" : c.dice === undefined ? "Integer" : "Dice formula";
+    if (c.operation === "Constant") c.rows[0].type = typeof c.said === "string" ? "Text" : c.said !== undefined ? "Boolean" : c.dice === undefined ? "Number" : "Dice formula";
     if (c.operation === "Calculate") {
-      for (const i of [0, 1]) c.rows[i].type = given(c, i)?.type === "Dice formula" ? "Dice formula" : "Integer";
+      for (const i of [0, 1]) c.rows[i].type = given(c, i)?.type === "Dice formula" ? "Dice formula" : "Number";
       c.rows[2].type = c.rows[0].type === "Dice formula" ? c.rows[0].type : c.rows[1].type;
     }
     if (c.operation === "Total") { const from = given(c, 0); c.rows[1].type = (from && itemType(doc.cards, from)) ?? "Any"; }
@@ -434,7 +435,7 @@ export function example(library: Definition[] = [], effects: EffectDraft[] = [])
   const round = row("Publishes", "Round started", "participants:Creature[]");
   const plate = row("Publishes", "Plate pressed", "visitor:Creature");
   const encounter = entity("Encounter", 0, 0, [
-    row("Fields", "roundNumber", "Integer"),
+    row("Fields", "roundNumber", "Number"),
     row("Relationships", "participants", "Creature[]"),
     round,
     row("Publishes", "Round ended"),
@@ -442,7 +443,7 @@ export function example(library: Definition[] = [], effects: EffectDraft[] = [])
   const pressure = entity("Pressure plate", 0, 475, [row("Fields", "pressed", "Boolean"), plate]);
   const trap = entity("Trap", 410, 135, [
     row("Fields", "active", "Boolean"),
-    row("Fields", "roundsRemaining", "Integer"),
+    row("Fields", "roundsRemaining", "Number"),
     row("Relationships", "cloud", "Gas cloud"),
     row("Publishes", "Trap activated"),
   ]);
@@ -452,12 +453,12 @@ export function example(library: Definition[] = [], effects: EffectDraft[] = [])
     "Attributes",
     820,
     940,
-    ["Strength", "Agility", "Fortitude"].map((n) => row("Fields", n, "Integer")),
+    ["Strength", "Agility", "Fortitude"].map((n) => row("Fields", n, "Number")),
   );
   const creature = entity("Creature", 0, 950, [
-    row("Fields", "health", "Integer"),
+    row("Fields", "health", "Number"),
     { ...row("Relationships", "attributes", "Attributes"), ref: attrs.id },
-    row("Publishes", "Health changed", "health:Integer"),
+    row("Publishes", "Health changed", "health:Number"),
   ]);
   encounter.rows[1].ref = creature.id;
   const d: Diagram = { version: 1, conditions: [def], effects: [poisonDef], cards: [encounter, pressure, trap, cloud, attrs, creature], wires: [] };
@@ -586,7 +587,7 @@ export function poisonChain(doc: Diagram, selected: Card) {
   const difficulty = incoming(save, "difficulty"), read = source(difficulty);
   const dc = read?.rows.find((r) => r.id === difficulty?.sourceHandle);
   const creature = incoming(save, "creature"), target = incoming(apply, "target");
-  if (!difficulty || !read || read.operation !== "Read property" || dc?.name !== "saveDC" || dc.type !== "Integer" ||
+  if (!difficulty || !read || read.operation !== "Read property" || dc?.name !== "saveDC" || dc.type !== "Number" ||
       !creature || !target || creature.source !== target.source || creature.sourceHandle !== target.sourceHandle ||
       source(creature)?.filterBy !== "item") return;
   return { save, apply, read, dc, difficulty };

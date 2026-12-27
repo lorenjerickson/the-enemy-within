@@ -9,13 +9,14 @@
  */
 import { comparisonCalled, isIn } from "./comparisons.ts";
 import { isDice } from "../dice.ts";
+import { numbered, type RoundTo } from "../numbers.ts";
 import { lineage } from "./kinds.ts";
 import { mapInWords, oneOfWords } from "./maps.ts";
 import { keyOf, phraseOf } from "./phrases.ts";
 import { ENDS, OR_DEFAULT, picksOf, stepTitle, TESTS, YES } from "./value-steps.ts";
 
 type Port = { id: string; name: string; type: string; group: string; ref?: string; event?: string; pick?: string; property?: { via?: string; field: string } };
-type Card = { id: string; name: string; kind: string; kindOf?: string; operation?: string; rule?: string; condition?: string; filter?: string; formula?: string; filterBy?: string; each?: boolean; number?: number; dice?: string; said?: string | boolean; inclusive?: boolean; isa?: string; math?: string;
+type Card = { id: string; name: string; kind: string; kindOf?: string; operation?: string; rule?: string; condition?: string; filter?: string; formula?: string; filterBy?: string; each?: boolean; number?: number; dice?: string; said?: string | boolean; inclusive?: boolean; round?: RoundTo; isa?: string; math?: string;
   mutation?: { owner: string; field: string; way: string; value: number | boolean }; enum?: string; pick?: string; publish?: { entity: string; event: string }; rows: Port[] };
 type Wire = { source: string; sourceHandle: string; target: string; targetHandle: string };
 type Event = { roles: Record<string, { kind: string; count: string }>; fields: Record<string, unknown> };
@@ -35,7 +36,7 @@ const quoted = (words: string) => `'${words.replace(/[\\']/g, "\\$&")}'`;
 const title = (c: Card) => (c.operation && (!c.name || c.name === c.operation) ? stepTitle(c.operation, c.math) : c.name || "This step");
 
 export function drawnRules(b: object): DrawnRule[] {
-  const { events, diagram, kinds = {} } = b as Drawn;
+  const { events, kinds = {} } = b as Drawn, diagram = numbered((b as Drawn).diagram);
   const cards = new Map((diagram?.cards ?? []).map((c) => [c.id, c])), wires = diagram?.wires ?? [];
   const port = (c: Card | undefined, id: string, group: string) => c?.rows.find((r) => r.id === id && r.group === group);
   /** The system's event that an entity's "Publishes" row stands for, by the words both use. */
@@ -146,7 +147,7 @@ export function drawnRules(b: object): DrawnRule[] {
           const own: Needs = { loops: [], guards: [] };
           const sides = inputs.map((r) => { const n: Needs = { loops: own.loops, guards: [] }, v = take(r, n), w = wires.find((w) => w.target === from.id && w.targetHandle === r.id)!; return { v, guards: n.guards, type: port(cards.get(w.source), w.sourceHandle, "Outputs")!.type }; });
           const [a, b] = sides as [typeof sides[0], typeof sides[0]], same = (x: string, y: string) => goes(x, y) || goes(y, x);
-          if (comparison.inclusive) { const odd = sides.find((s) => s.type !== "Integer"); if (odd) throw new Draft(from, `${title(from)} takes two Integers, not ${odd.type}.`); }
+          if (comparison.inclusive) { const odd = sides.find((s) => s.type !== "Number"); if (odd) throw new Draft(from, `${title(from)} takes two numbers, not ${odd.type}.`); }
           else if (isIn(comparison)) { if (!b.type.endsWith("[]") || !same(a.type, b.type.slice(0, -2))) throw new Draft(from, `${title(from)} takes something and a list of the same thing, not ${a.type} and ${b.type}.`); }
           else if (!same(a.type, b.type)) throw new Draft(from, `${title(from)} takes two of the same type, not ${a.type} and ${b.type}.`);
           uses(own);
@@ -260,10 +261,12 @@ export function drawnRules(b: object): DrawnRule[] {
               return from.math === "-" ? `takeDice(${a}, ${b})` : `addDice([${a}, ${b}])`;
             }
             const sum = `(${take(inputs[0]!)} ${from.math ?? "+"} ${take(inputs[1]!)})`;
-            return from.math === "/" ? `floor${sum}` : sum; // whole numbers only
+            if (from.math === "/") needs.guards.push(`${sum} != none`); // divided by nothing: what needs the answer doesn't happen
+            return sum;
           }
+          case "Round": return `rounded_('${from.round ?? "down"}', ${take(inputs[0]!)})`;
           case "Total": {
-            if (!["Integer", DICE].includes(out.type)) throw new Draft(from, `${title(from)} adds up a list of Integers or of Dice formulae.`);
+            if (!["Number", DICE].includes(out.type)) throw new Draft(from, `${title(from)} adds up a list of numbers or of Dice formulae.`);
             return `${out.type === DICE ? "addDice" : "sum"}(filled(${take(inputs[0]!)}))`;
           }
           case "Join lists": return `[...filled(${take(inputs[0]!)}), ...filled(${take(inputs[1]!)})]`;

@@ -5,7 +5,7 @@ const label = z.string().max(160);
 const point = z.object({ x: z.number(), y: z.number() });
 // What a field holds, by identity. The row's `type` keeps the words, so older drafts and wires read as before.
 const plainType = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("primitive"), name: z.enum(["Integer", "Text", "Boolean", "Dice formula", "Position"]) }),
+  z.object({ kind: z.literal("primitive"), name: z.enum(["Number", "Text", "Boolean", "Dice formula", "Position"]) }),
   z.object({ kind: z.literal("enum"), id: key }),
   z.object({ kind: z.literal("entity"), id: key }),
 ]);
@@ -66,7 +66,7 @@ export const diagramEffect = z.object({
 });
 const mutation = z.discriminatedUnion("type", [
   z.object({ owner: key, field: key, type: z.literal("Boolean"), way: z.literal("becomes"), value: z.boolean() }),
-  z.object({ owner: key, field: key, type: z.literal("Integer"), way: z.enum(["becomes", "gain", "lose"]), value: z.number().int() }),
+  z.object({ owner: key, field: key, type: z.literal("Number"), way: z.enum(["becomes", "gain", "lose"]), value: z.number().finite() }),
 ]);
 const card = z.object({
   id: key,
@@ -94,12 +94,14 @@ const card = z.object({
   action: z.enum(["save", "apply", "write"]).optional(),
   mutation: mutation.optional(),
   // A Constant's value, and what a Calculate does.
-  number: z.number().int().optional(),
+  number: z.number().finite().optional(),
   dice: z.string().max(200).optional(),
   // A Constant that's words, or a yes or no.
   said: z.union([z.string().max(100), z.boolean()]).optional(),
   // A Greater than or Less than that's also yes when both are the same.
   inclusive: z.boolean().optional(),
+  // Which way a Round goes.
+  round: z.enum(["down", "up", "nearest"]).optional(),
   // The enum whose values an Enum step gives, and the one of them (its row) a Select picks.
   enum: key.optional(),
   pick: key.optional(),
@@ -216,7 +218,7 @@ export function actionProblem(doc: Diagram): string | undefined {
     if (c.conditionId || isPiece(c) || c.filterBy || c.each || (c.effectId && (c.action || !effects.has(c.effectId))))
       return "Invalid effect or action reference.";
     // A change can take its value, and whether it happens, from the canvas; older ones hold only their own.
-    const takes = c.action === "write" && c.rows.length === 5 ? ["Inputs:if:Boolean", ...["Any", "Integer", "Boolean"].filter((t) => t === c.rows[3].type).map((t) => "Inputs:value:" + t)] : [];
+    const takes = c.action === "write" && c.rows.length === 5 ? ["Inputs:if:Boolean", ...["Any", "Number", "Boolean"].filter((t) => t === c.rows[3].type).map((t) => "Inputs:value:" + t)] : [];
     const [title, ...own] = actions[kind], ports = [...own.slice(0, -1), ...takes, ...own.slice(-1)];
     if (c.operation !== title || c.kind !== "step" || ports.length !== c.rows.length ||
         new Set(c.rows.map((r) => r.id)).size !== ports.length ||

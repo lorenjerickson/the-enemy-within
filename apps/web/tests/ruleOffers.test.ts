@@ -7,7 +7,7 @@ import type { SystemView } from "@wanderlust/contracts";
 import type { Card } from "../lib/diagram.ts";
 import { ruleOffers } from "../lib/rule-offers.ts";
 
-const formula = { id: "reach", name: "Reach", inputs: [{ id: "who", name: "who", type: "creature" }], output: { name: "value", type: "Integer" } };
+const formula = { id: "reach", name: "Reach", inputs: [{ id: "who", name: "who", type: "creature" }], output: { name: "value", type: "Number" } };
 const system = { conditions: conditionsOf(turnOfTheCentury), filters: filtersOf(turnOfTheCentury), formulas: [formula] } as unknown as Pick<SystemView, "conditions" | "filters" | "formulas">;
 const cards = [{ id: "w", kind: "enum", name: "Weather", position: { x: 0, y: 0 }, rows: [{ id: "r", group: "Values", name: "rain", type: "" }] }] as unknown as Card[];
 const found = (q: string) => ruleOffers(system, cards, q).flatMap(([g, l]) => l.map((o) => `${g}: ${o.label}`));

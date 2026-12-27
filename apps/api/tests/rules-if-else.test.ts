@@ -38,11 +38,11 @@ test("in a system of kilns: numbers and text, the first of two equal cases, a mi
   try {
     const own = ["a", "b", "c", "d"], model = [entity("kiln", "Kiln", [plain("k1", "heat"), plain("k2", "glaze", "Text"), plain("k3", "wanted", "Text"), event("fired", "fired", "kiln:Kiln, hot:Boolean"), ...own.map((k) => event(k, "said " + k, "kiln:Kiln")), handles("h", "Fire", "kiln", "fired")])];
     const prop = (name: string, type: string, f: string): [string, string, object] => [name, type, { root: "kiln", owner: "kiln", field: f }], say = (k: string) => publish("p" + k, "kiln", k, [["kiln", "Kiln"]]);
-    const on = handler("on", "h", [["kiln", "Kiln"], ["hot", "Boolean"]]), kiln = read("its", "Kiln", prop("heat", "Integer", "k1"), prop("glaze", "Text", "k2"), prop("wanted", "Text", "k3"));
+    const on = handler("on", "h", [["kiln", "Kiln"], ["hot", "Boolean"]]), kiln = read("its", "Kiln", prop("heat", "Number", "k1"), prop("glaze", "Text", "k2"), prop("wanted", "Text", "k3"));
     const given = own.map((k) => `on.kiln > p${k}.kiln`), draw = async (cards: Drawn[], ...ws: string[]) => { await s.draw(diagram([...model, on, kiln, ...cards], wired("on.kiln > its.source", ...ws))); assert.deepEqual(s.problems(), [null]); };
     const run = async (k: object, hot = true) => (await s.send({ type: "fired", kiln: { $is: "kiln", ...k }, hot })).types.slice(1);
 
-    await draw([number("n1", 5), number("n2", 5), number("n3", 0), ifElse("which", "Integer", 3), ...own.map(say)], "its.heat > which.value", "n1.value > which.case1", "n2.value > which.case2", "n3.value > which.case3",
+    await draw([number("n1", 5), number("n2", 5), number("n3", 0), ifElse("which", "Number", 3), ...own.map(say)], "its.heat > which.value", "n1.value > which.case1", "n2.value > which.case2", "n3.value > which.case3",
       "which.then1 > pa.when", "which.then2 > pb.when", "which.then3 > pc.when", "which.else > pd.when", ...given);
     assert.deepEqual([await run({ heat: 5 }), await run({ heat: 0 }), await run({ heat: 7 }), await run({})], [["said a"], ["said c"], ["said d"], ["said d"]]);
 
@@ -50,7 +50,7 @@ test("in a system of kilns: numbers and text, the first of two equal cases, a mi
     assert.deepEqual([await run({ glaze: "red", wanted: "red" }), await run({ glaze: "red", wanted: "blue" }), await run({ glaze: "red" }), await run({})], [["said a"], ["said b"], ["said b"], ["said b"]]);
 
     // Case 1 makes the heat what case 2 is: case 2 still isn't the one.
-    await draw([number("n1", 5), number("n2", 9), ifElse("which", "Integer", 2), change("up", { type: "Integer", owner: "kiln", field: "k1", way: "becomes", value: 9 }), say("b"), say("c")], "its.heat > which.value", "n1.value > which.case1", "n2.value > which.case2",
+    await draw([number("n1", 5), number("n2", 9), ifElse("which", "Number", 2), change("up", { type: "Number", owner: "kiln", field: "k1", way: "becomes", value: 9 }), say("b"), say("c")], "its.heat > which.value", "n1.value > which.case1", "n2.value > which.case2",
       "which.then1 > up.when", "on.kiln > up.target", "which.then2 > pb.when", "which.else > pc.when", ...given.slice(1, 3));
     assert.deepEqual([(await run({ heat: 5 })).length, await run({ heat: 9 }), await run({ heat: 1 })], [1, ["said b"], ["said c"]]);
 
@@ -65,7 +65,7 @@ test("inside a For each, each one has its own case", async () => {
   const s = await start();
   try {
     const model = [entity("yard", "Yard", [link("y1", "kilns", "kiln", "Kiln[]"), event("day", "day began", "yard:Yard"), handles("h", "Day", "yard", "day")]), entity("kiln", "Kiln", [plain("k1", "heat"), event("a", "is cold", "kiln:Kiln"), event("b", "is warm", "kiln:Kiln")])];
-    await s.draw(diagram([...model, handler("on", "h", [["yard", "Yard"]]), read("all", "Yard", ["kilns", "Kiln[]", { root: "yard", owner: "yard", field: "y1" }]), each("loop", "Kiln"), read("its", "Kiln", ["heat", "Integer", { root: "kiln", owner: "kiln", field: "k1" }]), number("zero", 0), ifElse("which", "Integer", 1), publish("pa", "kiln", "a", [["kiln", "Kiln"]]), publish("pb", "kiln", "b", [["kiln", "Kiln"]])],
+    await s.draw(diagram([...model, handler("on", "h", [["yard", "Yard"]]), read("all", "Yard", ["kilns", "Kiln[]", { root: "yard", owner: "yard", field: "y1" }]), each("loop", "Kiln"), read("its", "Kiln", ["heat", "Number", { root: "kiln", owner: "kiln", field: "k1" }]), number("zero", 0), ifElse("which", "Number", 1), publish("pa", "kiln", "a", [["kiln", "Kiln"]]), publish("pb", "kiln", "b", [["kiln", "Kiln"]])],
       wired("on.yard > all.source", "all.kilns > loop.collection", "loop.current > its.source", "its.heat > which.value", "zero.value > which.case1", "which.then1 > pa.when", "which.else > pb.when", "loop.current > pa.kiln", "loop.current > pb.kiln")));
     assert.deepEqual(s.problems(), [null]);
     assert.deepEqual((await s.send({ type: "day", yard: { kilns: [0, 3, 0].map((heat, i) => ({ $is: "kiln", heat, i })) } })).types.slice(1), ["is cold", "is warm", "is cold"]);
@@ -97,7 +97,7 @@ test("the same block in a condition a rule asks, with a check of its own for two
   const s = await start();
   try {
     const all = ["walk", "run", "swim"], gait = field("m1", "gait", "Gait", { kind: "enum", id: "en" });
-    const model = [values("en", "Gait", ...all), entity("move", "Move", [gait]), entity("thing", "Thing", [plain("t1", "weight"), event("ev", "began", "thing:Thing, move:Move"), event("yes", "allowed", "thing:Thing, cost:Integer"), handles("h", "Begin", "thing", "ev")])];
+    const model = [values("en", "Gait", ...all), entity("move", "Move", [gait]), entity("thing", "Thing", [plain("t1", "weight"), event("ev", "began", "thing:Thing, move:Move"), event("yes", "allowed", "thing:Thing, cost:Number"), handles("h", "Begin", "thing", "ev")])];
     await s.draw(diagram(model));
     const list = s.sys.enums.find((e: any) => e.name === "Gait").id, at = (from: string, port?: string) => ({ from, ...(port ? { port } : {}) });
     const its = n("g", "read", [at("inputs", "move")], { path: ["gait"] }), move = { id: "move", name: "move", type: "move" };
@@ -106,7 +106,7 @@ test("the same block in a condition a rule asks, with a check of its own for two
       n("a", "all", [at("by", "=walk"), at("heavy")]), n("b", "all", [at("by", "=run"), at("light")]), n("any", "any", [at("a"), at("b")]), n("result", "result", [at("any")])]);
     const cost = await s.make("formula", "Cost", [move], [its, n("p", "branch", [at("g"), { value: 0 }, { value: 1 }, { value: 2 }, { value: 4 }], { cases: all }), n("result", "result", [at("p")])]);
     assert.deepEqual(able.graph.nodes.filter((x: any) => x.kind === "cases").map((x: any) => [x.list, x.in.length]), [[list, 1]]);
-    const steps = [handler("on", "h", [["thing", "Thing"], ["move", "Move"]]), asks("can", able), tile("cost", cost), publish("p", "thing", "yes", [["thing", "Thing"], ["cost", "Integer"]])];
+    const steps = [handler("on", "h", [["thing", "Thing"], ["move", "Move"]]), asks("can", able), tile("cost", cost), publish("p", "thing", "yes", [["thing", "Thing"], ["cost", "Number"]])];
     const ws = wired("on.thing > can.thing", "on.move > can.move", "on.move > cost.move", "can.result > p.when", "on.thing > p.thing", "cost.result > p.cost");
     await s.draw(diagram([...model, ...steps], ws));
     assert.deepEqual(s.problems(), [null]);

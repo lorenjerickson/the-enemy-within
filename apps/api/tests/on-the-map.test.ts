@@ -118,9 +118,9 @@ for (const [where, stores] of [
 test("a declared event with nothing to do with movement: what it carries is asked for by its type, and Move is as it was", async () => {
   const s = await start();
   try {
-    await s.draw(diagram([values("tone", "Tone", "low", "high"), entity("folk", "Folk", [event("sung", "a song", "singer:Folk, to:Folk, tone:Tone, verses:Integer, title:Text, loud:Boolean", "declared"), event("heard", "a song was heard", "by:Folk"), handles("h", "Listen", "folk", "sung")], { stands: "all" }),
+    await s.draw(diagram([values("tone", "Tone", "low", "high"), entity("folk", "Folk", [event("sung", "a song", "singer:Folk, to:Folk, tone:Tone, verses:Number, title:Text, loud:Boolean", "declared"), event("heard", "a song was heard", "by:Folk"), handles("h", "Listen", "folk", "sung")], { stands: "all" }),
       entity("relic", "Relic", [plain("r1", "name", "Text"), event("raised", "a relic is raised", "relic:Relic", "declared")]),
-      handler("on", "h", [["singer", "Folk"], ["to", "Folk"], ["tone", "Tone"], ["verses", "Integer"], ["title", "Text"], ["loud", "Boolean"]]), publish("p", "folk", "heard", [["by", "Folk"]])], wired("on.triggered > p.when", "on.to > p.by", "on.loud > p.if")));
+      handler("on", "h", [["singer", "Folk"], ["to", "Folk"], ["tone", "Tone"], ["verses", "Number"], ["title", "Text"], ["loud", "Boolean"]]), publish("p", "folk", "heard", [["by", "Folk"]])], wired("on.triggered > p.when", "on.to > p.by", "on.loud > p.if")));
     assert.deepEqual(s.problems(), [null]);
     const t = await table(s, { players: { Ada: { x: 10, y: 10 } }, creatures: { Bo: { x: 20, y: 10 } } }), { sight } = await t.sight("Ada");
     assert.equal(sight.ruled, false);
@@ -132,7 +132,8 @@ test("a declared event with nothing to do with movement: what it carries is aske
     assert.deepEqual((await t.log()).slice(0, 2).map((x) => x.words), ["a song was heard.", "Ada: a song (Bo, Low, 3, Home, Yes)."]);
     assert.equal((await t.declare("Ada", "sung", { ...song, loud: { option: "false" } })).status, 200);
     assert.equal((await t.log())[0].words, "Ada: a song (Bo, Low, 3, Home, No).", "not loud: nobody heard");
-    assert.equal((await t.declare("Ada", "sung", { ...song, verses: 1.5 })).body.message, "Choose the verses.");
+    assert.equal((await t.declare("Ada", "sung", { ...song, verses: 1.5 })).status, 200);
+    assert.equal((await t.log())[1].words, "Ada: a song (Bo, Low, 1.5, Home, Yes).", "a number needn't be whole");
     assert.equal((await t.declare("Ada", "heard", {})).body.message, "That isn't something you can do.", "only what the system marks");
     assert.deepEqual(await t.spots(), before);
     // Nothing in this system asks for a move, so walking is the platform's own, at its plain pace.

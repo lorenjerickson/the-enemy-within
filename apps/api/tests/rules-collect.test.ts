@@ -29,7 +29,7 @@ test("the same blocks on another map: a gate, one thing from each, steps for eac
   const s = await start();
   try {
     const base = [values("wing", "Wing", "north", "south", "east"), entity("room", "Room", [plain("m1", "beds"), plain("m2", "locked", "Boolean")]),
-      entity("inn", "Inn", [mapOf("n1", "rooms", ["wing", "Wing"], ["room", "Room"]), event("dusk", "dusk fell", "inn:Inn"), event("free", "rooms counted", "rooms:Room[], beds:Integer[]"), event("lit", "lamp lit", "room:Room"), handles("r", "At dusk", "inn", "dusk")])];
+      entity("inn", "Inn", [mapOf("n1", "rooms", ["wing", "Wing"], ["room", "Room"]), event("dusk", "dusk fell", "inn:Inn"), event("free", "rooms counted", "rooms:Room[], beds:Number[]"), event("lit", "lamp lit", "room:Room"), handles("r", "At dusk", "inn", "dusk")])];
     await s.draw(diagram(base));
     const locked = await s.make("condition", "Is locked", [{ id: "room", name: "room", type: "room" }], [n("l", "read", [{ from: "inputs", port: "room" }], { path: ["locked"] }), n("result", "result", [{ from: "l" }])]);
     const open = await s.make("filter", "Locked rooms", [{ id: "inn", name: "inn", type: "inn" }], [n("m", "read", [{ from: "inputs", port: "inn" }], { path: ["rooms"] }), n("e", "each", [{ from: "m" }]), n("l", "read", [{ from: "e" }], { path: ["locked"] }), n("f", "filter", [{ from: "e" }, { from: "l" }]), n("result", "result", [{ from: "f" }])]);
@@ -37,13 +37,13 @@ test("the same blocks on another map: a gate, one thing from each, steps for eac
     const some = await s.make("condition", "Has a locked room", [{ id: "inn", name: "inn", type: "inn" }], [n("m", "read", [{ from: "inputs", port: "inn" }], { path: ["rooms"] }), n("e", "each", [{ from: "m" }]), n("l", "read", [{ from: "e" }], { path: ["locked"] }), n("f", "some", [{ from: "e" }, { from: "l" }]), n("result", "result", [{ from: "f" }])]);
     assert.equal(some.rows[0].text.includes("filled"), false, some.rows[0].text);
 
-    const rooms = read("rooms", "Inn", ["rooms", "Map of Wing to Room", { root: "inn", owner: "inn", field: "n1" }]), beds = read("beds", "Room", ["beds", "Integer", { root: "room", owner: "room", field: "m1" }]);
+    const rooms = read("rooms", "Inn", ["rooms", "Map of Wing to Room", { root: "inn", owner: "inn", field: "n1" }]), beds = read("beds", "Room", ["beds", "Number", { root: "room", owner: "room", field: "m1" }]);
     const test_ = step("test", "Condition", [inp("test.room", "room", "Room"), out("test.result", "result", "Boolean")], { condition: locked.id });
     const gate = step("gate", "Filter", [inp("gate.item", "item", "Room"), inp("gate.condition", "condition", "Boolean"), out("gate.passed", "passed", "Room")], { filterBy: "item" });
-    const tell = publish("tell", "inn", "free", [["rooms", "Room[]"], ["beds", "Integer[]"]]), lamp = publish("lamp", "inn", "lit", [["room", "Room"]]);
+    const tell = publish("tell", "inn", "free", [["rooms", "Room[]"], ["beds", "Number[]"]]), lamp = publish("lamp", "inn", "lit", [["room", "Room"]]);
     const on = handler("on", "r", [["inn", "Inn"]]);
     const wires = ["on.inn > rooms.source", "rooms.rooms > each.collection", "each.current > test.room", "each.current > gate.item", "test.result > gate.condition", "gate.passed > beds.source"];
-    await s.draw(diagram([...base, on, rooms, each("each", "Room"), test_, gate, beds, collect("those", "Room"), collect("many", "Integer"), tell, lamp],
+    await s.draw(diagram([...base, on, rooms, each("each", "Room"), test_, gate, beds, collect("those", "Room"), collect("many", "Number"), tell, lamp],
       wired(...wires, "gate.passed > those.each", "beds.beds > many.each", "on.triggered > tell.when", "those.all > tell.rooms", "many.all > tell.beds", "on.triggered > lamp.when", "each.current > lamp.room")));
     assert.deepEqual(s.problems(), [null]);
     const inn = { rooms: { north: { beds: 2, locked: true }, south: null, east: { beds: 5, locked: false } } };

@@ -8,7 +8,7 @@ test("a map on an entity, looked in by a key from elsewhere or a chosen one: wha
     const s = await start();
     try {
       const up = (w: string) => w[0]!.toUpperCase() + w.slice(1), at = (from: string, port?: string) => ({ from, ...(port ? { port } : {}) }), Kind = up(by) + " type";
-      const model = [values("en", Kind, ...all), entity(inner, up(inner), [{ ...mapOf("f1", map, ["en", Kind], ["", "Integer"]), fieldType: { kind: "map", key: "en", value: { kind: "primitive", name: "Integer" } } } as never]), entity(asker, up(asker), [field("f2", by, Kind, { kind: "enum", id: "en" })]),
+      const model = [values("en", Kind, ...all), entity(inner, up(inner), [{ ...mapOf("f1", map, ["en", Kind], ["", "Number"]), fieldType: { kind: "map", key: "en", value: { kind: "primitive", name: "Number" } } } as never]), entity(asker, up(asker), [field("f2", by, Kind, { kind: "enum", id: "en" })]),
         entity(thing, up(thing), [field("f3", inner, up(inner), { kind: "entity", id: inner }), event("ev", "began", `who:${up(thing)}, ask:${up(asker)}`), event("yes", "allowed", `who:${up(thing)}`), handles("h", "Begin", thing, "ev")])];
       await s.draw(diagram(model));
       const list = s.sys.enums.find((e: any) => e.name === Kind).id;

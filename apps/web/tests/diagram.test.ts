@@ -132,7 +132,7 @@ test("a new property read has no placeholder output and follows its exact handle
   assert.equal(propertySource(doc, read).root?.id, b.cards[2].id);
   const options = propertyChoices(doc, read);
   assert.deepEqual(options.map((o) => [o.label, o.type]), [
-    ["Trap.active", "Boolean"], ["Trap.roundsRemaining", "Integer"],
+    ["Trap.active", "Boolean"], ["Trap.roundsRemaining", "Number"],
     ["Trap.cloud", "Gas cloud"], ["Trap.cloud → Gas cloud.area", "Area"],
   ]);
   assert.equal(options[3].path.owner, b.cards[3].id);
@@ -148,10 +148,10 @@ function oldPoison() {
   const d = example();
   const save = d.cards.find((c) => c.action === "save")!, apply = d.cards.find((c) => c.action === "apply")!;
   const read = d.cards.find((c) => c.operation === "Read property")!;
-  const dc = row("Outputs", "saveDC", "Integer");
+  const dc = row("Outputs", "saveDC", "Number");
   read.rows.push(dc);
-  d.cards[3].rows.push(row("Fields", "saveDC", "Integer"));
-  Object.assign(save.rows[1], { name: "difficulty", type: "Integer" });
+  d.cards[3].rows.push(row("Fields", "saveDC", "Number"));
+  Object.assign(save.rows[1], { name: "difficulty", type: "Number" });
   Object.assign(d.wires.find((w) => w.targetHandle === save.rows[1].id)!, { source: read.id, sourceHandle: dc.id });
   delete d.effects;
   delete save.action;
@@ -383,7 +383,7 @@ test("Mutation writes a typed field on the exact Trap, with trigger and completi
   const bad = structuredClone(doc);
   Object.assign(bad.cards.find((c) => c.action === "write")!.mutation!, { value: 1 });
   assert.equal(Diagram.safeParse(bad).success, false);
-  write.mutation = { owner: trap.id, field: trap.rows[1].id, type: "Integer", way: "lose", value: 1 };
+  write.mutation = { owner: trap.id, field: trap.rows[1].id, type: "Number", way: "lose", value: 1 };
   assert.ok(Diagram.safeParse(doc).success);
   write.mutation.field = trap.rows[2].id;
   assert.equal(Diagram.safeParse(doc).success, false);
@@ -400,7 +400,7 @@ test("saved poison upgrades preserve the old domain field, other consumers and e
     const oldCloud = structuredClone(doc.cards[3]);
     if (custom) {
       const end = step("End", 0, 0), compare = step("Ask player", 0, 0);
-      compare.rows[0].type = "Integer";
+      compare.rows[0].type = "Number";
       doc.cards.push(end, compare);
       doc.wires.push({ id: "custom", source: apply.id, sourceHandle: apply.rows[2].id, target: end.id, targetHandle: end.rows[0].id },
         { id: "shared", source: read.id, sourceHandle: read.rows[2].id, target: compare.id, targetHandle: compare.rows[0].id });
@@ -439,12 +439,12 @@ test("choosing what a step publishes gives it what that event carries, and keeps
   assert.deepEqual([publish.publish, publish.name, inputs()], [{ entity: creature.id, event: "down" }, "went down", ["when:Signal", "if:Boolean", "subject:Creature"]]);
   const kept = publish.rows.map((r) => r.id);
   setPublish(doc, publish, creature, hurt);
-  assert.deepEqual(inputs(), ["when:Signal", "if:Boolean", "subject:Creature", "before:Integer"]);
+  assert.deepEqual(inputs(), ["when:Signal", "if:Boolean", "subject:Creature", "before:Number"]);
   assert.ok(kept.every((id) => publish.rows.some((r) => r.id === id)));
 });
 
 test("an event's name and what it carries change everywhere it's heard or published, and what's kept stays connected", () => {
-  const owner = entity("Creature", 0, 0, [row("Publishes", "Health changed", "creature:Creature, before:Integer")]), event = owner.rows[0];
+  const owner = entity("Creature", 0, 0, [row("Publishes", "Health changed", "creature:Creature, before:Number")]), event = owner.rows[0];
   const doc: Diagram = { version: 1, cards: [owner], wires: [] };
   const handler = bind(doc, owner, event, owner), out = step("Publish event", 0, 0);
   doc.cards.push(out);
@@ -452,12 +452,12 @@ test("an event's name and what it carries change everywhere it's heard or publis
   const port = (c: typeof owner, name: string) => c.rows.find((r) => r.name === name && r.group !== "Handles")!;
   doc.wires.push({ id: "a", source: handler.id, sourceHandle: port(handler, "creature").id, target: out.id, targetHandle: port(out, "creature").id },
     { id: "b", source: handler.id, sourceHandle: port(handler, "triggered").id, target: out.id, targetHandle: port(out, "when").id });
-  setParts(doc, event, [{ name: "who", type: "Creature" }, { name: "before", type: "Integer" }, { name: "cause", type: "Text" }].slice(0, 2));
+  setParts(doc, event, [{ name: "who", type: "Creature" }, { name: "before", type: "Number" }, { name: "cause", type: "Text" }].slice(0, 2));
   setParts(doc, event, [...partsOf(event), { name: "cause", type: "Text" }]);
   renameEvent(doc, event, "Got hurt");
   renameCard(doc, owner, "Being");
   prune(doc);
-  assert.deepEqual([event.type, out.name, doc.wires.length], ["who:Being, before:Integer, cause:Text", "Got hurt", 2 + doc.wires.filter((w) => w.target === handler.id).length]);
-  assert.deepEqual(handler.rows.slice(3).map((r) => r.name + ":" + r.type), ["who:Being", "before:Integer", "cause:Text", "triggered:Signal"]);
+  assert.deepEqual([event.type, out.name, doc.wires.length], ["who:Being, before:Number, cause:Text", "Got hurt", 2 + doc.wires.filter((w) => w.target === handler.id).length]);
+  assert.deepEqual(handler.rows.slice(3).map((r) => r.name + ":" + r.type), ["who:Being", "before:Number", "cause:Text", "triggered:Signal"]);
   assert.deepEqual(eventUsers(doc, event.id), [handler.name]);
 });

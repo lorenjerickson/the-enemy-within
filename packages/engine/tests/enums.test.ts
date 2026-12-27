@@ -67,7 +67,7 @@ test("locked lists don't change, and unclear names are refused", () => {
   assert.deepEqual(listValues(kept, "attribute"), listValues(base(), "attribute"));
   assert.equal(drawing(kept).cards[0].name, "Attribute");
   const one = (c: ReturnType<typeof card>) => no(withDiagram(base(), { cards: [c] }));
-  assert.match(one(card("x", "Integer", [])), /already names something else/);
+  assert.match(one(card("x", "Number", [])), /already names something else/);
   assert.match(one(card("x", "Weapon", [])), /already names something else/);
   assert.match(one(card("x", "damage types", [])), /already an enum called/);
   assert.match(one(card("x", " ", [])), /needs a name/);

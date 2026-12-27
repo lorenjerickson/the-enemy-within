@@ -11,7 +11,7 @@ export type Drawn = { id: string; name: string; kind: string; rows: Row[]; [k: s
 export const at = { position: { x: 0, y: 0 } };
 export const entity = (id: string, name: string, rows: Row[] = [], more: object = {}): Drawn => ({ id, name, kind: "entity", ...at, rows, ...more });
 export const field = (id: string, name: string, type: string, fieldType: object): Row => ({ id, group: "Fields", name, type, fieldType });
-export const plain = (id: string, name: string, type = "Integer") => field(id, name, type, { kind: "primitive", name: type });
+export const plain = (id: string, name: string, type = "Number") => field(id, name, type, { kind: "primitive", name: type });
 export const link = (id: string, name: string, ref: string, type: string): Row => ({ id, group: "Relationships", name, ref, type });
 export const event = (id: string, name: string, type: string, comes?: "declared" | "moved"): Row => ({ id, group: "Publishes", name, type, ...(comes ? { comes } : {}) });
 export const handles = (id: string, name: string, ref: string, of: string): Row => ({ id, group: "Handles", name, type: "", ref, event: of });
@@ -22,17 +22,17 @@ export const handler = (id: string, rule: string, carries: [string, string][]) =
 export const read = (id: string, from: string, ...props: [string, string, object][]) => step(id, "Read property", [inp(id + ".source", "source", from), ...props.map(([n, t, property]) => out(`${id}.${n}`, n, t, { property }))]);
 export const publish = (id: string, of: string, ev: string, carries: [string, string][]) => step(id, "Publish event", [inp(id + ".when", "when", "Signal"), inp(id + ".if", "if", "Boolean"), ...carries.map(([n, t]) => inp(`${id}.${n}`, n, t)), out(id + ".published", "published", "Signal")], { publish: { entity: of, event: ev } });
 export const change = (id: string, mutation: { type: string; [k: string]: unknown }) => step(id, "Change value", [inp(id + ".target", "target", "Any"), inp(id + ".when", "when", "Signal"), inp(id + ".if", "if", "Boolean"), inp(id + ".value", "value", mutation.type), out(id + ".changed", "changed", "Signal")], { action: "write", mutation });
-export const roll = (id: string) => step(id, "Roll dice", [inp(id + ".count", "count", "Integer"), inp(id + ".sides", "sides", "Integer"), out(id + ".total", "total", "Integer")]);
+export const roll = (id: string) => step(id, "Roll dice", [inp(id + ".count", "count", "Number"), inp(id + ".sides", "sides", "Number"), out(id + ".total", "total", "Number")]);
 /** Several dice and a number, as one value. */
 /** One of the system's formulae, as it's placed on a rule. */
 export const tile = (id: string, f: { id: string; name: string; inputs: { name: string; canvas: string }[]; output: { name: string; type: string } }) =>
   step(id, "Formula", [...f.inputs.map((i) => inp(`${id}.${i.name}`, i.name, i.canvas)), out(id + ".result", f.output.name, f.output.type)], { formula: f.id });
-export const throwing = (id: string) => step(id, "Roll dice", [inp(id + ".formula", "formula", "Dice formula"), out(id + ".total", "total", "Integer")]);
+export const throwing = (id: string) => step(id, "Roll dice", [inp(id + ".formula", "formula", "Dice formula"), out(id + ".total", "total", "Number")]);
 export const total = (id: string, of: string) => step(id, "Total", [inp(id + ".list", "list", "Any[]"), out(id + ".total", "total", of)]);
 export const join = (id: string, of: string) => step(id, "Join lists", [inp(id + ".first", "first", "Any[]"), inp(id + ".second", "second", "Any[]"), out(id + ".all", "all", of + "[]")]);
 export const isa = (id: string, entity: string, name: string) => step(id, "Is a", [inp(id + ".thing", "thing", "Any"), out(id + ".is", "is", "Boolean"), out(id + ".as", "as", name)], { isa: entity });
-export const sum = (id: string, math: string) => step(id, "Calculate", [inp(id + ".first", "first", "Integer"), inp(id + ".second", "second", "Integer"), out(id + ".value", "value", "Integer")], { math });
-export const number = (id: string, n: number) => step(id, "Constant", [out(id + ".value", "value", "Integer")], { number: n });
+export const sum = (id: string, math: string) => step(id, "Calculate", [inp(id + ".first", "first", "Number"), inp(id + ".second", "second", "Number"), out(id + ".value", "value", "Number")], { math });
+export const number = (id: string, n: number) => step(id, "Constant", [out(id + ".value", "value", "Number")], { number: n });
 /** "a.port > b.port", each port known by its step. */
 export const wired = (...ws: string[]) => ws.map((w, i) => { const [a, b] = w.split(" > "); return { id: "w" + i, source: a!.split(".")[0], sourceHandle: a, target: b!.split(".")[0], targetHandle: b }; });
 export const diagram = (cards: Drawn[], wires: object[] = []) => ({ version: 1, cards, wires });
@@ -69,10 +69,10 @@ export const values = (id: string, name: string, ...of: string[]): Drawn => ({ i
 export const mapOf = (id: string, name: string, key: [string, string], value: [string, string], more: object = {}): Row => field(id, name, `Map of ${key[1]} to ${value[1]}`, { kind: "map", key: key[0], value: { kind: "entity", id: value[0] }, ...more });
 export const listOf = (id: string, name: string, of: string, words: string): Row => field(id, name, "List of " + words, { kind: "list", of: { kind: "entity", id: of } });
 export const where = (id: string) => step(id, "Position of", [inp(id + ".thing", "thing", "Any"), out(id + ".position", "position", "Position")]);
-export const apart = (id: string) => step(id, "Feet between", [inp(id + ".from", "from", "Position"), inp(id + ".to", "to", "Position"), out(id + ".feet", "feet", "Integer")]);
+export const apart = (id: string) => step(id, "Feet between", [inp(id + ".from", "from", "Position"), inp(id + ".to", "to", "Position"), out(id + ".feet", "feet", "Number")]);
 /** "toward", or "away from", another position. */
-export const pointing = (id: string, way: "toward" | "away from") => step(id, way === "toward" ? "Point toward" : "Point away", [inp(id + ".from", "from", "Position"), inp(id + ".other", way, "Position"), inp(id + ".feet", "feet", "Integer"), out(id + ".position", "position", "Position")]);
-export const askMove = (id: string) => step(id, "Ask to move", [inp(id + ".when", "when", "Signal"), inp(id + ".if", "if", "Boolean"), inp(id + ".thing", "thing", "Any"), inp(id + ".to", "to", "Position"), inp(id + ".most", "at most", "Integer"), out(id + ".asked", "asked", "Signal")]);
+export const pointing = (id: string, way: "toward" | "away from") => step(id, way === "toward" ? "Point toward" : "Point away", [inp(id + ".from", "from", "Position"), inp(id + ".other", way, "Position"), inp(id + ".feet", "feet", "Number"), out(id + ".position", "position", "Position")]);
+export const askMove = (id: string) => step(id, "Ask to move", [inp(id + ".when", "when", "Signal"), inp(id + ".if", "if", "Boolean"), inp(id + ".thing", "thing", "Any"), inp(id + ".to", "to", "Position"), inp(id + ".most", "at most", "Number"), out(id + ".asked", "asked", "Signal")]);
 /** A value and its cases, each with its own yes or no, and one for none of them. */
 export const ifElse = (id: string, type: string, cases: number) => { const all = Array.from({ length: cases }, (_, i) => i + 1); return step(id, "If / else", [inp(id + ".value", "value", type), ...all.map((i) => inp(`${id}.case${i}`, "case " + i, type)), ...all.map((i) => out(`${id}.then${i}`, "then " + i, "Boolean")), out(id + ".else", "else", "Boolean")]); };
 /** An enum and the one of its values picked, as `values` draws them. */

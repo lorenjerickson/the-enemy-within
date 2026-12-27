@@ -41,6 +41,7 @@ import type { Kind } from "../lib/condition-graph";
 import type { Place } from "../lib/find";
 import { CanvasSearch } from "./CanvasSearch";
 import { ConstantValue } from "./ConstantValue";
+import { RoundWay } from "./RoundWay";
 import { comparisonCalled } from "@wanderlust/engine/system/comparisons";
 import { NodePalette } from "./NodePalette";
 import { PieceList } from "./PieceList";
@@ -159,13 +160,14 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
       )}
       {c.inclusive && <div className="sg-status sg-inclusive">or equal to</div>}
       {c.operation === "Constant" && <ConstantValue kind={typeof c.said === "string" ? "text" : c.said !== undefined ? "yesno" : "amount"} value={c.said ?? c.dice ?? c.number} change={(kind, v) => change(c.id, (x) => { delete x.number; delete x.dice; delete x.said; if (typeof v === "number") x.number = v; else if (kind === "amount") x.dice = v as string; else x.said = v; })} />}
+      {c.operation === "Round" && <RoundWay value={c.round} change={(to) => change(c.id, (x) => { x.round = to; })} />}
       {c.operation === "Is a" && <select className="nodrag nopan sg-choose" aria-label="Which entity" value={c.isa ?? ""} onChange={(e) => { const isa = e.target.value; change(c.id, (x) => { x.isa = isa; }); }}>
         <option value="" disabled>{isaChoices(doc, c).length ? "Choose an entity…" : "Connect something that has kinds…"}</option>
         {isaChoices(doc, c).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
       </select>}
       {c.operation === "Select" && <PickValue card={c} list={selectFrom(doc, c)} pick={(id) => change(c.id, (x) => { x.pick = id; })} />}
       {c.operation === "Calculate" && <select className="nodrag nopan sg-choose" aria-label="What it does" value={c.math ?? "+"} onChange={(e) => { const math = e.target.value as "+"; change(c.id, (x) => { x.math = math; }); }}>
-        <option value="+">first + second</option><option value="-">first − second</option><option value="*">first × second</option><option value="/">first ÷ second, rounded down</option>
+        <option value="+">first + second</option><option value="-">first − second</option><option value="*">first × second</option><option value="/">first ÷ second</option>
       </select>}
       {open && <button type="button" className="nodrag nopan sg-open" aria-label={"Open " + c.name} onClick={(e) => { e.stopPropagation(); open(); }}>Open ↗</button>}
       {status && <div className={"sg-status" + (status.runs ? " runs" : "")}>{status.words}</div>}
@@ -997,6 +999,7 @@ function Inspector({
         isPiece(card) || card.conditionId || card.filterBy ? <ConditionInfo card={card} doc={doc} condition={piece} open={openPiece} /> :
         card.operation === "Publish event" ? <p>Choose the event on the block. What it carries becomes the block’s inputs. Connect a condition to “if” to publish only when it’s yes.</p> :
         card.operation === "Calculate" ? <p>Choose what it does on the block. Connect two numbers, or a Dice formula and what to add to it or take from it.</p> :
+        card.operation === "Round" ? <p>Connect a number. Choose on the block whether it goes down, up or to the nearest whole number; halfway goes up.</p> :
         card.operation === "Roll dice" ? <p>Connect a Dice formula. It’s thrown once, when something first needs the total, and every die is recorded.</p> :
         card.operation === "Only if" ? <p>Connect a condition to “if”. What’s connected to “yes”, and everything after it, happens only when it’s true.</p> :
         card.operation === IF_ELSE ? <p>Connect a value. An enum has an output for each of its values. For anything else, connect what to compare it with to each case; the first case that’s the same gives yes on its “then”; “else” gives yes when none is. Connect a yes or no to a step’s “when” to run it only on yes.</p> :
@@ -1015,12 +1018,12 @@ function Inspector({
         card.operation === "Enum" ? <p>All of this enum’s values. Connect it to a Select to choose one.</p> :
         card.operation === "Select" ? <p>Connect an enum, then choose one of its values on the block.</p> :
         card.operation === "Position of" ? <p>Connect something on the map. It gives where that is; what needs it happens only when it’s on the map.</p> :
-        card.operation === "Feet between" ? <p>Connect two positions. It gives the feet between them in a straight line, rounded up.</p> :
+        card.operation === "Feet between" ? <p>Connect two positions. It gives the feet between them in a straight line.</p> :
         card.operation === "Point toward" ? <p>The position so many feet from “from” toward the other one, never past it.</p> :
         card.operation === "Point away" ? <p>The position so many feet from “from”, straight away from the other one.</p> :
         card.operation === "Ask to move" ? <p>Asks the platform to move something to a position. Connect “at most” to limit how far, in feet. The platform finds the way.</p> :
         card.operation === "Make dice" ? <p>Connect how many dice, and how many sides each has. They become a Dice formula.</p> :
-        card.operation === "Total" ? <p>Connect a list of Integers or of Dice formulae. Everything in it is added up into one. An empty list is 0.</p> :
+        card.operation === "Total" ? <p>Connect a list of numbers or of Dice formulae. Everything in it is added up into one. An empty list is 0.</p> :
         card.operation === "Join lists" ? <p>Connect two lists of the same thing. They become one, the first one’s before the second’s.</p> :
         card.operation === "Is a" ? <p>Connect something and choose an entity on the block. “is” says whether it’s one. “as” gives it as that entity; what needs it happens only when it is one.</p> :
         card.operation === "Constant" ? <p>Choose what it is on the block, then type it: a number, dice such as 1d6 + 2, text, or a yes or no.</p> :
@@ -1113,7 +1116,7 @@ function Inspector({
           {!card.rule && g !== "Handles" && g !== "Relationships" && (
             <button
               onClick={() =>
-                edit((c) => c.rows.push(row(g, "New " + g.slice(0, -1).toLowerCase(), "Integer")))
+                edit((c) => c.rows.push(row(g, "New " + g.slice(0, -1).toLowerCase(), "Number")))
               }
             >
               ＋ Add {g.slice(0, -1).toLowerCase()}
@@ -1123,7 +1126,7 @@ function Inspector({
       ))}
       <datalist id="sg-types">
         {[
-          "Integer",
+          "Number",
           "Text",
           "Boolean",
           "Signal",

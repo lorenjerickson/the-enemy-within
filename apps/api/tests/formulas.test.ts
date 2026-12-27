@@ -17,7 +17,7 @@ test("attack declared: a rule places two formulae, rolls what each comes to, and
     const model = [values("slot", "Slot", "chest", "hand", "head"), values("affects", "Affects", "attack", "defense"), entity("item", "Item", [plain("i1", "weight")]), entity("armor", "Armor", [dice("ar1", "protection")], { kindOf: "item" }), entity("action", "Action", [dice("ac1", "formula")]),
       entity("mod", "Modifier", [field("m1", "affects", "Affects", { kind: "enum", id: "affects" }), dice("m2", "amount")]),
       entity("creature", "Creature", [mapOf("c1", "equipment", ["slot", "Slot"], ["item", "Item"]), listOf("c2", "modifiers", "mod", "Modifier"), event("decl", "attack declared", "attacker:Creature, action:Action, target:Creature"),
-        event("done", "attack resolved", `attacker:Creature, target:Creature, attack:${DICE}, defense:${DICE}, attackTotal:Integer, defenseTotal:Integer`), handles("r", "Resolve attack", "creature", "decl")])];
+        event("done", "attack resolved", `attacker:Creature, target:Creature, attack:${DICE}, defense:${DICE}, attackTotal:Number, defenseTotal:Number`), handles("r", "Resolve attack", "creature", "decl")])];
     await s.draw(diagram(model));
     const list = s.sys.enums.find((e: any) => e.name === "Affects").id;
     const attack = await s.make("formula", "Attack dice", [{ id: "attacker", name: "attacker", type: "creature" }, { id: "action", name: "action", type: "action" }],
@@ -30,7 +30,7 @@ test("attack declared: a rule places two formulae, rolls what each comes to, and
     assert.deepEqual([attack.graph.nodes.length, defense.graph.nodes.length], [15, 19], "each reads back as it was drawn");
 
     const rule = [handler("on", "r", [["attacker", "Creature"], ["action", "Action"], ["target", "Creature"]]), tile("a", attack), tile("d", defense), throwing("ra"), throwing("rd"),
-      publish("tell", "creature", "done", [["attacker", "Creature"], ["target", "Creature"], ["attack", DICE], ["defense", DICE], ["attackTotal", "Integer"], ["defenseTotal", "Integer"]])];
+      publish("tell", "creature", "done", [["attacker", "Creature"], ["target", "Creature"], ["attack", DICE], ["defense", DICE], ["attackTotal", "Number"], ["defenseTotal", "Number"]])];
     const wires = ["on.attacker > a.attacker", "on.action > a.action", "on.target > d.target", "a.result > ra.formula", "d.result > rd.formula", "on.triggered > tell.when", "on.attacker > tell.attacker", "on.target > tell.target", "a.result > tell.attack", "d.result > tell.defense", "ra.total > tell.attackTotal", "rd.total > tell.defenseTotal"];
     await s.draw(diagram([...model, ...rule], wired(...wires)));
     assert.deepEqual([s.problems(), rule.length], [[null], 6]);
@@ -63,16 +63,16 @@ test("attack declared: a rule places two formulae, rolls what each comes to, and
 test("an unrelated model: a formula gives a number, one uses another, and one can't go round, roll, or give two types", async () => {
   const s = await start();
   try {
-    const model = [entity("shelf", "Shelf", [plain("s1", "books")]), entity("library", "Library", [listOf("l1", "shelves", "shelf", "Shelf"), plain("l2", "loans"), event("count", "count taken", "library:Library"), event("told", "stock told", "library:Library, stock:Integer, fullest:Shelf"), handles("r", "Count", "library", "count")])];
+    const model = [entity("shelf", "Shelf", [plain("s1", "books")]), entity("library", "Library", [listOf("l1", "shelves", "shelf", "Shelf"), plain("l2", "loans"), event("count", "count taken", "library:Library"), event("told", "stock told", "library:Library, stock:Number, fullest:Shelf"), handles("r", "Count", "library", "count")])];
     await s.draw(diagram(model));
     const lib = [{ id: "lib", name: "library", type: "library" }];
     const books = await s.make("formula", "All books", lib, [n("sh", "read", [from("inputs", "lib")], { path: ["shelves"] }), n("e", "each", [from("sh")], { item: "e" }), n("b", "read", [from("e")], { path: ["books"] }), n("c", "collect", [from("e"), from("b")]), n("t", "total", [from("c")]), n("result", "result", [from("t")])]);
     const stock = await s.make("formula", "Stock", lib, [n("a", "call", [from("inputs", "lib")], { fn: books.id }), n("l", "read", [from("inputs", "lib")], { path: ["loans"] }), n("m", "calc", [from("a"), from("l")], { op: "-" }), n("result", "result", [from("m")])]);
     const big = await s.make("formula", "First big shelf", lib, [n("sh", "read", [from("inputs", "lib")], { path: ["shelves"] }), n("e", "each", [from("sh")], { item: "e" }), n("b", "read", [from("e")], { path: ["books"] }), n("o", "compare", [from("b"), { value: 10 }] as never, { op: ">" }), n("f", "first", [from("e"), from("o")]), n("result", "result", [from("f")])]);
-    assert.deepEqual([books, stock, big].map((f) => f.output.type), ["Integer", "Integer", "Shelf"]);
+    assert.deepEqual([books, stock, big].map((f) => f.output.type), ["Number", "Number", "Shelf"]);
     assert.deepEqual(s.sys.formulas.find((f: any) => f.id === books.id).usedBy, ["the formula Stock"]);
 
-    const rule: Drawn[] = [handler("on", "r", [["library", "Library"]]), tile("s", stock), tile("b", big), publish("tell", "library", "told", [["library", "Library"], ["stock", "Integer"], ["fullest", "Shelf"]])];
+    const rule: Drawn[] = [handler("on", "r", [["library", "Library"]]), tile("s", stock), tile("b", big), publish("tell", "library", "told", [["library", "Library"], ["stock", "Number"], ["fullest", "Shelf"]])];
     await s.draw(diagram([...model, ...rule], wired("on.library > s.library", "on.library > b.library", "on.triggered > tell.when", "on.library > tell.library", "s.result > tell.stock", "b.result > tell.fullest")));
     assert.deepEqual(s.problems(), [null]);
     const told = (await s.send({ type: "count", library: { loans: 4, shelves: [{ books: 3 }, { books: 12 }] } })).events.at(-1);

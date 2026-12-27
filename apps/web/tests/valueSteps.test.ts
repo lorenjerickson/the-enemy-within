@@ -18,13 +18,13 @@ test("Look up is in a rule's list, by what it's called or what it's for", () => 
   for (const q of ["look", "map", "key"]) assert.ok(ruleOffers(none, [], q).some(([, l]) => l.some((o) => o.label === "Look up")), q);
 });
 test("Look up shows the map connected to it, the keys it looks for and what it gives, and takes nothing else", () => {
-  const color = { ...enumCard("Color", 0, 0), rows: [row("Values", "red", "")] }, map = gives("Map of Color to Integer"), it = step("Look up", 0, 0), list = gives("Color"), num = gives("Integer"), d: Diagram = { version: 1, cards: [color, map, it, list, num], wires: [] };
+  const color = { ...enumCard("Color", 0, 0), rows: [row("Values", "red", "")] }, map = gives("Map of Color to Number"), it = step("Look up", 0, 0), list = gives("Color"), num = gives("Number"), d: Diagram = { version: 1, cards: [color, map, it, list, num], wires: [] };
   const [a, b] = it.rows;
-  assert.equal(takenProblem(d, num.rows[0], it, a), "Look up takes a map, not Integer.");
+  assert.equal(takenProblem(d, num.rows[0], it, a), "Look up takes a map, not Number.");
   assert.equal(takenProblem(d, map.rows[0], it, a), undefined);
   wire(d, map, 0, it, 0);
-  assert.deepEqual(it.rows.map((r) => r.type), ["Map of Color to Integer", "Color", "Integer"]);
-  assert.match(takenProblem(d, num.rows[0], it, b)!, /not Integer/);
+  assert.deepEqual(it.rows.map((r) => r.type), ["Map of Color to Number", "Color", "Number"]);
+  assert.match(takenProblem(d, num.rows[0], it, b)!, /not Number/);
   assert.equal(takenProblem(d, list.rows[0], it, b), undefined);
   d.wires = []; prune(d);
   assert.deepEqual(it.rows.map((r) => r.type), ["Any", "Any", "Any"]);
@@ -61,13 +61,13 @@ test("All of always has room for one more test, and closes up when one goes", ()
   assert.deepEqual(ins(it), ["test 1:Boolean", "test 2:Boolean", "test 3:Boolean", "test 4:Boolean"]);
   d.wires = d.wires.filter((w) => w.source !== yes[1].id); prune(d);
   assert.deepEqual([ins(it).length, it.rows[1].id, d.wires.length], [3, last, 2]);
-  assert.equal(takenProblem(d, gives("Integer").rows[0], it, it.rows[2]), "All of takes a yes or no, not Integer.");
+  assert.equal(takenProblem(d, gives("Number").rows[0], it, it.rows[2]), "All of takes a yes or no, not Number.");
 });
 test("Pick by value has an answer for each of an enum's values, one for yes, or cases of its own", () => {
-  const color = { ...enumCard("Color", 0, 0), rows: ["red", "blue"].map((v) => row("Values", v, "")) }, it = step("Pick by value", 0, 0), c = gives("Color"), n = gives("Integer"), b = gives("Boolean"), text = gives("Text"), d = doc(color, it, c, n, b, text);
+  const color = { ...enumCard("Color", 0, 0), rows: ["red", "blue"].map((v) => row("Values", v, "")) }, it = step("Pick by value", 0, 0), c = gives("Color"), n = gives("Number"), b = gives("Boolean"), text = gives("Text"), d = doc(color, it, c, n, b, text);
   assert.deepEqual(ins(it).map((x) => x.split(":")[0]), ["value", "otherwise", "when yes"]);
   wire(d, c, 0, it, 0); wire(d, n, 0, it, 1); wire(d, n, 0, it, 2);
-  assert.deepEqual([ins(it), outs(it)], [["value:Color", "otherwise:Integer", "when red:Integer", "when blue:Integer"], ["value:Integer"]]);
+  assert.deepEqual([ins(it), outs(it)], [["value:Color", "otherwise:Number", "when red:Number", "when blue:Number"], ["value:Number"]]);
   assert.match(takenProblem(d, text.rows[0], it, it.rows[3])!, /gives one type/);
   color.rows.push(row("Values", "green", "")); prune(d);
   assert.deepEqual([ins(it).length, d.wires.length], [5, 3], "a new value has an answer too, and the rest stay connected");
@@ -84,7 +84,7 @@ test("Use a default gives what either is, and what ends a For each takes only it
   const cat = entity("Cat", 0, 0), tom = { ...entity("Tom", 0, 0), kindOf: cat.id }, it = step("Use a default", 0, 0), a = gives("Tom"), b = gives("Cat"), loop = step("For each", 0, 0), list = gives("Cat[]"), first = step("First match", 0, 0), d = doc(cat, tom, it, a, b, loop, list, first);
   wire(d, a, 0, it, 0); wire(d, b, 0, it, 1);
   assert.deepEqual(outs(it), ["value:Cat"]);
-  assert.match(takenProblem(d, gives("Integer").rows[0], it, it.rows[0])!, /same type/);
+  assert.match(takenProblem(d, gives("Number").rows[0], it, it.rows[0])!, /same type/);
   wire(d, list, 0, loop, 0);
   assert.equal(takenProblem(d, b.rows[0], first, first.rows[0]), "Connect a For each’s current to item.");
   assert.equal(takenProblem(d, loop.rows[1], first, first.rows[0]), undefined);

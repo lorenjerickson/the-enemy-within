@@ -7,7 +7,7 @@ import { propertyChoices } from "../lib/properties";
 
 test("a kind shows what it gets, goes where its parent does, and can't be made its own parent", () => {
   const slots = { ...entity("Slot", 0, 0), kind: "enum" as const }, slot = { ...row("Fields", "slot", "Slot"), fieldType: { kind: "enum" as const, id: slots.id } };
-  const item = entity("Item", 0, 0, [slot, row("Publishes", "used", "item:Item")]), weapon = { ...entity("Weapon", 0, 0, [row("Fields", "damage", "Integer"), row("Publishes", "swung", "with:Weapon")]), kindOf: item.id };
+  const item = entity("Item", 0, 0, [slot, row("Publishes", "used", "item:Item")]), weapon = { ...entity("Weapon", 0, 0, [row("Fields", "damage", "Number"), row("Publishes", "swung", "with:Weapon")]), kindOf: item.id };
   const sword = { ...entity("Sword", 0, 0), kindOf: weapon.id };
   const doc = { version: 1, cards: [slots, item, weapon, sword], wires: [] } as unknown as Diagram;
   assert.deepEqual(inherited(doc, sword).map((x) => x.from.name + "." + x.r.name), ["Item.slot", "Item.used", "Weapon.damage", "Weapon.swung"]);

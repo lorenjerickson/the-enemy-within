@@ -6,7 +6,7 @@ import { setUp } from "./helpers.ts";
 
 const at = { position: { x: 0, y: 0 } };
 const field = (id: string, name: string, type: string, fieldType: object) => ({ id, group: "Fields", name, type, fieldType });
-const int = (id: string, name: string) => field(id, name, "Integer", { kind: "primitive", name: "Integer" });
+const int = (id: string, name: string) => field(id, name, "Number", { kind: "primitive", name: "Number" });
 const link = (id: string, name: string, ref: string, type: string) => ({ id, group: "Relationships", name, ref, type });
 const event = (id: string, name: string, type: string) => ({ id, group: "Publishes", name, type });
 type Drawn = { id: string; [k: string]: unknown };

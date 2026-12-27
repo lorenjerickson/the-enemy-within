@@ -5,7 +5,7 @@ import { asks, diagram, entity, event, field, handler, handles, mapOf, n, onlyIf
 test("a condition on a rule, from a map and a Constant 0, lets what follows happen only when it's yes", async () => {
   const s = await start();
   try {
-    const speeds = { ...mapOf("m1", "speeds", ["way", "Way"], ["way", "Integer"]), type: "Map of Way to Integer", fieldType: { kind: "map", key: "way", value: { kind: "primitive", name: "Integer" } } };
+    const speeds = { ...mapOf("m1", "speeds", ["way", "Way"], ["way", "Number"]), type: "Map of Way to Number", fieldType: { kind: "map", key: "way", value: { kind: "primitive", name: "Number" } } };
     const model = [values("way", "Way", "walk", "swim"), entity("gait", "Gait", [speeds as never]), entity("beast", "Beast", [field("b1", "gait", "Gait", { kind: "entity", id: "gait" }), event("ev", "set off", "who:Beast"), event("a", "through when", "who:Beast"), event("b", "through only if", "who:Beast"), handles("h", "Set off", "beast", "ev")])];
     await s.draw(diagram(model));
     const list = s.sys.vocabulary.enums.find((e: any) => e.name === "Way").id, at = (from: string, port?: string) => ({ from, ...(port ? { port } : {}) });

@@ -79,6 +79,6 @@ function Answer({ need, value, change }: { need: ConditionNeed; value: Fact | un
       <button aria-pressed={value === null} aria-label={label + " nothing"} onClick={() => change(value === null ? undefined : null)}>Nothing</button>
     </span>
   );
-  return <input type="number" aria-label={label} min={need.answer === "count" ? 0 : undefined} max={need.answer === "count" ? 5 : undefined} value={typeof value === "number" ? value : ""}
+  return <input type="number" step={need.answer === "count" ? 1 : "any"} aria-label={label} min={need.answer === "count" ? 0 : undefined} max={need.answer === "count" ? 5 : undefined} value={typeof value === "number" ? value : ""}
     onChange={(e) => change(e.target.value === "" ? undefined : Number(e.target.value))} />;
 }

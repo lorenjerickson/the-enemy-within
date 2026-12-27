@@ -200,7 +200,7 @@ export class SightController {
     for (const ask of what.asks) {
       const got = given[ask.name], no = () => refused("not-given", `Choose the ${ask.label.toLowerCase()}.`);
       if (typeof got !== "object") {
-        if (ask.type === "int" ? !Number.isInteger(got) : ask.type !== "text" || typeof got !== "string") throw no();
+        if (ask.type === "int" ? !Number.isFinite(got) : ask.type !== "text" || typeof got !== "string") throw no();
         carried[ask.name] = got;
         gave.push(String(got));
       } else if ("token" in got) {

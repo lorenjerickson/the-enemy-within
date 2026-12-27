@@ -10,10 +10,10 @@ export const nextAsk = (can: Declarable, now: Declaring): Ask | undefined => can
 export function askWords(a: Ask): string {
   const ways = [...(a.token ? ["someone"] : []), ...(a.spot ? ["a spot on the map"] : [])];
   const click = ways.length ? "click " + ways.join(" or ") : "", choose = a.options.length ? "choose one below" : "";
-  return `${a.label}: ${a.type ? (a.type === "int" ? "type a whole number" : "type it") : [click, choose].filter(Boolean).join(", or ")}.`;
+  return `${a.label}: ${a.type ? (a.type === "int" ? "type a number" : "type it") : [click, choose].filter(Boolean).join(", or ")}.`;
 }
 /** What a typed value is given as; nothing while it isn't one. */
 export function typedValue(a: Ask, text: string): number | string | undefined {
   if (a.type === "text") return text.trim() || undefined;
-  return /^-?\d+$/.test(text.trim()) ? Number(text) : undefined;
+  return /^-?(\d+(\.\d*)?|\.\d+)$/.test(text.trim()) ? Number(text) : undefined;
 }

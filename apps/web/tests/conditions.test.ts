@@ -22,7 +22,7 @@ test("a condition is one block: its inputs and a result, whatever its test holds
   const edited = editableDiagram(Diagram.parse(saved));
   prune(edited);
   assert.deepEqual(JSON.parse(JSON.stringify(edited)), saved);
-  card.rows[2].type = "Integer";
+  card.rows[2].type = "Number";
   assert.equal(Diagram.safeParse(doc).success, false);
 });
 
@@ -31,7 +31,7 @@ test("a condition's result feeds a Filter's test, and only a matching type feeds
   const each = step("For each", 0, 0), other = step("For each", 0, 0);
   const current = row("Outputs", "current", "Creature");
   assert.equal(conditionConnection(each, current, card, viewer), true);
-  assert.equal(conditionConnection(other, { ...current, type: "Integer" }, card, target), false);
+  assert.equal(conditionConnection(other, { ...current, type: "Number" }, card, target), false);
   const filter = { ...step("Filter", 0, 0), filterBy: "item" as const, rows: [row("Inputs", "item", "Creature"), row("Inputs", "condition", "Boolean"), row("Outputs", "passed", "Creature")] };
   assert.equal(conditionConnection(card, result, filter, filter.rows[1]), true);
   assert.equal(conditionConnection(card, result, filter, filter.rows[0]), false);

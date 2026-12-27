@@ -8,14 +8,14 @@ import { setUp } from "./helpers.ts";
 const port = (id: string, group: string, name: string, type = "", more = {}) => ({ id, group, name, type, ...more });
 const at = { position: { x: 0, y: 0 } };
 const creature = (rows: object[], name = "Creature") => ({ id: "c1", name, kind: "entity", ...at, rows });
-const health = port("f1", "Fields", "health", "Integer", { fieldType: { kind: "primitive", name: "Integer" } });
-const changed = port("e1", "Publishes", "Health changed", "creature:Creature, health before:Integer"), down = port("e2", "Publishes", "Went down", "creature:Creature");
+const health = port("f1", "Fields", "health", "Number", { fieldType: { kind: "primitive", name: "Number" } });
+const changed = port("e1", "Publishes", "Health changed", "creature:Creature, health before:Number"), down = port("e2", "Publishes", "Went down", "creature:Creature");
 const doc = (cards: object[], wires: string[][] = []) => ({ version: 1, cards, wires: wires.map(([source, sourceHandle, target, targetHandle], i) => ({ id: "w" + i, source, sourceHandle, target, targetHandle })) });
 const handles = port("h1", "Handles", "Going down", "", { ref: "c1", event: "e1" });
 const steps = (condition: string, type = "Creature") => [
   { id: "when", name: "Going down", kind: "step", operation: "Handler", rule: "h1", ...at, rows: [port("event", "Inputs", "event", "Event"), port("publisher", "Outputs", "publisher", type), port("self", "Outputs", "self", type),
-    port("who", "Outputs", "creature", type), port("was", "Outputs", "health before", "Integer"), port("triggered", "Outputs", "triggered", "Signal")] },
-  { id: "test", name: "Just went down", kind: "step", operation: "Condition", condition, ...at, rows: [port("c", "Inputs", "creature", type), port("b", "Inputs", "before", "Integer"), port("r", "Outputs", "result", "Boolean")] },
+    port("who", "Outputs", "creature", type), port("was", "Outputs", "health before", "Number"), port("triggered", "Outputs", "triggered", "Signal")] },
+  { id: "test", name: "Just went down", kind: "step", operation: "Condition", condition, ...at, rows: [port("c", "Inputs", "creature", type), port("b", "Inputs", "before", "Number"), port("r", "Outputs", "result", "Boolean")] },
   { id: "publish", name: "Went down", kind: "step", operation: "Publish event", publish: { entity: "c1", event: "e2" }, ...at, rows: [port("then", "Inputs", "when", "Signal"), port("if", "Inputs", "if", "Boolean"), port("whom", "Inputs", "creature", type)] },
 ];
 const wires = [["c1", "h1", "when", "event"], ["when", "triggered", "publish", "then"], ["when", "who", "publish", "whom"], ["when", "who", "test", "c"], ["when", "was", "test", "b"], ["test", "r", "publish", "if"]];
@@ -42,7 +42,7 @@ test("a new system is completely empty, saves that way, and can be opened again"
   try {
     const empty = (v: any) => assert.deepEqual([v.kinds, v.attributes, v.enums, v.conditions, v.filters, v.formulas, v.rules, v.written, v.vocabulary.blocks.filter((b: any) => !["diceFrom", "positionOf", "feetBetween", "pointToward", "pointAway"].includes(b.fn)), v.lists.flatMap((l: any) => l.values), v.lists.flatMap((l: any) => l.groups ?? [])], [[], [], [], [], [], [], [], [], [], [], []]); // "Make dice" is a step of the canvas, like Add: nothing of a system's own
     empty(s.sys);
-    assert.deepEqual(s.sys.vocabulary.types.map((x: any) => x.canvas), ["Integer", "Text", "Boolean", "Dice formula", "Position", "Integer[]", "Text[]", "Boolean[]", "Dice formula[]", "Position[]"], "only plain values, and lists of them, to build with");
+    assert.deepEqual(s.sys.vocabulary.types.map((x: any) => x.canvas), ["Number", "Text", "Boolean", "Dice formula", "Position", "Number[]", "Text[]", "Boolean[]", "Dice formula[]", "Position[]"], "only plain values, and lists of them, to build with");
     const b = await s.stored();
     assert.deepEqual([b.lists, b.kinds, b.formulas, b.events, b.rules, b.specs, b.dice], [{}, {}, {}, {}, [], [], undefined]);
     empty(await s.draw(doc([])));

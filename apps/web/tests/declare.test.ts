@@ -11,9 +11,9 @@ test("what's asked for next, and how it's given", () => {
   assert.equal(nextAsk(can, { event: "e", given: {} })?.name, "to");
   assert.equal(nextAsk(can, { event: "e", given: { to: { spot: { x: 0, y: 0 } } } })?.name, "tone");
   assert.equal(nextAsk(can, { event: "e", given: { to: { token: "a" }, tone: { option: "low" }, verses: 0 } }), undefined, "0 is given");
-  assert.deepEqual(can.asks.map(askWords), ["to: click someone or a spot on the map.", "tone: choose one below.", "verses: type a whole number."]);
+  assert.deepEqual(can.asks.map(askWords), ["to: click someone or a spot on the map.", "tone: choose one below.", "verses: type a number."]);
   assert.equal(askWords(ask("on", { token: true, options: [{ id: "1", name: "Lamp" }] })), "on: click someone, or choose one below.");
-  assert.deepEqual(["3", "-2", "1.5", ""].map((t) => typedValue(can.asks[2]!, t)), [3, -2, undefined, undefined]);
+  assert.deepEqual(["3", "-2", "1.5", ".5", "1.5.2", ""].map((t) => typedValue(can.asks[2]!, t)), [3, -2, 1.5, 0.5, undefined, undefined]);
   assert.deepEqual(["Home ", " "].map((t) => typedValue(ask("title", { type: "text" }), t)), ["Home", undefined]);
 });
 

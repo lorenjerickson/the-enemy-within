@@ -13,7 +13,7 @@ test("a case is added and taken away with its own answer, and the others keep wh
   assert.deepEqual(it.rows.map((r) => r.name), ["value", "case 1", "case 2", "case 3", "then 1", "then 2", "then 3", "else"]);
   const doc: Diagram = { version: 1, cards: [it, five, ...says], wires: [0, 1, 2, 3].map((i) => to(five, it, i)).concat(says.map((s, i) => to(it, s, 0, i))) };
   prune(doc);
-  assert.deepEqual(casesOf(it).cases.map((c) => c.is.type), ["Integer", "Integer", "Integer"]);
+  assert.deepEqual(casesOf(it).cases.map((c) => c.is.type), ["Number", "Number", "Number"]);
   const [first, second, third] = casesOf(it).cases;
   removeCase(it, second.is.id); prune(doc);
   assert.deepEqual(casesOf(it).cases, [first, third]);
@@ -30,14 +30,14 @@ test("the value and its cases are one kind of thing, and a yes or no can say whe
   const it = step(IF_ELSE, 0, 0), five = step("Constant", 0, 0), cat = entity("Cat", 0, 0), tom = { ...entity("Tom", 0, 0), kindOf: cat.id };
   const doc: Diagram = { version: 1, cards: [it, five, cat, tom], wires: [to(five, it, 1)] };
   prune(doc);
-  assert.equal(it.rows[0].type, "Integer", "known before the value is connected");
+  assert.equal(it.rows[0].type, "Number", "known before the value is connected");
   const out = (type: string) => row("Outputs", "x", type);
-  assert.match(takenProblem(doc, out("Text"), it, it.rows[0])!, /Integer and Text differ/);
+  assert.match(takenProblem(doc, out("Text"), it, it.rows[0])!, /Number and Text differ/);
   assert.match(takenProblem(doc, out("Signal"), it, it.rows[0])!, /Connect a value/);
   assert.equal(takenProblem(doc, out("Text"), it, it.rows[1]), undefined, "the only thing connected can be swapped");
   five.rows[0].type = "Cat";
   assert.equal(takenProblem(doc, out("Tom"), it, it.rows[0]), undefined);
-  assert.deepEqual([compatible("Boolean", "Signal"), compatible("Integer", "Signal"), compatible("Signal", "Boolean")], [true, false, false]);
+  assert.deepEqual([compatible("Boolean", "Signal"), compatible("Number", "Signal"), compatible("Signal", "Boolean")], [true, false, false]);
 });
 
 test("an enum on a rule goes to a Select, whose value goes when the enum does and follows its new name", () => {
@@ -61,7 +61,7 @@ test("an enum connected to the value gives an output for each of its values, whi
   const list = enumCard("Mood", 0, 0), sky = enumCard("Sky", 0, 0), it = step(IF_ELSE, 0, 0), says = [0, 1].map(() => step("Publish event", 0, 0));
   list.rows = ["calm", "cross"].map((v) => row("Values", v)); sky.rows = [row("Values", "clear")];
   const gives = (type: string) => { const c = step("Position of", 0, 0); c.rows[1].type = type; return c; };
-  const mood = gives("Mood"), weather = gives("Sky"), count = gives("Integer");
+  const mood = gives("Mood"), weather = gives("Sky"), count = gives("Number");
   const doc: Diagram = { version: 1, cards: [list, sky, mood, weather, count, it, ...says], wires: [to(mood, it)] };
   const outs = () => { prune(doc); assert.equal(Diagram.safeParse(doc).success, true); return it.rows.filter((r) => r.group === "Outputs").map((r) => r.name); };
   assert.deepEqual(outs(), ["calm", "cross", "else"]);
@@ -74,7 +74,7 @@ test("an enum connected to the value gives an output for each of its values, whi
   doc.wires.unshift({ ...wire, source: weather.id, sourceHandle: weather.rows[1].id });
   assert.deepEqual([outs(), went()], [["clear", "else"], ["else"]]);
   doc.wires[0] = to(count, it);
-  assert.deepEqual([outs(), went(), it.rows[1].name, it.rows[1].type], [["then 1", "else"], ["else"], "case 1", "Integer"]);
+  assert.deepEqual([outs(), went(), it.rows[1].name, it.rows[1].type], [["then 1", "else"], ["else"], "case 1", "Number"]);
 
   // Cases connected by hand stay as they are.
   const pick = step("Select", 0, 0), all = enumStep(list, step("Enum", 0, 0));

@@ -9,7 +9,7 @@ type Row = { id: string; [k: string]: unknown };
 type Drawn = { id: string; name: string; kind: string; rows: Row[]; [k: string]: unknown };
 const field = (id: string, name: string, type: string, fieldType: object): Row => ({ id, group: "Fields", name, type, fieldType });
 const plain = (name: string) => ({ kind: "primitive", name });
-const int = (id: string, name: string) => field(id, name, "Integer", plain("Integer"));
+const int = (id: string, name: string) => field(id, name, "Number", plain("Number"));
 const entity = (id: string, name: string, rows: Row[] = []): Drawn => ({ id, name, kind: "entity", ...at, rows });
 const asks = (id: string, name: string, more: object = {}) => field(id, name, "Condition", { kind: "condition", ...more });
 const diagram = (cards: Drawn[]) => ({ version: 1, cards, wires: [] });
