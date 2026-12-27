@@ -266,8 +266,9 @@ export function evaluate(n: Node, look: Lookup): unknown {
     }
     case "get": { const o = ev(n.o); return n.opt && o == null ? undefined : read(o, n.k); }
     case "index": {
-      const o = ev(n.o); if (n.opt && o == null) return undefined;
-      const i = ev(n.i);
+      // Nothing to look in, or nothing to look for, finds nothing: the same as no entry.
+      const o = ev(n.o); if (o == null) return undefined;
+      const i = ev(n.i); if (i == null) return undefined;
       if (typeof i !== "string" && typeof i !== "number") throw new ExprError("an index must be a number or a word");
       return read(o, i);
     }

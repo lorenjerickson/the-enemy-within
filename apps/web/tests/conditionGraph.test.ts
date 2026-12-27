@@ -128,3 +128,7 @@ test("an If / else follows the enum connected to its value, on this canvas as on
   assert.deepEqual([outs(removeCase(h, id, 1)), fed(removeCase(h, id, 1))], [["then 1", "then 2", "else"], ["=0", "=1"]]);
   assert.deepEqual(offers(words, undefined, "branch").flatMap(([, l]) => l.map((o) => o.label)).filter((l) => l === "If / else"), ["If / else"]);
 });
+
+test("looking for a map or a key finds Look up", () => {
+  for (const q of ["map", "key"]) assert.ok(offers(words, undefined, q).some(([, l]) => l.some((o) => o.label === "Look up")), q);
+});

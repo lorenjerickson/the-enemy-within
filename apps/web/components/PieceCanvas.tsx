@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Background, Handle, MarkerType, Position, ReactFlow, ReactFlowProvider, useNodesInitialized, useReactFlow, useUpdateNodeInternals, type Connection, type Dimensions, type Node, type NodeProps } from "@xyflow/react";
 import type { ConditionDraft, ConditionResult, ConditionView, FilterDraft, FilterResult, FilterView, FormulaDraft, FormulaView, SystemView } from "@wanderlust/contracts";
 import { canBe, graphProblems, isWire, pathAt, portsOf, say, titleOf, typeOf } from "@wanderlust/engine/system/condition-graph";
@@ -148,6 +148,12 @@ function Composer({ kind, system, revision, piece, placed, close, saved, place, 
         {all.map((id) => <option key={id} value={id}>{cx.names[id] ?? id}</option>)}
       </select></section> };
     }
+    if (n.kind === "compare") return { own: <section className="sg-pick nodrag nopan nowheel">
+      {([0, 1] as const).map((i) => { const x = n.in[i]; return <Fragment key={i}>
+        {i === 1 && <select aria-label="Test" value={n.op} onChange={(e) => draw(change(graph, n.id, (y) => ({ ...y, op: e.target.value as GraphNode["op"] })))}>{Object.entries(OP_NAMES).map(([op, words]) => <option key={op} value={op}>{words}</option>)}</select>}
+        {!isWire(x) && <LitEditor label={i ? "second" : "first"} type="any" choices={choicesFor(graph, n, i, cx)} value={x && "value" in x ? x.value : undefined} change={(v) => draw(setIn(graph, n.id, i, v === undefined ? { open: true } : { value: v }))} />}
+      </Fragment>; })}
+    </section> };
     if (n.kind === "branch") return { own: <Answers graph={graph} node={n} cx={cx} draw={draw} /> };
     if (n.kind === "cases" && !n.list) return { own: <section className="sg-pick nodrag nopan nowheel">
       {n.in.length > 2 && n.in.slice(1).map((_, i) => <button key={i} aria-label={"Remove case " + (i + 1)} onClick={() => draw(removeCase(graph, n.id, i))}>× case {i + 1}</button>)}
@@ -370,7 +376,6 @@ function Answers({ graph, node: n, cx, draw }: { graph: Graph; node: GraphNode; 
 }
 function NodeSettings({ graph, node: n, cx, draw }: { graph: Graph; node: GraphNode; cx: Context; draw: (g: Graph) => void }) {
   const ports = portsOf(n, cx).inputs;
-  const to = (more: Partial<GraphNode>) => draw(change(graph, n.id, (x) => ({ ...x, ...more })));
   const row = (i: number, extra?: ReactNode) => {
     const x = n.in[i], from = isWire(x) ? graph.nodes.find((y) => y.id === x.from) : undefined;
     return (
@@ -385,8 +390,7 @@ function NodeSettings({ graph, node: n, cx, draw }: { graph: Graph; node: GraphN
   };
   return (
     <>
-      {n.kind === "compare" && <label>Test<select aria-label="Test" value={n.op} onChange={(e) => to({ op: e.target.value as GraphNode["op"] })}>{Object.entries(OP_NAMES).map(([op, words]) => <option key={op} value={op}>first {words} second</option>)}</select></label>}
-      {n.kind === "branch" ? row(0) : n.in.map((_, i) => row(i))}
+      {n.kind === "branch" ? row(0) : n.kind === "compare" ? n.in.map((x, i) => isWire(x) && row(i)) : n.in.map((_, i) => row(i))}
     </>
   );
 }

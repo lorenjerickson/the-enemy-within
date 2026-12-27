@@ -45,7 +45,7 @@ const own: Offer[] = [
   offer("Values", "Select", "One value of an enum", { kind: "select", in: 1 }),
   offer("Values", "Read property", "One thing a creature, area or item holds", { kind: "read", path: [], in: 1 }),
   offer("Values", "Is a", "Which entity something is, and that entity to read", { kind: "isa", in: 1 }),
-  offer("Values", "Look up", "The value a table holds for a word", { kind: "lookup", in: 2 }),
+  offer("Values", "Look up", "The value a map holds for a key", { kind: "lookup", in: 2 }),
   offer("Collections", "For each", "Takes a collection one item at a time", { kind: "each", item: "it", in: 1 }),
   offer("Collections", "At least one item", "Ends a For each: yes when any item passes", { kind: "some", in: 2 }),
   offer("Collections", "Every item", "Ends a For each: yes when all items pass", { kind: "every", in: 2 }),
