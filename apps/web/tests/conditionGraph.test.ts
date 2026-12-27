@@ -5,7 +5,7 @@ import { graphProblems } from "@wanderlust/engine/system/condition-graph";
 import { turnOfTheCentury } from "@wanderlust/engine/system/bundles";
 import { conditionsOf, vocabularyOf } from "@wanderlust/engine/system/conditions";
 import { filtersOf } from "@wanderlust/engine/system/filters";
-import { addNode, draftOf, connect, contextFor, letGo, loopsOf, offers, removeInput, removeNode, setIn, shownNode, wiresOf, type Graph } from "../lib/condition-graph.ts";
+import { addCase, addNode, draftOf, connect, contextFor, letGo, loopsOf, offers, removeCase, removeInput, removeNode, setIn, settled, shownNode, wiresOf, type Graph } from "../lib/condition-graph.ts";
 
 const words = vocabularyOf(turnOfTheCentury), cx = contextFor(words, [{ id: "creature", name: "creature", type: "creature" }]);
 const pick = (label: string) => offers(words).flatMap(([, l]) => l).find((o) => o.label === label)!;
@@ -99,4 +99,32 @@ test("a Select's value goes when its enum does, and stays when the same enum is 
   assert.equal(pick(letGo(g, "s", 0)), undefined);
   assert.equal(pick(removeNode(g, "a")), undefined);
   assert.equal(pick(removeNode(g, "other")), "evade");
+});
+
+test("a Pick by value on an enum has an answer for each of its values, and one with cases already connected stays as it is", () => {
+  const cx = { inputs: [{ id: "how", name: "how", type: "gait" }, { id: "sky", name: "sky", type: "weather" }, { id: "n", name: "n", type: "int" }], names: {}, paths: {}, kinds: {}, enums: { gait: ["walk", "run"], weather: ["rain"] }, block: () => undefined, gives: "value" } as unknown as Parameters<typeof connect>[1];
+  const made = addNode({ nodes: [{ id: "inputs", kind: "inputs", x: 0, y: 0, in: [] }] }, pick("Pick by value"), { x: 0, y: 0 });
+  const wire = (g: Graph, port: string, to = 0) => { const r = connect(g, cx, "inputs", port, made.id, to); assert.ok("graph" in r, JSON.stringify(r)); return r.graph; };
+  const branch = (g: Graph) => g.nodes.find((n) => n.id === made.id)!, on = wire(made.graph, "how");
+  assert.deepEqual([branch(on).cases, branch(on).in.length, shownNode(on, branch(on), cx).inputs.map((i) => i.name)], [["walk", "run"], 4, ["value", "otherwise", "when walk", "when run"]]);
+  assert.deepEqual(branch(wire(on, "sky")).cases, ["rain"]);
+  assert.deepEqual(branch(wire(made.graph, "n")).cases, [true], "anything else is as it was");
+  assert.deepEqual(branch(wire(wire(on, "n", 2), "sky")).cases, ["walk", "run"]);
+});
+
+test("an If / else follows the enum connected to its value, on this canvas as on rules", () => {
+  const cx = { inputs: [{ id: "how", name: "how", type: "gait" }, { id: "sky", name: "sky", type: "weather" }, { id: "n", name: "n", type: "int" }], names: {}, paths: {}, kinds: {}, enums: { gait: ["walk", "run"], weather: ["rain"] }, block: () => undefined, gives: "yesno" } as unknown as Parameters<typeof connect>[1];
+  const made = addNode({ nodes: [{ id: "inputs", kind: "inputs", x: 0, y: 0, in: [] }, { id: "all", kind: "all", x: 0, y: 0, in: [] }] }, pick("If / else"), { x: 0, y: 0 }), id = made.id;
+  const join = (g: Graph, from: string, port: string, to: string, i: number) => { const r = connect(g, cx, from, port, to, i); assert.ok("graph" in r, JSON.stringify(r)); return settled(r.graph, cx); };
+  const outs = (g: Graph) => shownNode(g, g.nodes.find((n) => n.id === id)!, cx).outputs.map((o) => o.name), fed = (g: Graph) => wiresOf(g).filter((w) => w.source === id).map((w) => w.sourceHandle);
+  let g = join(made.graph, "inputs", "how", id, 0);
+  assert.deepEqual(outs(g), ["walk", "run", "else"]);
+  g = join(join(g, id, "=run", "all", 0), id, "else", "all", 1);
+  assert.deepEqual([outs(letGo(g, id, 0)).length, fed(settled(letGo(g, id, 0), cx))], [3, ["=run", "else"]]);
+  assert.deepEqual([outs(join(g, "inputs", "sky", id, 0)), fed(join(g, "inputs", "sky", id, 0))], [["rain", "else"], ["else"]]);
+  assert.deepEqual([outs(join(g, "inputs", "n", id, 0)), fed(join(g, "inputs", "n", id, 0))], [["then 1", "else"], ["else"]]);
+  let h = addCase(addCase(join(made.graph, "inputs", "n", id, 0), id), id);
+  h = join(join(h, id, "=0", "all", 0), id, "=2", "all", 1);
+  assert.deepEqual([outs(removeCase(h, id, 1)), fed(removeCase(h, id, 1))], [["then 1", "then 2", "else"], ["=0", "=1"]]);
+  assert.deepEqual(offers(words, undefined, "branch").flatMap(([, l]) => l.map((o) => o.label)).filter((l) => l === "If / else"), ["If / else"]);
 });

@@ -1,7 +1,7 @@
 /** If / else in a drawn rule: what a value is the same as says what happens, and a yes or no says when a step runs. */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { type Drawn, byEnum, change, diagram, each, entity, event, field, handler, handles, ifElse, isa, link, number, onlyIf, picked, plain, publish, read, start, values, wired } from "./drawing.ts";
+import { type Drawn, asks, byEnum, change, diagram, each, entity, event, field, handler, handles, ifElse, inp, isa, link, n, number, onlyIf, out, picked, plain, publish, read, start, tile, values, wired } from "./drawing.ts";
 
 test("one rule reads an action's strategy, and only the step for that one runs; a plain move is none of them", async () => {
   const s = await start();
@@ -90,5 +90,27 @@ test("an enum's own values are the cases: each output leads to its own step, in 
       assert.deepEqual([s.problems(), await run("renamed"), await run(all[0])], [[null], ["did " + all[0]], ["did none"]]);
       assert.deepEqual((await s.draw(diagram([...model(), ...steps], ws.filter((w) => w.targetHandle !== "which.value"))), s.problems()), ["If / else needs value."]);
     }
+  } finally { await s.t.app.close(); }
+});
+
+test("the same block in a condition a rule asks, with a check of its own for two of the values; and a formula's number for each value", async () => {
+  const s = await start();
+  try {
+    const all = ["walk", "run", "swim"], gait = field("m1", "gait", "Gait", { kind: "enum", id: "en" });
+    const model = [values("en", "Gait", ...all), entity("move", "Move", [gait]), entity("thing", "Thing", [plain("t1", "weight"), event("ev", "began", "thing:Thing, move:Move"), event("yes", "allowed", "thing:Thing, cost:Integer"), handles("h", "Begin", "thing", "ev")])];
+    await s.draw(diagram(model));
+    const list = s.sys.enums.find((e: any) => e.name === "Gait").id, at = (from: string, port?: string) => ({ from, ...(port ? { port } : {}) });
+    const its = n("g", "read", [at("inputs", "move")], { path: ["gait"] }), move = { id: "move", name: "move", type: "move" };
+    const able = await s.make("condition", "Is able", [{ id: "thing", name: "thing", type: "thing" }, move], [its, n("w", "read", [at("inputs", "thing")], { path: ["weight"] }), n("by", "cases", [at("g")], { list }),
+      n("heavy", "compare", [at("w"), { value: 10 }], { op: ">" }), n("light", "compare", [at("w"), { value: 5 }], { op: "<" }),
+      n("a", "all", [at("by", "=walk"), at("heavy")]), n("b", "all", [at("by", "=run"), at("light")]), n("any", "any", [at("a"), at("b")]), n("result", "result", [at("any")])]);
+    const cost = await s.make("formula", "Cost", [move], [its, n("p", "branch", [at("g"), { value: 0 }, { value: 1 }, { value: 2 }, { value: 4 }], { cases: all }), n("result", "result", [at("p")])]);
+    assert.deepEqual(able.graph.nodes.filter((x: any) => x.kind === "cases").map((x: any) => [x.list, x.in.length]), [[list, 1]]);
+    const steps = [handler("on", "h", [["thing", "Thing"], ["move", "Move"]]), asks("can", able), tile("cost", cost), publish("p", "thing", "yes", [["thing", "Thing"], ["cost", "Integer"]])];
+    const ws = wired("on.thing > can.thing", "on.move > can.move", "on.move > cost.move", "can.result > p.when", "on.thing > p.thing", "cost.result > p.cost");
+    await s.draw(diagram([...model, ...steps], ws));
+    assert.deepEqual(s.problems(), [null]);
+    const costs = async (weight: number, gait?: string) => (await s.send({ type: "ev", thing: { $is: "thing", weight }, move: { $is: "move", ...(gait ? { gait } : {}) } })).events.slice(1).map((e) => e.cost);
+    assert.deepEqual([await costs(12, "walk"), await costs(3, "walk"), await costs(12, "run"), await costs(3, "run"), await costs(12, "swim"), await costs(3)], [[1], [], [], [2], [], []]);
   } finally { await s.t.app.close(); }
 });

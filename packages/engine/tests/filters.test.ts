@@ -144,7 +144,7 @@ test("what can't work is refused in plain words; one in use stays as its users n
   odd("isDown(creature)", /Every path must end in matches.*a yes or no/);
   odd("isDown(creature) ? enemies(creature) : enemyBeside(creature)", /Every path must give the same/);
   odd("isDown(creature) ? enemies(creature) : none", /Every path must give the same.*nothing/);
-  odd("isDown(creature) ? enemies(creature) : creature.health.max", /“Branch”\.otherwise gets a number/);
+  odd("isDown(creature) ? enemies(creature) : creature.health.max", /“Pick by value”\.otherwise gets a number/);
   odd("isDown(creature) ? none : none", /only gets nothing/);
   odd("[]", /Nothing reaches Result/);
   odd("enemyBeside(creature).filter(it => isDown(it))", /takes a list/);

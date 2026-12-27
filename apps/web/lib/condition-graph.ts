@@ -1,6 +1,6 @@
 import type { ConditionDraft, ConditionGraph, ConditionVocabulary } from "@wanderlust/contracts";
 import { mapOf, oneOf } from "@wanderlust/engine/system/maps";
-import { closes, contextOf, takes, insideOf, isOpenEnded, isWire, pathAt, portsOf, reaches, say, titleOf, typeOf, type Block, type Context, type GraphNode, type In, type Lit } from "@wanderlust/engine/system/condition-graph";
+import { answersOf, closes, contextOf, takes, insideOf, isOpenEnded, isWire, pathAt, portsOf, reaches, say, titleOf, typeOf, type Block, type Context, type GraphNode, type In, type Lit } from "@wanderlust/engine/system/condition-graph";
 import type { Scope } from "./loop-scope";
 
 export type Graph = ConditionGraph;
@@ -34,7 +34,8 @@ const own: Offer[] = [
   offer("Combine", "None of", "Yes when no test is yes. With one test, it means not", { kind: "none", in: 0 }),
   offer("Compare and branch", "Equals", "Yes when both are the same", { kind: "equals", in: 2 }),
   offer("Compare and branch", "Compare", "Is not, more than, less than", { kind: "compare", op: ">", in: 2 }),
-  offer("Compare and branch", "Branch", "A different answer for each value", { kind: "branch", cases: [true], in: 3 }),
+  offer("Compare and branch", "If / else", "Branch on a value: a yes or no for each of an enum's values, or for each case", { kind: "cases", in: 2 }),
+  offer("Compare and branch", "Pick by value", "A different answer for each value", { kind: "branch", cases: [true], in: 3 }),
   offer("Compare and branch", "If not set", "What to use when a value is missing", { kind: "else", in: 2 }),
   offer("Math", "Add", "first + second: numbers or Dice formulae", { kind: "calc", op: "+", in: 2 }),
   offer("Math", "Subtract", "first − second: numbers or Dice formulae", { kind: "calc", op: "-", in: 2 }),
@@ -101,15 +102,38 @@ export function connect(g: Graph, cx: Context, from: string, out: string, to: st
   if (!s || !t || s.kind === "result" || t.kind === "inputs") return { problem: "Drag from an output to an input." };
   if (s === t || reaches(g, t.id, s.id)) return { problem: "That would make the graph go in a circle." };
   if (closes(t) && port === 0 && s.kind !== "each") return { problem: "Connect a For each’s current to item." };
-  const x: In = { from, ...(s.kind === "inputs" || out === "is" ? { port: out } : {}) }, have = typeOf(g, x, cx).type, want = portsOf(t, cx).inputs[port]?.type ?? (t.kind === "list" ? "any" : "bool");
+  const x: In = { from, ...(s.kind === "inputs" || s.kind === "cases" || out === "is" ? { port: out } : {}) }, have = typeOf(g, x, cx).type, want = portsOf(t, cx).inputs[port]?.type ?? (t.kind === "list" ? "any" : "bool");
   if (have.startsWith("enum<") && want !== "enum") return { problem: `Connect ${titleOf(s, cx)} to a Select, and choose which of its values to use.` };
   if (want === "enum" && !have.startsWith("enum<")) return { problem: "Select takes an enum. Add one from the left." };
   if (!takes(t.kind, have, want, cx)) return { problem: `Connect compatible types: ${typeName(have, cx.names)} cannot feed ${typeName(want, cx.names)}.` };
   if (t.kind === "select" && typeOf(g, t.in[0], cx).type !== have) g = put(g, to, unpicked);
+  // A Pick by value on an enum has an answer for each of its values, unless some were already given. It holds 20.
+  const all = t.kind === "branch" && port === 0 ? typeOf(g, x, cx).choices : undefined;
+  if (all?.length && all.length <= 20 && t.in.slice(2).every((y) => "open" in y)) g = setCases(g, to, all, all.map(() => open));
   return { graph: setIn(g, to, port, t.kind === "list" && have.endsWith("[]") ? { ...x, all: true } : x) };
 }
 
-/** A branch's cases, each with its own input. */
+/** An If / else follows the enum connected to its value: an output for each of the enum's values, unless cases were connected. */
+export function settled(g: Graph, cx: Context): Graph {
+  let out = g;
+  for (const { id, kind } of g.nodes) {
+    const n = out.nodes.find((x) => x.id === id)!, type = typeOf(out, n.in[0], cx).type, list = cx.enums[type] ? type : undefined;
+    if (kind !== "cases" || !isWire(n.in[0]) || type === "any" || list === n.list || !n.in.slice(1).every((x) => "open" in x)) continue;
+    const next: GraphNode = { ...n, list, in: list ? [n.in[0]] : [n.in[0], open] }, has = new Set(answersOf(next, cx).map((a) => a.id));
+    if (!n.list && !list) continue;
+    // A then of the old cases isn't one of the enum's values, even if it's called the same.
+    out = unwire(put(out, id, () => next), (x) => x.from === id && x.port !== "else" && (!n.list || !list || !has.has(x.port!)));
+  }
+  return out;
+}
+export const addCase = (g: Graph, id: string): Graph => put(g, id, (n) => ({ ...n, in: [...n.in, open] }));
+/** A case taken away, with what its answer fed; the ones after it keep theirs. */
+export function removeCase(g: Graph, id: string, i: number): Graph {
+  const at = (x: In) => (isWire(x) && x.from === id && x.port !== "else" ? Number(x.port!.slice(1)) : -1);
+  const left = unwire(put(g, id, (n) => ({ ...n, in: n.in.filter((_, j) => j !== i + 1) })), (x) => x.from === id && x.port === "=" + i);
+  return { nodes: left.nodes.map((n) => ({ ...n, in: n.in.map((x) => (at(x) > i ? { ...x, port: "=" + (at(x) - 1) } : x)) })) };
+}
+/** A Pick by value's cases, each with its own input. */
 export const setCases = (g: Graph, id: string, cases: Lit[], ins: In[]): Graph => put(g, id, (n) => ({ ...n, cases, in: [n.in[0]!, n.in[1]!, ...ins] }));
 
 // ── Showing it ──
@@ -130,7 +154,7 @@ export function shownNode(g: Graph, n: GraphNode, cx: Context): Shown {
   return {
     id: n.id, title: titleOf(n, cx), detail: n.kind === "compare" ? `${written(n.in[0]) ?? "first"} ${OPS[n.op ?? ""] ?? "?"} ${written(n.in[1]) ?? "second"}` : n.kind === "read" ? path || "Choose a property" : n.kind === "select" ? n.pick || "Choose a value" : n.kind === "isa" ? (n.pick ? named(n.pick) : "Choose an entity") : n.kind === "enum" ? "Enum" : "", more: isOpenEnded(n),
     inputs: inputs.map((p, i) => { const x = n.in[i]; return { id: "in:" + i, name: p.name, type: n.kind === "result" && cx.gives !== "yesno" ? (isWire(x) ? named(typeOf(g, x, cx).type) : cx.gives === "matches" ? "A list, or one" : "Any one result") : wiredType(x) ?? named(map && i === 1 ? map.key : p.type), open: !x || "open" in x, ...(x && "value" in x ? { value: say(x.value) } : {}) }; }),
-    outputs: n.kind === "inputs" ? cx.inputs.map((i) => ({ id: i.id, name: i.name, type: named(i.type) })) : n.kind === "isa" ? [{ id: "is", name: "is one", type: named("bool") }, ...(n.pick ? [{ id: "out", name: named(n.pick), type: named(n.pick) + ", may not be set" }] : [])] : output ? [{ id: "out", name: n.kind === "read" && path ? path.split(" · ").at(-1)! : output, type: named(gives.type) + (gives.maybe ? ", may not be set" : "") }] : [],
+    outputs: n.kind === "inputs" ? cx.inputs.map((i) => ({ id: i.id, name: i.name, type: named(i.type) })) : n.kind === "isa" ? [{ id: "is", name: "is one", type: named("bool") }, ...(n.pick ? [{ id: "out", name: named(n.pick), type: named(n.pick) + ", may not be set" }] : [])] : n.kind === "cases" ? answersOf(n, cx).map((a) => ({ ...a, type: named("bool") })) : output ? [{ id: "out", name: n.kind === "read" && path ? path.split(" · ").at(-1)! : output, type: named(gives.type) + (gives.maybe ? ", may not be set" : "") }] : [],
   };
 }
 export type Wire = { id: string; source: string; target: string; sourceHandle: string; targetHandle: string };

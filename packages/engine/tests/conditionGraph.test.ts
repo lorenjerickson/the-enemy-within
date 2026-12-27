@@ -104,9 +104,9 @@ test("every path must end in a yes or no: the save is refused, pointing at the o
   says(graph({ open: true }), "result", /Nothing reaches Result yet/);
   says(graph(w("hp"), health), "hp", /Every path must end in yes or no.*a number/);
   says(graph(v(3)), "result", /Nothing reaches Result/);
-  says(graph(w("b"), health, low, n("b", "branch", [w("hp"), w("low"), w("hp")], { cases: [1] })), "hp", /“Branch”\.when 1 gets a number/);
-  says(graph(w("b"), health, low, n("b", "branch", [w("hp"), w("low"), v(null)], { cases: [1] })), "b", /“Branch”\.when 1 gets nothing/);
-  says(graph(w("b"), health, low, n("b", "branch", [w("hp"), { open: true }, w("low")], { cases: [1] })), "b", /“Branch”\.otherwise isn't connected/);
+  says(graph(w("b"), health, low, n("b", "branch", [w("hp"), w("low"), w("hp")], { cases: [1] })), "hp", /“Pick by value”\.when 1 gets a number/);
+  says(graph(w("b"), health, low, n("b", "branch", [w("hp"), w("low"), v(null)], { cases: [1] })), "b", /“Pick by value”\.when 1 gets nothing/);
+  says(graph(w("b"), health, low, n("b", "branch", [w("hp"), { open: true }, w("low")], { cases: [1] })), "b", /“Pick by value”\.otherwise isn't connected/);
   says(graph(w("a"), health, low, n("a", "all", [w("low"), w("a")])), "a", /feeds itself/);
   says(graph(w("low"), health, low, n("lost", "count", [{ open: true }])), "lost", /doesn't lead to Result/);
   says(graph(w("d"), n("all", "call", [], { fn: "creatures" }), n("each", "each", [w("all")], { item: "it" }), n("d", "call", [w("each")], { fn: "isDown" })), "d", /outside its loop/);

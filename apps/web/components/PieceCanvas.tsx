@@ -3,7 +3,7 @@ import { Background, Handle, MarkerType, Position, ReactFlow, ReactFlowProvider,
 import type { ConditionDraft, ConditionResult, ConditionView, FilterDraft, FilterResult, FilterView, FormulaDraft, FormulaView, SystemView } from "@wanderlust/contracts";
 import { canBe, graphProblems, isWire, pathAt, portsOf, say, titleOf, typeOf } from "@wanderlust/engine/system/condition-graph";
 import { removeCondition, removeFilter, removeFormula, saveCondition, saveFilter, saveFormula, tryCondition, tryFilter } from "../app/condition-actions";
-import { addNode, change, choicesFor, connect, contextFor, draftOf, inputId, letGo, loopsOf, offers, OP_NAMES, PLURAL, removeInput, removeNode, setCases, setIn, shownNode, wiresOf,
+import { addCase, addNode, change, choicesFor, connect, contextFor, draftOf, inputId, letGo, loopsOf, offers, OP_NAMES, PLURAL, removeCase, removeInput, removeNode, setCases, setIn, settled, shownNode, wiresOf,
   type Context, type Graph, type GraphNode, type Kind, type Lit, type Offer, type Shown } from "../lib/condition-graph";
 import { hasDice } from "@wanderlust/engine/dice";
 import { arrange, route } from "../lib/layout";
@@ -128,7 +128,7 @@ function Composer({ kind, system, revision, piece, placed, close, saved, place, 
     setDraft({ ...draft, ...next });
     tell(""); refuse("");
   }
-  const draw = (g: Graph) => set({ graph: g });
+  const draw = (g: Graph) => set({ graph: settled(g, cx) });
   /** The first node's inputs, a property to read and an enum's value are set where they're drawn. */
   function onNode(n: GraphNode): Pick<Drawn["data"], "own" | "inputs"> {
     if (n.kind === "read") return { own: <ReadProperty node={n} type={typeOf(graph, n.in[0], cx).type} cx={cx} change={(path) => draw(change(graph, n.id, (x) => ({ ...x, path })))} /> };
@@ -148,6 +148,11 @@ function Composer({ kind, system, revision, piece, placed, close, saved, place, 
         {all.map((id) => <option key={id} value={id}>{cx.names[id] ?? id}</option>)}
       </select></section> };
     }
+    if (n.kind === "branch") return { own: <Answers graph={graph} node={n} cx={cx} draw={draw} /> };
+    if (n.kind === "cases" && !n.list) return { own: <section className="sg-pick nodrag nopan nowheel">
+      {n.in.length > 2 && n.in.slice(1).map((_, i) => <button key={i} aria-label={"Remove case " + (i + 1)} onClick={() => draw(removeCase(graph, n.id, i))}>× case {i + 1}</button>)}
+      {n.in.length < 21 && <button onClick={() => draw(addCase(graph, n.id))}>＋ Add a case</button>}
+    </section> };
     if (n.kind !== "inputs") return {};
     return {
       inputs: { rename: (id, name) => set({ inputs: inputs.map((x) => (x.id === id ? { ...x, name } : x)) }), ...(users.length ? {} : { remove: (id: string) => set({ inputs: inputs.filter((x) => x.id !== id), graph: removeInput(graph, id) }) }) },
@@ -343,6 +348,26 @@ function ReadProperty({ node: n, type, cx, change }: { node: GraphNode; type: st
     </section>
   );
 }
+/** On a Pick by value: what each case gives, unless something's connected to it, and the cases when they aren't an enum's values. */
+function Answers({ graph, node: n, cx, draw }: { graph: Graph; node: GraphNode; cx: Context; draw: (g: Graph) => void }) {
+  const cases = n.cases!, all = typeOf(graph, n.in[0], cx).choices, given = !!all && cases.length === all.length && all.every((v) => cases.includes(v));
+  const answer = (i: number, label: string) => { const x = n.in[i]; return !isWire(x) && <LitEditor label={label} type="any" value={x && "value" in x ? x.value : undefined} change={(v) => draw(setIn(graph, n.id, i, v === undefined ? { open: true } : { value: v }))} />; };
+  return (
+    <section className="sg-pick nodrag nopan nowheel">
+      {cases.map((c, i) => (
+        <div key={i} className="sg-case">
+          <small>When {given ? say(c) : "the value is"}</small>
+          {!given && <LitEditor label={"case " + (i + 1)} type="any" fixed choices={all} value={c} change={(v) => draw(setCases(graph, n.id, cases.map((y, j) => (j === i ? v ?? null : y)), n.in.slice(2)))} />}
+          {!given && !isWire(n.in[i + 2]) && <small>it gives</small>}
+          {answer(i + 2, "when " + say(c))}
+          {!given && cases.length > 1 && <button onClick={() => draw(setCases(graph, n.id, cases.filter((_, j) => j !== i), n.in.slice(2).filter((_, j) => j !== i)))}>Remove this case</button>}
+        </div>
+      ))}
+      <div className="sg-case"><small>Otherwise</small>{answer(1, "otherwise")}</div>
+      {!given && cases.length < 20 && <button onClick={() => draw(setCases(graph, n.id, [...cases, ""], [...n.in.slice(2), { open: true }]))}>＋ Add a case</button>}
+    </section>
+  );
+}
 function NodeSettings({ graph, node: n, cx, draw }: { graph: Graph; node: GraphNode; cx: Context; draw: (g: Graph) => void }) {
   const ports = portsOf(n, cx).inputs;
   const to = (more: Partial<GraphNode>) => draw(change(graph, n.id, (x) => ({ ...x, ...more })));
@@ -361,18 +386,7 @@ function NodeSettings({ graph, node: n, cx, draw }: { graph: Graph; node: GraphN
   return (
     <>
       {n.kind === "compare" && <label>Test<select aria-label="Test" value={n.op} onChange={(e) => to({ op: e.target.value as GraphNode["op"] })}>{Object.entries(OP_NAMES).map(([op, words]) => <option key={op} value={op}>first {words} second</option>)}</select></label>}
-      {n.kind === "branch" ? <>
-        {row(0)}
-        {n.cases!.map((c, i) => (
-          <div key={i} className="sg-case">
-            <small>When the value is</small>
-            <LitEditor label={"case " + (i + 1)} type="any" fixed choices={typeOf(graph, n.in[0], cx).choices} value={c} change={(v) => draw(setCases(graph, n.id, n.cases!.map((y, j) => (j === i ? v ?? null : y)), n.in.slice(2)))} />
-            {row(i + 2, n.cases!.length > 1 && <button onClick={() => draw(setCases(graph, n.id, n.cases!.filter((_, j) => j !== i), n.in.slice(2).filter((_, j) => j !== i)))}>Remove this case</button>)}
-          </div>
-        ))}
-        <button onClick={() => draw(setCases(graph, n.id, [...n.cases!, ""], [...n.in.slice(2), { open: true }]))}>＋ Add a case</button>
-        {row(1)}
-      </> : n.in.map((_, i) => row(i))}
+      {n.kind === "branch" ? row(0) : n.in.map((_, i) => row(i))}
     </>
   );
 }

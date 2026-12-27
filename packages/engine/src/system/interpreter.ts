@@ -17,6 +17,8 @@ import { badEntry, filled, isA } from "./maps.ts";
 import { feetBetween, pointAway, pointToward, positionOf } from "./position.ts";
 import { runningRules } from "./rule-graph.ts";
 
+const nthOf = (value: unknown, cases: unknown[]) => (value == null ? -1 : cases.findIndex((c) => c != null && c == value));
+
 export type Bundle = {
   system: { id: string; version: string; requiresPlatform?: { functions?: Record<string, unknown>; events?: string[] } };
   kinds?: Record<string, unknown>;
@@ -98,6 +100,12 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
     lists: bundle.lists, time: bundle.time, round: bundle.round, progression: bundle.progression, equipment: bundle.equipment, moving: bundle.moving,
     filled, addDice, takeDice, diceFrom, positionOf, feetBetween, pointToward, pointAway,
     // Which entity a thing is: yes or no, and the thing as that entity, or nothing.
+    // An If / else in a formula: which case a value is, or which of an enum's values. Nothing when it's none of them.
+    caseOf_: (value: unknown, cases: unknown[] | string) => {
+      if (typeof cases !== "string") { const n = nthOf(value, cases); return n < 0 ? null : n; }
+      const all = (bundle as { lists?: Record<string, { values?: unknown }> }).lists?.[cases]?.values;
+      return Array.isArray(all) && !all.includes(value) ? null : value ?? null;
+    },
     isA: (x: unknown, entity: string) => isA(bundle as never, x, entity), asA: (x: unknown, entity: string) => (isA(bundle as never, x, entity) ? x : null),
     ...platform,
   };
@@ -175,7 +183,7 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
         const choices: { id: string; items: unknown[]; nth: number }[] = [];
         scope.chosen_ = (id: string, items: unknown[], value: unknown, cases: unknown[]) => {
           let made = choices.find((c) => c.id === id && c.items.every((x, i) => x === items[i]));
-          if (!made) choices.push(made = { id, items, nth: value == null ? -1 : cases.findIndex((c) => c != null && c == value) });
+          if (!made) choices.push(made = { id, items, nth: nthOf(value, cases) });
           return made.nth;
         };
         const run = (steps: Step[], here: Scope) => {

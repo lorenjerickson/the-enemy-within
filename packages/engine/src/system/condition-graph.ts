@@ -12,10 +12,10 @@ import { mapOf, oneOf } from "./maps.ts";
 export type Lit = number | string | boolean | null | never[];
 /** What feeds an input: another node (and, from the first node, which input), a value written there, or nothing yet. */
 export type In = { from: string; port?: string; all?: boolean } | { value: Lit } | { open: true };
-export const KINDS = ["inputs", "result", "all", "any", "none", "equals", "compare", "calc", "enum", "select", "branch", "else", "read", "lookup", "count", "each", "some", "every", "no", "filter", "first", "collect", "total", "list", "call", "isa"] as const;
+export const KINDS = ["inputs", "result", "all", "any", "none", "equals", "compare", "calc", "enum", "select", "branch", "else", "read", "lookup", "count", "each", "some", "every", "no", "filter", "first", "collect", "total", "list", "call", "isa", "cases"] as const;
 export type Op = "==" | "!=" | ">" | ">=" | "<" | "<=" | "+" | "-" | "*" | "/";
 export type GraphKind = (typeof KINDS)[number];
-export type GraphNode = { id: string; kind: GraphKind; x: number; y: number; in: In[]; op?: Op; fn?: string; path?: string[]; cases?: Lit[]; item?: string; /** Which of the system's enums an Enum node is. */ list?: string; /** Which entity an Is a asks about, or the value a Select gives. */ pick?: string };
+export type GraphNode = { id: string; kind: GraphKind; x: number; y: number; in: In[]; op?: Op; fn?: string; path?: string[]; cases?: Lit[]; item?: string; /** Which of the system's enums an Enum node is, or an If / else has an output for each value of. */ list?: string; /** Which entity an Is a asks about, or the value a Select gives. */ pick?: string };
 export type Graph = { nodes: GraphNode[] };
 export type Port = { name: string; type: string };
 /** Something the platform or the system answers, used as one closed block. */
@@ -35,7 +35,7 @@ export const closes = (n: GraphNode) => CLOSERS.has(n.kind);
 export const isOpenEnded = (n: Pick<GraphNode, "kind">) => ["all", "any", "none", "list"].includes(n.kind);
 const COMPARE = new Set(["==", "!=", ">", ">=", "<", "<="]), CALC = new Set(["+", "-", "*", "/"]);
 
-const TITLES: Record<GraphKind, string> = { inputs: "Inputs", result: "Result", all: "All of", any: "At least one of", none: "None of", equals: "Equals", compare: "Compare", enum: "Enum", select: "Select", calc: "Calculate", branch: "Branch", else: "If not set",
+const TITLES: Record<GraphKind, string> = { inputs: "Inputs", result: "Result", all: "All of", any: "At least one of", none: "None of", equals: "Equals", compare: "Compare", enum: "Enum", select: "Select", calc: "Calculate", branch: "Pick by value", cases: "If / else", else: "If not set",
   read: "Read property", lookup: "Look up", count: "How many", each: "For each", some: "At least one item", every: "Every item", no: "No item", filter: "Filter", first: "First match", collect: "Collect", total: "Total", list: "Combine lists", call: "Block", isa: "Is a" };
 const MATH: Record<string, string> = { "+": "Add", "-": "Subtract", "*": "Multiply", "/": "Divide" };
 export const titleOf = (n: GraphNode, cx: Context) => (n.kind === "calc" ? MATH[n.op ?? ""] ?? TITLES.calc : n.kind === "call" ? cx.block(n.fn ?? "")?.label ?? n.fn ?? "Block" : n.kind === "enum" ? cx.names[n.list ?? ""] ?? TITLES.enum : TITLES[n.kind]);
@@ -67,6 +67,7 @@ export function portsOf(n: GraphNode, cx: Context): { inputs: Port[]; output?: s
     case "equals": case "compare": return { inputs: [p("first", "any"), p("second", "any")], output: "result" };
     case "calc": return { inputs: [p("first", "amount"), p("second", "amount")], output: "value" };
     case "branch": return { inputs: [p("value", "any"), p("otherwise", "any"), ...(n.cases ?? []).map((c) => p(`when ${say(c)}`, "any"))], output: "value" };
+    case "cases": return { inputs: [p("value", "any"), ...n.in.slice(1).map((_, i) => p("case " + (i + 1), "any"))] };
     case "else": return { inputs: [p("value", "any"), p("otherwise", "any")], output: "value" };
     case "read": return { inputs: [p("from", "any")], output: n.path?.at(-1) ?? "value" };
     case "lookup": return { inputs: [p("in", "any"), p("for", "any")], output: "value" };
@@ -82,6 +83,9 @@ export function portsOf(n: GraphNode, cx: Context): { inputs: Port[]; output?: s
   }
 }
 export const say = (v: Lit) => (v === null ? "nothing" : v === true ? "yes" : v === false ? "no" : Array.isArray(v) ? "empty list" : v === "" ? "…" : String(v));
+
+/** An If / else's outputs: one for each of its enum's values or of its cases, and one for none of them. */
+export const answersOf = (n: GraphNode, cx: Context) => [...(n.list ? (cx.enums[n.list] ?? []).map((v) => ({ id: "=" + v, name: v })) : n.in.slice(1).map((_, i) => ({ id: "=" + i, name: "then " + (i + 1) }))), { id: "else", name: "else" }];
 
 const DICE = "diceFormula";
 /** What one of a list's or a map's things is. */
@@ -112,6 +116,7 @@ function typed(g: Graph, x: In | undefined, cx: Context, seen: string[]): Typed 
     case "enum": return { type: `enum<${n.list}>` };
     case "select": { const e = /^enum<(.+)>$/.exec(t(n.in[0]).type); return e ? known(e[1]!) : any; }
     case "all": case "any": case "none": case "equals": case "compare": case "some": case "every": case "no": return { type: "bool" };
+    case "cases": return { type: "bool" };
     case "count": return { type: "int" };
     case "calc": return { type: n.in.some((y) => t(y).type === DICE) ? DICE : "int" };
     case "collect": { const v = t(n.in[1]).type; return { type: v.endsWith("[]") ? v : v + "[]" }; }
@@ -220,6 +225,7 @@ export function graphProblems(g: Graph, cx: Context): GraphProblem[] {
       if (isWire(x)) {
         const from = byId.get(x.from);
         if (!from || (from.kind === "inputs" && !cx.inputs.some((y) => y.id === x.port))) return add(n.id, `${label} isn't connected any more.`, i);
+        if (from.kind === "cases" && !answersOf(from, cx).some((a) => a.id === x.port)) return add(n.id, `${label} isn't connected any more.`, i);
         const t = typeOf(g, x, cx).type;
         if (!takes(n.kind, t, p.type, cx)) add(n.id, `${label} takes ${words(p.type)}, not ${words(t)}.`, i);
         // What closes a loop reads its list outside it, and only its condition inside.
@@ -380,6 +386,12 @@ export function graphOf(ast: Node, inputs: string[], picks: Picks = []): Graph |
       case "bin":
         if (n.op === "&&" || n.op === "||") return put({ kind: n.op === "&&" ? "all" : "any", in: spine(n, n.op).map(r) });
         if (n.op === "??") return put({ kind: "else", in: [r(n.a), r(n.b)] });
+        if (n.op === "==" && n.a.t === "call" && n.a.f.t === "name" && n.a.f.n === "caseOf_") {
+          const [value, cases] = n.a.args as Node[];
+          if (n.b.t !== "lit" || !value || (cases?.t !== "lit" && cases?.t !== "list")) return no();
+          const at = put(cases.t === "lit" ? { kind: "cases", in: [r(value)], list: String(cases.v) } : { kind: "cases", in: [r(value), ...cases.items.map((x) => ("spread" in x ? no() : r(x)))] }) as { from: string };
+          return { ...at, port: n.b.v === null ? "else" : "=" + n.b.v };
+        }
         if (n.op === "==") return put({ kind: "equals", in: [r(n.a), r(n.b)] });
         return COMPARE.has(n.op) || CALC.has(n.op) ? put({ kind: COMPARE.has(n.op) ? "compare" : "calc", op: n.op as Op, in: [r(n.a), r(n.b)] }) : no();
       case "cond": {
@@ -435,6 +447,10 @@ export function formulaOf(g: Graph, taken: Set<string>, is: (x: In) => string = 
       case "branch": {
         const plain = n.cases!.length === 1 && n.cases![0] === true;
         return n.cases!.reduceRight<Node>((rest, c, i) => ({ t: "cond", c: plain ? w(0) : bin("==", w(0), write({ value: c }, scope)), a: w(i + 2), b: rest }), w(1));
+      }
+      case "cases": {
+        const is = x.port === "else" ? null : x.port!.slice(1);
+        return bin("==", call("caseOf_", w(0), n.list ? { t: "lit", v: n.list } : { t: "list", items: all().slice(1) }), { t: "lit", v: is !== null && !n.list ? Number(is) : is, ...(is !== null && n.list ? { list: n.list } : {}) } as Node);
       }
       case "read": return n.path!.reduce<Node>(get, w(0));
       case "isa": return { t: "call", f: name(x.port === "is" ? "isA" : "asA"), opt: false, args: [w(0), { t: "lit", v: n.pick! }] };

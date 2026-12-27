@@ -129,6 +129,10 @@ export function words(n: Node, called: Map<string, string>, as: Record<string, s
     case "unary": return n.op === "!" ? `not ${w(n.a)}` : `${n.op}${w(n.a)}`;
     case "bin": {
       if ((n.op === "!=" || n.op === "==") && n.b.t === "lit" && n.b.v === null) return `${w(n.a)} ${n.op === "!=" ? "is set" : "isn't set"}`;
+      if (n.a.t === "call" && n.a.f.t === "name" && n.a.f.n === "caseOf_" && n.b.t === "lit") {
+        const [value, cases] = n.a.args as Node[], all = cases?.t === "list" ? args(cases.items) : undefined;
+        return n.b.v === null ? `${w(value!)} is none of ${all?.join(", ") ?? "its values"}` : `${w(value!)} is ${all ? all[Number(n.b.v)] : n.b.v}`;
+      }
       if (n.op === "&&" || n.op === "||") return `${w(n.a)} ${n.op === "&&" ? "and" : "or"} ${w(n.b)}`;
       if (n.op === "??") return `${w(n.a)}, or if that isn't set, ${w(n.b)}`;
       return `${w(n.a)} ${OP_WORDS[n.op] ?? n.op} ${w(n.b)}`;
