@@ -13,7 +13,7 @@ import { oneOfWords } from "./maps.ts";
 import { keyOf, phraseOf } from "./phrases.ts";
 
 type Port = { id: string; name: string; type: string; group: string; ref?: string; event?: string; pick?: string; property?: { via?: string; field: string } };
-type Card = { id: string; name: string; kind: string; kindOf?: string; operation?: string; rule?: string; condition?: string; filter?: string; formula?: string; filterBy?: string; each?: boolean; number?: number; dice?: string; isa?: string; math?: string;
+type Card = { id: string; name: string; kind: string; kindOf?: string; operation?: string; rule?: string; condition?: string; filter?: string; formula?: string; filterBy?: string; each?: boolean; number?: number; dice?: string; said?: string | boolean; isa?: string; math?: string;
   mutation?: { owner: string; field: string; way: string; value: number | boolean }; enum?: string; pick?: string; publish?: { entity: string; event: string }; rows: Port[] };
 type Wire = { source: string; sourceHandle: string; target: string; targetHandle: string };
 type Event = { roles: Record<string, { kind: string; count: string }>; fields: Record<string, unknown> };
@@ -147,6 +147,8 @@ export function drawnRules(b: object): DrawnRule[] {
             return v;
           }
           case "Constant": {
+            if (typeof from.said === "string" && !from.said) throw new Draft(from, "Give this text a value.");
+            if (from.said !== undefined) return typeof from.said === "string" ? quoted(from.said) : String(from.said);
             if (from.dice !== undefined) { if (!isDice(from.dice)) throw new Draft(from, "Write this as dice and numbers, such as 1d6 + 2."); return `'${from.dice}'`; }
             if (from.number === undefined) throw new Draft(from, "Give this number a value.");
             return from.number < 0 ? `(${from.number})` : String(from.number);

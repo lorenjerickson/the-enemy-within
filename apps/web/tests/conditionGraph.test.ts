@@ -139,3 +139,9 @@ test("Is set and Use a default are both found by set, and Is set has the value a
   const made = addNode({ nodes: [{ id: "inputs", kind: "inputs", x: 0, y: 0, in: [] }] }, pick("Is set"), { x: 0, y: 0 });
   assert.deepEqual(shownNode(made.graph, made.graph.nodes[1]!, cx).outputs.map((o) => [o.name, o.type]), [["value", "Any"], ["is set", "Yes or no"]]);
 });
+
+test("Constant is found by its name, number and value, and gives the kind that's typed", () => {
+  for (const q of ["constant", "number", "value"]) assert.ok(offers(words, undefined, q).some(([, l]) => l.some((o) => o.label === "Constant")), q);
+  const gives = (more: object) => { const g = { nodes: [{ id: "c", kind: "constant", x: 0, y: 0, in: [], ...more }] } as unknown as Graph; return shownNode(g, g.nodes[0]!, cx).outputs[0]!.type; };
+  assert.deepEqual([gives({ value: 0 }), gives({ value: "1d6" }), gives({ value: "1d6", words: true }), gives({ value: true })], ["Number", "Dice formula", "Text", "Yes or no"]);
+});

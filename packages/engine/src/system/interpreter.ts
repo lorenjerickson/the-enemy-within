@@ -108,6 +108,8 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
     },
     // An Is set in a formula: the value as it is, or nothing.
     given_: (value: unknown) => value ?? null,
+    // A Constant in a formula, so that it reads back as one and not as a value written on an input.
+    constant_: (value: unknown) => value, words_: (value: unknown) => value,
     isA: (x: unknown, entity: string) => isA(bundle as never, x, entity), asA: (x: unknown, entity: string) => (isA(bundle as never, x, entity) ? x : null),
     ...platform,
   };

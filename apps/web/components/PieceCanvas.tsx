@@ -9,6 +9,7 @@ import { hasDice } from "@wanderlust/engine/dice";
 import { arrange, route } from "../lib/layout";
 import { updateMeasurements } from "../lib/node-measurements";
 import { AmountInput } from "./AmountInput";
+import { ConstantValue } from "./ConstantValue";
 import type { Diagram } from "@wanderlust/contracts/diagram";
 import type { Place } from "../lib/find";
 import { CanvasSearch } from "./CanvasSearch";
@@ -154,6 +155,7 @@ function Composer({ kind, system, revision, piece, placed, close, saved, place, 
         {!isWire(x) && <LitEditor label={i ? "second" : "first"} type="any" choices={choicesFor(graph, n, i, cx)} value={x && "value" in x ? x.value : undefined} change={(v) => draw(setIn(graph, n.id, i, v === undefined ? { open: true } : { value: v }))} />}
       </Fragment>; })}
     </section> };
+    if (n.kind === "constant") return { own: <section className="sg-pick nodrag nopan nowheel"><ConstantValue kind={n.words ? "text" : typeof n.value === "boolean" ? "yesno" : "amount"} value={n.value as number | string | boolean} change={(kind, value) => draw(change(graph, n.id, (x) => ({ ...x, value, words: kind === "text" || undefined })))} /></section> };
     if (n.kind === "else") return isWire(n.in[1]) ? {} : { own: <section className="sg-pick nodrag nopan nowheel"><LitEditor label="default" type="any" choices={choicesFor(graph, n, 1, cx)} value={n.in[1] && "value" in n.in[1] ? n.in[1].value : undefined} change={(v) => draw(setIn(graph, n.id, 1, v === undefined ? { open: true } : { value: v }))} /></section> };
     if (n.kind === "branch") return { own: <Answers graph={graph} node={n} cx={cx} draw={draw} /> };
     if (n.kind === "cases" && !n.list) return { own: <section className="sg-pick nodrag nopan nowheel">

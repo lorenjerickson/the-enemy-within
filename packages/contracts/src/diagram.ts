@@ -96,6 +96,8 @@ const card = z.object({
   // A Constant's value, and what a Calculate does.
   number: z.number().int().optional(),
   dice: z.string().max(200).optional(),
+  // A Constant that's words, or a yes or no.
+  said: z.union([z.string().max(100), z.boolean()]).optional(),
   // The enum whose values an Enum step gives, and the one of them (its row) a Select picks.
   enum: key.optional(),
   pick: key.optional(),

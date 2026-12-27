@@ -40,7 +40,7 @@ import { PieceCanvas } from "./PieceCanvas";
 import type { Kind } from "../lib/condition-graph";
 import type { Place } from "../lib/find";
 import { CanvasSearch } from "./CanvasSearch";
-import { AmountInput } from "./AmountInput";
+import { ConstantValue } from "./ConstantValue";
 import { PieceList, pieceMime } from "./PieceList";
 import { RuleList } from "./RuleList";
 import { listRules } from "../lib/rule-list";
@@ -149,7 +149,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
           })}
         </select>
       )}
-      {c.operation === "Constant" && <AmountInput value={c.dice ?? c.number} change={(v) => change(c.id, (x) => { delete x.number; delete x.dice; if (typeof v === "number") x.number = v; else x.dice = v; })} />}
+      {c.operation === "Constant" && <ConstantValue kind={typeof c.said === "string" ? "text" : c.said !== undefined ? "yesno" : "amount"} value={c.said ?? c.dice ?? c.number} change={(kind, v) => change(c.id, (x) => { delete x.number; delete x.dice; delete x.said; if (typeof v === "number") x.number = v; else if (kind === "amount") x.dice = v as string; else x.said = v; })} />}
       {c.operation === "Is a" && <select className="nodrag nopan sg-choose" aria-label="Which entity" value={c.isa ?? ""} onChange={(e) => { const isa = e.target.value; change(c.id, (x) => { x.isa = isa; }); }}>
         <option value="" disabled>{isaChoices(doc, c).length ? "Choose an entity…" : "Connect something that has kinds…"}</option>
         {isaChoices(doc, c).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
@@ -964,7 +964,7 @@ function Inspector({
         card.operation === "Total" ? <p>Connect a list of Integers or of Dice formulae. Everything in it is added up into one. An empty list is 0.</p> :
         card.operation === "Join lists" ? <p>Connect two lists of the same thing. They become one, the first one’s before the second’s.</p> :
         card.operation === "Is a" ? <p>Connect something and choose an entity on the block. “is” says whether it’s one. “as” gives it as that entity; what needs it happens only when it is one.</p> :
-        card.operation === "Constant" ? <p>Type a number on the block, or dice such as 1d6 + 2.</p> :
+        card.operation === "Constant" ? <p>Choose what it is on the block, then type it: a number, dice such as 1d6 + 2, text, or a yes or no.</p> :
         card.operation === "Read property" ? <PropertyPicker card={card} doc={doc} edit={edit} /> :
         (card.kind === "entity" ? (["Relationships", "Handles"] as const) : card.kind === "enum" ? [] : (["Inputs", "Outputs"] as const)).map((g) => (
         <div key={g}>

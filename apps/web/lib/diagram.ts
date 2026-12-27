@@ -291,7 +291,7 @@ export function prune(doc: Diagram) {
   for (const _ of shaped) for (const c of shaped) {
     if (c.operation === IF_ELSE) typeCases(doc, c);
     if (c.operation === "Is set") c.rows[0].type = c.rows[1].type = given(c, 0)?.type ?? "Any";
-    if (c.operation === "Constant") c.rows[0].type = c.dice === undefined ? "Integer" : "Dice formula";
+    if (c.operation === "Constant") c.rows[0].type = typeof c.said === "string" ? "Text" : c.said !== undefined ? "Boolean" : c.dice === undefined ? "Integer" : "Dice formula";
     if (c.operation === "Calculate") {
       for (const i of [0, 1]) c.rows[i].type = given(c, i)?.type === "Dice formula" ? "Dice formula" : "Integer";
       c.rows[2].type = c.rows[0].type === "Dice formula" ? c.rows[0].type : c.rows[1].type;

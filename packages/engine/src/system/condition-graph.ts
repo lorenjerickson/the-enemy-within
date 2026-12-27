@@ -12,10 +12,10 @@ import { mapOf, oneOf } from "./maps.ts";
 export type Lit = number | string | boolean | null | never[];
 /** What feeds an input: another node (and, from the first node, which input), a value written there, or nothing yet. */
 export type In = { from: string; port?: string; all?: boolean } | { value: Lit } | { open: true };
-export const KINDS = ["inputs", "result", "all", "any", "none", "equals", "compare", "calc", "enum", "select", "branch", "else", "read", "lookup", "count", "each", "some", "every", "no", "filter", "first", "collect", "total", "list", "call", "isa", "cases", "isset"] as const;
+export const KINDS = ["inputs", "result", "all", "any", "none", "equals", "compare", "calc", "enum", "select", "branch", "else", "read", "lookup", "count", "each", "some", "every", "no", "filter", "first", "collect", "total", "list", "call", "isa", "cases", "isset", "constant"] as const;
 export type Op = "==" | "!=" | ">" | ">=" | "<" | "<=" | "+" | "-" | "*" | "/";
 export type GraphKind = (typeof KINDS)[number];
-export type GraphNode = { id: string; kind: GraphKind; x: number; y: number; in: In[]; op?: Op; fn?: string; path?: string[]; cases?: Lit[]; item?: string; /** Which of the system's enums an Enum node is, or an If / else has an output for each value of. */ list?: string; /** Which entity an Is a asks about, or the value a Select gives. */ pick?: string };
+export type GraphNode = { id: string; kind: GraphKind; x: number; y: number; in: In[]; op?: Op; fn?: string; path?: string[]; cases?: Lit[]; /** What a Constant is; `words` when it's text, since dice are written as text too. */ value?: Lit; words?: boolean; item?: string; /** Which of the system's enums an Enum node is, or an If / else has an output for each value of. */ list?: string; /** Which entity an Is a asks about, or the value a Select gives. */ pick?: string };
 export type Graph = { nodes: GraphNode[] };
 export type Port = { name: string; type: string };
 /** Something the platform or the system answers, used as one closed block. */
@@ -35,7 +35,7 @@ export const closes = (n: GraphNode) => CLOSERS.has(n.kind);
 export const isOpenEnded = (n: Pick<GraphNode, "kind">) => ["all", "any", "none", "list"].includes(n.kind);
 const COMPARE = new Set(["==", "!=", ">", ">=", "<", "<="]), CALC = new Set(["+", "-", "*", "/"]);
 
-const TITLES: Record<GraphKind, string> = { inputs: "Inputs", result: "Result", all: "All of", any: "At least one of", none: "None of", equals: "Equals", compare: "Compare", enum: "Enum", select: "Select", calc: "Calculate", branch: "Pick by value", cases: "If / else", else: "Use a default", isset: "Is set",
+const TITLES: Record<GraphKind, string> = { inputs: "Inputs", result: "Result", all: "All of", any: "At least one of", none: "None of", equals: "Equals", compare: "Compare", enum: "Enum", select: "Select", calc: "Calculate", branch: "Pick by value", cases: "If / else", else: "Use a default", isset: "Is set", constant: "Constant",
   read: "Read property", lookup: "Look up", count: "How many", each: "For each", some: "At least one item", every: "Every item", no: "No item", filter: "Filter", first: "First match", collect: "Collect", total: "Total", list: "Combine lists", call: "Block", isa: "Is a" };
 const MATH: Record<string, string> = { "+": "Add", "-": "Subtract", "*": "Multiply", "/": "Divide" };
 export const titleOf = (n: GraphNode, cx: Context) => (n.kind === "calc" ? MATH[n.op ?? ""] ?? TITLES.calc : n.kind === "call" ? cx.block(n.fn ?? "")?.label ?? n.fn ?? "Block" : n.kind === "enum" ? cx.names[n.list ?? ""] ?? TITLES.enum : TITLES[n.kind]);
@@ -68,6 +68,7 @@ export function portsOf(n: GraphNode, cx: Context): { inputs: Port[]; output?: s
     case "calc": return { inputs: [p("first", "amount"), p("second", "amount")], output: "value" };
     case "branch": return { inputs: [p("value", "any"), p("otherwise", "any"), ...(n.cases ?? []).map((c) => p(`when ${say(c)}`, "any"))], output: "value" };
     case "cases": return { inputs: [p("value", "any"), ...n.in.slice(1).map((_, i) => p("case " + (i + 1), "any"))] };
+    case "constant": return { inputs: [], output: "value" };
     case "isset": return { inputs: [p("value", "any")], output: "value" };
     case "else": return { inputs: [p("value", "any"), p("default", "any")], output: "value" };
     case "read": return { inputs: [p("from", "any")], output: n.path?.at(-1) ?? "value" };
@@ -118,6 +119,7 @@ function typed(g: Graph, x: In | undefined, cx: Context, seen: string[]): Typed 
     case "select": { const e = /^enum<(.+)>$/.exec(t(n.in[0]).type); return e ? known(e[1]!) : any; }
     case "all": case "any": case "none": case "equals": case "compare": case "some": case "every": case "no": return { type: "bool" };
     case "cases": return { type: "bool" };
+    case "constant": return n.words ? { type: "text" } : typed(g, { value: n.value ?? null }, cx, seen);
     case "isset": return x.port === "is" ? { type: "bool" } : { ...t(n.in[0]), maybe: false };
     case "count": return { type: "int" };
     case "calc": return { type: n.in.some((y) => t(y).type === DICE) ? DICE : "int" };
@@ -196,6 +198,7 @@ export function graphProblems(g: Graph, cx: Context): GraphProblem[] {
     used.add(n.id);
     const ports = portsOf(n, cx).inputs, next = [...path, n.id];
     if (isOpenEnded(n) && !n.in.length) add(n.id, `${name(n)} has nothing connected.`);
+    if (n.kind === "constant" && (n.value === undefined || n.value === null || n.value === "" || typeof n.value === "object")) add(n.id, `${name(n)} needs a value.`);
     if (n.kind === "read" && !n.path?.length) add(n.id, `${name(n)}: choose which property.`);
     if (n.kind === "enum" && !cx.enums[n.list ?? ""]) add(n.id, "This enum isn't one of the system's any more.");
     if (n.kind === "select" && isWire(n.in[0])) { const all = typeOf(g, { from: n.id }, cx).choices; if (!n.pick) add(n.id, `${name(n)}: choose which value.`); else if (all && !all.includes(n.pick)) add(n.id, `${name(n)}: ${n.pick} isn't one of ${titleOf(byId.get(n.in[0].from) ?? n, cx)}'s values.`); }
@@ -367,6 +370,7 @@ export function graphOf(ast: Node, inputs: string[], picks: Picks = []): Graph |
         if (n.f.t === "get" && ["some", "every", "filter", "find"].includes(n.f.k)) return loop(n.f.k === "find" ? "first" : n.f.k as GraphKind, n, env) ?? no();
         if (n.opt || n.f.t !== "name") return no();
         const fn = n.f.n, which = n.args[1], one = n.args.length === 1 && !("spread" in n.args[0]!) ? n.args[0] as Node : undefined;
+        if (one && (fn === "constant_" || fn === "words_")) { const v = r(one); return isValue(v) ? put({ kind: "constant", in: [], value: v.value, ...(fn === "words_" ? { words: true } : {}) }) : no(); }
         if (one && fn === "given_") return put({ kind: "isset", in: [r(one)] });
         if (one && fn === "filled" && gathers(one)) return loop("collect", one, env) ?? no();
         if (one && (fn === "sum" || fn === "addDice") && isFilled(one)) return put({ kind: "total", in: [r(unfilled(one))] });
@@ -457,6 +461,7 @@ export function formulaOf(g: Graph, taken: Set<string>, is: (x: In) => string = 
         const list = is(n.in[0]!), word = (c: Lit): Node => (typeof c === "string" && enums[list]?.includes(c) ? { t: "lit", v: c, list: CASE + list } as Node : write({ value: c }, scope));
         return n.cases!.reduceRight<Node>((rest, c, i) => ({ t: "cond", c: plain ? w(0) : bin("==", w(0), word(c)), a: w(i + 2), b: rest }), w(1));
       }
+      case "constant": return call(n.words ? "words_" : "constant_", write({ value: n.value! }, scope));
       case "isset": return x.port === "is" ? bin("!=", call("given_", w(0)), { t: "lit", v: null }) : call("given_", w(0));
       case "cases": {
         const is = x.port === "else" ? null : x.port!.slice(1);

@@ -43,6 +43,7 @@ const own: Offer[] = [
   offer("Math", "Multiply", "first × second", { kind: "calc", op: "*", in: 2 }),
   offer("Math", "Divide", "first ÷ second", { kind: "calc", op: "/", in: 2 }),
   offer("Math", "Total", "Adds up a list of numbers or of Dice formulae", { kind: "total", in: 1 }),
+  offer("Values", "Constant", "A value you type: a number, dice, text, or yes or no", { kind: "constant", value: 0, in: 0 }),
   offer("Values", "Select", "One value of an enum", { kind: "select", in: 1 }),
   offer("Values", "Read property", "One thing a creature, area or item holds", { kind: "read", path: [], in: 1 }),
   offer("Values", "Is a", "Which entity something is, and that entity to read", { kind: "isa", in: 1 }),
