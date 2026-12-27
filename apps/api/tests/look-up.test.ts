@@ -1,4 +1,4 @@
-/** What a map holds for a key, in a condition a rule asks. No entry, no key and no map are all nothing, which "If not set" fills in. */
+/** What a map holds for a key, in a condition a rule asks. No entry, no key and no map are all nothing, which "Use a default" fills in. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { asks, diagram, entity, event, field, handler, handles, mapOf, n, publish, start, values, wired } from "./drawing.ts";

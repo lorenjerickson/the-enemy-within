@@ -106,6 +106,8 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
       const all = (bundle as { lists?: Record<string, { values?: unknown }> }).lists?.[cases]?.values;
       return Array.isArray(all) && !all.includes(value) ? null : value ?? null;
     },
+    // An Is set in a formula: the value as it is, or nothing.
+    given_: (value: unknown) => value ?? null,
     isA: (x: unknown, entity: string) => isA(bundle as never, x, entity), asA: (x: unknown, entity: string) => (isA(bundle as never, x, entity) ? x : null),
     ...platform,
   };

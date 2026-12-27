@@ -137,6 +137,15 @@ export function drawnRules(b: object): DrawnRule[] {
             uses(own);
             return `chosen_('${from.id}', [${own.loops.map((l) => loops.get(l)!.as).join(", ")}], ${tested!.v}, [${cases.map((c) => c.v).join(", ")}]) == ${nth < cases.length ? nth : -1}`;
           }
+          case "Is set": {
+            // Decided once: what follows from there being nothing can't make it something for the rest.
+            const own: Needs = { loops: [], guards: [] }, n: Needs = { loops: own.loops, guards: [] }, v = take(inputs[0]!, n);
+            uses(own);
+            const set = `chosen_('${from.id}', [${own.loops.map((l) => loops.get(l)!.as).join(", ")}], ${n.guards.length ? `(${n.guards.map((g) => `(${g})`).join(" && ")} ? ${v} : none)` : v} == none, [true]) == -1`;
+            if (out.name === "is set") return set;
+            needs.guards.push(set); // what needs the value happens only when there is one
+            return v;
+          }
           case "Constant": {
             if (from.dice !== undefined) { if (!isDice(from.dice)) throw new Draft(from, "Write this as dice and numbers, such as 1d6 + 2."); return `'${from.dice}'`; }
             if (from.number === undefined) throw new Draft(from, "Give this number a value.");

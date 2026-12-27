@@ -35,6 +35,7 @@ export const shapes: Record<string, [string, string]> = {
   Total: ["list:Any[]", "total:Any"],
   "Join lists": ["first:Any[],second:Any[]", "all:Any[]"],
   "Is a": ["thing:Any", "is:Boolean,as:Any"],
+  "Is set": ["value:Any", "value:Any,is set:Boolean"],
   Constant: ["", "value:Integer"],
   "Only if": ["when:Signal,if:Boolean", "yes:Signal"],
   [IF_ELSE]: ["value:Any,case 1:Any", "then 1:Boolean,else:Boolean"],
@@ -184,6 +185,7 @@ export function isaChoices(doc: Diagram, c: Card): { id: string; name: string }[
 /** Why something can't be connected to one of the steps that take several types, or nothing. */
 export function takenProblem(doc: Diagram, out: Row, t: Card, input: Row): string | undefined {
   const words = listWords(out.type), of = itemType(doc.cards, out);
+  if (t.operation === "Is set") return out.type === "Signal" ? "A signal says when something happens. Connect a value here." : undefined;
   if (t.operation === IF_ELSE) return caseProblem(doc, t, input, out.type);
   if (t.operation === "Calculate") return ["Integer", "Dice formula"].includes(out.type) ? undefined : `${words} can't be calculated with. Connect an Integer or a Dice formula.`;
   if (t.operation === "Total") return of === "Integer" || of === "Dice formula" ? undefined : `Total adds up a list of Integers or of Dice formulae, not ${words}.`;
@@ -285,9 +287,10 @@ export function prune(doc: Diagram) {
   const given = (c: Card, i: number) => { const w = doc.wires.find((w) => w.target === c.id && w.targetHandle === c.rows[i].id); return w && cards.get(w.source)?.rows.find((r) => r.id === w.sourceHandle); };
   typeEnums(doc);
   // What these give follows from what's connected. A few passes, since one can feed another.
-  const shaped = doc.cards.filter((c) => ["Calculate", "Total", "Join lists", "Is a", "Constant", IF_ELSE].includes(c.operation ?? ""));
+  const shaped = doc.cards.filter((c) => ["Calculate", "Total", "Join lists", "Is a", "Constant", "Is set", IF_ELSE].includes(c.operation ?? ""));
   for (const _ of shaped) for (const c of shaped) {
     if (c.operation === IF_ELSE) typeCases(doc, c);
+    if (c.operation === "Is set") c.rows[0].type = c.rows[1].type = given(c, 0)?.type ?? "Any";
     if (c.operation === "Constant") c.rows[0].type = c.dice === undefined ? "Integer" : "Dice formula";
     if (c.operation === "Calculate") {
       for (const i of [0, 1]) c.rows[i].type = given(c, i)?.type === "Dice formula" ? "Dice formula" : "Integer";

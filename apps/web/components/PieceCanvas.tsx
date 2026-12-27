@@ -154,6 +154,7 @@ function Composer({ kind, system, revision, piece, placed, close, saved, place, 
         {!isWire(x) && <LitEditor label={i ? "second" : "first"} type="any" choices={choicesFor(graph, n, i, cx)} value={x && "value" in x ? x.value : undefined} change={(v) => draw(setIn(graph, n.id, i, v === undefined ? { open: true } : { value: v }))} />}
       </Fragment>; })}
     </section> };
+    if (n.kind === "else") return isWire(n.in[1]) ? {} : { own: <section className="sg-pick nodrag nopan nowheel"><LitEditor label="default" type="any" choices={choicesFor(graph, n, 1, cx)} value={n.in[1] && "value" in n.in[1] ? n.in[1].value : undefined} change={(v) => draw(setIn(graph, n.id, 1, v === undefined ? { open: true } : { value: v }))} /></section> };
     if (n.kind === "branch") return { own: <Answers graph={graph} node={n} cx={cx} draw={draw} /> };
     if (n.kind === "cases" && !n.list) return { own: <section className="sg-pick nodrag nopan nowheel">
       {n.in.length > 2 && n.in.slice(1).map((_, i) => <button key={i} aria-label={"Remove case " + (i + 1)} onClick={() => draw(removeCase(graph, n.id, i))}>× case {i + 1}</button>)}
@@ -390,7 +391,7 @@ function NodeSettings({ graph, node: n, cx, draw }: { graph: Graph; node: GraphN
   };
   return (
     <>
-      {n.kind === "branch" ? row(0) : n.kind === "compare" ? n.in.map((x, i) => isWire(x) && row(i)) : n.in.map((_, i) => row(i))}
+      {n.kind === "branch" ? row(0) : n.kind === "compare" || n.kind === "else" ? n.in.map((x, i) => isWire(x) && row(i)) : n.in.map((_, i) => row(i))}
     </>
   );
 }

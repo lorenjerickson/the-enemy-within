@@ -448,7 +448,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
       const reading = t.operation === "Read property";
       const taken = enumProblem(s, t) ?? takenProblem(d, out, t, input);
       if (taken) return say(taken);
-      if (!reading && t.operation !== IF_ELSE && t.operation !== "Select" && t.operation !== "Calculate" && t.operation !== "Total" && !(t.operation === "Collect" && out.type !== "Signal") && !(t.each && conditionConnection(s, out, t, input, d.cards)) && !compatible(out.type, input.type, d.cards))
+      if (!reading && t.operation !== IF_ELSE && t.operation !== "Is set" && t.operation !== "Select" && t.operation !== "Calculate" && t.operation !== "Total" && !(t.operation === "Collect" && out.type !== "Signal") && !(t.each && conditionConnection(s, out, t, input, d.cards)) && !compatible(out.type, input.type, d.cards))
         return say("Connect compatible types: " + out.type + " cannot feed " + input.type + ".");
       d.wires = d.wires.filter((w) => w.target !== target || w.targetHandle !== b);
       d.wires.push({ id: uid(), source, target, sourceHandle: out.id, targetHandle: input.id });
@@ -952,6 +952,7 @@ function Inspector({
         card.operation === "Roll dice" ? <p>Connect a Dice formula. It’s thrown once, when something first needs the total, and every die is recorded.</p> :
         card.operation === "Only if" ? <p>Connect a condition to “if”. What’s connected to “yes”, and everything after it, happens only when it’s true.</p> :
         card.operation === IF_ELSE ? <p>Connect a value. An enum has an output for each of its values. For anything else, connect what to compare it with to each case; the first case that’s the same gives yes on its “then”; “else” gives yes when none is. Connect a yes or no to a step’s “when” to run it only on yes.</p> :
+        card.operation === "Is set" ? <p>Connect anything that may be missing. “value” passes it on; what needs it happens only when there is one. “is set” gives yes when there is one and no when there’s nothing. Zero, no and an empty list are something.</p> :
         card.operation === "Enum" ? <p>All of this enum’s values. Connect it to a Select to choose one.</p> :
         card.operation === "Select" ? <p>Connect an enum, then choose one of its values on the block.</p> :
         card.operation === "Position of" ? <p>Connect something on the map. It gives where that is; what needs it happens only when it’s on the map.</p> :

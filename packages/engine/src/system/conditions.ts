@@ -120,7 +120,7 @@ export function words(n: Node, called: Map<string, string>, as: Record<string, s
       if (fn === "sum" || fn === "addDice") return `the total of ${args(n.args).join(", ")}`;
       if (fn === "takeDice") return args(n.args).join(" minus ");
       if (fn === "diceFrom") return args(n.args).join(" dice of ") + " sides";
-      if (fn === "here" || fn === "filled") return args(n.args)[0] ?? "here";
+      if (fn === "here" || fn === "filled" || fn === "given_") return args(n.args)[0] ?? "here";
       if (PLACES[fn]) return fill(PLACES[fn].say, args(n.args));
       const cond = called.get(fn);
       return FACTS[fn] ? fill(FACTS[fn].say, args(n.args)) : `${cond ? `“${cond}”` : asWords(fn)}${n.args.length ? ` (${args(n.args).join(", ")})` : ""}`;

@@ -132,3 +132,10 @@ test("an If / else follows the enum connected to its value, on this canvas as on
 test("looking for a map or a key finds Look up", () => {
   for (const q of ["map", "key"]) assert.ok(offers(words, undefined, q).some(([, l]) => l.some((o) => o.label === "Look up")), q);
 });
+
+test("Is set and Use a default are both found by set, and Is set has the value and whether there is one", () => {
+  const found = (q: string) => offers(words, undefined, q).flatMap(([, l]) => l.map((o) => o.label));
+  assert.deepEqual([["Is set", "Use a default"].every((l) => found("set").includes(l)), found("not set"), found("default")], [true, ["Use a default"], ["Use a default"]]);
+  const made = addNode({ nodes: [{ id: "inputs", kind: "inputs", x: 0, y: 0, in: [] }] }, pick("Is set"), { x: 0, y: 0 });
+  assert.deepEqual(shownNode(made.graph, made.graph.nodes[1]!, cx).outputs.map((o) => [o.name, o.type]), [["value", "Any"], ["is set", "Yes or no"]]);
+});

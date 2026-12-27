@@ -36,7 +36,8 @@ const own: Offer[] = [
   offer("Compare and branch", "Compare", "Is not, more than, less than", { kind: "compare", op: ">", in: 2 }),
   offer("Compare and branch", "If / else", "Branch on a value: a yes or no for each of an enum's values, or for each case", { kind: "cases", in: 2 }),
   offer("Compare and branch", "Pick by value", "A different answer for each value", { kind: "branch", cases: [true], in: 3 }),
-  offer("Compare and branch", "If not set", "What to use when a value is missing", { kind: "else", in: 2 }),
+  offer("Compare and branch", "Is set", "Whether there's a value: yes or no, and the value itself", { kind: "isset", in: 1 }),
+  offer("Compare and branch", "Use a default", "What to use if not set", { kind: "else", in: 2 }),
   offer("Math", "Add", "first + second: numbers or Dice formulae", { kind: "calc", op: "+", in: 2 }),
   offer("Math", "Subtract", "first − second: numbers or Dice formulae", { kind: "calc", op: "-", in: 2 }),
   offer("Math", "Multiply", "first × second", { kind: "calc", op: "*", in: 2 }),
@@ -154,7 +155,7 @@ export function shownNode(g: Graph, n: GraphNode, cx: Context): Shown {
   return {
     id: n.id, title: titleOf(n, cx), detail: n.kind === "compare" ? `${written(n.in[0]) ?? "first"} ${OPS[n.op ?? ""] ?? "?"} ${written(n.in[1]) ?? "second"}` : n.kind === "read" ? path || "Choose a property" : n.kind === "select" ? n.pick || "Choose a value" : n.kind === "isa" ? (n.pick ? named(n.pick) : "Choose an entity") : n.kind === "enum" ? "Enum" : "", more: isOpenEnded(n),
     inputs: inputs.map((p, i) => { const x = n.in[i]; return { id: "in:" + i, name: p.name, type: n.kind === "result" && cx.gives !== "yesno" ? (isWire(x) ? named(typeOf(g, x, cx).type) : cx.gives === "matches" ? "A list, or one" : "Any one result") : wiredType(x) ?? named(map && i === 1 ? map.key : p.type), open: !x || "open" in x, ...(x && "value" in x ? { value: say(x.value) } : {}) }; }),
-    outputs: n.kind === "inputs" ? cx.inputs.map((i) => ({ id: i.id, name: i.name, type: named(i.type) })) : n.kind === "isa" ? [{ id: "is", name: "is one", type: named("bool") }, ...(n.pick ? [{ id: "out", name: named(n.pick), type: named(n.pick) + ", may not be set" }] : [])] : n.kind === "cases" ? answersOf(n, cx).map((a) => ({ ...a, type: named("bool") })) : output ? [{ id: "out", name: n.kind === "read" && path ? path.split(" · ").at(-1)! : output, type: named(gives.type) + (gives.maybe ? ", may not be set" : "") }] : [],
+    outputs: n.kind === "inputs" ? cx.inputs.map((i) => ({ id: i.id, name: i.name, type: named(i.type) })) : n.kind === "isa" ? [{ id: "is", name: "is one", type: named("bool") }, ...(n.pick ? [{ id: "out", name: named(n.pick), type: named(n.pick) + ", may not be set" }] : [])] : n.kind === "cases" ? answersOf(n, cx).map((a) => ({ ...a, type: named("bool") })) : n.kind === "isset" ? [{ id: "out", name: "value", type: named(gives.type) }, { id: "is", name: "is set", type: named("bool") }] : output ? [{ id: "out", name: n.kind === "read" && path ? path.split(" · ").at(-1)! : output, type: named(gives.type) + (gives.maybe ? ", may not be set" : "") }] : [],
   };
 }
 export type Wire = { id: string; source: string; target: string; sourceHandle: string; targetHandle: string };
@@ -164,5 +165,6 @@ export const loopsOf = (g: Graph, cx: Context): Scope[] => g.nodes.filter((n) =>
 
 /** The words a written value can be, when what it's compared with has a list of them. */
 export function choicesFor(g: Graph, n: GraphNode, port: number, cx: Context): string[] | undefined {
+  if (n.kind === "else") return port ? typeOf(g, n.in[0], cx).choices : undefined;
   return n.kind === "compare" || n.kind === "equals" ? typeOf(g, n.in[1 - port], cx).choices : undefined;
 }
