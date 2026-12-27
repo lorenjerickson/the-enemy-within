@@ -42,7 +42,9 @@ import type { Place } from "../lib/find";
 import { CanvasSearch } from "./CanvasSearch";
 import { ConstantValue } from "./ConstantValue";
 import { comparisonCalled } from "@wanderlust/engine/system/comparisons";
+import { NodePalette } from "./NodePalette";
 import { PieceList, pieceMime } from "./PieceList";
+import { ruleOffers, type RuleOffer } from "../lib/rule-offers";
 import { RuleList } from "./RuleList";
 import { listRules } from "../lib/rule-list";
 import { conditionConnection } from "../lib/conditions";
@@ -292,6 +294,7 @@ function Cases({ card, edit, target, source }: { card: Card; edit: (fn: (c: Card
 }
 const nodeTypes = { block: Block };
 type Piece = SystemView["conditions"][number] | SystemView["filters"][number] | SystemView["formulas"][number];
+const ruleMime = "application/x-wanderlust-rule-node";
 const KEPT = { condition: "conditions", filter: "filters", formula: "formulas" } as const;
 export default function Studio({ system }: { system: SystemView }) {
   // Resolve tab-local state after hydration, before React Flow fits its first set of nodes.
@@ -324,6 +327,8 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
   const [viewport, setViewport] = useState(initial.view.viewport);
   const canvas = useRef<HTMLElement>(null);
   const [query, search] = useState("");
+  // A rule's own list has everything it can use, so what's looked for there is its own.
+  const [wanted, want] = useState("");
   const [message, say] = useState("");
   const [link, choose] = useState("");
   // The condition or filter open over the canvas: one of the system's, or a new one ("").
@@ -420,13 +425,15 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
     select(c.id);
     fit(c.id);
   }
-  function add(op?: string, list?: Card) {
-    const c = list ? enumStep(list, step("Enum", right, 80)) : op ? step(op, right, 80) : entity("New entity", right, 80);
+  function add(op?: string, list?: Card, point?: { x: number; y: number }) {
+    const { x, y } = point ?? { x: right, y: 80 };
+    const c = list ? enumStep(list, step("Enum", x, y)) : op ? step(op, x, y) : entity("New entity", x, y);
     replace({ ...doc, cards: [...doc.cards, c] });
     select(c.id);
     choose("");
-    fit(c.id);
+    if (!point) fit(c.id);
   }
+  const placeOffer = (o: RuleOffer, point?: { x: number; y: number }) => (o.piece ? placeDefinition(o.piece, point) : add(o.step, o.enum, point));
   function connect({ source, target, sourceHandle: a, targetHandle: b }: Connection) {
     const d = editableDiagram(doc),
       s = d.cards.find((c) => c.id === source)!,
@@ -657,14 +664,8 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
     };
     return <PieceCanvas key={kind + id} kind={kind} {...shared} piece={(system[KEPT[kind]] as Piece[]).find((p) => p.id === id)} />;
   }
-  const entityList = () => (
+  const entityList = (query: string) => (
     <>
-      <input
-        aria-label="Search entities"
-        placeholder="Search entities…"
-        value={query}
-        onChange={(e) => search(e.target.value)}
-      />
       <small>Entities</small>
       {rules && (
         <button onClick={() => {
@@ -723,7 +724,8 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
       </nav>
       <StudioSidebar active={shownTab} setActive={openTab} back={[null, !listing && <BackTo list="rules" go={() => setListing(true)} />]}>
         <>
-          {entityList()}
+          <input aria-label="Search entities" placeholder="Search entities…" value={query} onChange={(e) => search(e.target.value)} />
+          {entityList(query)}
           <small>Enums</small>
           {doc.cards
             .filter((c) => c.kind === "enum" && c.name.toLowerCase().includes(query.toLowerCase()))
@@ -743,8 +745,10 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
           <RuleList rules={listRules(doc, system, base)} entities={doc.cards.filter((c) => c.kind === "entity")} open={openRule} create={newRule} />
           {trapExample}
         </> : <>
-          {entityList()}
-          <EffectLibrary definitions={doc.effects ?? []} place={placeDefinition} save={(def) => {
+          <input aria-label="Search nodes" placeholder="Search nodes…" value={wanted} onChange={(e) => want(e.target.value)} />
+          {entityList(wanted)}
+          <NodePalette groups={ruleOffers(system, doc.cards, wanted)} mime={ruleMime} add={(o) => placeOffer(o)} />
+          <EffectLibrary query={wanted} definitions={doc.effects ?? []} place={placeDefinition} save={(def) => {
             const library = doc.effects ?? [];
             replace({
               ...doc,
@@ -753,14 +757,6 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
               cards: doc.cards.map((c) => c.effectId === def.id ? { ...c, name: def.name } : c),
             });
           }} />
-          {doc.cards.some((c) => c.kind === "enum") && <small>Enums</small>}
-          {doc.cards.filter((c) => c.kind === "enum").map((c) => <button key={c.id} onClick={() => add("Enum", c)}>＋ ≡ {c.name || "Untitled"}</button>)}
-          <small>Add a step</small>
-          {Object.keys(shapes).filter((op) => op !== "Enum" && op !== "Condition" && op !== "Effect").map((op) => (
-            <button key={op} onClick={() => add(op)}>
-              ＋ {op === "Change value" ? "Mutation" : op === "Filter" ? "Filter one, inside a For each" : op}
-            </button>
-          ))}
           {trapExample}
         </>}
         <PieceList kind="condition" pieces={system.conditions} open={(id) => openPiece({ kind: "condition", id })} place={(c) => placeDefinition(c)} />
@@ -781,12 +777,14 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
       </StudioSidebar>
       <main ref={canvas}
         onDragOver={(e) => {
-          if (e.dataTransfer.types.some((type) => Object.values(pieceMime).includes(type) || (rules && type === effectMime))) {
+          if (e.dataTransfer.types.some((type) => Object.values(pieceMime).includes(type) || (rules && (type === effectMime || type === ruleMime)))) {
             e.preventDefault();
             e.dataTransfer.dropEffect = "copy";
           }
         }}
         onDrop={(e) => {
+          const key = e.dataTransfer.getData(ruleMime), offer = ruleOffers(system, doc.cards).flatMap(([, l]) => l).find((o) => o.key === key);
+          if (offer) { e.preventDefault(); return placeOffer(offer, graph.screenToFlowPosition({ x: e.clientX, y: e.clientY })); }
           const { condition, filter, formula } = pieceMime, dropped = (mime: string) => e.dataTransfer.getData(mime);
           const def = system.conditions.find((d) => d.id === dropped(condition)) ?? system.filters.find((d) => d.id === dropped(filter)) ?? system.formulas.find((d) => d.id === dropped(formula)) ?? doc.effects?.find((d) => d.id === e.dataTransfer.getData(effectMime));
           if (!def) return;

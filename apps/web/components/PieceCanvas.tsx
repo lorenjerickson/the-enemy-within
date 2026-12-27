@@ -21,6 +21,7 @@ import { edgeTypes, measure } from "./DiagramEdges";
 import { DiagramOutline, reveal } from "./DiagramOutline";
 import { LoopBoundary } from "./LoopBoundary";
 import { PieceExamples } from "./PieceExamples";
+import { NodePalette } from "./NodePalette";
 import { BackTo, outlineTab, StudioSidebar } from "./StudioSidebar";
 
 const mime = "application/x-wanderlust-graph-node";
@@ -241,18 +242,7 @@ function Composer({ kind, system, revision, piece, placed, close, saved, place, 
         <>
         <input aria-label="Search nodes" placeholder="Search nodes…" value={query} onChange={(e) => search(e.target.value)} />
         <p>Drag one onto the canvas, or press it to add it.</p>
-        {offers(system.vocabulary, piece?.id, query).map(([group, list]) => (
-          <div key={group}>
-            <small>{group}</small>
-            {list.map((o) => (
-              <div key={o.key} className="sg-definition sg-node">
-                <button draggable onDragStart={(e) => { e.dataTransfer.setData(mime, o.key); e.dataTransfer.effectAllowed = "copy"; }} onClick={() => add(o)}>
-                  {o.label}<span className="sg-muted">{o.hint}</span>
-                </button>
-              </div>
-            ))}
-          </div>
-        ))}
+        <NodePalette groups={offers(system.vocabulary, piece?.id, query)} mime={mime} add={(o) => add(o)} />
         </>
         <DiagramOutline nodes={shown} links={flows} selected={chosen.node} select={(id) => { choose({ node: id }); reveal(flow, pane.current, id); }} />
       </StudioSidebar>

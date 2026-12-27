@@ -566,10 +566,10 @@
 .sg-composer nav strong {
   outline: none;
 }
-.sg-composer .sg-definition.sg-node {
+.sg-definition.sg-node {
   grid-template-columns: minmax(0, 1fr);
 }
-.studio.sg-composer .sg-node button {
+.studio .sg-definition.sg-node button {
   border-left: 0;
   border-radius: 5px;
   display: block;

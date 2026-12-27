@@ -6,8 +6,10 @@ import { blankEffect, effectText, modifierText, type EffectDraft } from "../lib/
 
 export const effectMime = "application/x-wanderlust-effect";
 
-export function EffectLibrary({ definitions, place, save }: {
+export function EffectLibrary({ definitions, query = "", place, save }: {
   definitions: EffectDraft[];
+  /** What's looked for in the list it's part of. */
+  query?: string;
   place: (d: EffectDraft) => void;
   save: (d: EffectDraft) => void;
 }) {
@@ -29,7 +31,7 @@ export function EffectLibrary({ definitions, place, save }: {
     <section className="sg-library">
       <small>Effects</small>
       {definitions.length > 0 && <p>Drag or click to add a shared Effect source.</p>}
-      {definitions.map((d) => (
+      {definitions.filter((d) => d.name.toLowerCase().includes(query.trim().toLowerCase())).map((d) => (
         <div key={d.id} className="sg-definition">
           <button draggable onClick={() => place(d)} onDragStart={(e) => {
             e.dataTransfer.setData(effectMime, d.id);
