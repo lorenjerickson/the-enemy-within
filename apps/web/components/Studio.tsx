@@ -160,6 +160,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
       )}
       {c.inclusive && <div className="sg-status sg-inclusive">or equal to</div>}
       {c.operation === "Constant" && <ConstantValue kind={typeof c.said === "string" ? "text" : c.said !== undefined ? "yesno" : "amount"} value={c.said ?? c.dice ?? c.number} change={(kind, v) => change(c.id, (x) => { delete x.number; delete x.dice; delete x.said; if (typeof v === "number") x.number = v; else if (kind === "amount") x.dice = v as string; else x.said = v; })} />}
+      {c.operation === "Request Roll" && <input className="nodrag nopan sg-choose" aria-label="What the roll is called" placeholder="What it’s for…" maxLength={120} value={c.rollLabel ?? ""} onChange={(e) => { const said = e.target.value; change(c.id, (x) => { if (said) x.rollLabel = said; else delete x.rollLabel; }); }} />}
       {c.operation === "Round" && <RoundWay value={c.round} change={(to) => change(c.id, (x) => { x.round = to; })} />}
       {c.operation === "Is a" && <select className="nodrag nopan sg-choose" aria-label="Which entity" value={c.isa ?? ""} onChange={(e) => { const isa = e.target.value; change(c.id, (x) => { x.isa = isa; }); }}>
         <option value="" disabled>{isaChoices(doc, c).length ? "Choose an entity…" : "Connect something that has kinds…"}</option>
@@ -234,6 +235,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                     {origin && <div className="sg-muted">{origin}</div>}
                     {g === "Fields" && matchWords(doc, r) && <div className="sg-muted">{matchWords(doc, r)}</div>}
                     {g === "Fields" && r.inUse && <div className="sg-muted">in use: grants its actions</div>}
+                    {g === "Fields" && r.grantor && <div className="sg-muted">what grants it</div>}
                     {g === "Publishes" && r.comes && <div className="sg-muted">{COMES[r.comes]}</div>}
                     {g === "Publishes" && r.type && <div className="sg-muted">{listWords(r.type)}</div>}
                     {event && (
@@ -1030,6 +1032,7 @@ function Inspector({
         card.operation === "Point toward" ? <p>The position so many feet from “from” toward the other one, never past it.</p> :
         card.operation === "Point away" ? <p>The position so many feet from “from”, straight away from the other one.</p> :
         card.operation === "Ask to move" ? <p>Moves a token toward a position. Connect “at most” to limit how far, in feet; for an action, that’s how far it goes in this second. The platform finds the way.</p> :
+        card.operation === "Request Roll" ? <p>Has someone roll. Connect the dice to “roll”, and to “who” whoever’s player makes it; with no one connected, or someone no player has, it’s the GM’s. Type what it’s for on the block. What follows happens once the total is in, and means whatever your rule says. Rolls that don’t need each other are asked for at the same time.</p> :
         card.operation === "Interrupt Action" ? <p>Ends an action before its time is used up. Connect the action, or whoever is doing it.</p> :
         card.operation === "Make dice" ? <p>Connect how many dice, and how many sides each has. They become a Dice formula.</p> :
         card.operation === "Total" ? <p>Connect a list of numbers or of Dice formulae. Everything in it is added up into one. An empty list is 0.</p> :

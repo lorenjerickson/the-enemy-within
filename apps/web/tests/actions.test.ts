@@ -7,7 +7,7 @@ import { doingWords } from "../lib/declare";
 import { setFieldType } from "../lib/field-types";
 import { editableDiagram, propertyChoices } from "../lib/properties";
 import { ruleOffers } from "../lib/rule-offers";
-import { logLine } from "../lib/runWords";
+import { termsWords, logLine } from "../lib/runWords";
 import { along, goingOn, lengthOf } from "../lib/walkView";
 
 /** Beast and its kind Hound are tokens; Bark is an action with a number of seconds, Howl a kind of it. */
@@ -70,7 +70,7 @@ test("a rule reads where a token is, from the entity itself, unless it has a pos
 
 test("commands are named as commands, and a move drawn before keeps its connections", () => {
   const commands = ruleOffers({ conditions: [], filters: [], formulas: [] }, []).find(([g]) => g === "Commands")![1];
-  assert.deepEqual(commands.map((o) => o.label), ["Move Token", "Change Value", "Publish Event", "Interrupt Action"]);
+  assert.deepEqual(commands.map((o) => o.label), ["Move Token", "Change Value", "Publish Event", "Request Roll", "Interrupt Action"]);
   const old = step("Ask to move", 0, 0), ids = old.rows.map((r) => r.id);
   old.rows[2]!.name = "thing"; old.rows.at(-1)!.name = "asked";
   const [now] = editableDiagram({ version: 1, cards: [old as Card], wires: [] }).cards;
@@ -103,4 +103,16 @@ test("what an entity starts with: by a map's keys, an entity that brings its own
   way.rows.shift(); setFieldType(doc, den, { kind: "primitive", name: "Number" }); hound.values![swim] = 2; prune(doc);
   assert.deepEqual([beast.values, hound.values, den.inUse], [undefined, { [swim]: 2 }, undefined]);
   assert.equal(logLine({ position: 1, at: "", gameTime: 0, by: null, visibility: "gm", what: { type: "value", name: "Bo", what: "Health", from: 10, to: 7 } } as never), "Bo: Health 10 → 7");
+});
+
+test("Request Roll's ports and words, and what grants an action is never asked for", () => {
+  const roll = step("Request Roll", 0, 0);
+  assert.deepEqual(roll.rows.map((r) => r.name + ":" + r.type), ["when:Signal", "if:Boolean", "roll:Dice formula", "who:Any", "rolled:Signal", "total:Number"]);
+  const said = (what: object) => logLine({ position: 1, at: "", gameTime: 0, by: null, visibility: "gm", what: { type: "rule-roll", name: "Bo", label: "Balance", formula: "2d6", total: null, ...what } } as never);
+  assert.deepEqual([said({ how: "asked" }), said({ how: "rolled", total: 9 }), said({ how: "dropped" })], ["Bo has a roll to make: Balance (2d6)", "Bo rolled Balance: 9", "You dropped Bo’s Balance: nothing came of it"]);
+  assert.equal(termsWords([{ term: "2d6", faces: [3, 4] }, { term: "-1d4", faces: [2] }, { term: "3" }]), "2d6 [3, 4] - 1d4 [2] + 3");
+  const { doc, bark, rock, barking } = drawing(), from = row("Fields", "from"); setComes(doc, bark, barking, "second"); bark.rows.push(from); setFieldType(doc, from, { kind: "entity", id: rock.id }); from.grantor = true;
+  assert.ok(!startFields(doc, bark).some((f) => f.name === "from"));
+  prune(doc); assert.equal(from.grantor, true);
+  setFieldType(doc, from, { kind: "primitive", name: "Number" }); prune(doc); assert.equal(from.grantor, undefined);
 });

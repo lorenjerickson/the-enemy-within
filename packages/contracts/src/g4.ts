@@ -110,6 +110,8 @@ export const LogEntry = z.object({
     /** An action someone chose: what was chosen for it, and how it ended, after how many seconds and feet. */
     /** A value of something on the map, or of something it has, that a rule changed: what it was and what it is. */
     z.object({ type: z.literal("value"), name: z.string(), what: z.string(), from: z.union([z.number(), z.boolean()]).nullable(), to: z.union([z.number(), z.boolean()]) }),
+    /** A roll one of the rules requested: asked, made, or dropped. The dice aren't the GM's to see. */
+    z.object({ type: z.literal("rule-roll"), how: z.enum(["asked", "rolled", "dropped"]), name: z.string(), label: z.string(), formula: z.string(), total: z.number().nullable() }),
     z.object({ type: z.literal("action"), name: z.string(), what: z.string(), how: z.enum(["started", "second", "completed", "interrupted"]), gave: z.array(z.string()), seconds: z.number().nonnegative(), feet: z.number().nonnegative() }),
     /** F6b3: a walk held for the GM (why), and how the GM settled it. */
     z.object({ type: z.literal("held"), name: z.string(), cause: z.object({ kind: z.enum(["trigger", "hazard", "link", "seen"]), name: z.string() }) }),
@@ -295,6 +297,8 @@ export const Sight = z.object({
     /** The system's rules say how it moves, so there's no plain Move or Run. */
     ruled: z.boolean().default(false) }).nullable(),
   /** The actions active now, by who's doing them: how many seconds each has had, of the most it lasts. */
+  /** The rolls the rules wait for that are this person's to make; the GM has everyone's (`yours` false: someone else's). */
+  rolls: z.array(z.object({ id: z.string(), name: z.string(), label: z.string(), formula: z.string(), yours: z.boolean() })).default([]),
   doing: z.array(z.object({ token: z.string(), words: z.string(), second: z.number(), seconds: z.number() })).default([]),
   /** F6b2: the GM watching as a character: its name. */
   watching: z.string().nullable(),
@@ -352,3 +356,10 @@ export const RunSession = z.object({
 export type RunSession = z.infer<typeof RunSession>;
 export const RunSessions = z.object({ sessions: z.array(RunSession) });
 export type RunSessions = z.infer<typeof RunSessions>;
+
+/** A roll that was just made, for whoever made it: each term with its dice, and the total. */
+export const RollDone = z.object({ name: z.string(), label: z.string(), formula: z.string(), terms: z.array(z.object({ term: z.string(), faces: z.array(z.number()).optional(), value: z.number() })), total: z.number() });
+export type RollDone = z.infer<typeof RollDone>;
+/** What answering one gives back: what's seen now, and the roll, unless it was dropped or someone was there first. */
+export const RollAnswer = z.object({ sight: Sight, done: RollDone.nullable() });
+export type RollAnswer = z.infer<typeof RollAnswer>;

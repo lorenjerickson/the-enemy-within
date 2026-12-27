@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
-import type { AskedRoll, MyRolls, RunAddress } from "@wanderlust/contracts";
+import type { AskedRoll, MyRolls, RollDone, RunAddress, Sight } from "@wanderlust/contracts";
 import { useSystemLists } from "./SystemLists";
-import { askRoll, closeMine, rollMine, rollPreset } from "../app/run-actions";
-import { ROLL_WORDS, modeLabel, modeNote, moreRolls, partFormula, rollName, rollPrompt } from "../lib/runWords";
+import { answerRoll, askRoll, closeMine, rollMine, rollPreset } from "../app/run-actions";
+import { ROLL_WORDS, RULE_ROLL, termsWords, modeLabel, modeNote, moreRolls, partFormula, rollName, rollPrompt } from "../lib/runWords";
 import { Dice } from "./Dice";
 
 /**
@@ -65,7 +65,59 @@ export function RollPrompt({ run, rolls, playing, onChange }: { run: RunAddress;
   );
 }
 
-
+/**
+ * The rolls the system's rules wait for. Whoever has one to make gets it over the map: what the designer called it, the
+ * formula, and Roll; then every die and the total. The GM also has a list of everyone's, to roll one for them or drop it.
+ */
+export function RuleRolls({ run, rolls, gm, playing, acting, onSight }: { run: RunAddress; rolls: Sight["rolls"]; gm: boolean; playing?: string; acting?: string; onSight: (s: Sight) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [done, setDone] = useState<RollDone | null>(null);
+  const answer = async (id: string, how: "roll" | "drop") => {
+    setBusy(true);
+    setProblem(null);
+    const out = await answerRoll(run, id, how, playing, acting);
+    setBusy(false);
+    if (!out.ok) return setProblem(out.message);
+    setDone(out.value.done);
+    onSight(out.value.sight);
+  };
+  const mine = rolls.filter((r) => r.yours), next = gm ? undefined : mine[0], sides = [...new Set(done?.terms.flatMap((t) => (t.faces ? [Number(t.term.split("d")[1])] : [])))];
+  return (
+    <>
+      {gm && rolls.length > 0 && (
+        <section className="play-actions" aria-label={RULE_ROLL.waiting}>
+          <h2>{RULE_ROLL.waiting}</h2>
+          <ul className="plain">
+            {rolls.map((r) => (
+              <li key={r.id}>
+                <p><strong>{r.name}</strong> · {r.label} <span className="mono">{r.formula}</span></p>
+                <p className="actions">
+                  <button type="button" className="small" disabled={busy} onClick={() => void answer(r.id, "roll")}>{r.yours ? ROLL_WORDS.roll : RULE_ROLL.forThem}</button>
+                  <button type="button" className="small secondary" disabled={busy} title={RULE_ROLL.dropNote} onClick={() => void answer(r.id, "drop")}>{RULE_ROLL.drop}</button>
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {(done || next) && (
+        <dialog open className="confirm play-roll" aria-labelledby="play-rule-roll-title">
+          <h2 id="play-rule-roll-title">{done ? done.label : next!.label}</h2>
+          {!done && mine.length > 1 && <p className="muted small">{moreRolls(mine.length - 1)}</p>}
+          <p className="play-roll-line"><span className="play-roll-formula-text">{done ? done.formula : next!.formula}</span></p>
+          {done && sides.length === 1 && <Dice faces={done.terms.flatMap((t) => t.faces ?? [])} sides={sides[0]} />}
+          {done && <><p className="mono">{termsWords(done.terms)}</p><p className="play-roll-total"><strong>{done.total}</strong></p></>}
+          <p className="actions end">
+            {done ? <button type="button" autoFocus onClick={() => setDone(null)}>{ROLL_WORDS.close}</button>
+              : <button type="button" autoFocus disabled={busy} onClick={() => void answer(next!.id, "roll")}>{busy ? ROLL_WORDS.rolling : ROLL_WORDS.roll}</button>}
+          </p>
+        </dialog>
+      )}
+      {problem && <p className="error" role="alert">{problem}</p>}
+    </>
+  );
+}
 
 /**
  * F6c1: the GM asks a character for a roll on the spot (a check or a save, blind or not), and sees every roll asked:

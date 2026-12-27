@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode, useEffect, useState } from "react";
 import type { Diagram } from "@wanderlust/contracts";
-import { canBeInUse, type Card, COMES, eventUsers, inherited, lengths, partsOf, type Part, type Row, renameEvent, row, setComes, setParts, startFields } from "../lib/diagram";
+import { canBeGrantor, canBeInUse, type Card, COMES, eventUsers, inherited, lengths, partsOf, type Part, type Row, renameEvent, row, setComes, setParts, startFields } from "../lib/diagram";
 import { matchUsers, ONE_OF_POSITION, PRIMITIVES } from "../lib/field-types";
 import { everySecond } from "@wanderlust/contracts/diagram";
 import { oneOfWords } from "@wanderlust/engine/system/maps";
@@ -100,6 +100,8 @@ export function EntityRows({ card, group, doc, edit, say, port }: { card: Card; 
           {group === "Fields" && <OneOfParts doc={doc} row={r} change={(fn) => edit((c, d) => fn(at(c, r.id), d))} />}
           {group === "Fields" && canBeInUse(r) && <label className="sg-check sg-part sg-in-use"><input type="checkbox" className="nodrag nopan" aria-label={"In use · " + r.name} checked={!!r.inUse}
             onChange={(e) => { const on = e.target.checked; edit((c) => { const x = at(c, r.id); if (on) x.inUse = true; else delete x.inUse; }); }} /> in use: grants its actions</label>}
+          {canBeGrantor(doc, card, r) && <label className="sg-check sg-part sg-in-use"><input type="checkbox" className="nodrag nopan" aria-label={"What grants it · " + r.name} checked={!!r.grantor}
+            onChange={(e) => { const on = e.target.checked; edit((c) => { const x = at(c, r.id); if (on) x.grantor = true; else delete x.grantor; }); }} /> what grants it: nobody is asked</label>}
           {group === "Publishes" && <>
             <label className="sg-map-part sg-part"><span>when</span>
               <select className="nodrag nopan" aria-label={"When it happens · " + r.name} value={r.comes ?? ""} onChange={(e) => { const comes = e.target.value as keyof typeof COMES | ""; edit((c, d) => setComes(d, c, at(c, r.id), comes || undefined)); }}>

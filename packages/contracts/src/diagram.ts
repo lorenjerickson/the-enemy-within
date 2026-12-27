@@ -40,6 +40,8 @@ const row = z.object({
   fieldType: fieldType.optional(),
   // What this field holds is in use, so whoever has it has the actions it grants.
   inUse: z.literal(true).optional(),
+  // On an action: this field is what granted it, so nobody is asked for it.
+  grantor: z.literal(true).optional(),
   property: z.object({ root: key, via: key.optional(), owner: key, field: key }).optional(),
 });
 const definition = z.object({
@@ -103,6 +105,8 @@ const card = z.object({
   mutation: mutation.optional(),
   // A Constant's value, and what a Calculate does.
   number: z.number().finite().optional(),
+  // What a Request Roll says it is, to whoever makes it.
+  rollLabel: z.string().max(120).optional(),
   dice: z.string().max(200).optional(),
   // A Constant that's words, or a yes or no.
   said: z.union([z.string().max(100), z.boolean()]).optional(),
@@ -295,6 +299,7 @@ function typeProblem(doc: Diagram): string | undefined {
       const t = r.fieldType;
       if (t && (c.kind !== "entity" || r.group !== "Fields")) return "Only an entity's field has a chosen type.";
       const held = t?.kind === "list" ? t.of : t;
+      if (r.grantor && t?.kind !== "entity" && t?.kind !== "oneOf") return `${c.name}'s ${r.name} can't be what grants it: choose an entity.`;
       if (r.inUse && !typeUses(t).some((u) => u.kind === "entity")) return `${c.name}'s ${r.name} doesn't hold anything that can be in use.`;
       if (held?.kind === "oneOf" && new Set(held.of).size < 2) return `${c.name}'s ${r.name} is one of several entities: choose at least two.`;
       if (typeUses(t).some((u) => cards.get(u.id)?.kind !== u.kind)) return `${c.name}'s ${r.name} has a type that's no longer on the canvas.`;

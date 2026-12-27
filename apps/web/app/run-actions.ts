@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import type { Accepted, AskedRoll, Command, Declare, MyRolls, RunAddress, Sight, Party } from "@wanderlust/contracts";
+import type { Accepted, AskedRoll, Command, Declare, MyRolls, RunAddress, RollAnswer, Sight, Party } from "@wanderlust/contracts";
 import { api } from "../lib/api";
 import type { Outcome } from "./actions";
 
@@ -89,6 +89,12 @@ export async function pingSpot(run: RunAddress, at: { x: number; y: number }, pl
 /** F6b4a: answer "Go to …?" on a level link (a player for their own character; F6P8: the GM for the token they act as). */
 export async function answerLink(run: RunAddress, offer: string, go: boolean, playing?: string, acting?: string): Promise<{ ok: true; value: Sight } | { ok: false; message: string }> {
   const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).answerLink(offer, go, playing, acting);
+  return r.ok ? { ok: true, value: r.value } : { ok: false, message: r.error.message };
+}
+
+/** A roll one of the system's rules waits for: made, or dropped by the GM. */
+export async function answerRoll(run: RunAddress, roll: string, how: "roll" | "drop", playing?: string, acting?: string): Promise<{ ok: true; value: RollAnswer } | { ok: false; message: string }> {
+  const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).answerRoll(roll, how, playing, acting);
   return r.ok ? { ok: true, value: r.value } : { ok: false, message: r.error.message };
 }
 

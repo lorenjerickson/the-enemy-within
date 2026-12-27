@@ -67,8 +67,21 @@ export type RunEvent =
    * An action chosen for a token: active from now, with everything chosen for it (`given`), for `seconds` at most. Each
    * second it's active the system's rules hear of it (ActionSecond), until its time is used up or a rule interrupts it.
    */
-  | { type: "ActionStarted"; action: string; token: string; name: string; kind: string; words: string; given: Record<string, unknown>; gave: string[]; seconds: number; by: string }
+  | { type: "ActionStarted"; action: string; token: string; name: string; kind: string; words: string; /** Where in whoever does it what granted it is, when it isn't them. */ from?: string[]; given: Record<string, unknown>; gave: string[]; seconds: number; by: string }
   | { type: "ActionSecond"; action: string; second: number }
+  /**
+   * The rules' answer to something waits for rolls they requested: none of it has happened. Once they're all in, the rules
+   * get the same event again, with everything as it was `behind` positions before this one, and with what else was rolled
+   * for it (`thrown`). The same `wait` again: that led to more rolls.
+   */
+  | { type: "RuleWaits"; wait: string; behind: number; thrown: Record<string, RuleRoll>;
+      why: { of: "action"; action: string } | { of: "declared"; token: string; event: string; given: Record<string, unknown>; gave: string[] } | { of: "moved"; token: string; from: { x: number; y: number }; to: { x: number; y: number }; nth: number; action?: string } }
+  /** One of those rolls: whoever has the token makes it, or the GM. `key`: where it is in what the event led to. */
+  | { type: "RuleRollAsked"; request: string; wait: string; key: string; token: string | null; name: string; label: string; formula: string }
+  /** It was made: every die and term, and what they come to. What that means is up to the rules. */
+  | { type: "RuleRollAnswered"; request: string; name: string; label: string; came: RuleRoll; by: string; gm: boolean }
+  /** All of it is in and what follows from it happened, or the GM dropped it and none of it does. */
+  | { type: "RuleWaitOver"; wait: string; dropped?: { name: string; label: string; by: string } }
   /**
    * One of the system's rules changed a value: of the token's thing, or of something it has (`path`: the fields, and a
    * map's keys, that lead there). What a thing's values are is what its entity starts with, and then each of these.
@@ -138,6 +151,8 @@ export type RunEvent =
  * own, rolled at once). `source` names what asked (a check at a thing, an ad hoc ask): two sources are two rolls, and
  * a repeat ask from the same source before it's rolled keeps the one asked. `roll`: skill:x, attribute:x or save:x.
  */
+/** What a formula came to, each term with its dice. */
+export type RuleRoll = { formula: string; terms: { term: string; faces?: number[]; value: number }[]; total: number };
 export type RollAskedEvent = { type: "RollAsked"; request: string; source: string; character: string; name: string; player: string | null; roll: string; purpose: string; dc: number | null; blind: boolean; by: string;
   /** F6c2: advantage or disadvantage (the GM's, else the system's); older requests have none: normal. */
   mode?: "normal" | "advantage" | "disadvantage" };
@@ -222,6 +237,10 @@ export function fold(s: RunState, e: RunEvent): RunState {
     case "ActionStarted":
     case "ActionSecond":
     case "ValueSet":
+    case "RuleWaits":
+    case "RuleRollAsked":
+    case "RuleRollAnswered":
+    case "RuleWaitOver":
     case "ActionEnded":
     case "WalkHeld":
     case "WentOff":
@@ -255,7 +274,7 @@ export const foldAll = (events: Iterable<RunEvent>, from: RunState = EMPTY) => {
 };
 
 /** Whether an event can be seen by everyone in the run, or by the GM only (EV12). */
-export const gmOnly = (e: RunEvent) => e.type === "RunRebased" || e.type === "TokensPlaced" || e.type === "TokenMoved" || e.type === "ActionStarted" || e.type === "ActionSecond" || e.type === "ValueSet" || e.type === "ActionEnded" || e.type === "WalkHeld" || e.type === "WentOff" || e.type === "HoldSettled" ||
+export const gmOnly = (e: RunEvent) => e.type === "RunRebased" || e.type === "TokensPlaced" || e.type === "TokenMoved" || e.type === "ActionStarted" || e.type === "ActionSecond" || e.type === "ValueSet" || e.type === "RuleWaits" || e.type === "RuleRollAsked" || e.type === "RuleRollAnswered" || e.type === "RuleWaitOver" || e.type === "ActionEnded" || e.type === "WalkHeld" || e.type === "WentOff" || e.type === "HoldSettled" ||
   e.type === "LevelLinkOffered" || e.type === "LevelLinkTaken" || e.type === "LevelLinkDeclined" || e.type === "Pinged" || e.type === "RunCharacterWritten" || e.type === "RunCharacterGivenBack" ||
   e.type === "RunDiscoveryWritten" || e.type === "RunDiscoveryRemoved" || e.type === "RunObjectiveWritten" || e.type === "RunObjectiveRemoved" ||
   e.type === "DiscoveryRevealed" || e.type === "RevealRetracted" || e.type === "ObjectiveAssigned" || e.type === "ObjectiveSettled" || e.type === "CheckRolled" || e.type === "RollAsked" || e.type === "RollAnswered" || e.type === "RollClosed" || e.type === "HazardLanded" ||

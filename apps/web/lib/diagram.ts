@@ -62,6 +62,7 @@ export const shapes: Record<string, [string, string]> = {
   "Point toward": ["from:Position,toward:Position,feet:Number", "position:Position"],
   "Point away": ["from:Position,away from:Position,feet:Number", "position:Position"],
   "Ask to move": ["when:Signal,if:Boolean,mover:Any,to:Position,at most:Number", "moved:Signal"],
+  "Request Roll": ["when:Signal,if:Boolean,roll:Dice formula,who:Any", "rolled:Signal,total:Number"],
   "Interrupt Action": ["when:Signal,if:Boolean,action:Any", "interrupted:Signal"],
   End: ["when:Signal", ""],
 };
@@ -293,7 +294,7 @@ export function prune(doc: Diagram) {
   syncFieldTypes(doc);
   // What an entity starts with goes with the fields, keys and entities it's about, and so does what's in use.
   for (const c of doc.cards) {
-    for (const r of c.rows) if (r.inUse && !canBeInUse(r)) delete r.inUse;
+    for (const r of c.rows) { if (r.inUse && !canBeInUse(r)) delete r.inUse; if (r.grantor && !canBeGrantor(doc, c, r)) delete r.grantor; }
     if (!c.values) continue;
     const fields = startFields(doc, c);
     c.values = Object.fromEntries(Object.entries(c.values).filter(([k, v]) => canStart(fields.find((f) => f.key === k), v)));
@@ -663,7 +664,7 @@ export type Start = { key: string; name: string; typed?: "enum" | "entity" | "Nu
  */
 export function startFields(doc: Diagram, card: Card): Start[] {
   const line = lineage(doc.cards, card), action = everySecond(doc.cards, card);
-  return line.toReversed().flatMap((of) => of.rows.filter((r) => isEntityField(r) && r.name !== "name").flatMap((r) => {
+  return line.toReversed().flatMap((of) => of.rows.filter((r) => isEntityField(r) && r.name !== "name" && !r.grantor).flatMap((r) => {
     const t = r.fieldType, map = t?.kind === "map" ? t : undefined, is = map ? map.value : t, keys = map && doc.cards.find((c) => c.id === map.key)?.rows;
     if (is?.kind === "list" || is?.kind === "condition" || (map && action)) return [];
     const list = is?.kind === "enum" ? doc.cards.find((c) => c.id === is.id)?.rows : undefined, holds = is?.kind === "entity" ? [is.id] : is?.kind === "oneOf" ? is.of : [];
@@ -681,6 +682,8 @@ export function startFields(doc: Diagram, card: Card): Start[] {
 const canStart = (f: Start | undefined, v: unknown) => !!f?.typed && (f.choices ? f.choices.some((c) => c.id === v) : typeof v === (f.typed === "Number" ? "number" : f.typed === "Boolean" ? "boolean" : "string"));
 /** Whether a field holds something that can be in use, so that its actions are for whoever has it. */
 export const canBeInUse = (r: Row) => typeUses(r.fieldType).some((u) => u.kind === "entity");
+/** Whether a field of an action can be what granted it. */
+export const canBeGrantor = (doc: Diagram, c: Card, r: Row) => r.group === "Fields" && (r.fieldType?.kind === "entity" || r.fieldType?.kind === "oneOf") && !!everySecond(doc.cards, c);
 /** Wires an entity to an action it grants, or says why not. */
 export function grant(doc: Diagram, card: Card, action: Card, moved?: Row): string | undefined {
   if (!everySecond(doc.cards, action)) return `${action.name} isn’t an action. To make it one, give it an event that comes every second of it.`;

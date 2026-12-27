@@ -13,7 +13,7 @@
 import { freeNames, parse } from "./expr.ts";
 import { runningRules } from "./rule-graph.ts";
 
-type Step = { move?: string; interrupt?: string; change?: string; of?: string; by?: string; reject?: string; say?: string; emit?: string; with?: Record<string, string>; throw?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
+type Step = { move?: string; interrupt?: string; request?: string; change?: string; of?: string; by?: string; reject?: string; say?: string; emit?: string; with?: Record<string, string>; throw?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
   let?: Record<string, string>; save?: Record<string, string>; "save?"?: Record<string, string>; "check?"?: Record<string, string>; onPass?: Step[]; onFail?: Step[] };
 type Rule = { id: string; when: string | string[]; where?: string; inputs: Record<string, { kind: string }>; let?: Record<string, string>; if?: string; then?: Step[]; else?: Step[] };
 type BundleLike = {
@@ -26,7 +26,7 @@ type BundleLike = {
 };
 
 /** Names the interpreter itself gives every expression: the dice functions it runs, and the bundle's own data. */
-export const INTERPRETER_NAMES = ["rolled", "chosen_", "caseOf_", "given_", "constant_", "words_", "rounded_", "compared_", "operand_", "filled", "addDice", "takeDice", "diceFrom", "roll", "kept", "lists", "time", "round", "progression", "equipment", "moving", "isA", "asA", "positionOf", "feetBetween", "pointToward", "pointAway"];
+export const INTERPRETER_NAMES = ["rolled", "requested", "chosen_", "caseOf_", "given_", "constant_", "words_", "rounded_", "compared_", "operand_", "filled", "addDice", "takeDice", "diceFrom", "roll", "kept", "lists", "time", "round", "progression", "equipment", "moving", "isA", "asA", "positionOf", "feetBetween", "pointToward", "pointAway"];
 
 /** The platform functions a bundle declares: "name(args)" keys, or bare names in a list. */
 export function declaredPlatformFunctions(b: BundleLike): string[] {
@@ -127,6 +127,7 @@ export function validateBundle(b: BundleLike): string[] {
         }
         if (s.move) { at(`${p}.move`, s.move, names); at(`${p}.to`, s.to, names); at(`${p}.by`, s.by, names); }
         at(`${p}.interrupt`, s.interrupt, names);
+        at(`${p}.request`, s.request, names);
         if (s.emit) {
           const e = b.events[s.emit];
           if (!e) problems.push(`${r.id}: emits undeclared ${s.emit}`);

@@ -3,7 +3,7 @@ import { eventWords, fold, measurementOf } from "@wanderlust/engine/system/desig
 import type { SystemSummary } from "@wanderlust/contracts";
 import type { HealthChange } from "@wanderlust/engine/run";
 import { turnOfTheCentury } from "@wanderlust/engine/system/bundles";
-import { loadSystem, TooDeep, type Bundle, type Event, type Platform } from "@wanderlust/engine/system/interpreter";
+import { loadSystem, TooDeep, type Awaited, type Bundle, type Came, type Event, type Platform } from "@wanderlust/engine/system/interpreter";
 import { actionOf, asksToMove, declarable, entityOf, movedEvents, startsAs, valueWords, type Declarable, type Thing } from "@wanderlust/engine/system/on-the-map";
 import { onMap, POSITION } from "@wanderlust/engine/system/kinds";
 import { possession, type GearRules } from "@wanderlust/engine/gear";
@@ -168,7 +168,7 @@ export function systemFrom(bundle: Bundle) {
     /** What this thing's player can declare, given what isn't on the map. */
     declarable: (thing: Thing, others: Thing[]) => declarable(bundle, thing, others),
     /** An action that's active for this thing. */
-    actionOf: (kind: string, thing: Thing, others: Thing[]) => actionOf(bundle, kind, thing, others),
+    actionOf: (kind: string, thing: Thing, others: Thing[], from?: string[]) => actionOf(bundle, kind, thing, others, from),
     /** What one of a thing's values is called. */
     valueWords: (thing: Thing, value: string) => valueWords(bundle, thing, value),
     /** Whether how things move is up to the system's own rules: one asks for it, and there's something to declare. */
@@ -176,10 +176,12 @@ export function systemFrom(bundle: Bundle) {
     /** What follows from something having moved, for the system's own rules to hear. */
     movedEvents: (thing: Thing, from: object, to: object) => movedEvents(bundle, thing, from, to),
     /** One event, everything it leads to in order, and the words of each that is the system's own; or why it was refused. */
-    happen(event: Event): { events: Event[]; words: (string | null)[] } | { refused: string } | "endless" {
+    happen(event: Event, came: Came = {}): { events: Event[]; words: (string | null)[]; awaits?: (Awaited & { label: string })[]; thrown?: Came } | { refused: string } | "endless" {
       try {
-        const run = sys.handle(event);
+        const run = sys.handle(event, came);
         if (run.rejected) return { refused: run.rejected.say };
+        // Some of its rolls aren't in: none of it has happened.
+        if (run.awaits) return { events: [], words: [], thrown: run.thrown, awaits: run.awaits.map((a) => ({ ...a, label: (bundle as { diagram?: { cards: { id: string; rollLabel?: string }[] } }).diagram?.cards.find((c) => c.id === a.step)?.rollLabel?.trim() || "Roll" })) };
         return { events: run.events, words: run.events.map((e) => ((bundle.events as Record<string, { drawn?: boolean }>)[e.type]?.drawn ? eventWords(bundle, e, sys.words) : null)) };
       } catch (e) {
         if (e instanceof TooDeep) return "endless";

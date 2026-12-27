@@ -30,7 +30,7 @@ export type Bundle = {
   events: Record<string, { roles: Record<string, { kind: string; count: string }>; fields: Record<string, unknown>; say?: unknown }>;
   rules: Rule[];
 };
-type Step = { /** Has the platform move this thing `to` a position, by at most so many feet. */ move?: string; /** Has the platform end this action, or the one this thing is doing. */ interrupt?: string; change?: string; /** Whose value, when it isn't one of the rule's inputs. */ of?: string; by?: string; reject?: string; say?: string; emit?: string; with?: Record<string, string>; throw?: string; variant?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
+type Step = { /** Has someone make a roll, and waits for it. */ request?: string; /** Has the platform move this thing `to` a position, by at most so many feet. */ move?: string; /** Has the platform end this action, or the one this thing is doing. */ interrupt?: string; change?: string; /** Whose value, when it isn't one of the rule's inputs. */ of?: string; by?: string; reject?: string; say?: string; emit?: string; with?: Record<string, string>; throw?: string; variant?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
   let?: Record<string, string>; save?: { who: string; attribute: string; dc: string; purpose?: string }; onPass?: Step[]; onFail?: Step[];
   /** F6c1: a save or check asked of whoever plays `who`: a player's character waits for its player (SaveRequested,
    * CheckRequested); anyone else is rolled now by the server (SaveRolled, CheckRolled). `source` names what asked. */
@@ -75,7 +75,15 @@ export class BundleError extends Error {
 
 /** A rule's refusal: the rule, what it refuses, and the words (its `say`, filled in). */
 export type Rejection = { rule: string; what: string; say: string };
-export type Run = { events: Event[]; fired: string[]; unbound: string[]; rejected: Rejection | null };
+/** What a dice formula came to. */
+export type Rolled = ReturnType<typeof throwDice>;
+/** Rolls that are in already, each by where it is in what an event led to. */
+export type Came = Record<string, Rolled>;
+/** A roll a rule has requested: which step's, what's rolled, and whose it is (whoever has them makes it), or the GM's. */
+export type Awaited = { key: string; step: string; formula: string; who: { [k: string]: unknown } | null };
+export type Run = { events: Event[]; fired: string[]; unbound: string[]; rejected: Rejection | null; awaits?: Awaited[]; thrown?: Came };
+/** Thrown where a total is needed that isn't in yet. */
+class Waits {}
 /** Thrown by a reject step, caught where the handling began: a refusal stops everything the event led to. */
 class Rejected { constructor(readonly r: Rejection) {} } // unbound: rules that heard an event that doesn't carry their inputs
 
@@ -128,7 +136,7 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
   /** Words with {expressions} in them, filled in. */
   const fill = (words: string, scope: Scope) => words.replace(/\{([^{}]+)\}/g, (_, x: string) => { const v = evaluate(x, scope); return v && typeof v === "object" && "name" in v ? String((v as { name: unknown }).name) : String(v ?? ""); });
   // Rules this interpreter can't run yet (an input "from" prose, or a step kind it doesn't know) are left out and listed.
-  const KNOWN = new Set(["reject", "say", "if", "let", "forEach", "as", "do", "set", "to", "throw", "variant", "save", "save?", "check?", "spend", "onPass", "onFail", "emit", "with", "note", "change", "of", "by", "move", "interrupt"]);
+  const KNOWN = new Set(["reject", "say", "if", "let", "forEach", "as", "do", "set", "to", "throw", "variant", "save", "save?", "check?", "spend", "onPass", "onFail", "emit", "with", "note", "change", "of", "by", "move", "interrupt", "request"]);
   const why = (r: Rule): string | null => {
     for (const [n, i] of Object.entries(r.inputs)) for (const f of typeof i.from === "object" ? Object.values(i.from) : [i.from]) if (f && !/^\w+$/.test(f)) return `input ${n} from prose`;
     const bad = (ss: Step[] = []): string | null => { for (const s of ss) { const k = Object.keys(s).find((k) => !KNOWN.has(k)); if (k) return `step "${k}"`; const d = bad(s.do) ?? bad(s.onPass) ?? bad(s.onFail); if (d) return d; } return null; };
@@ -140,17 +148,22 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
   const runnable = rules.filter((r) => !skipped.some((x) => x.id === r.id));
   const rulesFor = (type: string) => runnable.filter((r) => (Array.isArray(r.when) ? r.when : [r.when]).includes(type));
 
-  /** Handles one event and everything it leads to (depth first); returns every event in order. */
-  function handle(first: Event): Run {
+  /**
+   * Handles one event and everything it leads to (depth first); returns every event in order. A roll a rule requests is
+   * someone's to make: one that isn't in `came` yet is in `awaits`, and then nothing that's returned has happened: the
+   * same event is handled again, from the start, once they're in. `thrown` is what was rolled here, to come back the same.
+   */
+  function handle(first: Event, came: Came = {}): Run {
+    const awaits: Awaited[] = [], thrownHere: Came = {};
     const out: Event[] = [], fired: string[] = [], unbound: string[] = [];
-    const emit = (type: string, fields: Scope, depth: number, by: string) => {
+    const emit = (type: string, fields: Scope, depth: number, by: string, at: string) => {
       const def = bundle.events[type];
       if (!def) throw new Error(`${by}: emits undeclared ${type}`);
       const ev: Event = { type, ...fields };
       for (const [role, spec] of Object.entries(def.roles)) if (spec.count !== "optional" && ev[role] == null) throw new Error(`${by}: ${type} role ${role} unfilled`);
-      visit(ev, depth + 1);
+      visit(ev, depth + 1, at);
     };
-    const visit = (e: Event, depth: number) => {
+    const visit = (e: Event, depth: number, at: string) => {
       if (depth > depthCap) throw new TooDeep(`depth cap ${depthCap} passed at ${e.type}`);
       const bad = badEntry(bundle as never, e);
       if (bad) throw new Rejected({ rule: e.type, what: e.type, say: bad });
@@ -176,19 +189,32 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
         // What a drawn rule gives the rest of the system has none of a computer's own noise in it.
         const clean = <T,>(v: T): T => (r.id.startsWith("drawn:") ? tidy(v) : v);
         // A drawn rule's dice are thrown when something first needs them, once: for the event, or for each item they depend on.
-        type Thrown = { as: string; totals: Map<string, number> }[];
+        // Where each is in what this event led to is what it's known by, so it's the same one when it's all handled again.
+        const firing = `${at}>${r.id}`;
+        type Thrown = { as: string; at: string; totals: Map<string, number> }[];
         const roller = (within: Thrown) => (id: string, items: string, formula: unknown) => {
-          const totals = within.findLast((w) => !w.as || items.split(" ").includes(w.as))!.totals;
+          const own = within.findLast((w) => !w.as || items.split(" ").includes(w.as))!, { totals } = own;
           if (!totals.has(id)) {
-            const { total, ...how } = throwDice(formula);
+            const key = `${firing}${own.at}/${id}`, { total, ...how } = came[key] ?? (thrownHere[key] = throwDice(formula));
             totals.set(id, total);
-            visit({ type: "DiceRolled", ...how, total, by: r.id }, depth + 1);
+            visit({ type: "DiceRolled", ...how, total, by: r.id }, depth + 1, key);
           }
           return totals.get(id)!;
         };
-        const thrown = new Map<Scope, Thrown>(), top: Thrown = [{ as: "", totals: new Map() }];
+        const requester = (within: Thrown) => (id: string, items: string, formula: unknown, who: unknown) => {
+          const own = within.findLast((w) => !w.as || items.split(" ").includes(w.as))!, key = `${firing}${own.at}/${id}`;
+          if (!came[key]) {
+            if (!awaits.some((a) => a.key === key)) awaits.push({ key, step: id, formula: addDice([formula]), who: (who ?? null) as Awaited["who"] });
+            throw new Waits();
+          }
+          return roller(within)(id, items, formula);
+        };
+        /** Does what it can: what needs a roll that isn't in yet, and what comes after that, waits. */
+        const upTo = (go: () => void) => { try { go(); } catch (e) { if (!(e instanceof Waits)) throw e; } };
+        const thrown = new Map<Scope, Thrown>(), top: Thrown = [{ as: "", at: "", totals: new Map() }];
         thrown.set(scope, top);
         scope.rolled = roller(top);
+        scope.requested = requester(top);
         // Which case a value is, the first that's the same: found once for each of the items it depends on.
         const choices: { id: string; items: unknown[]; nth: number }[] = [];
         scope.chosen_ = (id: string, items: unknown[], value: unknown, cases: unknown[]) => {
@@ -196,17 +222,20 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
           if (!made) choices.push(made = { id, items, nth: nthOf(value, cases) });
           return made.nth;
         };
-        const run = (steps: Step[], here: Scope) => {
-          for (const s of steps) {
+        const run = (steps: Step[], here: Scope, at: string) => {
+          for (const [n, s] of steps.entries()) {
+            const spot = `${at}.${n}`;
             if (s.if && !evaluate(s.if, here)) continue;
             let waits = false; // F6c3: a save waiting for its player: the rest of this step runs when it's rolled
-            if (s.forEach) { for (const x of evaluate(s.forEach, here) as unknown[]) {
-              const inner: Scope = { ...here, [s.as!]: x }, own: Thrown = [...thrown.get(here)!, { as: s.as!, totals: new Map() }];
+            if (s.forEach) { for (const [i, x] of (evaluate(s.forEach, here) as unknown[]).entries()) {
+              const inner: Scope = { ...here, [s.as!]: x }, own: Thrown = [...thrown.get(here)!, { as: s.as!, at: `${spot}:${i}`, totals: new Map() }];
               thrown.set(inner, own);
               inner.rolled = roller(own);
-              run(s.do ?? [], inner);
+              inner.requested = requester(own);
+              upTo(() => run(s.do ?? [], inner, `${spot}:${i}`));
             } continue; }
-            if (s.do) { run(s.do, here); continue; }
+            if (s.do) { upTo(() => run(s.do!, here, spot)); continue; }
+            if (s.request) { evaluate(s.request, here); continue; }
             for (const [k, x] of Object.entries(s.let ?? {})) here[k] = evaluate(x, here);
             if (s.reject) throw new Rejected({ rule: r.id, what: s.reject, say: s.say ? fill(s.say, here) : "" });
             if (s.set) here[s.set] = evaluate(s.to!, here);
@@ -216,8 +245,8 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
               const who = evaluate(s.save.who, here), attribute = evaluate(s.save.attribute, here) as string, dc = evaluate(s.save.dc, here) as number;
               const faces = [roll("1d20"), roll("1d20")], total = (base.saveTotal as (...a: unknown[]) => number)(who, attribute, faces);
               here.saved = total >= dc; here.saveTotal = total;
-              emit("SaveRolled", { subject: who, attribute, dc, faces, mode: (base.combineModes as (m: unknown) => string)((base.rollModes as (...a: unknown[]) => unknown)(who, "save:" + attribute)), total, purpose: s.save.purpose ? evaluate(s.save.purpose, here) : null }, depth, r.id);
-              run((here.saved ? s.onPass : s.onFail) ?? [], here);
+              emit("SaveRolled", { subject: who, attribute, dc, faces, mode: (base.combineModes as (m: unknown) => string)((base.rollModes as (...a: unknown[]) => unknown)(who, "save:" + attribute)), total, purpose: s.save.purpose ? evaluate(s.save.purpose, here) : null }, depth, r.id, firing + spot);
+              run((here.saved ? s.onPass : s.onFail) ?? [], here, spot);
             }
             const ask = s["save?"], check = s["check?"];
             if (ask && ask.skipIf && evaluate(ask.skipIf, here)) { here.saved = false; here.saveTotal = null; } // no save: all of it
@@ -232,13 +261,13 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
               const came = source !== null ? platform.rolled?.(String(source)) : undefined;
               if (typeof came === "number") {
                 here.saved = came >= dc; here.saveTotal = came;
-                run((here.saved ? s.onPass : s.onFail) ?? [], here);
-              } else if (platform.played?.(who)) { emit("SaveRequested", { subject: who, attribute, dc, purpose, source, blind, mode }, depth, r.id); waits = true; }
+                run((here.saved ? s.onPass : s.onFail) ?? [], here, spot);
+              } else if (platform.played?.(who)) { emit("SaveRequested", { subject: who, attribute, dc, purpose, source, blind, mode }, depth, r.id, firing + spot); waits = true; }
               else {
                 const faces = [roll("1d20"), roll("1d20")], total = (base.saveTotal as (...a: unknown[]) => number)(who, attribute, faces);
                 here.saved = total >= dc; here.saveTotal = total;
-                emit("SaveRolled", { subject: who, attribute, dc, faces, mode, purpose, source, blind }, depth, r.id);
-                run((here.saved ? s.onPass : s.onFail) ?? [], here);
+                emit("SaveRolled", { subject: who, attribute, dc, faces, mode, purpose, source, blind }, depth, r.id, firing + spot);
+                run((here.saved ? s.onPass : s.onFail) ?? [], here, spot);
               }
             }
             if (check) {
@@ -246,8 +275,8 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
               const purpose = check.purpose ? evaluate(check.purpose, here) : "", source = check.source ? evaluate(check.source, here) : null, blind = check.blind ? !!evaluate(check.blind, here) : false;
               const given = check.mode ? evaluate(check.mode, here) : null;
               const mode = given ? String(given) : (base.combineModes as (m: unknown) => string)((base.rollModes as (...a: unknown[]) => unknown)(who, skill));
-              if (platform.played?.(who)) emit("CheckRequested", { subject: who, skill, mode, purpose, source, blind, after: "now" }, depth, r.id);
-              else emit("CheckRolled", { subject: who, skill, faces: [roll("1d20"), roll("1d20")], mode, purpose, source, blind }, depth, r.id);
+              if (platform.played?.(who)) emit("CheckRequested", { subject: who, skill, mode, purpose, source, blind, after: "now" }, depth, r.id, firing + spot);
+              else emit("CheckRolled", { subject: who, skill, faces: [roll("1d20"), roll("1d20")], mode, purpose, source, blind }, depth, r.id, firing + spot);
             }
             // F6c3: spend a creature's resource (its reaction): the platform keeps what's spent.
             if (s.spend && !waits) (platform.spend as ((c: unknown, what: string) => void) | undefined)?.(here.subject ?? here.holder, s.spend);
@@ -259,31 +288,31 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
               const was = thing?.attributes?.[value] ?? thing?.[value], set = s.to !== undefined ? evaluate(s.to, here) : undefined;
               const from = typeof set === "boolean" ? !!was : Number(was ?? 0);
               const to = typeof set === "boolean" ? set : s.to !== undefined ? Number(set) : Number(from) + Number(evaluate(s.by ?? "0", here));
-              visit({ type: "ValueChanged", thing, value, from, to: clean(to), ...(set === undefined ? { added: Number(to) - Number(from) } : {}), told: s.say ? fill(s.say, here) : null, by: r.id }, depth + 1);
+              visit({ type: "ValueChanged", thing, value, from, to: clean(to), ...(set === undefined ? { added: Number(to) - Number(from) } : {}), told: s.say ? fill(s.say, here) : null, by: r.id }, depth + 1, firing + spot);
             }
             // A command, for the platform to carry out: getting there, by which way and how far it can, is the platform's.
             // A limit that's connected but comes to nothing (no such speed) isn't "no limit": nothing is asked.
             if (s.move) {
               const thing = evaluate(s.move, here), to = evaluate(s.to!, here), atMost = s.by === undefined ? null : evaluate(s.by, here) ?? null;
-              if (thing && to && (s.by === undefined || atMost !== null)) visit({ type: "MoveAsked", thing, to, atMost: clean(atMost), by: r.id }, depth + 1);
+              if (thing && to && (s.by === undefined || atMost !== null)) visit({ type: "MoveAsked", thing, to, atMost: clean(atMost), by: r.id }, depth + 1, firing + spot);
             }
             if (s.interrupt) {
               const action = evaluate(s.interrupt, here);
-              if (action) visit({ type: "InterruptAsked", action, by: r.id }, depth + 1);
+              if (action) visit({ type: "InterruptAsked", action, by: r.id }, depth + 1, firing + spot);
             }
-            if (s.emit && !waits) emit(s.emit, Object.fromEntries(Object.entries(s.with ?? {}).map(([k, x]) => [k, clean(evaluate(x, here))])), depth, r.id);
+            if (s.emit && !waits) emit(s.emit, Object.fromEntries(Object.entries(s.with ?? {}).map(([k, x]) => [k, clean(evaluate(x, here))])), depth, r.id, firing + spot);
           }
         };
-        run(steps, scope);
+        upTo(() => run(steps, scope, ""));
       }
     };
     try {
-      visit(first, 0);
+      visit(first, 0, "");
     } catch (e) {
       if (e instanceof Rejected) return { events: out, fired, unbound, rejected: e.r };
       throw e;
     }
-    return { events: out, fired, unbound, rejected: null };
+    return { events: out, fired, unbound, rejected: null, ...(awaits.length ? { awaits, thrown: thrownHere } : {}) };
   }
   /**
    * A roll of one of the system's roll types: the platform throws the formula's dice (each face kept, signed as the

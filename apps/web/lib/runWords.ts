@@ -32,6 +32,9 @@ export const rollName = (roll: string) => {
   return `${/^[aeiou]/i.test(word) ? "an" : "a"} ${word} ${kind === "save" ? "save" : "check"}`;
 };
 /** F6c1: the old roll prompt's words. */
+export const RULE_ROLL = { waiting: "Waiting for rolls", forThem: "Roll for them", drop: "Drop", dropNote: "What asked for it goes on as if it hadn’t happened" } as const;
+/** A roll's terms, each with its dice: "2d6 [3, 4] + 1". */
+export const termsWords = (terms: { term: string; faces?: number[] }[]) => terms.map((t, i) => (i ? (t.term.startsWith("-") ? " - " : " + ") + t.term.replace(/^-/, "") : t.term) + (t.faces ? ` [${t.faces.join(", ")}]` : "")).join("");
 export const ROLL_WORDS = { roll: "Roll", rolling: "Rolling…", close: "Close", blind: "This is a blind roll for GM's eyes only", rolledForGm: "Rolled for the GM." } as const;
 /** F6c1: what the prompt asks for: what it's for, else "Roll a Perception check for Wren". */
 export const rollPrompt = (r: { name: string; roll: string; purpose: string }) => r.purpose || `Roll ${rollName(r.roll)} for ${r.name}`;
@@ -87,6 +90,8 @@ export function logLine(e: LogEntry): string {
     case "reveal": return w.how === "revealed" ? `Revealed ${w.name} to ${w.count === 1 ? "a character" : `${w.count} characters`}` : `Took back ${w.name} from ${w.count === 1 ? "a character" : `${w.count} characters`}`;
     case "moved": return w.put ? `${w.name} was moved` : `${w.name} moved ${w.feet} ft${w.short === "limit" ? ", as far as they could go" : w.short === "near" ? ", as near as there’s a way to" : ""}`;
     case "value": { const said = (v: number | boolean | null) => (v === null ? "not set" : typeof v === "boolean" ? (v ? "yes" : "no") : String(v)); return `${w.name}: ${w.what} ${said(w.from)} → ${said(w.to)}`; }
+    // The GM sees what a player's roll came to, never its dice.
+    case "rule-roll": return w.how === "asked" ? `${w.name} has a roll to make: ${w.label} (${w.formula})` : w.how === "rolled" ? `${w.name} rolled ${w.label}: ${w.total}` : `You dropped ${w.name}’s ${w.label}: nothing came of it`;
     case "action": {
       if (w.how === "started") return `${w.name}: ${w.what}${w.gave.length ? ` (${w.gave.join(", ")})` : ""}`;
       return `${w.name}: ${w.what} ${w.how === "completed" ? "is done" : "was interrupted"} after ${w.seconds} ${w.seconds === 1 ? "second" : "seconds"}${w.feet ? `, ${w.feet} ft` : ""}`;

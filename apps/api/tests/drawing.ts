@@ -85,3 +85,6 @@ export const picked = (id: string, list: string, name: string, value: string): D
   step(id, "Select", [inp(id + ".enum", "enum", "Every value of " + name), out(id + ".value", "value", name)], { pick: list + value })];
 /** An If / else whose value is an enum, as `values` draws one: an output for each of its values. */
 export const byEnum = (id: string, list: string, name: string, ...of: string[]) => step(id, "If / else", [inp(id + ".value", "value", name), ...of.map((v) => inp(`${id}.is-${v}`, v, name, { pick: list + v })), ...of.map((v) => out(`${id}.${v}`, v, "Boolean")), out(id + ".else", "else", "Boolean")]);
+
+/** Has whoever has "who" make a roll, or the GM. */
+export const requests = (id: string, label: string) => step(id, "Request Roll", [inp(id + ".when", "when", "Signal"), inp(id + ".if", "if", "Boolean"), inp(id + ".roll", "roll", "Dice formula"), inp(id + ".who", "who", "Any"), out(id + ".rolled", "rolled", "Signal"), out(id + ".total", "total", "Number")], { rollLabel: label });

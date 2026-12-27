@@ -20,7 +20,7 @@ type Card = { id: string; name: string; kind: string; kindOf?: string; operation
   mutation?: { owner: string; field: string; way: string; value: number | boolean }; enum?: string; pick?: string; publish?: { entity: string; event: string }; rows: Port[] };
 type Wire = { source: string; sourceHandle: string; target: string; targetHandle: string };
 type Event = { roles: Record<string, { kind: string; count: string }>; fields: Record<string, unknown> };
-type Step = { interrupt?: string; if?: string; do?: Step[]; forEach?: string; as?: string; emit?: string; with?: Record<string, string>; change?: string; of?: string; by?: string; to?: string; move?: string };
+type Step = { request?: string; interrupt?: string; if?: string; do?: Step[]; forEach?: string; as?: string; emit?: string; with?: Record<string, string>; change?: string; of?: string; by?: string; to?: string; move?: string };
 const DICE = "Dice formula";
 /** What a value or a step needs around it: the For eachs whose item it uses, outermost first, and what has to be true. */
 type Needs = { loops: Card[]; guards: string[] };
@@ -298,6 +298,11 @@ export function drawnRules(b: object): DrawnRule[] {
             uses(own);
             return `rolled('${from.id}', '${own.loops.map((l) => loops.get(l)!.as).join(" ")}', ${dice})`;
           }
+          case "Request Roll": {
+            const test = inputs.find((r) => r.name === "if"), only = test && value(from, test, needs);
+            if (only) needs.guards.push(only); // what needs its total happens only when it's asked for
+            return requested(from, needs);
+          }
         }
         throw new Draft(from, `${from.operation ?? title(from)} can't run in a rule yet.`);
       };
@@ -306,6 +311,16 @@ export function drawnRules(b: object): DrawnRule[] {
         if (v === undefined) throw new Draft(to, `${title(to)} needs ${input.name}.`);
         return v;
       };
+
+      /** What a Request Roll comes to, asked for once: for the event, or for each item it's about. No one connected is the GM. */
+      const requested = (step: Card, needs: Needs): string => {
+        const own: Needs = { loops: [], guards: [] }, by = (name: string) => step.rows.find((r) => r.group === "Inputs" && r.name === name)!;
+        const dice = needed(step, by("roll"), own), who = value(step, by("who"), own) ?? "null";
+        for (const l of own.loops) if (!needs.loops.includes(l)) needs.loops.push(l);
+        needs.guards.push(...own.guards);
+        return `requested('${step.id}', '${own.loops.map((l) => loops.get(l)!.as).join(" ")}', ${dice}, ${who})`;
+      };
+      const asks = [...cards.values()].some((c) => c.operation === "Request Roll");
 
       /** A yes or no that says when a step runs. */
       const tells = (w: Wire) => port(cards.get(w.source), w.sourceHandle, "Outputs")?.type === "Boolean" && port(cards.get(w.target), w.targetHandle, "Inputs")?.type === "Signal";
@@ -332,7 +347,8 @@ export function drawnRules(b: object): DrawnRule[] {
         const missing = (s: Placed) => s.loops.find((l) => !open.includes(l));
         while (left.length) {
           const first = left.shift()!, loop = missing(first);
-          if (!loop) { out.push(...first.run(open)); continue; }
+          // While a roll is waited for, only what follows from it waits: each of the others is a branch of its own.
+          if (!loop) { const does = first.run(open); out.push(...(asks && steps.length > 1 ? [{ do: does }] : does)); continue; }
           const group = [first, ...left.filter((s) => missing(s) === loop)], { as, list, guards } = loops.get(loop)!;
           left.splice(0, left.length, ...left.filter((s) => !group.includes(s)));
           out.push(...all(guards, [{ forEach: `filled(${list})`, as, do: place(group, [...open, loop], path) }]), ...after(loop, "done", open, path));
@@ -373,6 +389,8 @@ export function drawnRules(b: object): DrawnRule[] {
           does = { move: needed(step, thing!, needs), to: needed(step, to!, needs), ...(by === undefined ? {} : { by }) }; then = "moved";
         } else if (step.operation === "Interrupt Action") {
           does = { interrupt: needed(step, inputs.find((r) => r !== test && r.type !== "Signal")!, needs) }; then = "interrupted";
+        } else if (step.operation === "Request Roll") {
+          does = { request: requested(step, needs) }; then = "rolled";
         } else throw new Draft(step, `${step.operation ?? title(step)} can't run in a rule yet.`);
         const only = test && value(step, test, needs);
         return { loops: needs.loops, run: (open) => all([...needs.guards, ...(only ? [only] : [])], [does, ...after(step, step.rows.find((r) => r.group === "Outputs" && r.type === "Signal")?.name ?? then, open, path)]) };

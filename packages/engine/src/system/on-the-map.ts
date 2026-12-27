@@ -10,7 +10,7 @@ import { asWords, nice } from "./phrases.ts";
 
 /** One of the system's things, as its rules get it. `$token` is the token it is on the map, `$at` where that stands. */
 export type Thing = { $is?: string; $token?: string; $at?: { x: number; y: number }; name?: string; [k: string]: unknown };
-type Kind = { name?: string; kindOf?: string; stands?: "characters" | "creatures" | "all"; fields?: Record<string, { type: string; name?: string; inUse?: true }>; grants?: string[]; values?: Record<string, unknown> };
+type Kind = { name?: string; kindOf?: string; stands?: "characters" | "creatures" | "all"; fields?: Record<string, { type: string; name?: string; inUse?: true; grantor?: true }>; grants?: string[]; values?: Record<string, unknown> };
 type Event = { on?: string; comes?: "declared" | "moved" | "second"; lasts?: string; phrase?: string; roles: Record<string, { kind: string }>; fields: Record<string, string> };
 type System = { kinds?: Record<string, Kind>; events?: Record<string, Event>; lists?: Record<string, { values?: unknown }> };
 
@@ -18,7 +18,7 @@ type System = { kinds?: Record<string, Kind>; events?: Record<string, Event>; li
 export type Ask = { name: string; label: string; token: boolean; spot: boolean; options: { id: string; name: string }[]; type: "int" | "text" | null; kind: "thing" | "value" | "yes-no" };
 export type Declarable = { event: string; words: string; self: string | null; asks: Ask[]; problem: string | null; /** What it is as an action, when it's one. */ action?: Action };
 /** An action as it's chosen: its entity, its event, what it is before anything is chosen, and what's chosen for it. */
-type Action = { kind: string; event: string; /** What its event carries it as. */ as: string | null; lasts: string; has: Record<string, unknown>; chosen: string[]; parts: string[]; /** Its fields that are whoever does it. */ doer: string[] };
+type Action = { kind: string; name: string; /** Where in whoever does it what granted it is. */ from: string[]; event: string; /** What its event carries it as. */ as: string | null; lasts: string; has: Record<string, unknown>; chosen: string[]; parts: string[]; /** Its fields that are whoever does it. */ doer: string[] };
 
 const is = (b: System, entity: string | undefined, of: string) => !!entity && lineage((k) => b.kinds?.[k]?.kindOf, entity).includes(of);
 const comes = (b: System, how: Event["comes"]) => Object.entries(b.events ?? {}).filter(([, e]) => e.comes === how);
@@ -46,14 +46,15 @@ export function secondEvent(b: object, entity: string): string | undefined {
   for (const k of lineage((x) => sys.kinds?.[x]?.kindOf, entity)) { const own = all.find(([, e]) => e.on === k); if (own) return own[0]; }
 }
 
-/** What a field holds: the thing, or each in its list or map. */
-const heldIn = (v: unknown): Thing[] => (v && typeof v === "object" ? ("$is" in v ? [v as Thing] : Object.values(v).flatMap((x) => (x && typeof x === "object" && "$is" in x ? [x as Thing] : []))) : []);
-/** The actions a thing has: those its entity grants, its own and what it gets from what it's a kind of, and those of what it has in use. */
-function granted(b: System, thing: Thing, seen: Thing[] = []): string[] {
-  if (!thing.$is || seen.includes(thing)) return [];
-  const own = lineage((k) => b.kinds?.[k]?.kindOf, thing.$is).flatMap((k) => b.kinds?.[k]?.grants ?? []);
-  const used = Object.entries(fieldsOf(b.kinds ?? {}, thing.$is)).flatMap(([k, f]) => (f.inUse ? heldIn(thing[k]) : []));
-  return [...new Set([...own, ...used.flatMap((x) => granted(b, x, [...seen, thing]))])];
+/** What a field holds: the thing, or each in its list or map, with where in it that is. */
+const heldIn = (v: unknown): [string[], Thing][] => (v && typeof v === "object" ? ("$is" in v ? [[[], v as Thing]] : Object.entries(v).flatMap(([k, x]): [string[], Thing][] => (x && typeof x === "object" && "$is" in x ? [[[k], x as Thing]] : []))) : []);
+/** An action a thing has, and what it has it from: itself (no path), or something it has in use, at the end of the path. */
+type Granted = { kind: string; from: string[]; by: Thing };
+/** The actions a thing has: those its entity grants, its own and what it gets from what it's a kind of, and those of each thing it has in use. */
+function granted(b: System, thing: Thing, from: string[] = [], above: Thing[] = []): Granted[] {
+  if (!thing.$is || above.includes(thing)) return [];
+  const own = [...new Set(lineage((k) => b.kinds?.[k]?.kindOf, thing.$is).flatMap((k) => b.kinds?.[k]?.grants ?? []))].map((kind) => ({ kind, from, by: thing }));
+  return [...own, ...Object.entries(fieldsOf(b.kinds ?? {}, thing.$is)).flatMap(([k, f]) => (f.inUse ? heldIn(thing[k]).flatMap(([at, x]) => granted(b, x, [...from, k, ...at], [...above, thing])) : []))];
 }
 
 /** What a thing of this entity starts as. */
@@ -81,28 +82,32 @@ export function valueWords(b: object, thing: Thing, value: string) {
   return thing.$token ? name : `${thing.name ?? "It"}: ${name}`;
 }
 /** An action by its entity, for one that's active already: having it was asked when it was chosen. */
-export const actionOf = (b: object, kind: string, thing: Thing, others: Thing[]): Declarable | undefined => choosable(b as System, kind, thing.$is, others)[0];
+export const actionOf = (b: object, kind: string, thing: Thing, others: Thing[], from: string[] = []): Declarable | undefined => {
+  const by = from.reduce<unknown>((x, k) => (x && typeof x === "object" ? (x as Thing)[k] : undefined), thing) as Thing | undefined;
+  return choosable(b as System, { kind, from, by }, thing.$is, others)[0];
+};
 
 /** One of those as it can be chosen: what it has no value for is asked for, and so is what its event carries besides. */
-function choosable(b: System, kind: string, entity: string | undefined, others: Thing[]): Declarable[] {
+function choosable(b: System, { kind, from, by }: Omit<Granted, "by"> & { by?: Thing }, entity: string | undefined, others: Thing[]): Declarable[] {
   const event = secondEvent(b, kind);
   if (!event) return [];
   const e = b.events![event]!, words = b.kinds?.[kind]?.name ?? kind, fields = Object.entries(fieldsOf(b.kinds ?? {}, kind)).filter(([k]) => k !== "name");
   const has = startsAs(b, kind);
+  for (const [k, f] of fields) if (f.grantor) { if (by && (oneOf(f.type) ?? [f.type]).some((t) => is(b, by.$is, t))) has[k] = by; else delete has[k]; }
   const as = Object.keys(e.roles).find((r) => is(b, kind, e.roles[r]!.kind)) ?? null;
   const self = Object.keys(e.roles).find((r) => r !== as && is(b, entity, e.roles[r]!.kind)) ?? null;
   const doer = fields.filter(([k, f]) => k === self && is(b, entity, f.type)).map(([k]) => k);
-  const mine = fields.filter(([k]) => !(k in has) && !doer.includes(k)).map(([k, f]) => asking(b, k, f.type, others, nice(f.name ?? asWords(k)))).filter(canGive);
+  const mine = fields.filter(([k, f]) => !f.grantor && !(k in has) && !doer.includes(k)).map(([k, f]) => asking(b, k, f.type, others, nice(f.name ?? asWords(k)))).filter(canGive);
   const parts = [...Object.entries(e.roles).map(([k, r]) => [k, r.kind] as const), ...Object.entries(e.fields)].filter(([k]) => k !== as && k !== self);
   const more = parts.filter(([k]) => !fields.some(([f]) => f === k)).map(([k, type]) => asking(b, k, type, others)), none = more.find((a) => !canGive(a));
   return [{ event: "action:" + kind, words, self, asks: [...mine, ...more],
     problem: !e.lasts ? "It doesn't say how long it lasts." : none ? `There's no ${none.label.toLowerCase()} to choose.` : null,
-    action: { kind, event, as, lasts: e.lasts ?? "", has, chosen: mine.map((a) => a.name), parts: parts.map(([k]) => k), doer } }];
+    action: { kind, name: words, from, event, as, lasts: e.lasts ?? "", has, chosen: mine.map((a) => a.name), parts: parts.map(([k]) => k), doer } }];
 }
 
 /** An active action's event for one second of it: the action with everything chosen for it, and who's doing it. */
 export function actionEvent(what: Declarable, id: string, me: Thing, carried: Record<string, unknown>): { type: string; [k: string]: unknown } {
-  const a = what.action!, action: Record<string, unknown> = { $is: a.kind, $action: id, name: what.words, ...a.has };
+  const a = what.action!, action: Record<string, unknown> = { $is: a.kind, $action: id, name: a.name, ...a.has };
   for (const k of a.chosen) action[k] = carried[k];
   for (const k of a.doer) action[k] = me;
   return { type: a.event, ...(what.self ? { [what.self]: me } : {}), ...(a.as ? { [a.as]: action } : {}), ...Object.fromEntries(a.parts.map((k) => [k, k in action ? action[k] : carried[k]])) };
@@ -116,7 +121,11 @@ export function longest(what: Declarable, carried: Record<string, unknown>): num
 /** What this thing's player can declare, the actions it has first, and what has to be given for each; `others` are the things not on the map. */
 export function declarable(b: object, thing: Thing, others: Thing[]): Declarable[] {
   const sys = b as System, entity = thing.$is;
-  return [...granted(sys, thing).flatMap((a) => choosable(sys, a, entity, others)), ...comes(sys, "declared").map(([event, e]) => {
+  const has = granted(sys, thing), same = (a: Granted) => has.filter((x) => x.kind === a.kind), called = (a: Granted) => a.by.name ?? "";
+  // One that several things grant is one for each of them, named after it, and after where that is when they're called the same.
+  const actions = has.flatMap((a) => choosable(sys, a, entity, others).map((d) => (same(a).length < 2 ? d : { ...d, event: [d.event, ...a.from].join("/"),
+    words: `${d.words} · ${called(a)}${same(a).some((x) => x !== a && called(x) === called(a)) && a.from.length ? ` (${a.from.at(-1)})` : ""}` })));
+  return [...actions, ...comes(sys, "declared").map(([event, e]) => {
     // Whoever declares it is the first thing it carries that they can be.
     const self = Object.keys(e.roles).find((r) => is(sys, entity, e.roles[r]!.kind)) ?? null;
     const carried: [string, string][] = [...Object.entries(e.roles).map(([k, r]) => [k, r.kind] as [string, string]), ...Object.entries(e.fields)];

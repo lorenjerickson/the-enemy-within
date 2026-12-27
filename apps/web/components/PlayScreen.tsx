@@ -7,7 +7,7 @@ import { insidePolygon, type Point } from "@wanderlust/engine/visibility";
 import { flickers, lightNow, sightMoment, SIGHT_STEP_MS } from "@wanderlust/engine/flicker";
 import { SoftLamps } from "./MapParts";
 import { answerLink, declareEvent, moveToken, myRolls, partyNow, pingSpot, placeCharacter, putToken, rollsAsked, settleHold, sightOf } from "../app/run-actions";
-import { RollAsk, RollPrompt } from "./Rolls";
+import { RollAsk, RollPrompt, RuleRolls } from "./Rolls";
 import { useRouter } from "next/navigation";
 import { Attendance } from "./Attendance";
 import { NONE_PLAYED } from "../lib/sessionWords";
@@ -623,6 +623,7 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
             </p>
           </dialog>
         )}
+        <RuleRolls run={run} rolls={sight.rolls} gm={gm && !playing} playing={playing?.userId} acting={acting ?? undefined} onSight={setSight} />
         {myRoll.open && <RollPrompt run={run} rolls={myRoll} playing={playing?.userId} onChange={setMyRoll} />}
         {problem && <p className="error" role="alert">{problem}</p>}
       </aside>
