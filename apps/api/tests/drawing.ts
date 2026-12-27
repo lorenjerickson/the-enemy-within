@@ -73,3 +73,9 @@ export const apart = (id: string) => step(id, "Feet between", [inp(id + ".from",
 /** "toward", or "away from", another position. */
 export const pointing = (id: string, way: "toward" | "away from") => step(id, way === "toward" ? "Point toward" : "Point away", [inp(id + ".from", "from", "Position"), inp(id + ".other", way, "Position"), inp(id + ".feet", "feet", "Integer"), out(id + ".position", "position", "Position")]);
 export const askMove = (id: string) => step(id, "Ask to move", [inp(id + ".when", "when", "Signal"), inp(id + ".if", "if", "Boolean"), inp(id + ".thing", "thing", "Any"), inp(id + ".to", "to", "Position"), inp(id + ".most", "at most", "Integer"), out(id + ".asked", "asked", "Signal")]);
+/** A value and its cases, each with its own yes or no, and one for none of them. */
+export const ifElse = (id: string, type: string, cases: number) => { const all = Array.from({ length: cases }, (_, i) => i + 1); return step(id, "If / else", [inp(id + ".value", "value", type), ...all.map((i) => inp(`${id}.case${i}`, "case " + i, type)), ...all.map((i) => out(`${id}.then${i}`, "then " + i, "Boolean")), out(id + ".else", "else", "Boolean")]); };
+/** An enum and the one of its values picked, as `values` draws them. */
+export const picked = (id: string, list: string, name: string, value: string): Drawn[] => [
+  step(id + "All", "Enum", [out(id + "All.values", "values", "Every value of " + name)], { enum: list }),
+  step(id, "Select", [inp(id + ".enum", "enum", "Every value of " + name), out(id + ".value", "value", name)], { pick: list + value })];

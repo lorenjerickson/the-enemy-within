@@ -4,7 +4,8 @@
  *
  * A signal says what comes next, and values are worked out when a step needs them. A step that uses an item of a For
  * each, or follows one that does, runs once for every item; what follows its "done" runs after the last. A Collect
- * brings what a For each comes to back together as one list.
+ * brings what a For each comes to back together as one list. A yes or no can also say what comes next: the step it's
+ * connected to runs when it's yes.
  */
 import { isDice } from "../dice.ts";
 import { lineage } from "./kinds.ts";
@@ -13,7 +14,7 @@ import { keyOf, phraseOf } from "./phrases.ts";
 
 type Port = { id: string; name: string; type: string; group: string; ref?: string; event?: string; property?: { via?: string; field: string } };
 type Card = { id: string; name: string; kind: string; kindOf?: string; operation?: string; rule?: string; condition?: string; filter?: string; formula?: string; filterBy?: string; each?: boolean; number?: number; dice?: string; isa?: string; math?: string;
-  mutation?: { owner: string; field: string; way: string; value: number | boolean }; publish?: { entity: string; event: string }; rows: Port[] };
+  mutation?: { owner: string; field: string; way: string; value: number | boolean }; enum?: string; pick?: string; publish?: { entity: string; event: string }; rows: Port[] };
 type Wire = { source: string; sourceHandle: string; target: string; targetHandle: string };
 type Event = { roles: Record<string, { kind: string; count: string }>; fields: Record<string, unknown> };
 type Step = { if?: string; do?: Step[]; forEach?: string; as?: string; emit?: string; with?: Record<string, string>; change?: string; of?: string; by?: string; to?: string; move?: string };
@@ -109,6 +110,27 @@ export function drawnRules(b: object): DrawnRule[] {
             if (!out.property) throw new Draft(from, `Choose what ${title(from)} reads.`);
             return [take(inputs[0]!), ...[out.property.via, out.property.field].flatMap((r) => (r ? [keyFor(r, from)] : []))].join(".");
           }
+          case "Select": {
+            const list = cards.get(wires.find((w) => w.target === from.id)?.source ?? "");
+            if (list?.operation !== "Enum") throw new Draft(from, `${title(from)} needs an enum.`);
+            used.add(list.id);
+            const picked = port(cards.get(list.enum ?? ""), from.pick ?? "", "Values")?.name;
+            if (!picked) throw new Draft(from, `Choose which value ${title(from)} gives.`);
+            return `'${picked.replace(/[\\']/g, "\\$&")}'`;
+          }
+          case "If / else": {
+            // The first case that's the same as the value, decided once: what follows can't change which one it was.
+            const own: Needs = { loops: [], guards: [] };
+            const given = inputs.map((r) => {
+              const n: Needs = { loops: own.loops, guards: [] }, v = take(r, n);
+              return { type: wires.map((w) => (w.target === from.id && w.targetHandle === r.id ? port(cards.get(w.source), w.sourceHandle, "Outputs")!.type : "")).join(""), v: n.guards.length ? `(${n.guards.map((g) => `(${g})`).join(" && ")} ? ${v} : none)` : v };
+            });
+            const [tested, ...cases] = given, nth = from.rows.filter((r) => r.group === "Outputs").indexOf(out);
+            const odd = cases.findIndex((c) => !goes(c.type, tested!.type) && !goes(tested!.type, c.type));
+            if (odd >= 0) throw new Draft(from, `${inputs[odd + 1]!.name} takes ${tested!.type}, not ${cases[odd]!.type}.`);
+            uses(own);
+            return `chosen_('${from.id}', [${own.loops.map((l) => loops.get(l)!.as).join(", ")}], ${tested!.v}, [${cases.map((c) => c.v).join(", ")}]) == ${nth < cases.length ? nth : -1}`;
+          }
           case "Constant": {
             if (from.dice !== undefined) { if (!isDice(from.dice)) throw new Draft(from, "Write this as dice and numbers, such as 1d6 + 2."); return `'${from.dice}'`; }
             if (from.number === undefined) throw new Draft(from, "Give this number a value.");
@@ -169,6 +191,10 @@ export function drawnRules(b: object): DrawnRule[] {
         return v;
       };
 
+      /** A yes or no that says when a step runs. */
+      const tells = (w: Wire) => port(cards.get(w.source), w.sourceHandle, "Outputs")?.type === "Boolean" && port(cards.get(w.target), w.targetHandle, "Inputs")?.type === "Signal";
+      /** Whether what a step is given comes from this rule's event. */
+      const ours = (id: string) => { const seen = new Set([id]); for (const at of seen) for (const w of wires) if (w.target === at) seen.add(w.source); return seen.has(handler.id); };
       type Placed = { loops: Card[]; run: (open: Card[]) => Step[] };
       const all = (tests: string[], then: Step[]): Step[] => {
         const test = [...new Set(tests)];
@@ -179,7 +205,7 @@ export function drawnRules(b: object): DrawnRule[] {
       /** What a signal leads to, in the order it was connected. */
       const after = (from: Card, signal: string, open: Card[], path: Card[]): Step[] => {
         const out = from.rows.find((r) => r.group === "Outputs" && r.name === signal && r.type === "Signal");
-        const next = wires.filter((w) => out && w.source === from.id && w.sourceHandle === out.id).map((w) => cards.get(w.target)!);
+        const next = wires.filter((w) => (out && w.source === from.id && w.sourceHandle === out.id) || (from === handler && tells(w) && ours(w.target))).map((w) => cards.get(w.target)!);
         const round = next.find((c) => path.includes(c));
         if (round) throw new Draft(round, "This goes round in a circle.");
         return place(next.map((c) => prepare(c, [...path, c])), open, path);
@@ -201,7 +227,8 @@ export function drawnRules(b: object): DrawnRule[] {
         const needs: Needs = { loops: [], guards: [] }, inputs = step.rows.filter((r) => r.group === "Inputs");
         used.add(step.id);
         if (step.operation === "End") return { loops: [], run: () => [] };
-        const test = inputs.find((r) => r.name === "if" && r.type === "Boolean");
+        const test = inputs.find((r) => r.name === "if" && r.type === "Boolean"), when = inputs.find((r) => r.type === "Signal");
+        if (when && wires.some((w) => w.target === step.id && w.targetHandle === when.id && tells(w))) needs.guards.push(needed(step, { ...when, type: "Boolean" }, needs));
         if (step.operation === "Only if") {
           const only = needed(step, test!, needs);
           if (!wires.some((w) => w.source === step.id)) throw new Draft(step, "Connect yes to what happens then.");

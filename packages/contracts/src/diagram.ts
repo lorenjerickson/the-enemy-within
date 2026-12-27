@@ -94,6 +94,9 @@ const card = z.object({
   // A Constant's value, and what a Calculate does.
   number: z.number().int().optional(),
   dice: z.string().max(200).optional(),
+  // The enum whose values an Enum step gives, and the one of them (its row) a Select picks.
+  enum: key.optional(),
+  pick: key.optional(),
   // Which entity an Is a asks for.
   isa: key.optional(),
   math: z.enum(["+", "-", "*", "/"]).optional(),
@@ -123,7 +126,8 @@ export function lineage(cards: Cards, card: Cards[number]) {
 const oneOfNames = (type: string) => (/^One of\b/.test(type) && !type.endsWith("[]") ? type.slice(6).split(",").map((w) => w.trim()).filter(Boolean) : undefined);
 /** Whether one type goes where another is taken: the same, a kind of it, or one of the several it can be. Types are in the canvas's words. */
 export function goesAs(cards: Cards, out: string, taken: string): boolean {
-  if (out === taken) return true;
+  // A yes or no can say when a step runs: on yes.
+  if (out === taken || (out === "Boolean" && taken === "Signal")) return true;
   const any = oneOfNames(taken);
   if (any) return (oneOfNames(out) ?? [out]).every((o) => any.some((t) => goesAs(cards, o, t)));
   if (out.endsWith("[]") !== taken.endsWith("[]")) return false;
@@ -284,6 +288,11 @@ export const Diagram = graph.superRefine((doc, ctx) => {
   const cards = new Map(doc.cards.map((c) => [c.id, c]));
   const occupied = new Set<string>();
   for (const c of doc.cards) {
+    if (c.operation === "If / else") {
+      const ins = c.rows.filter((r) => r.group === "Inputs"), outs = c.rows.filter((r) => r.group === "Outputs");
+      // A value and its cases; a yes or no for each case, and one for none of them.
+      if (c.kind !== "step" || ins.length < 2 || outs.length !== ins.length || ins.length + outs.length !== c.rows.length || new Set(c.rows.map((r) => r.id)).size !== c.rows.length || outs.some((r) => r.type !== "Boolean")) return fail("Invalid step ports.");
+    }
     if (isPiece(c)) {
       const outs = c.rows.filter((r) => r.group === "Outputs");
       if (c.kind !== "step" || c.operation !== (c.filter ? "Filter list" : c.formula ? "Formula" : "Condition") || [c.condition, c.filter, c.formula].filter(Boolean).length > 1 || c.conditionId || c.filterBy || c.each || c.effectId || c.action ||

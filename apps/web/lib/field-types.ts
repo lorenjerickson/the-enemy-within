@@ -79,6 +79,7 @@ export function removalProblem(doc: Diagram, card: Card) {
   const users = typeUsers(doc, card.id);
   if (users.length)
     return card.name + " is the type of " + users.join(", ") + ", so it can't be removed. Choose another type there first.";
+  if (doc.cards.some((c) => c.enum === card.id)) return card.name + " is on a rule, so it can't be removed. Remove it there first.";
 }
 
 export function valueProblem(card: Card) {

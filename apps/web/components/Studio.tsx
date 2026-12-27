@@ -1,6 +1,6 @@
 "use client";
 import { fieldLabel } from "../lib/field-labels";
-import { Fragment, useState, useEffect, useRef, useLayoutEffect } from "react";
+import { Fragment, useState, useEffect, useRef, useLayoutEffect, type ReactNode } from "react";
 import {
   ReactFlow,
   Background,
@@ -27,6 +27,7 @@ import { DiagramOutline, reveal } from "./DiagramOutline";
 import { BackTo, StudioSidebar } from "./StudioSidebar";
 import { LoopBoundary } from "./LoopBoundary";
 import { loopScopes } from "../lib/loop-scope";
+import { addCase, casesOf, enumProblem, enumStep, IF_ELSE, removeCase, selectFrom } from "../lib/cases";
 import { actionDetail, type EffectDraft } from "../lib/diagram-actions";
 import { EffectLibrary, effectMime } from "./EffectLibrary";
 import { MutationEditor } from "./MutationEditor";
@@ -153,12 +154,13 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
         <option value="" disabled>{isaChoices(doc, c).length ? "Choose an entity…" : "Connect something that has kinds…"}</option>
         {isaChoices(doc, c).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
       </select>}
+      {c.operation === "Select" && <PickValue card={c} list={selectFrom(doc, c)} pick={(id) => change(c.id, (x) => { x.pick = id; })} />}
       {c.operation === "Calculate" && <select className="nodrag nopan sg-choose" aria-label="What it does" value={c.math ?? "+"} onChange={(e) => { const math = e.target.value as "+"; change(c.id, (x) => { x.math = math; }); }}>
         <option value="+">first + second</option><option value="-">first − second</option><option value="*">first × second</option><option value="/">first ÷ second, rounded down</option>
       </select>}
       {status && <div className={"sg-status" + (status.runs ? " runs" : "")}>{status.words}</div>}
       {(c.effectId || c.action) && <div className="sg-action">{actionDetail(doc, c)}</div>}
-      {(c.kind === "entity" ? groups : c.kind === "enum" ? ["Values"] : ["Inputs", "Outputs"]).map((g) => {
+      {c.operation === IF_ELSE ? <Cases card={c} edit={(fn) => change(c.id, fn)} target={target} source={source} /> : (c.kind === "entity" ? groups : c.kind === "enum" ? ["Values"] : ["Inputs", "Outputs"]).map((g) => {
         const rows = c.rows.filter((r) => r.group === g);
         const got = rules || c.kind !== "entity" ? [] : inherited(doc, c).filter((x) => x.r.group === g);
         const count = slots && (g === "Inputs" || g === "Outputs") ? slots[g] : 0;
@@ -234,7 +236,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                     )}
                   </div>
                   {g !== "Publishes" && !event && (
-                    <span>{g === "Relationships" ? toOwner(r) : listWords(connected(r) ?? r.type)}</span>
+                    <span>{g === "Relationships" ? toOwner(r) : c.operation === "Select" && r.type === "Any" ? "" : listWords(connected(r) ?? r.type)}</span>
                   )}
                   {(g === "Outputs" ||
                     (rules && (g === "Publishes" || g === "Handles")) ||
@@ -258,6 +260,32 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
         );
       })}
     </div>
+  );
+}
+/** On the Select block itself: which of the connected enum's values it gives. */
+function PickValue({ card, list, pick }: { card: Card; list?: Card; pick: (id: string) => void }) {
+  return <select className="nodrag nopan sg-choose" aria-label="Which value" value={card.pick ?? ""} disabled={!list} onChange={(e) => pick(e.target.value)}>
+    <option value="" disabled>{list ? "Choose a value…" : "Connect an enum first"}</option>
+    {list?.rows.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+  </select>;
+}
+/** The value, each case with its own answer beside it, and the answer when it's none of them. */
+function Cases({ card, edit, target, source }: { card: Card; edit: (fn: (c: Card) => void) => void; target: (id: string) => ReactNode; source: (id: string) => ReactNode }) {
+  const { value, cases, otherwise } = casesOf(card), what = (r: Row) => (r.type === "Any" ? "" : listWords(r.type));
+  return (
+    <section className="sg-cases">
+      <div className="sg-row">{target(value.id)}<b>{value.name}</b><span>{what(value)}</span></div>
+      {cases.map(({ is, then }) => (
+        <div key={is.id} className="sg-row">
+          {target(is.id)}
+          <div><b>{is.name}</b><div className="sg-muted">{what(is)}</div></div>
+          {cases.length > 1 && <button type="button" className="nodrag nopan" aria-label={"Remove " + is.name} onClick={(e) => { e.stopPropagation(); edit((c) => removeCase(c, is.id)); }}>×</button>}
+          <b>{then.name}</b>
+          {source(then.id)}
+        </div>
+      ))}
+      <div className="sg-row"><button type="button" className="nodrag nopan" onClick={(e) => { e.stopPropagation(); edit(addCase); }}>＋ Add a case</button><b>{otherwise.name}</b>{source(otherwise.id)}</div>
+    </section>
   );
 }
 const nodeTypes = { block: Block };
@@ -390,8 +418,8 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
     select(c.id);
     fit(c.id);
   }
-  function add(op?: string) {
-    const c = op ? step(op, right, 80) : entity("New entity", right, 80);
+  function add(op?: string, list?: Card) {
+    const c = list ? enumStep(list, step("Enum", right, 80)) : op ? step(op, right, 80) : entity("New entity", right, 80);
     replace({ ...doc, cards: [...doc.cards, c] });
     select(c.id);
     choose("");
@@ -418,9 +446,9 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
       if (!conditionConnection(s, out, t, input, d.cards))
         return say(isPiece(t) ? "Connect compatible types: " + out.type + " cannot feed " + input.type + "." : "Feed a list to For each. Send current to both Creature inputs and the Boolean result to Filter.condition.");
       const reading = t.operation === "Read property";
-      const taken = takenProblem(d, out, t, input);
+      const taken = enumProblem(s, t) ?? takenProblem(d, out, t, input);
       if (taken) return say(taken);
-      if (!reading && t.operation !== "Calculate" && t.operation !== "Total" && !(t.operation === "Collect" && out.type !== "Signal") && !(t.each && conditionConnection(s, out, t, input, d.cards)) && !compatible(out.type, input.type, d.cards))
+      if (!reading && t.operation !== IF_ELSE && t.operation !== "Select" && t.operation !== "Calculate" && t.operation !== "Total" && !(t.operation === "Collect" && out.type !== "Signal") && !(t.each && conditionConnection(s, out, t, input, d.cards)) && !compatible(out.type, input.type, d.cards))
         return say("Connect compatible types: " + out.type + " cannot feed " + input.type + ".");
       d.wires = d.wires.filter((w) => w.target !== target || w.targetHandle !== b);
       d.wires.push({ id: uid(), source, target, sourceHandle: out.id, targetHandle: input.id });
@@ -723,8 +751,10 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
               cards: doc.cards.map((c) => c.effectId === def.id ? { ...c, name: def.name } : c),
             });
           }} />
+          {doc.cards.some((c) => c.kind === "enum") && <small>Enums</small>}
+          {doc.cards.filter((c) => c.kind === "enum").map((c) => <button key={c.id} onClick={() => add("Enum", c)}>＋ ≡ {c.name || "Untitled"}</button>)}
           <small>Add a step</small>
-          {Object.keys(shapes).filter((op) => op !== "Condition" && op !== "Effect").map((op) => (
+          {Object.keys(shapes).filter((op) => op !== "Enum" && op !== "Condition" && op !== "Effect").map((op) => (
             <button key={op} onClick={() => add(op)}>
               ＋ {op === "Change value" ? "Mutation" : op === "Filter" ? "Filter one, inside a For each" : op}
             </button>
@@ -921,6 +951,9 @@ function Inspector({
         card.operation === "Calculate" ? <p>Choose what it does on the block. Connect two numbers, or a Dice formula and what to add to it or take from it.</p> :
         card.operation === "Roll dice" ? <p>Connect a Dice formula. It’s thrown once, when something first needs the total, and every die is recorded.</p> :
         card.operation === "Only if" ? <p>Connect a condition to “if”. What’s connected to “yes”, and everything after it, happens only when it’s true.</p> :
+        card.operation === IF_ELSE ? <p>Connect a value, and what to compare it with to each case. The first case that’s the same gives yes on its “then”; “else” gives yes when none is. Connect a yes or no to a step’s “when” to run it only on yes.</p> :
+        card.operation === "Enum" ? <p>All of this enum’s values. Connect it to a Select to choose one.</p> :
+        card.operation === "Select" ? <p>Connect an enum, then choose one of its values on the block.</p> :
         card.operation === "Position of" ? <p>Connect something on the map. It gives where that is; what needs it happens only when it’s on the map.</p> :
         card.operation === "Feet between" ? <p>Connect two positions. It gives the feet between them in a straight line, rounded up.</p> :
         card.operation === "Point toward" ? <p>The position so many feet from “from” toward the other one, never past it.</p> :

@@ -171,6 +171,13 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
         const thrown = new Map<Scope, Thrown>(), top: Thrown = [{ as: "", totals: new Map() }];
         thrown.set(scope, top);
         scope.rolled = roller(top);
+        // Which case a value is, the first that's the same: found once for each of the items it depends on.
+        const choices: { id: string; items: unknown[]; nth: number }[] = [];
+        scope.chosen_ = (id: string, items: unknown[], value: unknown, cases: unknown[]) => {
+          let made = choices.find((c) => c.id === id && c.items.every((x, i) => x === items[i]));
+          if (!made) choices.push(made = { id, items, nth: value == null ? -1 : cases.findIndex((c) => c != null && c == value) });
+          return made.nth;
+        };
         const run = (steps: Step[], here: Scope) => {
           for (const s of steps) {
             if (s.if && !evaluate(s.if, here)) continue;

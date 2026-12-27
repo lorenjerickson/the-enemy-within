@@ -665,3 +665,7 @@
 .sg-found li[aria-selected="true"] { background: #262e39; }
 .sg-found li .sg-muted { display: block; }
 .sg-found p { margin: 0; padding: 7px 9px; }
+/* If / else: each case with its own answer across from it. */
+.sg-cases .sg-row + .sg-row > b:nth-last-child(2) { margin-left: auto; }
+.sg-cases .sg-row > div { min-width: 0; }
+.studio .sg-cases .sg-row > button { width: auto; margin: 0; padding: 0 4px; border: 0; background: none; }
