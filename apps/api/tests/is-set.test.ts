@@ -14,16 +14,16 @@ test("in a condition: a map's value goes to a check, and nothing there to anothe
         event("ev", "began", `who:${Thing}`), event("yes", "allowed", `who:${Thing}`), handles("h", "Begin", thing, "ev")])];
       await s.draw(diagram(model));
       const list = s.sys.enums.find((e: any) => e.name === kind).id;
-      // Fast enough when it says how fast; when it doesn't, small enough.
+      // Fast enough, or under 5, when it says how fast: nothing there is neither; when it doesn't, small enough.
       const c = await s.make("condition", "Is able", [{ id: "who", name: "who", type: thing }], [n("m", "read", [at("inputs", "who")], { path: [map] }), n("e", "enum", [], { list }), n("k", "select", [at("e")], { pick: all[1] }), n("l", "lookup", [at("m"), at("k")]), n("s", "isset", [at("l")]),
-        n("z", "read", [at("inputs", "who")], { path: ["size"] }), n("small", "compare", [at("z"), { value: 5 }], { op: "<" }), n("fast", "compare", [at("s"), { value: 20 }], { op: ">=" }), n("not", "none", [at("s", "is")]), n("both", "all", [at("not"), at("small")]), n("or", "any", [at("fast"), at("both")]), n("result", "result", [at("or")])]);
+        n("z", "read", [at("inputs", "who")], { path: ["size"] }), n("small", "compare", [at("z"), { value: 5 }], { op: "<" }), n("fast", "compare", [at("s"), { value: 20 }], { op: ">=" }), n("not", "none", [at("s", "is")]), n("both", "all", [at("not"), at("small")]), n("slow", "compare", [at("s"), { value: 5 }], { op: "<" }), n("or", "any", [at("fast"), at("slow"), at("both")]), n("result", "result", [at("or")])]);
       const back = c.graph.nodes.filter((x: any) => x.kind === "isset");
       assert.equal(back.length, 1, "reads back as one block");
       await s.draw(diagram([...model, handler("on", "h", [["who", Thing]]), asks("q", c), publish("p", thing, "yes", [["who", Thing]])], wired("on.who > q.who", "q.result > p.when", "on.who > p.who")));
       assert.deepEqual(s.problems(), [null]);
       const go = async (size: number, held?: object) => (await s.send({ type: "ev", who: { $is: thing, size, ...(held ? { [map]: held } : {}) } })).types.includes("allowed");
       const [one, two] = all as [string, string];
-      assert.deepEqual([await go(9, { [two]: 30 }), await go(3, { [two]: 10 }), await go(3, { [two]: 0 }), await go(3, { [one]: 30 }), await go(9, { [one]: 30 }), await go(3), await go(9)], [true, false, false, true, false, true, false]);
+      assert.deepEqual([await go(9, { [two]: 30 }), await go(3, { [two]: 10 }), await go(3, { [two]: 0 }), await go(3, { [one]: 30 }), await go(9, { [one]: 30 }), await go(3), await go(9)], [true, false, true, true, false, true, false]);
     } finally { await s.t.app.close(); }
   }
 });
