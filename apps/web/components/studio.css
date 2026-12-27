@@ -669,3 +669,7 @@
 .sg-cases .sg-row + .sg-row > b:nth-last-child(2) { margin-left: auto; }
 .sg-cases .sg-row > div { min-width: 0; }
 .studio .sg-cases .sg-row > button { width: auto; margin: 0; padding: 0 4px; border: 0; background: none; }
+/* What each case gives, on the block itself. */
+.sg-card .sg-pick .sg-case { margin: 0; padding: 4px 0; border: 0; }
+.sg-card .sg-pick .sg-lit { margin: 0; padding: 0; }
+.sg-card .sg-pick .sg-lit > * { width: 100%; margin: 2px 0; box-sizing: border-box; }
