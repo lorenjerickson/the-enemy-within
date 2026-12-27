@@ -10,6 +10,7 @@
  * They are parsed and run by `expr.ts`, never compiled to JavaScript: an expression sees only the scope it is given
  * (formulas, the declared platform functions, a rule's inputs and lets), so a bundle from another server can't run code.
  */
+import { compared } from "./comparisons.ts";
 import { addDice, diceFrom, rollDice, rollEach, takeDice, throwDice } from "../dice.ts";
 import { compile, ExprError } from "./expr.ts";
 import { validateBundle } from "./validate.ts";
@@ -110,6 +111,8 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
     given_: (value: unknown) => value,
     // A Constant in a formula, so that it reads back as one and not as a value written on an input.
     constant_: (value: unknown) => value, words_: (value: unknown) => value,
+    // One of the six comparisons, and an operand it passes on.
+    compared_: compared, operand_: (_op: string, a: unknown, b: unknown, i: number) => (i ? b : a),
     isA: (x: unknown, entity: string) => isA(bundle as never, x, entity), asA: (x: unknown, entity: string) => (isA(bundle as never, x, entity) ? x : null),
     ...platform,
   };

@@ -5,7 +5,7 @@ import { graphProblems } from "@wanderlust/engine/system/condition-graph";
 import { turnOfTheCentury } from "@wanderlust/engine/system/bundles";
 import { conditionsOf, vocabularyOf } from "@wanderlust/engine/system/conditions";
 import { filtersOf } from "@wanderlust/engine/system/filters";
-import { addCase, addNode, draftOf, connect, contextFor, letGo, loopsOf, offers, removeCase, removeInput, removeNode, setIn, settled, shownNode, wiresOf, type Graph } from "../lib/condition-graph.ts";
+import { addCase, addNode, draftOf, connect, contextFor, letGo, loopsOf, needsBoth, offers, removeCase, removeInput, removeNode, setIn, setInclusive, settled, shownNode, wiresOf, type Graph } from "../lib/condition-graph.ts";
 
 const words = vocabularyOf(turnOfTheCentury), cx = contextFor(words, [{ id: "creature", name: "creature", type: "creature" }]);
 const pick = (label: string) => offers(words).flatMap(([, l]) => l).find((o) => o.label === label)!;
@@ -47,7 +47,7 @@ test("a node that takes any number grows and shrinks; taking an input away lets 
 
 test("the panel offers what Loren's list and the ten conditions need, never the condition itself or anything that rolls dice", () => {
   const groups = offers(words, "isDown"), all = groups.flatMap(([, l]) => l);
-  assert.deepEqual(groups.map(([g]) => g), ["Combine", "Compare and branch", "Math", "Values", "Collections", "Enums", "From the map", "Conditions", "Filters", "System formulae"]);
+  assert.deepEqual(groups.map(([g]) => g), ["Combine", "Compare", "Branch", "Math", "Values", "Collections", "Enums", "From the map", "Conditions", "Filters", "System formulae"]);
   assert.ok(!all.some((o) => o.key === "isDown" || o.key === "boosts"));
   assert.deepEqual(offers(words, undefined, "divide").flatMap(([, l]) => l.map((o) => o.label)), ["Divide"]);
   const kinds = new Set(all.map((o) => o.node.kind)), fns = new Set(all.map((o) => o.node.fn));
@@ -76,16 +76,16 @@ test("an input shows the type of what's wired to it, all the way down, and goes 
   assert.deepEqual(draftOf().inputs, []);
   ({ graph: g, id: list } = addNode(g, pick("Damage types"), { x: 1, y: 1 }));
   ({ graph: g, id: pickOne } = addNode(g, pick("Select"), { x: 2, y: 2 }));
-  ({ graph: g, id: same } = addNode(g, pick("Equals"), { x: 3, y: 3 }));
+  ({ graph: g, id: same } = addNode(g, pick("Equal to"), { x: 3, y: 3 }));
   const type = (id: string) => shownNode(g, g.nodes.find((n) => n.id === id)!, cx).inputs[0]!.type;
   assert.match((connect(g, cx, list, "out", same, 0) as { problem: string }).problem, /Connect Damage types to a Select/);
   assert.match((connect(g, cx, "inputs", "creature", pickOne, 0) as { problem: string }).problem, /Select takes an enum/);
-  assert.equal(type(same), "Any");
+  assert.equal(type(same), "");
   g = wired(g, list, "out", pickOne, 0);
   g = wired(g, pickOne, "out", same, 0);
   assert.deepEqual([type(pickOne), type(same)], ["Damage types", "Damage types"]);
   g = letGo(g, same, 0);
-  assert.equal(type(same), "Any");
+  assert.equal(type(same), "");
 });
 
 test("a Select's value goes when its enum does, and stays when the same enum is wired again", () => {
@@ -144,4 +144,28 @@ test("Constant is found by its name, number and value, and gives the kind that's
   for (const q of ["constant", "number", "value"]) assert.ok(offers(words, undefined, q).some(([, l]) => l.some((o) => o.label === "Constant")), q);
   const gives = (more: object) => { const g = { nodes: [{ id: "c", kind: "constant", x: 0, y: 0, in: [], ...more }] } as unknown as Graph; return shownNode(g, g.nodes[0]!, cx).outputs[0]!.type; };
   assert.deepEqual([gives({ value: 0 }), gives({ value: "1d6" }), gives({ value: "1d6", words: true }), gives({ value: true })], ["Number", "Dice formula", "Text", "Yes or no"]);
+});
+
+test("the six comparisons are found by what they're called, and Compare is gone; operands come only from wires and are passed on", () => {
+  const found = (q: string) => offers(words, undefined, q).flatMap(([, l]) => l.map((o) => o.label)), six = ["Greater than", "Less than", "Equal to", "Not equal to", "In", "Not in"];
+  assert.deepEqual([found("compare"), found("equals"), found(">"), found("more than")], [six, ["Equal to", "Not equal to"], ["Greater than"], ["Greater than"]]);
+  let g = draftOf().graph as Graph, one: string, two: string, zero: string, yes: string;
+  ({ graph: g, id: zero } = addNode(g, pick("Constant"), { x: 0, y: 0 }));
+  ({ graph: g, id: yes } = addNode(g, pick("Is down"), { x: 0, y: 0 }));
+  ({ graph: g, id: one } = addNode(g, pick("Greater than"), { x: 0, y: 0 }));
+  ({ graph: g, id: two } = addNode(g, pick("Equal to"), { x: 0, y: 0 }));
+  g = wired(g, zero, "out", one, 1);
+  g = wired(g, one, "second", two, 0);
+  const shown = (id: string) => shownNode(g, g.nodes.find((n) => n.id === id)!, cx);
+  assert.deepEqual(shown(two).inputs.map((i) => i.type), ["Number", "Number"], "the other side takes its type");
+  assert.deepEqual(shown(one).outputs.map((o) => [o.id, o.name, o.type]), [["out", "result", "Yes or no"], ["first", "first", "Number"], ["second", "second", "Number"]]);
+  assert.match((connect(g, cx, yes, "out", one, 0) as { problem: string }).problem, /Yes or no cannot feed Number/);
+  assert.match((connect(g, cx, yes, "out", two, 1) as { problem: string }).problem, /two of the same type/);
+  assert.equal(shown(one).detail, "");
+  let old = { nodes: g.nodes.map((n) => (n.id === two ? { ...n, neither: true } : n)) } as Graph;
+  const said = () => shownNode(old, old.nodes.find((n) => n.id === two)!, cx).detail, before = said();
+  old = needsBoth(old, two);
+  assert.deepEqual([before, said()], ["also yes when neither is set", ""]);
+  g = setInclusive(g, one, true);
+  assert.deepEqual([g.nodes.find((n) => n.id === one)!.op, shown(one).detail], [">=", "or equal to"]);
 });

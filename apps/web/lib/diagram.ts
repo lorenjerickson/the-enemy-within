@@ -1,3 +1,4 @@
+import { COMPARISONS, comparisonCalled, isIn } from "@wanderlust/engine/system/comparisons";
 import { oneOfWords, partsIn } from "@wanderlust/engine/system/maps";
 import { isPiece, goesAs, isEntityField, itemType, lineage, writeTarget } from "@wanderlust/contracts/diagram";
 import { poisonDraft, type EffectDraft } from "./diagram-actions";
@@ -36,6 +37,7 @@ export const shapes: Record<string, [string, string]> = {
   "Join lists": ["first:Any[],second:Any[]", "all:Any[]"],
   "Is a": ["thing:Any", "is:Boolean,as:Any"],
   "Is set": ["value:Any", "value:Any,is set:Boolean"],
+  ...Object.fromEntries(COMPARISONS.map((c) => { const [a, b] = c.inputs, type = c.inclusive ? "Integer" : "Any", of = `${a}:${type},${b}:${isIn(c) ? "Any[]" : type}`; return [c.title, [of, "result:Boolean," + of]]; })),
   Constant: ["", "value:Integer"],
   "Only if": ["when:Signal,if:Boolean", "yes:Signal"],
   [IF_ELSE]: ["value:Any,case 1:Any", "then 1:Boolean,else:Boolean"],
@@ -186,6 +188,16 @@ export function isaChoices(doc: Diagram, c: Card): { id: string; name: string }[
 export function takenProblem(doc: Diagram, out: Row, t: Card, input: Row): string | undefined {
   const words = listWords(out.type), of = itemType(doc.cards, out);
   if (t.operation === "Is set") return out.type === "Signal" ? "A signal says when something happens. Connect a value here." : undefined;
+  const comparison = comparisonCalled(t.operation);
+  if (comparison) {
+    if (out.type === "Signal") return "A signal says when something happens. Connect a value here.";
+    const second = t.rows.indexOf(input) === 1, wired = doc.wires.find((w) => w.target === t.id && w.targetHandle !== input.id), other = wired && doc.cards.find((c) => c.id === wired.source)?.rows.find((r) => r.id === wired.sourceHandle)?.type;
+    if (comparison.inclusive) return out.type === "Integer" ? undefined : `${t.operation} takes two Integers, not ${words}.`;
+    if (isIn(comparison) && second && !out.type.endsWith("[]")) return `${t.operation} looks in a list, not ${words}.`;
+    if (!other) return undefined;
+    const [a, b] = !isIn(comparison) ? [out.type, other] : second ? [other, out.type.slice(0, -2)] : [out.type, other.replace(/\[\]$/, "")];
+    return compatible(a, b, doc.cards) || compatible(b, a, doc.cards) ? undefined : isIn(comparison) ? `${t.operation} looks for one of what the list holds: ${listWords(a)} and ${listWords(b)} differ.` : `${t.operation} takes two of the same type: ${listWords(a)} and ${listWords(b)} differ.`;
+  }
   if (t.operation === IF_ELSE) return caseProblem(doc, t, input, out.type);
   if (t.operation === "Calculate") return ["Integer", "Dice formula"].includes(out.type) ? undefined : `${words} can't be calculated with. Connect an Integer or a Dice formula.`;
   if (t.operation === "Total") return of === "Integer" || of === "Dice formula" ? undefined : `Total adds up a list of Integers or of Dice formulae, not ${words}.`;
@@ -287,9 +299,16 @@ export function prune(doc: Diagram) {
   const given = (c: Card, i: number) => { const w = doc.wires.find((w) => w.target === c.id && w.targetHandle === c.rows[i].id); return w && cards.get(w.source)?.rows.find((r) => r.id === w.sourceHandle); };
   typeEnums(doc);
   // What these give follows from what's connected. A few passes, since one can feed another.
-  const shaped = doc.cards.filter((c) => ["Calculate", "Total", "Join lists", "Is a", "Constant", "Is set", IF_ELSE].includes(c.operation ?? ""));
+  const shaped = doc.cards.filter((c) => ["Calculate", "Total", "Join lists", "Is a", "Constant", "Is set", IF_ELSE].includes(c.operation ?? "") || comparisonCalled(c.operation));
   for (const _ of shaped) for (const c of shaped) {
     if (c.operation === IF_ELSE) typeCases(doc, c);
+    const comparison = comparisonCalled(c.operation);
+    if (comparison && !comparison.inclusive) {
+      // Each side is what's connected to it; one that isn't yet takes what the other has.
+      const [a, b] = [given(c, 0)?.type, given(c, 1)?.type], list = isIn(comparison);
+      c.rows[0].type = c.rows[3].type = a ?? (list ? b?.replace(/\[\]$/, "") : b) ?? "Any";
+      c.rows[1].type = c.rows[4].type = b ?? (list ? a && a + "[]" : a) ?? (list ? "Any[]" : "Any");
+    }
     if (c.operation === "Is set") c.rows[0].type = c.rows[1].type = given(c, 0)?.type ?? "Any";
     if (c.operation === "Constant") c.rows[0].type = typeof c.said === "string" ? "Text" : c.said !== undefined ? "Boolean" : c.dice === undefined ? "Integer" : "Dice formula";
     if (c.operation === "Calculate") {

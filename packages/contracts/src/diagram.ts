@@ -98,6 +98,8 @@ const card = z.object({
   dice: z.string().max(200).optional(),
   // A Constant that's words, or a yes or no.
   said: z.union([z.string().max(100), z.boolean()]).optional(),
+  // A Greater than or Less than that's also yes when both are the same.
+  inclusive: z.boolean().optional(),
   // The enum whose values an Enum step gives, and the one of them (its row) a Select picks.
   enum: key.optional(),
   pick: key.optional(),

@@ -41,6 +41,7 @@ import type { Kind } from "../lib/condition-graph";
 import type { Place } from "../lib/find";
 import { CanvasSearch } from "./CanvasSearch";
 import { ConstantValue } from "./ConstantValue";
+import { comparisonCalled } from "@wanderlust/engine/system/comparisons";
 import { PieceList, pieceMime } from "./PieceList";
 import { RuleList } from "./RuleList";
 import { listRules } from "../lib/rule-list";
@@ -149,6 +150,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
           })}
         </select>
       )}
+      {c.inclusive && <div className="sg-status sg-inclusive">or equal to</div>}
       {c.operation === "Constant" && <ConstantValue kind={typeof c.said === "string" ? "text" : c.said !== undefined ? "yesno" : "amount"} value={c.said ?? c.dice ?? c.number} change={(kind, v) => change(c.id, (x) => { delete x.number; delete x.dice; delete x.said; if (typeof v === "number") x.number = v; else if (kind === "amount") x.dice = v as string; else x.said = v; })} />}
       {c.operation === "Is a" && <select className="nodrag nopan sg-choose" aria-label="Which entity" value={c.isa ?? ""} onChange={(e) => { const isa = e.target.value; change(c.id, (x) => { x.isa = isa; }); }}>
         <option value="" disabled>{isaChoices(doc, c).length ? "Choose an entity…" : "Connect something that has kinds…"}</option>
@@ -236,7 +238,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                     )}
                   </div>
                   {g !== "Publishes" && !event && (
-                    <span>{g === "Relationships" ? toOwner(r) : c.operation === "Select" && r.type === "Any" ? "" : listWords(connected(r) ?? r.type)}</span>
+                    <span>{g === "Relationships" ? toOwner(r) : (c.operation === "Select" || comparisonCalled(c.operation)) && r.type === "Any" ? "" : listWords(connected(r) ?? r.type)}</span>
                   )}
                   {(g === "Outputs" ||
                     (rules && (g === "Publishes" || g === "Handles")) ||
@@ -448,7 +450,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
       const reading = t.operation === "Read property";
       const taken = enumProblem(s, t) ?? takenProblem(d, out, t, input);
       if (taken) return say(taken);
-      if (!reading && t.operation !== IF_ELSE && t.operation !== "Is set" && t.operation !== "Select" && t.operation !== "Calculate" && t.operation !== "Total" && !(t.operation === "Collect" && out.type !== "Signal") && !(t.each && conditionConnection(s, out, t, input, d.cards)) && !compatible(out.type, input.type, d.cards))
+      if (!reading && t.operation !== IF_ELSE && t.operation !== "Is set" && !comparisonCalled(t.operation) && t.operation !== "Select" && t.operation !== "Calculate" && t.operation !== "Total" && !(t.operation === "Collect" && out.type !== "Signal") && !(t.each && conditionConnection(s, out, t, input, d.cards)) && !compatible(out.type, input.type, d.cards))
         return say("Connect compatible types: " + out.type + " cannot feed " + input.type + ".");
       d.wires = d.wires.filter((w) => w.target !== target || w.targetHandle !== b);
       d.wires.push({ id: uid(), source, target, sourceHandle: out.id, targetHandle: input.id });
@@ -952,6 +954,10 @@ function Inspector({
         card.operation === "Roll dice" ? <p>Connect a Dice formula. It’s thrown once, when something first needs the total, and every die is recorded.</p> :
         card.operation === "Only if" ? <p>Connect a condition to “if”. What’s connected to “yes”, and everything after it, happens only when it’s true.</p> :
         card.operation === IF_ELSE ? <p>Connect a value. An enum has an output for each of its values. For anything else, connect what to compare it with to each case; the first case that’s the same gives yes on its “then”; “else” gives yes when none is. Connect a yes or no to a step’s “when” to run it only on yes.</p> :
+        comparisonCalled(card.operation) ? <>
+          {comparisonCalled(card.operation)!.inclusive && <label className="sg-check"><input type="checkbox" checked={!!card.inclusive} onChange={(e) => { const on = e.target.checked; edit((c) => { if (on) c.inclusive = true; else delete c.inclusive; }); }} /> Inclusive (or equal to)</label>}
+          <p>{comparisonCalled(card.operation)!.hint}. Connect both, from a Constant if it’s a value you type. If either is missing, the result is no. Both are passed on as outputs.</p>
+        </> :
         card.operation === "Is set" ? <p>Connect anything that may be missing. “value” passes it on; what needs it happens only when there is one. “is set” gives yes when there is one and no when there’s nothing. Zero, no and an empty list are something.</p> :
         card.operation === "Enum" ? <p>All of this enum’s values. Connect it to a Select to choose one.</p> :
         card.operation === "Select" ? <p>Connect an enum, then choose one of its values on the block.</p> :

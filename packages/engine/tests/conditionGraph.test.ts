@@ -1,9 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { turnOfTheCentury } from "../src/system/bundles.ts";
-import { contextOf, formulaOf, graphOf, graphProblems, type Context, type Graph, type GraphNode, type In } from "../src/system/condition-graph.ts";
+import { contextOf, formulaOf, graphOf, graphProblems, sameGraph, type Context, type Graph, type GraphNode, type In } from "../src/system/condition-graph.ts";
 import { conditionsOf, runConditionExample, useProblems, vocabularyOf, withCondition, type ConditionDraft } from "../src/system/conditions.ts";
 import { copyBundle } from "../src/system/designer.ts";
+import { compared } from "../src/system/comparisons.ts";
 import { compile, evaluate, parse } from "../src/system/expr.ts";
 import { exprText } from "../src/system/exprText.ts";
 import { loadSystem, type Bundle } from "../src/system/interpreter.ts";
@@ -23,13 +24,14 @@ const words = (b: Bundle, inputs = creature, id?: string): Context => contextOf(
 const text = (g: Graph) => exprText(formulaOf(g, new Set(["creature"])));
 const health = n("hp", "read", [w("inputs", "creature")], { path: ["health", "current"] });
 
-test("all ten conditions draw as graphs that pass their own checks and write back the same formula", () => {
+test("all ten conditions draw as graphs that pass their own checks, and saving one unchanged keeps its formula", () => {
   const b = base();
   for (const c of conditionsOf(b)) {
     const [sig, f] = Object.entries(raw(b)).find(([s]) => s.startsWith(c.id + "("))!;
     assert.ok(c.graph, c.id);
     assert.deepEqual(graphProblems(c.graph, words(b, c.inputs.map((i) => ({ ...i })), c.id)), [], c.id);
-    assert.deepEqual(parse(exprText(formulaOf(c.graph, new Set(c.inputs.map((i) => i.id))))), parse(f.expr), c.id);
+    const again = graphOf(parse(exprText(formulaOf(c.graph, new Set(c.inputs.map((i) => i.id))))), c.inputs.map((i) => i.id))!;
+    assert.ok(sameGraph(again, c.graph), c.id + " drawn again is the same drawing");
     assert.equal(raw(ok(withCondition(b, draftOf(b, c.id), c.id)))[sig]!.expr, f.expr, c.id);
   }
 });
@@ -65,19 +67,20 @@ test("every node writes the formula it stands for, reads back as itself, and giv
   const each = n("each", "each", [w("all")], { item: "it" }), down = n("down", "call", [w("each")], { fn: "isDown" });
   const loop = (kind: GraphNode["kind"]) => n("end", kind, [w("each"), w("down")]);
   const low = n("low", "compare", [w("hp"), v(3)], { op: "<" }), hid = n("hid", "compare", [w("hide"), v(null)], { op: "!=" });
+  const LOW = "compared_('<', creature.health.current, constant_(3))", HID = "given_(creature.hiding) != none";
   const cases: [Graph, string, boolean][] = [
-    [graph(w("low"), health, low), "creature.health.current < 3", true],
-    [graph(w("x"), health, low, hiding, hid, n("x", "all", [w("low"), w("hid")])), "(creature.health.current < 3) and (creature.hiding != none)", false],
-    [graph(w("x"), health, low, hiding, hid, n("x", "any", [w("low"), w("hid")])), "(creature.health.current < 3) or (creature.hiding != none)", true],
-    [graph(w("x"), health, low, hiding, hid, n("x", "none", [w("low"), w("hid")])), "not ((creature.health.current < 3) or (creature.hiding != none))", false],
-    [graph(w("x"), health, n("sum", "calc", [w("hp"), v(-2)], { op: "*" }), n("x", "equals", [w("sum"), v(-4)])), "(creature.health.current * (-(2))) == (-(4))", true],
-    [graph(w("x"), health, low, n("x", "branch", [w("hp"), w("low"), v(true), v(false)], { cases: [0, 1] })), "(creature.health.current == 0) ? true : ((creature.health.current == 1) ? false : (creature.health.current < 3))", true],
-    [graph(w("x"), health, low, n("x", "branch", [w("low"), v(false), v(true)], { cases: [true] })), "(creature.health.current < 3) ? true : false", true],
+    [graph(w("low"), health, low), LOW, true],
+    [graph(w("x"), health, low, hiding, hid, n("x", "all", [w("low"), w("hid")])), `${LOW} and (${HID})`, false],
+    [graph(w("x"), health, low, hiding, hid, n("x", "any", [w("low"), w("hid")])), `${LOW} or (${HID})`, true],
+    [graph(w("x"), health, low, hiding, hid, n("x", "none", [w("low"), w("hid")])), `not (${LOW} or (${HID}))`, false],
+    [graph(w("x"), health, n("sum", "calc", [w("hp"), v(-2)], { op: "*" }), n("x", "equals", [w("sum"), v(-4)])), "compared_('==', creature.health.current * (-(2)), constant_(-(4)))", true],
+    [graph(w("x"), health, low, n("x", "branch", [w("hp"), w("low"), v(true), v(false)], { cases: [0, 1] })), "(creature.health.current == 0) ? true : ((creature.health.current == 1) ? false : " + LOW + ")", true],
+    [graph(w("x"), health, low, n("x", "branch", [w("low"), v(false), v(true)], { cases: [true] })), `${LOW} ? true : false`, true],
     [graph(w("some"), everyone, each, down, { ...loop("some"), id: "some" }), "creatures().some(it => isDown(it))", true],
     [graph(w("end"), everyone, each, down, loop("every")), "creatures().every(it => isDown(it))", false],
     [graph(w("end"), everyone, each, down, loop("no")), "not creatures().some(it => isDown(it))", false],
-    [graph(w("x"), everyone, each, down, loop("filter"), n("many", "count", [w("end")]), n("x", "equals", [w("many"), v(1)])), "creatures().filter(it => isDown(it)).length == 1", true],
-    [graph(w("x"), everyone, n("both", "list", [{ from: "all", all: true }, w("inputs", "creature")]), n("many", "count", [w("both")]), n("x", "equals", [w("many"), v(3)])), "[...creatures(), creature].length == 3", true],
+    [graph(w("x"), everyone, each, down, loop("filter"), n("many", "count", [w("end")]), n("x", "equals", [w("many"), v(1)])), "compared_('==', creatures().filter(it => isDown(it)).length, constant_(1))", true],
+    [graph(w("x"), everyone, n("both", "list", [{ from: "all", all: true }, w("inputs", "creature")]), n("many", "count", [w("both")]), n("x", "equals", [w("many"), v(3)])), "compared_('==', [...creatures(), creature].length, constant_(3))", true],
   ];
   const b = base(), me = { hiding: null, health: { current: 2 } }, others = [{ health: { current: 0 } }, { health: { current: 5 } }];
   for (const [g, expr, answer] of cases) {
@@ -86,8 +89,7 @@ test("every node writes the formula it stands for, reads back as itself, and giv
     assert.deepEqual(parse(expr), formulaOf(g, new Set()), expr);
     const back = graphOf(parse(expr), ["creature"])!;
     assert.equal(text(back), expr);
-    assert.deepEqual(back.nodes.map((x) => x.kind).sort(), g.nodes.map((x) => x.kind).sort(), expr);
-    const look = (k: string) => (k === "creature" ? me : k === "creatures" ? () => others : (c: typeof me) => c.health.current <= 0);
+    const look = (k: string) => (k === "creature" ? me : k === "creatures" ? () => others : k === "compared_" ? compared : ["constant_", "given_"].includes(k) ? (x: unknown) => x : (c: typeof me) => c.health.current <= 0);
     assert.equal(evaluate(parse(expr), look), answer, expr);
   }
   // Two loops over the same list, and one inside the other, keep their own items.
@@ -121,13 +123,13 @@ test("every path must end in a yes or no: the save is refused, pointing at the o
 });
 
 test("one definition: a save keeps the formula and where the nodes stand, and a reload draws the same", () => {
-  const drawn = graph(w("low"), { ...health, x: 300, y: 40 }, n("low", "compare", [w("hp"), v(3)], { op: "<", x: 700, y: 60 }));
+  const drawn = graph(w("low"), { ...health, x: 300, y: 40 }, n("three", "constant", [], { value: 3, x: 300, y: 200 }), n("low", "compare", [w("hp"), w("three")], { op: "<", x: 700, y: 60 }));
   drawn.nodes.at(-1)!.x = 1100;
   const b = ok(withCondition(base(), { name: "Nearly down", inputs: creature, graph: drawn, examples: [] })), f = raw(b)["nearlyDown(creature)"]!;
-  assert.equal(f.expr, "creature.health.current < 3");
+  assert.equal(f.expr, "compared_('<', creature.health.current, constant_(3))");
   assert.deepEqual(Object.keys(f.condition!).sort(), ["inputs", "layout", "name"]);
   const back = get(b, "nearlyDown").graph!;
-  assert.deepEqual(back.nodes.map(({ kind, x, y }) => [kind, x, y]), [["inputs", 0, 0], ["read", 300, 40], ["compare", 700, 60], ["result", 1100, 0]]);
+  assert.deepEqual(back.nodes.map(({ kind, x, y }) => [kind, x, y]), [["inputs", 0, 0], ["read", 300, 40], ["constant", 300, 200], ["compare", 700, 60], ["result", 1100, 0]]);
   assert.deepEqual(ok(withCondition(b, draftOf(b, "nearlyDown"), "nearlyDown")), b);
   assert.equal(runConditionExample(b, "nearlyDown", { facts: { "creature.health.current": 2 }, expect: true }).passes, true);
   // Changed some other way, the old places no longer fit and are left out.
@@ -156,4 +158,23 @@ test("blocks say what they give, and anything that rolls dice is marked", () => 
   const blocks = new Map(vocabularyOf(base()).blocks.map((x) => [x.fn, x]));
   assert.deepEqual(["sees", "distance", "creatures", "modifiers", "isDown", "enemies"].map((f) => blocks.get(f)!.gives), ["bool", "int", "creature[]", "modifier[]", "bool", "creature[]"]);
   assert.ok(blocks.get("boosts")!.rolls && !blocks.get("relation")!.rolls && blocks.has("traitProp"));
+});
+
+test("one saved before the six opens as them, with a Constant for each value written on it, and answers the same", () => {
+  const cases: [string, string[]][] = [["creature.health.current > 3", ["inputs", "read", "constant", "compare >", "result"]], ["creature.health.current <= 3", ["inputs", "read", "constant", "compare <=", "result"]], ["creature.health.current == 3", ["inputs", "read", "constant", "compare ==", "result"]],
+    ["creature.health.current != 3", ["inputs", "read", "constant", "compare ==", "none", "result"]], ["creature.hiding == none", ["inputs", "read", "isset", "none", "result"]], ["creature.hiding != none", ["inputs", "read", "isset", "result"]]];
+  for (const [expr, kinds] of cases) {
+    const g = graphOf(parse(expr), ["creature"])!, now = compile(text(g)), was = compile(expr);
+    assert.deepEqual(g.nodes.map((x) => x.kind + (x.op ? " " + x.op : "")), kinds, expr);
+    assert.deepEqual(graphProblems(g, words(base())), [], expr);
+    assert.ok(!g.nodes.some((x) => x.neither), expr);
+    for (const current of [2, 3, 4, undefined]) for (const hiding of [null, undefined, {}]) {
+      const look = (k: string) => (k === "creature" ? { hiding, health: { current } } : k === "compared_" ? compared : (x: unknown) => x);
+      assert.equal(now(look), was(look), `${expr} for ${current}, ${JSON.stringify(hiding)}`);
+    }
+  }
+  // Two that are read may both be missing, which was the same then. It still is, and says so, until it's set not to.
+  const both = graphOf(parse("creature.health.current == creature.health.max"), ["creature"])!, at = both.nodes.find((x) => x.kind === "compare")!;
+  assert.deepEqual([at.neither, text(both)], [true, "creature.health.current == creature.health.max"]);
+  assert.equal(text({ nodes: both.nodes.map((x) => (x === at ? { ...x, neither: undefined } : x)) }), "compared_('==', creature.health.current, creature.health.max)");
 });

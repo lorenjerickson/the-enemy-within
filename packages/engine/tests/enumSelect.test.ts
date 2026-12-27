@@ -1,3 +1,4 @@
+import { comparisonOf } from "../src/system/comparisons.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { turnOfTheCentury } from "../src/system/bundles.ts";
@@ -19,14 +20,14 @@ const graph = (pick?: string): Graph => ({ nodes: [
   { id: "list", kind: "enum", list: "zonetype", x: 10, y: 300, in: [] },
   { id: "pick", kind: "select", ...(pick ? { pick } : {}), x: 400, y: 300, in: [{ from: "list" }] },
   { id: "read", kind: "read", path: ["type"], x: 400, y: 0, in: [{ from: "inputs", port: "zone" }] },
-  { id: "same", kind: "equals", x: 800, y: 100, in: [{ from: "pick" }, { from: "read" }] },
+  { id: "same", kind: "compare", op: "==", x: 800, y: 100, in: [{ from: "pick" }, { from: "read" }] },
   { id: "result", kind: "result", x: 1200, y: 100, in: [{ from: "same" }] },
 ] });
 const saved = (b: Bundle) => { const r = withCondition(b, { name: "Goes off once", inputs, graph: graph("once"), examples: [] }); assert.ok(r.ok, JSON.stringify(r)); return r; };
 
 test("an enum's selected value equals a property of the designer's own entity, and comes back as it was drawn", () => {
   const { bundle, id } = saved(base()), c = conditionsOf(bundle).find((x) => x.id === id)!;
-  assert.equal((bundle as unknown as { formulas: Record<string, { expr: string }> }).formulas[`${id}(zone)`]!.expr, "'once' == zone.type");
+  assert.equal((bundle as unknown as { formulas: Record<string, { expr: string }> }).formulas[`${id}(zone)`]!.expr, "compared_('==', 'once', zone.type)");
   assert.deepEqual(c.inputs[0]!.canvas, "Zone");
   assert.deepEqual(c.graph!.nodes.map((n) => [n.kind, n.x, n.y]).sort(), graph("once").nodes.map((n) => [n.kind, n.x, n.y]).sort());
   assert.equal(c.graph!.nodes.find((n) => n.kind === "enum")!.list, "zonetype");
@@ -60,9 +61,10 @@ test("what a condition uses can't go from under it, and renaming its entity keep
   assert.equal(conditionsOf(renamed.bundle).find((c) => c.name === "Goes off once")!.inputs[0]!.canvas, "Region");
 });
 
-test("every equality in the shipped conditions and filters is Equals, and Compare keeps the rest", () => {
+test("every comparison in the shipped conditions and filters opens as one of the six, with nothing written in it", () => {
   const nodes = [...conditionsOf(turnOfTheCentury), ...filtersOf(turnOfTheCentury)].flatMap((p) => { assert.ok(p.graph, p.id); return p.graph.nodes; });
-  assert.ok(nodes.some((n) => n.kind === "equals") && !nodes.some((n) => n.kind === "compare" && n.op === "=="));
+  const all = nodes.filter((n) => n.kind === "compare");
+  assert.ok(all.length > 5 && !nodes.some((n) => n.kind === "equals") && all.every((n) => comparisonOf(n.op) && n.in.every((x) => "from" in x)), JSON.stringify(all));
 });
 
 test("a move's strategy against the one chosen, the enum picked first: yes for it, no for the others", () => {
@@ -95,7 +97,7 @@ test("an If / else in a condition: a different check for two of an enum's values
   const by = (port: string) => ({ from: "by", port }), n = (id: string, kind: "all" | "any" | "compare", ...of: Graph["nodes"][number]["in"]) => ({ id, kind, x: 0, y: 0, in: of, ...(kind === "compare" ? { op: ">" as const } : {}) });
   const ends = (...middle: Graph["nodes"]): Graph => ({ nodes: [{ id: "inputs", kind: "inputs", x: 0, y: 0, in: [] }, { id: "read", kind: "read", path: ["type"], x: 0, y: 0, in: [{ from: "inputs", port: "zone" }] }, ifElse, ...middle] });
   const more = [...inputs, { id: "size", name: "size", type: "int" }], count = { from: "inputs", port: "size" };
-  const drawn = ends(n("few", "compare", { value: 3 }, count), n("many", "compare", count, { value: 10 }), n("a", "all", by("=once"), { from: "few" }), n("b", "all", by("=every time"), { from: "many" }), n("or", "any", { from: "a" }, { from: "b" }), { id: "result", kind: "result", x: 0, y: 0, in: [{ from: "or" }] });
+  const drawn = ends({ id: "three", kind: "constant", value: 3, x: 0, y: 0, in: [] }, { id: "ten", kind: "constant", value: 10, x: 0, y: 0, in: [] }, n("few", "compare", { from: "three" }, count), n("many", "compare", count, { from: "ten" }), n("a", "all", by("=once"), { from: "few" }), n("b", "all", by("=every time"), { from: "many" }), n("or", "any", { from: "a" }, { from: "b" }), { id: "result", kind: "result", x: 0, y: 0, in: [{ from: "or" }] });
   const r = withCondition(base(), { name: "By type", inputs: more, graph: drawn, examples: [] });
   assert.ok(r.ok, JSON.stringify(r));
   const got = (b: Bundle, type: string | null, count: number): boolean | null => runConditionExample(b, r.id, { facts: { "zone.type": type, size: count }, expect: true }).got;

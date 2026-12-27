@@ -7,13 +7,14 @@
  * brings what a For each comes to back together as one list. A yes or no can also say what comes next: the step it's
  * connected to runs when it's yes.
  */
+import { comparisonCalled, isIn } from "./comparisons.ts";
 import { isDice } from "../dice.ts";
 import { lineage } from "./kinds.ts";
 import { oneOfWords } from "./maps.ts";
 import { keyOf, phraseOf } from "./phrases.ts";
 
 type Port = { id: string; name: string; type: string; group: string; ref?: string; event?: string; pick?: string; property?: { via?: string; field: string } };
-type Card = { id: string; name: string; kind: string; kindOf?: string; operation?: string; rule?: string; condition?: string; filter?: string; formula?: string; filterBy?: string; each?: boolean; number?: number; dice?: string; said?: string | boolean; isa?: string; math?: string;
+type Card = { id: string; name: string; kind: string; kindOf?: string; operation?: string; rule?: string; condition?: string; filter?: string; formula?: string; filterBy?: string; each?: boolean; number?: number; dice?: string; said?: string | boolean; inclusive?: boolean; isa?: string; math?: string;
   mutation?: { owner: string; field: string; way: string; value: number | boolean }; enum?: string; pick?: string; publish?: { entity: string; event: string }; rows: Port[] };
 type Wire = { source: string; sourceHandle: string; target: string; targetHandle: string };
 type Event = { roles: Record<string, { kind: string; count: string }>; fields: Record<string, unknown> };
@@ -105,6 +106,21 @@ export function drawnRules(b: object): DrawnRule[] {
           const loop = loops.get(from)!;
           for (const l of [...loop.loops, from]) if (!needs.loops.includes(l)) needs.loops.push(l);
           return loop.as;
+        }
+        const comparison = comparisonCalled(from.operation);
+        if (comparison) {
+          // Decided once, like an If / else. An operand that isn't there makes it a no; what needs that operand itself doesn't happen.
+          const own: Needs = { loops: [], guards: [] };
+          const sides = inputs.map((r) => { const n: Needs = { loops: own.loops, guards: [] }, v = take(r, n), w = wires.find((w) => w.target === from.id && w.targetHandle === r.id)!; return { v, guards: n.guards, type: port(cards.get(w.source), w.sourceHandle, "Outputs")!.type }; });
+          const [a, b] = sides as [typeof sides[0], typeof sides[0]], same = (x: string, y: string) => goes(x, y) || goes(y, x);
+          if (comparison.inclusive) { const odd = sides.find((s) => s.type !== "Integer"); if (odd) throw new Draft(from, `${title(from)} takes two Integers, not ${odd.type}.`); }
+          else if (isIn(comparison)) { if (!b.type.endsWith("[]") || !same(a.type, b.type.slice(0, -2))) throw new Draft(from, `${title(from)} takes something and a list of the same thing, not ${a.type} and ${b.type}.`); }
+          else if (!same(a.type, b.type)) throw new Draft(from, `${title(from)} takes two of the same type, not ${a.type} and ${b.type}.`);
+          uses(own);
+          const passed = from.rows.filter((r) => r.group === "Outputs").indexOf(out) - 1;
+          if (passed >= 0) { needs.guards.push(...sides[passed]!.guards); return sides[passed]!.v; }
+          const safe = (s: typeof a) => (s.guards.length ? `(${s.guards.map((g) => `(${g})`).join(" && ")} ? ${s.v} : none)` : s.v);
+          return `chosen_('${from.id}', [${own.loops.map((l) => loops.get(l)!.as).join(", ")}], compared_('${from.inclusive ? comparison.inclusive ?? comparison.op : comparison.op}', ${safe(a)}, ${safe(b)}), [true]) == 0`;
         }
         switch (from.operation) {
           case "Read property": {

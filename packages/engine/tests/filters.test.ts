@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { turnOfTheCentury } from "../src/system/bundles.ts";
-import { conditionUsers, gatherConditions, useProblems, withCondition, withoutCondition, type Value } from "../src/system/conditions.ts";
-import { formulaOf, graphOf } from "../src/system/condition-graph.ts";
+import { conditionsOf, conditionUsers, gatherConditions, useProblems, withCondition, withoutCondition, type Value } from "../src/system/conditions.ts";
+import { formulaOf, graphOf, sameGraph } from "../src/system/condition-graph.ts";
 import { parse } from "../src/system/expr.ts";
 import { exprText } from "../src/system/exprText.ts";
 import { copyBundle } from "../src/system/designer.ts";
@@ -91,7 +91,7 @@ test("boosts, sets, caps and factors read the same modifiers as before", () => {
 test("the library starts with five filters, all editable; saving one unchanged keeps the bundle's words", () => {
   const b = base(), all = filtersOf(b);
   assert.deepEqual(all.map((f) => f.id).sort(), ["enemies", "enemyBeside", "enemyWatching", "modifiersAffecting", "triggersThatApply"]);
-  for (const f of all) { assert.ok(f.graph, f.id); assert.equal(exprText(formulaOf(f.graph, new Set(f.inputs.map((i) => i.id)))), exprText(parse(Object.entries(raw(b).formulas).find(([s]) => s.startsWith(f.id + "("))![1].expr))); assert.deepEqual(raw(ok(withFilter(b, draftOf(b, f.id), f.id))).formulas, raw(b).formulas, f.id); }
+  for (const f of all) { assert.ok(f.graph, f.id); assert.ok(sameGraph(graphOf(formulaOf(f.graph, new Set(f.inputs.map((i) => i.id))), f.inputs.map((i) => i.id))!, f.graph), f.id); assert.deepEqual(raw(ok(withFilter(b, draftOf(b, f.id), f.id))).formulas, raw(b).formulas, f.id); }
   assert.deepEqual(get(b, "enemies").output, { name: "matches", type: "Creature[]" });
   assert.deepEqual(get(b, "enemyWatching").output, { name: "match", type: "Creature" });
 });
@@ -189,4 +189,25 @@ test("a filter composed any other way gives its list or its one thing, with exam
   const facts = { "creatures()": 1, "creature.allegiance": "party", "creatures()[0].allegiance": "hostile", "creature.health.current": 0 };
   const r = runFilterExample(make("isDown(creature) ? enemies(creature) : []"), "fallenEnemies", { facts, keep: ["creatures()[0]"] });
   assert.ok(r.passes && r.items.length === 1, JSON.stringify(r));
+});
+
+test("each shipped filter keeps the same ones once it's drawn with the new comparisons, in 3,000 random cases", () => {
+  const b = base(), redrawn = structuredClone(b), one = <T,>(xs: T[]): T => xs[Math.floor(rnd() * xs.length)]!;
+  let seed = 7, kept = 0;
+  const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  for (const p of [...filtersOf(b), ...conditionsOf(b)]) { const [sig] = Object.entries(raw(b).formulas).find(([s]) => s.startsWith(p.id + "("))!; raw(redrawn).formulas[sig]!.expr = exprText(formulaOf(p.graph!, new Set(p.inputs.map((i) => i.id)))); }
+  assert.notDeepEqual(raw(redrawn).formulas, raw(b).formulas);
+  let people: object[] = [], mods: object[] = [], near = false;
+  const platform = { creatures: () => people, modifiers: () => mods, sees: () => near, adjacent: () => near, isMelee: () => near, unspent: () => near } as never, was = loadSystem(b, platform), now = loadSystem(redrawn, platform);
+  for (let i = 0; i < 3000; i++) {
+    near = rnd() < 0.5;
+    people = Array.from({ length: 4 }, () => ({ allegiance: one(["party", "hostile", "neutral"]), health: { current: one([-1, 0, 3]) }, hiding: one([null, {}]) }));
+    mods = Array.from({ length: 4 }, () => ({ on: one(["hit", "start"]), reach: one(["any", "melee", undefined]), from: one(["source", "any", undefined]), source: one([...people, undefined]), reaction: near, target: one(["speed", "luck", undefined]) }));
+    for (const [id, args] of Object.entries({ enemies: [people[0]], enemyBeside: [people[1]], enemyWatching: [people[0]], modifiersAffecting: [people[0], "add", one(["speed", "luck"])], triggersThatApply: [people[0], one([...people, undefined]), "hit"] })) {
+      const is = now.formula(id)(...args);
+      assert.deepEqual(is, was.formula(id)(...args), id);
+      if (Array.isArray(is) ? is.length : is) kept++;
+    }
+  }
+  assert.ok(kept > 3000, String(kept));
 });

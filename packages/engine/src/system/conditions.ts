@@ -5,7 +5,7 @@
  * designer edits is what the rules run; `condition` on the formula adds its name, its inputs' types and its examples.
  */
 import { turnOfTheCentury } from "./bundles.ts";
-import { TooBig, contextOf, formulaOf, graphOf, graphProblems, layoutOf, picksOf, typeOf, withLayout, type Block, type Graph, type Layout, type Picks } from "./condition-graph.ts";
+import { TooBig, contextOf, formulaOf, graphOf, graphProblems, layoutOf, picksOf, sameGraph, typeOf, withLayout, type Block, type Graph, type Layout, type Picks } from "./condition-graph.ts";
 import { asWords, domainOf, idFrom, listName, listValues, nice, rulesOf } from "./designer.ts";
 import { enumsOf } from "./enums.ts";
 import { parse, type Node } from "./expr.ts";
@@ -63,7 +63,7 @@ const FACTS: Record<string, { label: string; inputs: string[]; gives: "yesno" | 
 };
 /** What each of a fact's inputs is, where its type alone doesn't say. */
 const FACT_INPUTS: Record<string, string[]> = { sees: ["viewer", "target"], isMelee: ["attacker", "target"], adjacent: ["creature", "other"], distance: ["creature", "other"], inView: ["creature", "viewers"], unspent: ["creature", "what"], modifiers: ["creature", "kind"], overlaps: ["area", "other area"] };
-const OP_WORDS: Record<string, string> = { "==": "is", "!=": "is not", ">": "is more than", ">=": "is at least", "<": "is less than", "<=": "is at most", "??": "or if not set", in: "is one of", "+": "plus", "-": "minus", "*": "times", "/": "divided by" };
+const OP_WORDS: Record<string, string> = { "==": "is", "!=": "is not", ">": "is more than", ">=": "is at least", "<": "is less than", "<=": "is at most", "??": "or if not set", in: "is one of", "not in": "isn't one of", "+": "plus", "-": "minus", "*": "times", "/": "divided by" };
 /** The platform calls these itself, so their inputs stay as it gives them. It does without "isDown" in a system that has none. */
 const PLATFORM_CALLS = new Set(["isDown", "blocksWalking", "zoneStops", "zoneOnce"]), PLATFORM_NEEDS = new Set(["blocksWalking", "zoneStops", "zoneOnce"]);
 /** An input's type, and how the canvas names it. */
@@ -121,6 +121,8 @@ export function words(n: Node, called: Map<string, string>, as: Record<string, s
       if (fn === "takeDice") return args(n.args).join(" minus ");
       if (fn === "diceFrom") return args(n.args).join(" dice of ") + " sides";
       if (fn === "here" || fn === "filled" || fn === "given_" || fn === "constant_" || fn === "words_") return args(n.args)[0] ?? "here";
+      if (fn === "compared_") { const [, a, b] = args(n.args), op = (n.args[0] as { v: string }).v; return `${a} ${OP_WORDS[op] ?? op} ${b}`; }
+      if (fn === "operand_") return args(n.args)[(n.args[3] as { v: number }).v + 1]!;
       if (PLACES[fn]) return fill(PLACES[fn].say, args(n.args));
       const cond = called.get(fn);
       return FACTS[fn] ? fill(FACTS[fn].say, args(n.args)) : `${cond ? `“${cond}”` : asWords(fn)}${n.args.length ? ` (${args(n.args).join(", ")})` : ""}`;
@@ -397,12 +399,15 @@ export function withGraph(b: Bundle, kind: Kind, draft: { name: string; inputs: 
   if (sig && metaOf(b, sig, kind) && !graphOf(parse(formulas(b)[sig]!.expr), parts(sig).params)) return { ok: false, problems: [`${metaOf(b, sig, kind)!.name} has parts that can't be drawn yet, so it can't be changed here.`] };
   const cx = contextOf(vocabularyOf(b), draft.inputs, id, kind === "filter" ? "matches" : kind === "formula" ? "value" : "yesno"), problems = graphProblems(graph, cx);
   if (problems.length) return { ok: false, problems: problems.map((p) => p.text) };
+  // One that's only renamed, moved or given examples keeps its formula word for word, however long ago it was written.
+  const was = sig && metaOf(b, sig, kind) ? { node: parse(formulas(b)[sig]!.expr), picks: metaOf(b, sig, kind)!.enums } : undefined, drawn = was && graphOf(was.node, parts(sig as string).params, was.picks);
+  const kept = drawn && sameGraph(drawn, graph) ? was : undefined;
   let node: Node;
-  try { node = formulaOf(graph, new Set([...globals(b), ...ids]), (x) => typeOf(graph, x, cx).type, cx.enums); } catch (e) { if (e instanceof TooBig) return { ok: false, problems: [`This is too much for one ${kind}. Move part of it into one of its own.`] }; throw e; }
+  try { node = kept ? kept.node : formulaOf(graph, new Set([...globals(b), ...ids]), (x) => typeOf(graph, x, cx).type, cx.enums); } catch (e) { if (e instanceof TooBig) return { ok: false, problems: [`This is too much for one ${kind}. Move part of it into one of its own.`] }; throw e; }
   const next = withPiece(b, kind, draft, node, id);
   if (!next.ok) return next;
   // Where the nodes stand is kept beside the formula, in the order the formula reads back.
-  const at = find(next.bundle, next.id)!, picks = picksOf(node), back = graphOf(parse(formulas(next.bundle)[at]!.expr), ids, picks), layout = back && layoutOf(graph, back);
+  const at = find(next.bundle, next.id)!, picks = kept ? kept.picks : picksOf(node), back = graphOf(parse(formulas(next.bundle)[at]!.expr), ids, picks), layout = back && layoutOf(graph, back);
   if (layout?.some(([x, y]) => x || y)) formulas(next.bundle)[at]![kind]!.layout = layout;
   if (picks) formulas(next.bundle)[at]![kind]!.enums = picks;
   return next;

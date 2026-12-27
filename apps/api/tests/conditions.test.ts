@@ -10,7 +10,7 @@ type Condition = { id: string; name: string; inputs: { id: string; name: string;
 /** creature.health.current < value, or with nothing reaching Result. */
 const lessThan = (value: number, unfinished = false) => ({ nodes: [
   { id: "inputs", kind: "inputs", x: 0, y: 0, in: [] }, { id: "hp", kind: "read", x: 300, y: 20, path: ["health", "current"], in: [{ from: "inputs", port: "creature" }] },
-  { id: "low", kind: "compare", op: "<", x: 700, y: 20, in: [{ from: "hp" }, { value }] }, { id: "result", kind: "result", x: 1100, y: 0, in: [unfinished ? { from: "hp" } : { from: "low" }] }] });
+  { id: "limit", kind: "constant", value, x: 300, y: 200, in: [] }, { id: "low", kind: "compare", op: "<", x: 700, y: 20, in: [{ from: "hp" }, { from: "limit" }] }, { id: "result", kind: "result", x: 1100, y: 0, in: [unfinished ? { from: "hp" } : { from: "low" }] }] });
 for (const [where, stores] of [
   ["in memory", async () => ({ repos: undefined, drop: async () => {} })],
   ["on PostgreSQL", async () => { const db = await freshDatabase(); return { repos: postgresRepositories(db.pool) as never, drop: () => db.drop() }; }],
@@ -39,7 +39,7 @@ for (const [where, stores] of [
       assert.equal(find(made.body, "isBloodied").examples[0].result.passes, true);
       assert.equal(made.body.revision, sw.revision + 1);
       assert.deepEqual(await read(), made.body);
-      assert.deepEqual(find(made.body, "isBloodied").graph.nodes.map((n) => [n.kind, n.x, n.y]), [["inputs", 0, 0], ["read", 300, 20], ["compare", 700, 20], ["result", 1100, 0]]);
+      assert.deepEqual(find(made.body, "isBloodied").graph.nodes.map((n) => [n.kind, n.x, n.y]), [["inputs", 0, 0], ["read", 300, 20], ["constant", 300, 200], ["compare", 700, 20], ["result", 1100, 0]]);
       const stuck = await post("/conditions", { condition: { ...condition, name: "Unfinished", graph: lessThan(5, true) }, revision: made.body.revision });
       assert.equal(stuck.status, 400);
       assert.match(stuck.body.message, /Every path must end in yes or no/);

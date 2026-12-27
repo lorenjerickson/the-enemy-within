@@ -8,14 +8,15 @@ import { hasDice } from "../dice.ts";
 import type { Node } from "./expr.ts";
 import { lineage } from "./kinds.ts";
 import { mapOf, oneOf } from "./maps.ts";
+import { comparisonOf, isIn, type CompareOp } from "./comparisons.ts";
 
 export type Lit = number | string | boolean | null | never[];
 /** What feeds an input: another node (and, from the first node, which input), a value written there, or nothing yet. */
 export type In = { from: string; port?: string; all?: boolean } | { value: Lit } | { open: true };
 export const KINDS = ["inputs", "result", "all", "any", "none", "equals", "compare", "calc", "enum", "select", "branch", "else", "read", "lookup", "count", "each", "some", "every", "no", "filter", "first", "collect", "total", "list", "call", "isa", "cases", "isset", "constant"] as const;
-export type Op = "==" | "!=" | ">" | ">=" | "<" | "<=" | "+" | "-" | "*" | "/";
+export type Op = CompareOp | "+" | "-" | "*" | "/";
 export type GraphKind = (typeof KINDS)[number];
-export type GraphNode = { id: string; kind: GraphKind; x: number; y: number; in: In[]; op?: Op; fn?: string; path?: string[]; cases?: Lit[]; /** What a Constant is; `words` when it's text, since dice are written as text too. */ value?: Lit; words?: boolean; item?: string; /** Which of the system's enums an Enum node is, or an If / else has an output for each value of. */ list?: string; /** Which entity an Is a asks about, or the value a Select gives. */ pick?: string };
+export type GraphNode = { id: string; kind: GraphKind; x: number; y: number; in: In[]; op?: Op; fn?: string; path?: string[]; cases?: Lit[]; /** What a Constant is; `words` when it's text, since dice are written as text too. */ value?: Lit; words?: boolean; /** An Equal to from before the comparisons were blocks of their own: also yes when neither side is set. */ neither?: boolean; item?: string; /** Which of the system's enums an Enum node is, or an If / else has an output for each value of. */ list?: string; /** Which entity an Is a asks about, or the value a Select gives. */ pick?: string };
 export type Graph = { nodes: GraphNode[] };
 export type Port = { name: string; type: string };
 /** Something the platform or the system answers, used as one closed block. */
@@ -35,10 +36,10 @@ export const closes = (n: GraphNode) => CLOSERS.has(n.kind);
 export const isOpenEnded = (n: Pick<GraphNode, "kind">) => ["all", "any", "none", "list"].includes(n.kind);
 const COMPARE = new Set(["==", "!=", ">", ">=", "<", "<="]), CALC = new Set(["+", "-", "*", "/"]);
 
-const TITLES: Record<GraphKind, string> = { inputs: "Inputs", result: "Result", all: "All of", any: "At least one of", none: "None of", equals: "Equals", compare: "Compare", enum: "Enum", select: "Select", calc: "Calculate", branch: "Pick by value", cases: "If / else", else: "Use a default", isset: "Is set", constant: "Constant",
+const TITLES: Record<GraphKind, string> = { inputs: "Inputs", result: "Result", all: "All of", any: "At least one of", none: "None of", equals: "Equal to", compare: "Comparison", enum: "Enum", select: "Select", calc: "Calculate", branch: "Pick by value", cases: "If / else", else: "Use a default", isset: "Is set", constant: "Constant",
   read: "Read property", lookup: "Look up", count: "How many", each: "For each", some: "At least one item", every: "Every item", no: "No item", filter: "Filter", first: "First match", collect: "Collect", total: "Total", list: "Combine lists", call: "Block", isa: "Is a" };
 const MATH: Record<string, string> = { "+": "Add", "-": "Subtract", "*": "Multiply", "/": "Divide" };
-export const titleOf = (n: GraphNode, cx: Context) => (n.kind === "calc" ? MATH[n.op ?? ""] ?? TITLES.calc : n.kind === "call" ? cx.block(n.fn ?? "")?.label ?? n.fn ?? "Block" : n.kind === "enum" ? cx.names[n.list ?? ""] ?? TITLES.enum : TITLES[n.kind]);
+export const titleOf = (n: GraphNode, cx: Context) => (n.kind === "compare" ? comparisonOf(n.op)?.title ?? TITLES.compare : n.kind === "calc" ? MATH[n.op ?? ""] ?? TITLES.calc : n.kind === "call" ? cx.block(n.fn ?? "")?.label ?? n.fn ?? "Block" : n.kind === "enum" ? cx.names[n.list ?? ""] ?? TITLES.enum : TITLES[n.kind]);
 
 // ── What the platform hands its own four conditions ──
 
@@ -55,6 +56,20 @@ export function contextOf(words: { blocks: Block[]; paths: Record<string, Path[]
 
 // ── Ports and types ──
 
+/** The outputs a comparison passes its operands on by. */
+export const PASSED = ["first", "second"];
+const passedOn = (x: In | undefined) => { const i = isWire(x) ? PASSED.indexOf(x.port ?? "") : -1; return i < 0 ? undefined : i; };
+const comparing = (n: Pick<GraphNode, "kind" | "op">) => (n.kind === "equals" ? "==" : n.op);
+/** Why two things can't be compared as they're connected, or nothing. */
+export function pairProblem(g: Graph, n: GraphNode, cx: Context): string | undefined {
+  const c = n.kind === "equals" || n.kind === "compare" ? comparisonOf(comparing(n)) : undefined;
+  if (!c || c.inclusive || !isWire(n.in[0]) || !isWire(n.in[1])) return undefined;
+  const a = typeOf(g, n.in[0], cx).type, b = typeOf(g, n.in[1], cx).type, called = (t: string) => cx.names[t] ?? ({ int: "a number", bool: "a yes or no", diceFormula: "a Dice formula", text: "text" } as Record<string, string>)[t] ?? (t.endsWith("[]") ? "a list" : t);
+  if ([a, b].some((t) => ["any", "any[]", "other"].includes(t) || t.startsWith("enum<"))) return undefined;
+  if (isIn(c)) { const each = b.endsWith("[]") ? b.slice(0, -2) : undefined; return !each || fits(a, each, cx) || fits(each, a, cx) ? undefined : `${c.title} looks for one of what the collection holds: ${called(a)} can't be in a list of ${called(each).replace(/^an? /, "")}.`; }
+  return fits(a, b, cx) || fits(b, a, cx) ? undefined : `${c.title} takes two of the same type: ${called(a)} and ${called(b)} differ.`;
+}
+
 export function portsOf(n: GraphNode, cx: Context): { inputs: Port[]; output?: string } {
   const p = (name: string, type: string): Port => ({ name, type });
   const many = (name: string, type: string) => n.in.map((_, i) => p(`${name} ${i + 1}`, type));
@@ -64,7 +79,10 @@ export function portsOf(n: GraphNode, cx: Context): { inputs: Port[]; output?: s
     case "all": case "any": case "none": return { inputs: many("test", "bool"), output: "result" };
     case "enum": return { inputs: [], output: "values" };
     case "select": return { inputs: [p("enum", "enum")], output: n.pick ?? "value" };
-    case "equals": case "compare": return { inputs: [p("first", "any"), p("second", "any")], output: "result" };
+    case "equals": case "compare": {
+      const c = comparisonOf(comparing(n)), [a, b] = c?.inputs ?? ["first", "second"], type = c?.inclusive ? "int" : "any";
+      return { inputs: [p(a, type), p(b, c && isIn(c) ? "any[]" : type)], output: "result" };
+    }
     case "calc": return { inputs: [p("first", "amount"), p("second", "amount")], output: "value" };
     case "branch": return { inputs: [p("value", "any"), p("otherwise", "any"), ...(n.cases ?? []).map((c) => p(`when ${say(c)}`, "any"))], output: "value" };
     case "cases": return { inputs: [p("value", "any"), ...n.in.slice(1).map((_, i) => p("case " + (i + 1), "any"))] };
@@ -117,7 +135,8 @@ function typed(g: Graph, x: In | undefined, cx: Context, seen: string[]): Typed 
     case "inputs": return known(cx.inputs.find((i) => i.id === x.port)?.type ?? "any");
     case "enum": return { type: `enum<${n.list}>` };
     case "select": { const e = /^enum<(.+)>$/.exec(t(n.in[0]).type); return e ? known(e[1]!) : any; }
-    case "all": case "any": case "none": case "equals": case "compare": case "some": case "every": case "no": return { type: "bool" };
+    case "all": case "any": case "none": case "some": case "every": case "no": return { type: "bool" };
+    case "equals": case "compare": { const i = passedOn(x); return i === undefined ? { type: "bool" } : t(n.in[i]); }
     case "cases": return { type: "bool" };
     case "constant": return n.words ? { type: "text" } : typed(g, { value: n.value ?? null }, cx, seen);
     case "isset": return x.port === "is" ? { type: "bool" } : { ...t(n.in[0]), maybe: false };
@@ -159,7 +178,7 @@ export function fits(out: string, port: string, cx: Context): boolean {
   return isWord(out, cx) && isWord(port, cx);
 }
 /** Whether a node takes it: a For each and a Total go through a map as well as a list. */
-export const takes = (kind: GraphKind, out: string, port: string, cx: Context) => ((kind === "each" || kind === "total") && !!mapOf(out)) || fits(out, port, cx);
+export const takes = (kind: GraphKind, out: string, port: string, cx: Context) => ((kind === "each" || kind === "total") && !!mapOf(out)) || (kind === "compare" && out === "other") || fits(out, port, cx);
 /** What an Is a can ask of something: the entities it can be one of, and their kinds. */
 export const canBe = (type: string, cx: Context): string[] => {
   const from = oneOf(type) ?? [type];
@@ -225,6 +244,8 @@ export function graphProblems(g: Graph, cx: Context): GraphProblem[] {
       if (from?.kind !== "each") add(n.id, `${name(n)}: connect a For each's current to item.`, 0);
       else loop = from.id;
     }
+    const differ = pairProblem(g, n, cx);
+    if (differ) add(n.id, differ);
     ports.forEach((p, i) => {
       const x = n.in[i], label = `${name(n)}.${p.name}`;
       if (isWire(x)) {
@@ -251,6 +272,7 @@ export function graphProblems(g: Graph, cx: Context): GraphProblem[] {
     const n = isWire(x) ? byId.get(x.from) : undefined;
     if (n) { const here = [n.id, fallback, n.kind === "branch" || n.kind === "else" ? "" : at.id + port].join(); if (followed.has(here)) return; followed.add(here); }
     if (n?.kind === "branch") return n.in.forEach((y, i) => { if (i) follow(y, n, i, fallback); });
+    if (n?.kind === "compare" && passedOn(x) !== undefined) return follow(n.in[passedOn(x)!], n, passedOn(x)!, fallback);
     if (n?.kind === "isset") return follow(n.in[0], n, 0, fallback);
     if (n?.kind === "else") { follow(n.in[0], n, 0, true); return follow(n.in[1], n, 1, fallback); }
     if (x && !("open" in x)) found.push({ at, port, node: n, t: typeOf(g, x, cx), ...(isValue(x) ? { value: x.value } : {}), fallback });
@@ -281,6 +303,7 @@ export function graphProblems(g: Graph, cx: Context): GraphProblem[] {
   const ended = new Set<string>();
   function ends(x: In | undefined, at: GraphNode, port: number, fallback = false) {
     const n = isWire(x) ? byId.get(x.from) : undefined;
+    if (n?.kind === "compare" && passedOn(x) !== undefined) return ends(n.in[passedOn(x)!], n, passedOn(x)!, fallback);
     if (n?.kind === "isset") { if (!(x as { port?: string }).port) ends(n.in[0], n, 0, fallback); return; }
     if (n && !["inputs", "each"].includes(n.kind)) { const here = n.id + fallback; if (ended.has(here)) return; ended.add(here); }
     if (n?.kind === "branch") return n.in.forEach((y, i) => { if (i) ends(y, n, i, fallback); });
@@ -305,7 +328,9 @@ const isFilled = (n: Node): n is Extract<Node, { t: "call" }> => n.t === "call" 
 const gathers = (n: Node) => n.t === "call" && n.f.t === "get" && (n.f.k === "map" || n.f.k === "flatMap");
 const unfilled = (n: Node): Node => (isFilled(n) && !gathers(n.args[0] as Node) ? n.args[0] as Node : n);
 /** Read, step by step, from what an Is a gives: nothing when it isn't one, so what's read of it is nothing too. */
-const fromAsA = (n: Node): boolean => (n.t === "get" ? n.opt && fromAsA(n.o) : n.t === "call" && n.f.t === "name" && (n.f.n === "asA" || n.f.n === "given_"));
+const fromAsA = (n: Node): boolean => (n.t === "get" ? n.opt && fromAsA(n.o) : n.t === "call" && n.f.t === "name" && (n.f.n === "asA" || n.f.n === "given_" || (n.f.n === "operand_" && fromAsA(operandIn(n)))));
+/** Which of its operands a comparison's "operand_" passes on. */
+const operandIn = (n: Extract<Node, { t: "call" }>) => n.args[(n.args[3] as { v: number }).v + 1] as Node;
 /** The words written in a formula, in reading order. */
 export function wordsIn(n: Node): Extract<Node, { t: "lit" }>[] {
   const all = (xs: (Node | { spread: Node })[]) => xs.flatMap((x) => wordsIn("spread" in x ? x.spread : x));
@@ -340,6 +365,8 @@ export function graphOf(ast: Node, inputs: string[], picks: Picks = []): Graph |
     return { from: made.get(key)! };
   };
   const no = (): never => { throw new Unreadable(); };
+  // A comparison's operands are only ever connected, so a value written in one is a Constant.
+  const constant = (x: In): In => (isValue(x) && x.value !== null && !Array.isArray(x.value) ? put({ kind: "constant", in: [], value: x.value, ...(typeof x.value === "string" && !hasDice(x.value) ? { words: true } : {}) }) : x);
   const spine = (n: Node, op: string): Node[] => (n.t === "bin" && n.op === op ? [...spine(n.a, op), n.b] : [n]);
   type Env = Map<string, string>;
   function loop(kind: GraphKind, n: Node, env: Env): In | null {
@@ -371,6 +398,10 @@ export function graphOf(ast: Node, inputs: string[], picks: Picks = []): Graph |
         if (n.opt || n.f.t !== "name") return no();
         const fn = n.f.n, which = n.args[1], one = n.args.length === 1 && !("spread" in n.args[0]!) ? n.args[0] as Node : undefined;
         if (one && (fn === "constant_" || fn === "words_")) { const v = r(one); return isValue(v) ? put({ kind: "constant", in: [], value: v.value, ...(fn === "words_" ? { words: true } : {}) }) : no(); }
+        if ((fn === "compared_" || fn === "operand_") && n.args.length > 2) {
+          const [op, a, b, i] = n.args as Node[], at = put({ kind: "compare", op: (op as { v: Op }).v, in: [r(a!), r(b!)] }) as { from: string };
+          return fn === "compared_" ? at : { ...at, port: PASSED[(i as { v: number }).v]! };
+        }
         if (one && fn === "given_") return put({ kind: "isset", in: [r(one)] });
         if (one && fn === "filled" && gathers(one)) return loop("collect", one, env) ?? no();
         if (one && (fn === "sum" || fn === "addDice") && isFilled(one)) return put({ kind: "total", in: [r(unfilled(one))] });
@@ -404,8 +435,15 @@ export function graphOf(ast: Node, inputs: string[], picks: Picks = []): Graph |
           return { ...at, port: n.b.v === null ? "else" : "=" + n.b.v };
         }
         if (n.op === "!=" && n.b.t === "lit" && n.b.v === null && n.a.t === "call" && n.a.f.t === "name" && n.a.f.n === "given_") return { ...r(n.a) as { from: string }, port: "is" };
-        if (n.op === "==") return put({ kind: "equals", in: [r(n.a), r(n.b)] });
-        return COMPARE.has(n.op) || CALC.has(n.op) ? put({ kind: COMPARE.has(n.op) ? "compare" : "calc", op: n.op as Op, in: [r(n.a), r(n.b)] }) : no();
+        // Written before each comparison was a block of its own. What "is not" said of something missing was yes, and Not equal to says no: that's None of Equal to.
+        if (COMPARE.has(n.op)) {
+          const not = (x: In) => put({ kind: "none", in: [x] }), same = n.op === "==" || n.op === "!=";
+          if (same && n.b.t === "lit" && n.b.v === null) { const set = { ...put({ kind: "isset", in: [r(n.a)] }) as { from: string }, port: "is" }; return n.op === "!=" ? set : not(set); }
+          // Both missing were the same, too; only two that are read can both be missing.
+          const is = put({ kind: "compare", op: same ? "==" : n.op as Op, ...(same && n.a.t !== "lit" && n.b.t !== "lit" ? { neither: true } : {}), in: [n.a, n.b].map((y) => constant(r(y))) });
+          return n.op === "!=" ? not(is) : is;
+        }
+        return CALC.has(n.op) ? put({ kind: "calc", op: n.op as Op, in: [r(n.a), r(n.b)] }) : no();
       case "cond": {
         const on = (x: Node) => (x.t === "cond" && x.c.t === "bin" && x.c.op === "==" && x.c.b.t === "lit" && !picked.has(x.c.b) ? { value: r(x.c.a), is: x.c.b.v as Lit, then: x.a, rest: x.b } : null);
         const cases: Lit[] = [], thens: In[] = [];
@@ -450,10 +488,16 @@ export function formulaOf(g: Graph, taken: Set<string>, is: (x: In) => string = 
       case "any": return all().reduce((a, b) => bin("||", a, b));
       case "none": return { t: "unary", op: "!", a: all().reduce((a, b) => bin("||", a, b)) };
       case "select": return { t: "lit", v: n.pick!, list: byId.get((n.in[0] as { from: string }).from)!.list } as Node;
-      case "equals": return bin("==", w(0), w(1));
       case "calc": if (n.in.some((y) => is(y) === DICE)) return n.op === "-" ? call("takeDice", w(0), w(1)) : call("addDice", { t: "list", items: all() });
       // falls through
-      case "compare": return bin(n.op!, w(0), w(1));
+        return bin(n.op!, w(0), w(1));
+      case "equals": case "compare": {
+        const op = comparing(n), nothing = n.in[1], i = passedOn(x);
+        if (isValue(nothing) && nothing.value === null && (op === "==" || op === "!=")) { const set = bin("!=", call("given_", w(0)), { t: "lit", v: null }); return op === "!=" ? set : { t: "unary", op: "!", a: set }; }
+        const of = n.in.map((y, at) => (isValue(y) && y.value !== null && !Array.isArray(y.value) ? call(typeof y.value === "string" && !hasDice(y.value) ? "words_" : "constant_", w(at)) : w(at)));
+        if (n.neither && op === "==" && i === undefined) return bin("==", w(0), w(1));
+        return i === undefined ? call("compared_", { t: "lit", v: op! }, ...of) : call("operand_", { t: "lit", v: op! }, ...of, { t: "lit", v: i });
+      }
       case "total": return call(eachIn(is(n.in[0]!)) === DICE ? "addDice" : "sum", full(w(0)));
       case "else": return bin("??", w(0), w(1));
       case "branch": {
@@ -493,7 +537,7 @@ export type Layout = [number, number][];
 const placed = (g: Graph) => {
   const byId = new Map(g.nodes.map((n) => [n.id, n]));
   const sign = (x: In, depth = 0): unknown => (!isWire(x) || depth > 60 ? x : byId.get(x.from)!.kind === "inputs" ? x.port : [signOf(byId.get(x.from)!, depth + 1), !!x.all]);
-  const signOf = (n: GraphNode, depth = 0): unknown => [n.kind, n.op, n.fn, n.path, n.cases, n.list, n.pick, n.kind === "result" ? 0 : n.in.map((x) => sign(x, depth))];
+  const signOf = (n: GraphNode, depth = 0): unknown => [n.kind, n.op, n.fn, n.path, n.cases, n.list, n.pick, n.value, !!n.neither, n.kind === "result" ? 0 : n.in.map((x) => sign(x, depth))];
   return g.nodes.map((n) => ({ n, key: JSON.stringify(signOf(n)) }));
 };
 /** The drawn positions, in the order the formula reads back; none if it reads back as other nodes, and it's arranged afresh. */
@@ -507,4 +551,6 @@ export function layoutOf(drawn: Graph, readBack: Graph): Layout | undefined {
   }
   return out;
 }
+/** Whether two graphs are the same drawing, wherever their nodes stand. */
+export const sameGraph = (a: Graph, b: Graph) => { const [x, y] = [a, b].map((g) => placed(g).map((p) => p.key).sort().join("\n")); return x === y; };
 export const withLayout = (g: Graph, at?: Layout): Graph => (at?.length === g.nodes.length ? { nodes: g.nodes.map((n, i) => ({ ...n, x: at[i]![0], y: at[i]![1] })) } : g);

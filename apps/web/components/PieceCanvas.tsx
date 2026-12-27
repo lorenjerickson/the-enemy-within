@@ -1,15 +1,17 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Background, Handle, MarkerType, Position, ReactFlow, ReactFlowProvider, useNodesInitialized, useReactFlow, useUpdateNodeInternals, type Connection, type Dimensions, type Node, type NodeProps } from "@xyflow/react";
 import type { ConditionDraft, ConditionResult, ConditionView, FilterDraft, FilterResult, FilterView, FormulaDraft, FormulaView, SystemView } from "@wanderlust/contracts";
 import { canBe, graphProblems, isWire, pathAt, portsOf, say, titleOf, typeOf } from "@wanderlust/engine/system/condition-graph";
 import { removeCondition, removeFilter, removeFormula, saveCondition, saveFilter, saveFormula, tryCondition, tryFilter } from "../app/condition-actions";
-import { addCase, addNode, change, choicesFor, connect, contextFor, draftOf, inputId, letGo, loopsOf, offers, OP_NAMES, PLURAL, removeCase, removeInput, removeNode, setCases, setIn, settled, shownNode, wiresOf,
+import { addCase, addNode, change, choicesFor, connect, contextFor, draftOf, inputId, letGo, loopsOf, needsBoth, offers, PLURAL, removeCase, removeInput, removeNode, setCases, setIn, setInclusive, settled, shownNode, wiresOf,
   type Context, type Graph, type GraphNode, type Kind, type Lit, type Offer, type Shown } from "../lib/condition-graph";
 import { hasDice } from "@wanderlust/engine/dice";
 import { arrange, route } from "../lib/layout";
 import { updateMeasurements } from "../lib/node-measurements";
 import { AmountInput } from "./AmountInput";
 import { ConstantValue } from "./ConstantValue";
+import { DefaultValue } from "./DefaultValue";
+import { comparisonOf, isInclusive } from "@wanderlust/engine/system/comparisons";
 import type { Diagram } from "@wanderlust/contracts/diagram";
 import type { Place } from "../lib/find";
 import { CanvasSearch } from "./CanvasSearch";
@@ -149,14 +151,8 @@ function Composer({ kind, system, revision, piece, placed, close, saved, place, 
         {all.map((id) => <option key={id} value={id}>{cx.names[id] ?? id}</option>)}
       </select></section> };
     }
-    if (n.kind === "compare") return { own: <section className="sg-pick nodrag nopan nowheel">
-      {([0, 1] as const).map((i) => { const x = n.in[i]; return <Fragment key={i}>
-        {i === 1 && <select aria-label="Test" value={n.op} onChange={(e) => draw(change(graph, n.id, (y) => ({ ...y, op: e.target.value as GraphNode["op"] })))}>{Object.entries(OP_NAMES).map(([op, words]) => <option key={op} value={op}>{words}</option>)}</select>}
-        {!isWire(x) && <LitEditor label={i ? "second" : "first"} type="any" choices={choicesFor(graph, n, i, cx)} value={x && "value" in x ? x.value : undefined} change={(v) => draw(setIn(graph, n.id, i, v === undefined ? { open: true } : { value: v }))} />}
-      </Fragment>; })}
-    </section> };
     if (n.kind === "constant") return { own: <section className="sg-pick nodrag nopan nowheel"><ConstantValue kind={n.words ? "text" : typeof n.value === "boolean" ? "yesno" : "amount"} value={n.value as number | string | boolean} change={(kind, value) => draw(change(graph, n.id, (x) => ({ ...x, value, words: kind === "text" || undefined })))} /></section> };
-    if (n.kind === "else") return isWire(n.in[1]) ? {} : { own: <section className="sg-pick nodrag nopan nowheel"><LitEditor label="default" type="any" choices={choicesFor(graph, n, 1, cx)} value={n.in[1] && "value" in n.in[1] ? n.in[1].value : undefined} change={(v) => draw(setIn(graph, n.id, 1, v === undefined ? { open: true } : { value: v }))} /></section> };
+    if (n.kind === "else") return isWire(n.in[1]) ? {} : { own: <DefaultValue type={typeOf(graph, n.in[0], cx).type} choices={choicesFor(graph, n, 1, cx)} value={n.in[1] && "value" in n.in[1] ? n.in[1].value : undefined} change={(v) => draw(setIn(graph, n.id, 1, v === undefined ? { open: true } : { value: v }))} /> };
     if (n.kind === "branch") return { own: <Answers graph={graph} node={n} cx={cx} draw={draw} /> };
     if (n.kind === "cases" && !n.list) return { own: <section className="sg-pick nodrag nopan nowheel">
       {n.in.length > 2 && n.in.slice(1).map((_, i) => <button key={i} aria-label={"Remove case " + (i + 1)} onClick={() => draw(removeCase(graph, n.id, i))}>× case {i + 1}</button>)}
@@ -393,6 +389,9 @@ function NodeSettings({ graph, node: n, cx, draw }: { graph: Graph; node: GraphN
   };
   return (
     <>
+      {n.kind === "compare" && comparisonOf(n.op)?.inclusive && <label className="sg-check"><input type="checkbox" checked={isInclusive(n.op)} onChange={(e) => draw(setInclusive(graph, n.id, e.target.checked))} /> Inclusive (or equal to)</label>}
+      {n.kind === "compare" && n.neither && <label className="sg-check"><input type="checkbox" checked onChange={() => draw(needsBoth(graph, n.id))} /> Also yes when neither is set</label>}
+      {n.kind === "compare" && <p>{comparisonOf(n.op)?.hint}. If either is missing, the result is no.</p>}
       {n.kind === "branch" ? row(0) : n.kind === "compare" || n.kind === "else" ? n.in.map((x, i) => isWire(x) && row(i)) : n.in.map((_, i) => row(i))}
     </>
   );
