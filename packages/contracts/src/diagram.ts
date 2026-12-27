@@ -31,6 +31,8 @@ const row = z.object({
   group: z.enum(["Fields", "Attributes", "Relationships", "Publishes", "Handles", "Inputs", "Outputs", "Values"]),
   ref: key.optional(),
   event: key.optional(),
+  // On an If / else: the enum's value (its row) this case is, with nothing to connect.
+  pick: key.optional(),
   // Where an event comes from, when a rule doesn't publish it: a player declares it, or something on the map moved.
   comes: z.enum(["declared", "moved"]).optional(),
   fieldType: fieldType.optional(),

@@ -12,7 +12,7 @@ import { lineage } from "./kinds.ts";
 import { oneOfWords } from "./maps.ts";
 import { keyOf, phraseOf } from "./phrases.ts";
 
-type Port = { id: string; name: string; type: string; group: string; ref?: string; event?: string; property?: { via?: string; field: string } };
+type Port = { id: string; name: string; type: string; group: string; ref?: string; event?: string; pick?: string; property?: { via?: string; field: string } };
 type Card = { id: string; name: string; kind: string; kindOf?: string; operation?: string; rule?: string; condition?: string; filter?: string; formula?: string; filterBy?: string; each?: boolean; number?: number; dice?: string; isa?: string; math?: string;
   mutation?: { owner: string; field: string; way: string; value: number | boolean }; enum?: string; pick?: string; publish?: { entity: string; event: string }; rows: Port[] };
 type Wire = { source: string; sourceHandle: string; target: string; targetHandle: string };
@@ -29,6 +29,7 @@ type Drawn = { kinds?: Kinds; events: Record<string, Event>; diagram?: { cards?:
 export type DrawnRule = { card: string; name: string } & ({ rule: Compiled } | { problem: { card: string; words: string } });
 
 class Draft { constructor(readonly card: Card, readonly words: string) {} }
+const quoted = (words: string) => `'${words.replace(/[\\']/g, "\\$&")}'`;
 const title = (c: Card) => c.name || c.operation || "This step";
 
 export function drawnRules(b: object): DrawnRule[] {
@@ -116,12 +117,17 @@ export function drawnRules(b: object): DrawnRule[] {
             used.add(list.id);
             const picked = port(cards.get(list.enum ?? ""), from.pick ?? "", "Values")?.name;
             if (!picked) throw new Draft(from, `Choose which value ${title(from)} gives.`);
-            return `'${picked.replace(/[\\']/g, "\\$&")}'`;
+            return quoted(picked);
           }
           case "If / else": {
             // The first case that's the same as the value, decided once: what follows can't change which one it was.
             const own: Needs = { loops: [], guards: [] };
             const given = inputs.map((r) => {
+              if (r.pick) {
+                const is = [...cards.values()].find((c) => c.kind === "enum" && port(c, r.pick!, "Values"));
+                if (!is) throw new Draft(from, `Connect ${title(from)}'s value again.`);
+                return { type: is.name, v: quoted(port(is, r.pick, "Values")!.name) };
+              }
               const n: Needs = { loops: own.loops, guards: [] }, v = take(r, n);
               return { type: wires.map((w) => (w.target === from.id && w.targetHandle === r.id ? port(cards.get(w.source), w.sourceHandle, "Outputs")!.type : "")).join(""), v: n.guards.length ? `(${n.guards.map((g) => `(${g})`).join(" && ")} ? ${v} : none)` : v };
             });

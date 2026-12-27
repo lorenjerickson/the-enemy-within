@@ -56,3 +56,29 @@ test("an enum on a rule goes to a Select, whose value goes when the enum does an
   assert.match(enumProblem(it, pick)!, /Connect an enum/);
   assert.equal(enumProblem(a, pick), undefined);
 });
+
+test("an enum connected to the value gives an output for each of its values, which follow the enum", () => {
+  const list = enumCard("Mood", 0, 0), sky = enumCard("Sky", 0, 0), it = step(IF_ELSE, 0, 0), says = [0, 1].map(() => step("Publish event", 0, 0));
+  list.rows = ["calm", "cross"].map((v) => row("Values", v)); sky.rows = [row("Values", "clear")];
+  const gives = (type: string) => { const c = step("Position of", 0, 0); c.rows[1].type = type; return c; };
+  const mood = gives("Mood"), weather = gives("Sky"), count = gives("Integer");
+  const doc: Diagram = { version: 1, cards: [list, sky, mood, weather, count, it, ...says], wires: [to(mood, it)] };
+  const outs = () => { prune(doc); assert.equal(Diagram.safeParse(doc).success, true); return it.rows.filter((r) => r.group === "Outputs").map((r) => r.name); };
+  assert.deepEqual(outs(), ["calm", "cross", "else"]);
+  doc.wires.push(to(it, says[0], 0, 1), to(it, says[1], 0, 2));
+  const went = () => doc.wires.filter((w) => w.source === it.id).map((w) => it.rows.find((r) => r.id === w.sourceHandle)!.name);
+  list.rows[1].name = "furious"; list.rows.unshift(row("Values", "sad"));
+  assert.deepEqual([outs(), went()], [["sad", "calm", "furious", "else"], ["furious", "else"]]);
+  const wire = doc.wires.shift()!;
+  assert.deepEqual([outs().length, went()], [4, ["furious", "else"]], "kept while nothing is connected");
+  doc.wires.unshift({ ...wire, source: weather.id, sourceHandle: weather.rows[1].id });
+  assert.deepEqual([outs(), went()], [["clear", "else"], ["else"]]);
+  doc.wires[0] = to(count, it);
+  assert.deepEqual([outs(), went(), it.rows[1].name, it.rows[1].type], [["then 1", "else"], ["else"], "case 1", "Integer"]);
+
+  // Cases connected by hand stay as they are.
+  const pick = step("Select", 0, 0), all = enumStep(list, step("Enum", 0, 0));
+  pick.pick = list.rows[0].id; doc.cards.push(pick, all);
+  doc.wires = [to(all, pick), to(pick, it, 1), to(mood, it), to(it, says[0])];
+  assert.deepEqual([outs(), went()], [["then 1", "else"], ["then 1"]]);
+});

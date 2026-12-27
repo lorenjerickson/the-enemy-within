@@ -15,12 +15,12 @@ export function casesOf(card: Card) {
 }
 function setCases(card: Card, cases: { is: Row; then: Row }[]) {
   const { value, otherwise } = casesOf(card);
-  cases.forEach(({ is, then }, i) => { is.name = "case " + (i + 1); then.name = "then " + (i + 1); });
+  cases.forEach(({ is, then }, i) => { if (!is.pick) is.name = "case " + (i + 1); then.name = is.pick ? is.name : "then " + (i + 1); });
   card.rows = [value, ...cases.map((c) => c.is), ...cases.map((c) => c.then), otherwise];
 }
 export function addCase(card: Card) {
   const { value, cases } = casesOf(card);
-  setCases(card, [...cases, { is: { id: crypto.randomUUID(), group: "Inputs", name: "", type: value.type }, then: { id: crypto.randomUUID(), group: "Outputs", name: "", type: "Boolean" } }]);
+  setCases(card, [...cases, blank(value.type)]);
 }
 /** The others keep their ports, so what's connected to them stays. The last one can't go. */
 export function removeCase(card: Card, id: string) {
@@ -32,11 +32,27 @@ const from = (doc: Diagram, card: Card, input: Row) => {
   const w = doc.wires.find((w) => w.target === card.id && w.targetHandle === input.id);
   return doc.cards.find((c) => c.id === w?.source)?.rows.find((r) => r.id === w?.sourceHandle)?.type;
 };
+const blank = (type: string, of?: Row) => ({
+  is: { id: crypto.randomUUID(), group: "Inputs" as const, name: of?.name ?? "", type, ...(of ? { pick: of.id } : {}) },
+  then: { id: crypto.randomUUID(), group: "Outputs" as const, name: "", type: "Boolean" } });
+/** A value that's an enum has a case for each of the enum's values, unless cases were connected by hand. They follow the
+ *  enum, and stay while nothing is connected. */
+function fillCases(doc: Diagram, card: Card) {
+  const { value, cases } = casesOf(card), given = from(doc, card, value), type = given === "Any" ? undefined : given;
+  const list = doc.cards.find((c) => c.kind === "enum" && (type ? c.name === type : c.rows.some((r) => cases.some((x) => x.is.pick === r.id))));
+  if (cases.some((c) => from(doc, card, c.is))) return;
+  if (list?.rows.length) setCases(card, list.rows.map((r) => {
+    const had = cases.find((c) => c.is.pick === r.id);
+    return had ? { is: { ...had.is, name: r.name }, then: had.then } : blank(list.name, r);
+  }));
+  else if (type && cases.some((c) => c.is.pick)) setCases(card, [blank("Any")]);
+}
 /** Each port shows what's connected to it; one with nothing connected, what the value or the other cases are. */
 export function typeCases(doc: Diagram, card: Card) {
+  fillCases(doc, card);
   const { value, cases } = casesOf(card), given = [value, ...cases.map((c) => c.is)].map((r) => ({ r, type: from(doc, card, r) }));
   const one = given.find((g) => g.type && g.type !== "Any")?.type ?? "Any";
-  for (const { r, type } of given) r.type = type ?? one;
+  for (const { r, type } of given) if (!r.pick) r.type = type ?? one;
 }
 /** Why something can't be connected to a value or a case, or nothing. */
 export function caseProblem(doc: Diagram, card: Card, input: Row, type: string): string | undefined {

@@ -301,6 +301,7 @@ export function prune(doc: Diagram) {
       c.rows[2].type = (c.isa === ONE_OF_POSITION.id ? ONE_OF_POSITION : doc.cards.find((o) => o.id === c.isa))?.name ?? "Any";
     }
   }
+  doc.wires = doc.wires.filter((w) => exists(w.source, w.sourceHandle) && exists(w.target, w.targetHandle));
   for (const c of doc.cards.filter((c) => c.action === "write" && c.rows.length === 5)) c.rows[3].type = c.mutation?.type ?? "Any";
   doc.wires = doc.wires.filter((w) => {
     const s = cards.get(w.source)!, t = cards.get(w.target)!;

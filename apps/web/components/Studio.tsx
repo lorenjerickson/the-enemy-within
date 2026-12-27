@@ -277,14 +277,14 @@ function Cases({ card, edit, target, source }: { card: Card; edit: (fn: (c: Card
       <div className="sg-row">{target(value.id)}<b>{value.name}</b><span>{what(value)}</span></div>
       {cases.map(({ is, then }) => (
         <div key={is.id} className="sg-row">
-          {target(is.id)}
-          <div><b>{is.name}</b><div className="sg-muted">{what(is)}</div></div>
-          {cases.length > 1 && <button type="button" className="nodrag nopan" aria-label={"Remove " + is.name} onClick={(e) => { e.stopPropagation(); edit((c) => removeCase(c, is.id)); }}>×</button>}
+          {!is.pick && target(is.id)}
+          {!is.pick && <div><b>{is.name}</b><div className="sg-muted">{what(is)}</div></div>}
+          {!is.pick && cases.length > 1 && <button type="button" className="nodrag nopan" aria-label={"Remove " + is.name} onClick={(e) => { e.stopPropagation(); edit((c) => removeCase(c, is.id)); }}>×</button>}
           <b>{then.name}</b>
           {source(then.id)}
         </div>
       ))}
-      <div className="sg-row"><button type="button" className="nodrag nopan" onClick={(e) => { e.stopPropagation(); edit(addCase); }}>＋ Add a case</button><b>{otherwise.name}</b>{source(otherwise.id)}</div>
+      <div className="sg-row">{!cases[0].is.pick && <button type="button" className="nodrag nopan" onClick={(e) => { e.stopPropagation(); edit(addCase); }}>＋ Add a case</button>}<b>{otherwise.name}</b>{source(otherwise.id)}</div>
     </section>
   );
 }
@@ -951,7 +951,7 @@ function Inspector({
         card.operation === "Calculate" ? <p>Choose what it does on the block. Connect two numbers, or a Dice formula and what to add to it or take from it.</p> :
         card.operation === "Roll dice" ? <p>Connect a Dice formula. It’s thrown once, when something first needs the total, and every die is recorded.</p> :
         card.operation === "Only if" ? <p>Connect a condition to “if”. What’s connected to “yes”, and everything after it, happens only when it’s true.</p> :
-        card.operation === IF_ELSE ? <p>Connect a value, and what to compare it with to each case. The first case that’s the same gives yes on its “then”; “else” gives yes when none is. Connect a yes or no to a step’s “when” to run it only on yes.</p> :
+        card.operation === IF_ELSE ? <p>Connect a value. An enum has an output for each of its values. For anything else, connect what to compare it with to each case; the first case that’s the same gives yes on its “then”; “else” gives yes when none is. Connect a yes or no to a step’s “when” to run it only on yes.</p> :
         card.operation === "Enum" ? <p>All of this enum’s values. Connect it to a Select to choose one.</p> :
         card.operation === "Select" ? <p>Connect an enum, then choose one of its values on the block.</p> :
         card.operation === "Position of" ? <p>Connect something on the map. It gives where that is; what needs it happens only when it’s on the map.</p> :

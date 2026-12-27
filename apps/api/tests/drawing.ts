@@ -79,3 +79,5 @@ export const ifElse = (id: string, type: string, cases: number) => { const all =
 export const picked = (id: string, list: string, name: string, value: string): Drawn[] => [
   step(id + "All", "Enum", [out(id + "All.values", "values", "Every value of " + name)], { enum: list }),
   step(id, "Select", [inp(id + ".enum", "enum", "Every value of " + name), out(id + ".value", "value", name)], { pick: list + value })];
+/** An If / else whose value is an enum, as `values` draws one: an output for each of its values. */
+export const byEnum = (id: string, list: string, name: string, ...of: string[]) => step(id, "If / else", [inp(id + ".value", "value", name), ...of.map((v) => inp(`${id}.is-${v}`, v, name, { pick: list + v })), ...of.map((v) => out(`${id}.${v}`, v, "Boolean")), out(id + ".else", "else", "Boolean")]);

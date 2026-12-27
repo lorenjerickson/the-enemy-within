@@ -1,7 +1,7 @@
 /** If / else in a drawn rule: what a value is the same as says what happens, and a yes or no says when a step runs. */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { type Drawn, change, diagram, each, entity, event, field, handler, handles, ifElse, isa, link, number, onlyIf, picked, plain, publish, read, start, values, wired } from "./drawing.ts";
+import { type Drawn, byEnum, change, diagram, each, entity, event, field, handler, handles, ifElse, isa, link, number, onlyIf, picked, plain, publish, read, start, values, wired } from "./drawing.ts";
 
 test("one rule reads an action's strategy, and only the step for that one runs; a plain move is none of them", async () => {
   const s = await start();
@@ -69,5 +69,26 @@ test("inside a For each, each one has its own case", async () => {
       wired("on.yard > all.source", "all.kilns > loop.collection", "loop.current > its.source", "its.heat > which.value", "zero.value > which.case1", "which.then1 > pa.when", "which.else > pb.when", "loop.current > pa.kiln", "loop.current > pb.kiln")));
     assert.deepEqual(s.problems(), [null]);
     assert.deepEqual((await s.send({ type: "day", yard: { kilns: [0, 3, 0].map((heat, i) => ({ $is: "kiln", heat, i })) } })).types.slice(1), ["is cold", "is warm", "is cold"]);
+  } finally { await s.t.app.close(); }
+});
+
+test("an enum's own values are the cases: each output leads to its own step, in any system", async () => {
+  const s = await start();
+  try {
+    for (const [name, field1, all] of [["Gait", "gait", ["walk", "run", "swim"]], ["Glaze", "finish", ["matte", "clear"]]] as [string, string, string[]][]) {
+      const to = [...all, "none"], model = (words = all) => [{ ...values("en", name, ...all), rows: all.map((v, i) => ({ id: "en" + v, group: "Values", name: words[i], type: "" })) } as Drawn,
+        entity("thing", "Thing", [field("t1", field1, name, { kind: "enum", id: "en" }), event("ev", "began", "thing:Thing"), ...to.map((k) => event("d-" + k, "did " + k, "thing:Thing")), handles("h", "Begin", "thing", "ev")])];
+      const steps = [handler("on", "h", [["thing", "Thing"]]), read("its", "Thing", [field1, name, { root: "thing", owner: "thing", field: "t1" }]), byEnum("which", "en", name, ...all), ...to.map((k) => publish("p-" + k, "thing", "d-" + k, [["thing", "Thing"]]))];
+      const ws = wired("on.thing > its.source", `its.${field1} > which.value`, ...all.map((k) => `which.${k} > p-${k}.when`), "which.else > p-none.when", ...to.map((k) => `on.thing > p-${k}.thing`));
+      const run = async (v?: string) => (await s.send({ type: "ev", thing: { $is: "thing", ...(v ? { [field1]: v } : {}) } })).types.slice(1);
+      await s.draw(diagram([]));
+      await s.draw(diagram([...model(), ...steps], ws));
+      assert.deepEqual(s.problems(), [null]);
+      for (const v of all) assert.deepEqual(await run(v), ["did " + v]);
+      assert.deepEqual(await run(), ["did none"]);
+      await s.draw(diagram([...model(["renamed", ...all.slice(1)]), ...steps], ws));
+      assert.deepEqual([s.problems(), await run("renamed"), await run(all[0])], [[null], ["did " + all[0]], ["did none"]]);
+      assert.deepEqual((await s.draw(diagram([...model(), ...steps], ws.filter((w) => w.targetHandle !== "which.value"))), s.problems()), ["If / else needs value."]);
+    }
   } finally { await s.t.app.close(); }
 });
