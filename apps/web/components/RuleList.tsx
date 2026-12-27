@@ -1,11 +1,13 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { Card } from "../lib/diagram";
 import { findRules, type ListedRule } from "../lib/rule-list";
 
 /** The system's rules, each by its name and the entity event that triggers it, found by either; and a new one. */
-export function RuleList({ rules, entities, open, create }: {
+export function RuleList({ rules, entities, open, create, more }: {
   rules: ListedRule[]; entities: Card[]; open: (id: string) => void;
   create: (name: string, source: string, event: string, target: string) => void;
+  /** What else is listed under the rules, for the same search. */
+  more?: (query: string) => ReactNode;
 }) {
   const [query, search] = useState("");
   const [adding, setAdding] = useState(false);
@@ -21,9 +23,9 @@ export function RuleList({ rules, entities, open, create }: {
     setTrigger("");
     setHandler("");
   }
-  return (
+  return <>
     <section className="sg-library">
-      <input aria-label="Search rules" placeholder="Search rules…" value={query} onChange={(e) => search(e.target.value)} />
+      <input aria-label="Search rules" placeholder="Search rules, conditions, filters…" value={query} onChange={(e) => search(e.target.value)} />
       {!adding ? <button onClick={() => setAdding(true)}>＋ New rule</button> : (
         <form className="sg-new-rule" onSubmit={(e) => {
           e.preventDefault();
@@ -59,5 +61,6 @@ export function RuleList({ rules, entities, open, create }: {
       })}
       {!found.length && <p>{query ? "No matches." : "No rules yet."}</p>}
     </section>
-  );
+    {more?.(query)}
+  </>;
 }

@@ -34,8 +34,7 @@ test("a drawing with today's Filter inside a For each is unchanged", () => {
   assert.deepEqual(JSON.parse(JSON.stringify(again)), old);
 });
 
-test("the Filters tab says what a filter does, and a new one starts as a graph the form can send", () => {
-  const html = renderToStaticMarkup(createElement(PieceList<FilterView>, { kind: "filter", pieces: [enemies], open: () => {}, place: () => {} }));
-  assert.match(html, /Search filters.*New filter.*Takes a list and gives back what matches.*Enemies/s);
+test("a filter is listed under the rules, and a new one starts as a graph the form can send", () => {
+  assert.match(renderToStaticMarkup(createElement(PieceList, { doc: { version: 1, cards: [], wires: [] }, system: { conditions: [], filters: [enemies], formulas: [] }, query: "", open: () => {} })), /New filter.*Enemies/s);
   assert.ok(FilterDraft.safeParse(draftOf()).success);
 });

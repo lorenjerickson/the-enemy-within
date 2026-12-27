@@ -673,3 +673,14 @@
 .sg-card .sg-pick .sg-case { margin: 0; padding: 4px 0; border: 0; }
 .sg-card .sg-pick .sg-lit { margin: 0; padding: 0; }
 .sg-card .sg-pick .sg-lit > * { width: 100%; margin: 2px 0; box-sizing: border-box; }
+/* Which condition, filter or formula, asked where one was dropped. */
+.sg-picking { position: fixed; inset: 0; z-index: 40; }
+.sg-picker { position: fixed; width: 320px; padding: 6px; border: 1px solid #4a5666; border-radius: 8px; background: #161b22; box-shadow: 0 12px 32px #000a; }
+.sg-picker input { width: 100%; box-sizing: border-box; }
+.sg-picker ul { max-height: min(50vh, 360px); margin: 6px 0 0; padding: 0; overflow: auto; list-style: none; }
+.sg-picker li { padding: 7px 9px; border-radius: 5px; cursor: pointer; overflow-wrap: anywhere; }
+.sg-picker li:first-child { color: #e9a23b; }
+.sg-picker li[aria-selected="true"] { background: #262e39; }
+.sg-picker li .sg-muted { display: block; }
+.sg-picker p { margin: 0; padding: 7px 9px; }
+.studio .sg-card .sg-open { width: auto; margin: 0; padding: 6px 16px; border: 0; background: none; color: #e9a23b; text-align: left; }

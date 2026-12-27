@@ -1,6 +1,6 @@
 "use client";
 import { fieldLabel } from "../lib/field-labels";
-import { Fragment, useState, useEffect, useRef, useLayoutEffect, type ReactNode } from "react";
+import { Fragment, useState, useEffect, useMemo, useRef, useLayoutEffect, type ReactNode } from "react";
 import {
   ReactFlow,
   Background,
@@ -43,7 +43,9 @@ import { CanvasSearch } from "./CanvasSearch";
 import { ConstantValue } from "./ConstantValue";
 import { comparisonCalled } from "@wanderlust/engine/system/comparisons";
 import { NodePalette } from "./NodePalette";
-import { PieceList, pieceMime } from "./PieceList";
+import { PieceList } from "./PieceList";
+import { PiecePicker } from "./PiecePicker";
+import { grouped, asksOf, heading, isOpen, pieceCard, piecesOf, syncTiles, type Arrival, type Asks, type Level, type Piece, type Spot } from "../lib/piece-flow";
 import { ruleOffers, type RuleOffer } from "../lib/rule-offers";
 import { RuleList } from "./RuleList";
 import { listRules } from "../lib/rule-list";
@@ -99,8 +101,10 @@ type Data = {
   say: (words: string) => void;
   /** Whether this drawn rule runs in play, or what keeps it a draft, as it was last saved. */
   status?: { runs: boolean; words: string };
+  /** To the canvas of the condition, filter or formula this is a use of. */
+  open?: () => void;
 };
-function Block({ data: { card: c, doc, rules, focused, focus, publish, change, say, status, collapsed, toggle }, selected }: NodeProps<Node<Data>>) {
+function Block({ data: { card: c, doc, rules, focused, focus, publish, change, say, status, collapsed, toggle, open }, selected }: NodeProps<Node<Data>>) {
   const { title, detail, slots } = cardPresentation(c);
   const choices = c.operation === "Read property" ? propertyChoices(doc, c) : [];
   const update = useUpdateNodeInternals();
@@ -162,6 +166,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
       {c.operation === "Calculate" && <select className="nodrag nopan sg-choose" aria-label="What it does" value={c.math ?? "+"} onChange={(e) => { const math = e.target.value as "+"; change(c.id, (x) => { x.math = math; }); }}>
         <option value="+">first + second</option><option value="-">first − second</option><option value="*">first × second</option><option value="/">first ÷ second, rounded down</option>
       </select>}
+      {open && <button type="button" className="nodrag nopan sg-open" aria-label={"Open " + c.name} onClick={(e) => { e.stopPropagation(); open(); }}>Open ↗</button>}
       {status && <div className={"sg-status" + (status.runs ? " runs" : "")}>{status.words}</div>}
       {(c.effectId || c.action) && <div className="sg-action">{actionDetail(doc, c)}</div>}
       {c.operation === IF_ELSE ? <Cases card={c} edit={(fn) => change(c.id, fn)} target={target} source={source} /> : (c.kind === "entity" ? groups : c.kind === "enum" ? ["Values"] : ["Inputs", "Outputs"]).map((g) => {
@@ -293,9 +298,7 @@ function Cases({ card, edit, target, source }: { card: Card; edit: (fn: (c: Card
   );
 }
 const nodeTypes = { block: Block };
-type Piece = SystemView["conditions"][number] | SystemView["filters"][number] | SystemView["formulas"][number];
 const ruleMime = "application/x-wanderlust-rule-node";
-const KEPT = { condition: "conditions", filter: "filters", formula: "formulas" } as const;
 export default function Studio({ system }: { system: SystemView }) {
   // Resolve tab-local state after hydration, before React Flow fits its first set of nodes.
   const [initial, setInitial] = useState<{ doc: Diagram; view: StudioView }>();
@@ -331,8 +334,41 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
   const [wanted, want] = useState("");
   const [message, say] = useState("");
   const [link, choose] = useState("");
-  // The condition or filter open over the canvas: one of the system's, or a new one ("").
-  const [piece, openPiece] = useState<{ kind: Kind; id: string; node?: string } | null>(null);
+  // The conditions, filters and formulae open over the canvas, each over the one it was opened from.
+  const [levels, setLevels] = useState<Level[]>([]);
+  const counted = useRef(0), unsaved = useRef(new Set<number>()), names = useRef(new Map<number, string>());
+  /** A new one, or one of the system's that isn't open already. */
+  function enter(level: Omit<Level, "key">) {
+    if (isOpen(levels, level.kind, level.id)) return false;
+    setLevels([...levels, { ...level, key: ++counted.current }]);
+    return true;
+  }
+  const leave = () => setLevels((all) => all.slice(0, -1));
+  // Which one, asked where a Condition, Filter or Formula was dropped.
+  const [picking, ask] = useState<{ kind: Kind; client: { x: number; y: number }; at: Spot } | null>(null);
+  // One just saved is known by its name until the system comes back with it.
+  const [news, setNews] = useState<(Omit<Arrival, "piece"> & { id: string; name: string; revision: number }) | null>(null);
+  const arrival = useMemo(() => {
+    const piece = news && system.revision >= news.revision ? piecesOf(system, news.kind).find((p) => (news.id ? p.id === news.id : p.name === news.name)) : undefined;
+    return news && piece ? { ...news, piece } : undefined;
+  }, [news, system]);
+  const settledNews = useRef(0);
+  useEffect(() => {
+    if (!arrival || settledNews.current === arrival.seq) return;
+    settledNews.current = arrival.seq;
+    const { kind, piece, before, at, to } = arrival;
+    if (before) {
+      const next = syncTiles(doc, kind, before, piece);
+      if (next === doc) return;
+      // Only its name can change under a saved rule without the rule changing.
+      const named = next.wires === doc.wires && next.cards.every((c, i) => c.rows === doc.cards[i]!.rows || JSON.stringify(c.rows) === JSON.stringify(doc.cards[i]!.rows));
+      setDoc(next);
+      if (named) setSaved(saved === doc ? next : syncTiles(saved, kind, before, piece));
+    } else if (at && to === undefined) {
+      placeDefinition(kind, piece, at === "next" ? undefined : at);
+      say(`${piece.name} is saved, and placed here.`);
+    }
+  });
   const [measurements, setMeasurements] = useState(() => new Map<string, Dimensions>());
   const graph = useReactFlow();
   useLayoutEffect(() => {
@@ -433,7 +469,13 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
     choose("");
     if (!point) fit(c.id);
   }
-  const placeOffer = (o: RuleOffer, point?: { x: number; y: number }) => (o.piece ? placeDefinition(o.piece, point) : add(o.step, o.enum, point));
+  /** Pressed, or dropped where the pointer is. */
+  function placeOffer(o: RuleOffer | Asks, client?: { x: number; y: number }) {
+    const point = client && graph.screenToFlowPosition(client);
+    if (!("asks" in o)) return o.piece ? placeDefinition(o.piece.kind, o.piece.of, point) : add(o.step, o.enum, point);
+    const r = canvas.current!.getBoundingClientRect(), spot = client ?? { x: r.left + r.width / 2 - 146, y: r.top + r.height / 3 };
+    ask({ kind: o.asks, client: spot, at: point ?? "next" });
+  }
   function connect({ source, target, sourceHandle: a, targetHandle: b }: Connection) {
     const d = editableDiagram(doc),
       s = d.cards.find((c) => c.id === source)!,
@@ -549,6 +591,8 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
   }
   // The first two tabs are the two canvases, so the one shown always matches the canvas; the rest act on whichever is open.
   const shownTab = tab > 1 ? tab : rules ? 1 : 0;
+  // The rule on the canvas, when it shows one.
+  const ruleName = rules === true && !listing ? cards.find((c) => c.rule)?.name || undefined : undefined;
   function openTab(next: number) {
     if (next === 0 && rules) {
       setRules(false);
@@ -570,11 +614,9 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
   /** To a node found by name, wherever it is: the tab and drawing it's in, with it chosen and in the middle. */
   function goTo(place: Place) {
     choose("");
-    if ("piece" in place) {
-      setTab({ condition: 2, filter: 3, formula: 4 }[place.piece]);
-      return openPiece({ kind: place.piece, id: place.id, node: place.node });
-    }
-    openPiece(null);
+    // Over whatever is open, so leaving it comes back here.
+    if ("piece" in place) return void enter({ kind: place.piece, id: place.id, node: place.node });
+    setLevels([]);
     const step = doc.cards.find((c) => c.id === place.card)?.kind === "step";
     setRules(step);
     if (step) setListing(false);
@@ -601,9 +643,11 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
     } else for (const c of d.cards) c.rows = c.rows.filter((r) => r.id !== link);
     applyEdit(d);
   }
-  function placeDefinition(def: Piece | EffectDraft, point?: { x: number; y: number }) {
+  const placeEffect = (def: EffectDraft, point?: { x: number; y: number }) => put((x, y) => effectUse(def, x, y), point);
+  const placeDefinition = (kind: Kind, p: Piece, point?: { x: number; y: number }) => put((x, y) => pieceCard(kind, p, x, y), point);
+  function put(card: (x: number, y: number) => Card, point?: { x: number; y: number }) {
     const x = point?.x ?? Math.max(0, ...doc.cards.map((n) => n.position.x + 385)), y = point?.y ?? 80;
-    const c = "modifiers" in def ? effectUse(def, x, y) : "output" in def ? (system.formulas.some((f) => f.id === def.id) ? formulaCard : filterCard)(def, x, y) : conditionCard(def, x, y);
+    const c = card(x, y);
     replace({ ...doc, cards: [...doc.cards, c] });
     setRules((now) => now || "all");
     select(c.id);
@@ -643,26 +687,25 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
     fit();
   }
   const used = (["condition", "filter", "formula"] as const).find((k) => current?.[k]);
-  function openedPiece() {
-    if (!piece) return null;
-    const { kind, id, node } = piece;
-    const shared = {
-      system, revision, doc, start: node, goTo, placed: !!id && doc.cards.some((c) => c[kind] === id), close: () => openPiece(null),
-      place: (p: Piece) => { openPiece(null); placeDefinition(p); },
-      saved: (next: number, name?: string) => {
+  /** How a tile's own drawing is opened, when it has one. */
+  function openerOf(c?: Card) {
+    const kind = c && (["condition", "filter", "formula"] as const).find((k) => c[k]), id = kind && c[kind];
+    return kind && id && piecesOf(system, kind).some((p) => p.id === id) ? () => void enter({ kind, id }) : undefined;
+  }
+  const nameOf = (l: Level) => names.current.get(l.key) || (l.id ? piecesOf(system, l.kind).find((p) => p.id === l.id)?.name : "") || "New " + l.kind;
+  /** Each over the one it was opened from, which stays as it was. */
+  function openedPiece(level: Level, i: number) {
+    const { kind, id } = level, under = levels[i - 1], piece = piecesOf(system, kind).find((p) => p.id === id);
+    return <PieceCanvas key={level.key} {...{ kind, system, revision, doc, goTo, piece, enter, arrival }} level={level.key} top={i === levels.length - 1} start={level.node} called={level.name}
+      trail={[...(ruleName ? [ruleName] : []), ...levels.slice(0, i).map(nameOf)]} back={under ? nameOf(under) : ruleName ?? (rules ? "rules" : "the domain model")}
+      placed={!!id && (i > 0 || doc.cards.some((c) => c[kind] === id))} close={leave}
+      named={(name) => void names.current.set(level.key, name)} dirty={(is) => { if (is) unsaved.current.add(level.key); else unsaved.current.delete(level.key); }} anyDirty={() => unsaved.current.size > 0}
+      saved={(next, name) => {
         setRevision(next);
-        if (id && name) {
-          const named = (d: Diagram) => (d.cards.some((c) => c[kind] === id && c.name !== name)
-            ? { ...d, cards: d.cards.map((c) => (c[kind] === id ? { ...c, name } : c)) } : d);
-          const shown = named(doc);
-          setDoc(shown);
-          setSaved(saved === doc ? shown : named(saved));
-        }
-        openPiece(null);
-        say(kind[0]!.toUpperCase() + kind.slice(1) + (name ? " saved." : " removed."));
-      },
-    };
-    return <PieceCanvas key={kind + id} kind={kind} {...shared} piece={(system[KEPT[kind]] as Piece[]).find((p) => p.id === id)} />;
+        leave();
+        if (name) setNews({ seq: ++counted.current, kind, id, name, revision: next, ...(id ? { before: piece?.inputs ?? [] } : { at: level.at }), to: under?.key });
+        say(heading(kind).replace(/s$|e$/, "") + (name ? " saved." : " removed."));
+      }} />;
   }
   const entityList = (query: string) => (
     <>
@@ -704,10 +747,10 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
   return (
     <div className="studio">
       {/* A condition or filter has a canvas of its own over all of this, which stays as it was underneath. */}
-      <div style={{ display: "contents" }} inert={!!piece}>
+      <div style={{ display: "contents" }} inert={levels.length > 0}>
       <nav>
-        <a href="/systems">Systems</a> / <strong>{system.name}</strong>
-        {!piece && <CanvasSearch doc={doc} system={system} go={goTo} />}
+        <a href="/systems">Systems</a> / <strong>{system.name}</strong>{ruleName && <> / <span>{ruleName}</span></>}
+        {!levels.length && <CanvasSearch doc={doc} system={system} go={goTo} />}
         <span style={{ marginLeft: "auto" }}>{dirty ? "Unsaved" : "Saved"}</span>
         <button
           disabled={!undo.current.length}
@@ -742,13 +785,13 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
           {trapExample}
         </>
         {listing ? <>
-          <RuleList rules={listRules(doc, system, base)} entities={doc.cards.filter((c) => c.kind === "entity")} open={openRule} create={newRule} />
+          <RuleList rules={listRules(doc, system, base)} entities={doc.cards.filter((c) => c.kind === "entity")} open={openRule} create={newRule} more={(query) => <PieceList doc={doc} system={system} query={query} open={(kind, id) => enter({ kind, id })} />} />
           {trapExample}
         </> : <>
           <input aria-label="Search nodes" placeholder="Search nodes…" value={wanted} onChange={(e) => want(e.target.value)} />
           {entityList(wanted)}
-          <NodePalette groups={ruleOffers(system, doc.cards, wanted)} mime={ruleMime} add={(o) => placeOffer(o)} />
-          <EffectLibrary query={wanted} definitions={doc.effects ?? []} place={placeDefinition} save={(def) => {
+          <NodePalette groups={grouped(ruleOffers(system, doc.cards, wanted), wanted)} mime={ruleMime} add={(o) => placeOffer(o)} />
+          <EffectLibrary query={wanted} definitions={doc.effects ?? []} place={placeEffect} save={(def) => {
             const library = doc.effects ?? [];
             replace({
               ...doc,
@@ -759,9 +802,6 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
           }} />
           {trapExample}
         </>}
-        <PieceList kind="condition" pieces={system.conditions} open={(id) => openPiece({ kind: "condition", id })} place={(c) => placeDefinition(c)} />
-        <PieceList kind="filter" pieces={system.filters} open={(id) => openPiece({ kind: "filter", id })} place={(f) => placeDefinition(f)} />
-        <PieceList kind="formula" pieces={system.formulas} open={(id) => openPiece({ kind: "formula", id })} place={(f) => placeDefinition(f)} />
         <DiagramOutline nodes={cards.map((c) => ({ id: c.id, ...cardPresentation(c) }))} links={flows} selected={link ? undefined : selected}
           select={(id) => { select(id); choose(""); reveal(graph, canvas.current, id); }} />
         <>
@@ -777,19 +817,18 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
       </StudioSidebar>
       <main ref={canvas}
         onDragOver={(e) => {
-          if (e.dataTransfer.types.some((type) => Object.values(pieceMime).includes(type) || (rules && (type === effectMime || type === ruleMime)))) {
+          if (e.dataTransfer.types.some((type) => rules && (type === effectMime || type === ruleMime))) {
             e.preventDefault();
             e.dataTransfer.dropEffect = "copy";
           }
         }}
         onDrop={(e) => {
-          const key = e.dataTransfer.getData(ruleMime), offer = ruleOffers(system, doc.cards).flatMap(([, l]) => l).find((o) => o.key === key);
-          if (offer) { e.preventDefault(); return placeOffer(offer, graph.screenToFlowPosition({ x: e.clientX, y: e.clientY })); }
-          const { condition, filter, formula } = pieceMime, dropped = (mime: string) => e.dataTransfer.getData(mime);
-          const def = system.conditions.find((d) => d.id === dropped(condition)) ?? system.filters.find((d) => d.id === dropped(filter)) ?? system.formulas.find((d) => d.id === dropped(formula)) ?? doc.effects?.find((d) => d.id === e.dataTransfer.getData(effectMime));
+          const key = e.dataTransfer.getData(ruleMime), offer = asksOf(key) ?? ruleOffers(system, doc.cards).flatMap(([, l]) => l).find((o) => o.key === key);
+          if (offer) { e.preventDefault(); return placeOffer(offer, { x: e.clientX, y: e.clientY }); }
+          const def = doc.effects?.find((d) => d.id === e.dataTransfer.getData(effectMime));
           if (!def) return;
           e.preventDefault();
-          placeDefinition(def, graph.screenToFlowPosition({ x: e.clientX, y: e.clientY }));
+          placeEffect(def, graph.screenToFlowPosition({ x: e.clientX, y: e.clientY }));
         }}
       >
         <ReactFlow
@@ -802,7 +841,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
             position: c.position,
             selected: c.id === selected && !link,
             data: {
-              card: c, doc, rules: !!rules, focused: !!view?.focused, focus, publish, change, say, status: rules ? statusOf(c.id) : undefined, collapsed,
+              card: c, doc, rules: !!rules, focused: !!view?.focused, focus, publish, change, say, status: rules ? statusOf(c.id) : undefined, collapsed, open: openerOf(c),
               toggle: (key: string) => setCollapsed((keys) => toggleSection(keys, key)),
             },
           }))}
@@ -821,6 +860,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
             select(n.id);
             choose("");
           }}
+          onNodeDoubleClick={(_, n) => openerOf(doc.cards.find((c) => c.id === n.id))?.()}
           onEdgeClick={(_, e) => {
             // A type line is changed on its field, and what an entity is a kind of on its node.
             if (!/:(type|kind)$/.test(e.id)) return choose(e.id);
@@ -868,8 +908,8 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
           <button onClick={removeLink}>Disconnect</button>
         ) : (
           current && <Inspector key={current.id} card={current} doc={doc} edit={edit} focus={focus} say={say} list={listOf(current)} base={base}
-            piece={used && (system[KEPT[used]] as Piece[]).find((p) => p.id === current[used])}
-            openPiece={() => used && openPiece({ kind: used, id: current[used]! })} />
+            piece={used && piecesOf(system, used).find((p) => p.id === current[used])}
+            openPiece={() => openerOf(current)?.()} />
         )}
         <small>Guide</small>
         <p>
@@ -882,7 +922,11 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
         <p>Entities, events, enums, Conditions, Filters and Formulae are the system’s own, so saving changes them. A rule that says “Runs in play” is what worlds on this system play by, from the moment you save it, in place of the system’s own rule with the same name and event. One marked “Draft” doesn’t run yet, and says why.</p>
       </aside>
       </div>
-      {openedPiece()}
+      {picking && <PiecePicker kind={picking.kind} at={picking.client} close={() => ask(null)}
+        defined={ruleOffers(system, doc.cards).find(([g]) => g === heading(picking.kind))?.[1] ?? []}
+        pick={(key) => { const o = ruleOffers(system, doc.cards).flatMap(([, l]) => l).find((x) => x.key === key)!; ask(null); placeDefinition(picking.kind, o.piece!.of, picking.at === "next" ? undefined : picking.at); }}
+        create={(name) => { ask(null); enter({ kind: picking.kind, id: "", name, at: picking.at }); }} />}
+      {levels.map(openedPiece)}
     </div>
   );
 }

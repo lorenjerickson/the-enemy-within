@@ -37,12 +37,13 @@ test("a condition's result feeds a Filter's test, and only a matching type feeds
   assert.equal(conditionConnection(card, result, filter, filter.rows[0]), false);
 });
 
-test("the Conditions tab lists each with what uses it, by name", () => {
-  const html = renderToStaticMarkup(createElement(PieceList<ConditionView>, { kind: "condition", pieces: [view("b", "Zebra", []), { ...sees, usedBy: ["the rule search"] }], open: () => {}, place: () => {} }));
+test("under the rules, every condition is listed by name with what uses it, and one search covers all three kinds", () => {
+  const system = { conditions: [view("b", "Zebra", []), { ...sees, usedBy: ["the rule search"] }], filters: [], formulas: [] };
+  const list = (query: string) => renderToStaticMarkup(createElement(PieceList, { doc: { version: 1, cards: [], wires: [] }, system, query, open: () => {} })), html = list("");
   assert.ok(html.indexOf("Can see") < html.indexOf("Zebra"));
-  assert.match(html, /Used by the rule search/);
-  assert.match(html, /Not used yet/);
-  assert.match(html, /Search conditions/);
+  assert.match(html, /New condition.*Used by the rule search.*Not used yet.*New filter.*New formula/s);
+  assert.match(list("zeb"), /Zebra/);
+  assert.doesNotMatch(list("zeb"), /Can see|New|Filters/);
 });
 
 test("a new condition starts as a graph the form can send", () => {
