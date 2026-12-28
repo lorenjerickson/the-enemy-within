@@ -23,6 +23,7 @@ import { readView, restoreView, sectionKey, toggleSection, writeView, type Studi
 import { updateMeasurements } from "../lib/node-measurements";
 import { kindLines, listWords, matchWords, removalProblem, typeLines, typeTargets } from "../lib/field-types";
 import { EnumNote, EnumRows } from "./EnumEditor";
+import { withAppEntities } from "@wanderlust/engine/system/app-entities";
 import { StartValues, EntityRows, NameInput } from "./EntityEditor";
 import { CanvasControls } from "./CanvasControls";
 import { OnlyConnected, useOnlyConnected } from "./OnlyConnected";
@@ -337,7 +338,8 @@ const NONE: Facet[] = [];
 const ruleMime = "application/x-wanderlust-rule-node";
 /** What the canvas starts from. `doc` isn't what's `saved` when unsaved edits were brought back. */
 function starting(system: SystemView): { doc: Diagram; saved: Diagram; tab: string; found?: Found; view: StudioView } {
-  const saved = system.diagram ? unifyFields(system.diagram) : fromSystem(system), kept = open(system.id, system.revision, saved);
+  const saved = withAppEntities(system.diagram ? unifyFields(system.diagram) : fromSystem(system)), kept = open(system.id, system.revision, saved);
+  kept.doc = withAppEntities(kept.doc);
   return { ...kept, saved, view: restoreView(readView(system.id), kept.doc, system.revision) };
 }
 export default function Studio({ system }: { system: SystemView }) {
@@ -1283,7 +1285,8 @@ function Inspector({
           <option key={i}>{name}</option>
         ))}
       </datalist>
-      {!card.rule && (
+      {card.app && <p>Every system has {card.name}: the app fills in {card.rows.filter((r) => r.app).map((r) => r.name).join(", ")}. Everything else on it is yours.</p>}
+      {!card.rule && !card.app && (
         <button
           className="sg-delete"
           onClick={() => {

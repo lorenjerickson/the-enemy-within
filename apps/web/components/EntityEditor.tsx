@@ -83,7 +83,7 @@ export function EntityRows({ card, group, doc, edit, say, port }: { card: Card; 
   const free = (name: string, taken: string[]) => { let n = name; for (let i = 2; taken.includes(n); i++) n = name + " " + i; return n; };
   return (
     <div className="sg-edit">
-      {rows.map((r) => (
+      {rows.map((r) => r.app ? <div key={r.id} className="sg-edit-row sg-app-row" title="The app fills this in"><b>{r.name}</b><small>{r.type}</small>{port(r)}</div> : (
         <Fragment key={r.id}>
           <div className={"sg-edit-row" + (group === "Fields" && (r.name.length > SHORT_NAME || (!["map", "oneOf", "list"].includes(r.fieldType?.kind ?? "") && r.type.length > SHORT)) ? " sg-long" : "")}>
             <NameInput label={(group === "Fields" ? "Field name · " : "Event name · ") + r.name} value={r.name} change={(name) => edit((c, d) => (group === "Fields" ? void (at(c, r.id).name = name) : renameEvent(d, at(c, r.id), name)))} />

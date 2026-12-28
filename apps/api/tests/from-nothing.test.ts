@@ -37,16 +37,23 @@ const justWentDown = { name: "Just went down", examples: [], inputs: [{ id: "cre
     { id: "now", kind: "compare", op: "<=", x: 300, y: 0, in: [{ from: "health" }, { value: 0 }] }, { id: "was", kind: "compare", op: ">", x: 300, y: 200, in: [{ from: "inputs", port: "before" }, { value: 0 }] },
     { id: "both", kind: "all", x: 600, y: 0, in: [{ from: "now" }, { from: "was" }] }, { id: "result", kind: "result", x: 900, y: 0, in: [{ from: "both" }] }] } };
 
-test("a new system is completely empty, saves that way, and can be opened again", async () => {
+test("a new system has only what the app has outside any system, saves that way, and can be opened again", async () => {
   const s = await start();
   try {
-    const empty = (v: any) => assert.deepEqual([v.kinds, v.attributes, v.enums, v.conditions, v.filters, v.formulas, v.rules, v.written, v.vocabulary.blocks.filter((b: any) => !["diceFrom", "positionOf", "feetBetween", "pointToward", "pointAway"].includes(b.fn)), v.lists.flatMap((l: any) => l.values), v.lists.flatMap((l: any) => l.groups ?? [])], [[], [], [], [], [], [], [], [], [], [], []]); // "Make dice" is a step of the canvas, like Add: nothing of a system's own
+    const empty = (v: any) => assert.deepEqual([v.kinds.filter((k: any) => !k.id.startsWith("app-")), v.attributes, v.enums, v.conditions, v.filters, v.formulas, v.rules, v.written, v.vocabulary.blocks.filter((b: any) => !["diceFrom", "positionOf", "feetBetween", "pointToward", "pointAway"].includes(b.fn)), v.lists.flatMap((l: any) => l.values), v.lists.flatMap((l: any) => l.groups ?? [])], [[], [], [], [], [], [], [], [], [], [], []]); // "Make dice" is a step of the canvas, like Add: nothing of a system's own
     empty(s.sys);
-    assert.deepEqual(s.sys.vocabulary.types.map((x: any) => x.canvas), ["Number", "Text", "Boolean", "Dice formula", "Position", "Number[]", "Text[]", "Boolean[]", "Dice formula[]", "Position[]"], "only plain values, and lists of them, to build with");
+    const app = ["World: name owner", "Campaign: name world", "Campaign Instance: campaign gm players", "Player: name"], has = (v: any) => v.kinds.map((k: any) => `${k.name}: ${k.fields.map((f: any) => f.name).join(" ")}`);
+    assert.deepEqual(has(s.sys), app);
+    assert.deepEqual(s.sys.vocabulary.types.map((x: any) => x.canvas).filter((x: string) => !/World|Campaign|Player/.test(x)), ["Number", "Text", "Boolean", "Dice formula", "Position", "Number[]", "Text[]", "Boolean[]", "Dice formula[]", "Position[]"], "only plain values, and lists of them, to build with");
     const b = await s.stored();
-    assert.deepEqual([b.lists, b.kinds, b.formulas, b.events, b.rules, b.specs, b.dice], [{}, {}, {}, {}, [], [], undefined]);
+    assert.deepEqual([b.lists, Object.keys(b.kinds), b.formulas, b.events, b.rules, b.specs, b.dice], [{}, ["app-world", "app-campaign", "app-instance", "app-player"], {}, {}, [], [], undefined]);
+    // None of them can be taken off it, or lose what the app fills in; a new name is kept.
     empty(await s.draw(doc([])));
+    assert.deepEqual(has(s.sys), app);
+    const cards = s.sys.diagram.cards;
+    await s.draw(doc(cards.map((c: any) => c.app === "instance" ? { ...c, name: "Playthrough", rows: c.rows.filter((r: any) => r.name !== "gm") } : c)));
     empty(await s.ok(`/systems/${s.sys.id}`));
+    assert.deepEqual(has(s.sys), app.map((x) => x.replace("Campaign Instance: campaign gm players", "Playthrough: campaign players gm")));
   } finally { await s.t.app.close(); }
 });
 
@@ -90,5 +97,20 @@ test("a world on a system with no health roll doesn't offer one, and says so if 
     assert.equal((await s.ok(`${r}/roster`)).rollsHealth, false);
     const asked = await s.call(`${r}/characters/${ben.id}/health/roll`, {});
     assert.deepEqual([asked.status, asked.body.reason], [422, "no-health-roll"]);
+  } finally { await s.t.app.close(); }
+});
+
+test("a system from before gets them when it's opened, without being changed until it's saved; one already drawn is used", async () => {
+  const s = await start();
+  try {
+    const { diagram: _, ...old } = await s.stored(), me = (await s.ok("/me")).id;
+    const world = { id: "mine", name: "world", kind: "entity", ...at, rows: [port("o", "Relationships", "Owner", "Nobody"), port("a", "Fields", "age", "Number", { fieldType: { kind: "primitive", name: "Number" } })] };
+    await s.t.repos.systems.change(me as never, s.sys.id, s.sys.revision, { bundle: { ...old, kinds: {}, diagram: doc([world]) } });
+    const v = await s.ok(`/systems/${s.sys.id}`);
+    assert.deepEqual(v.kinds.map((k: any) => `${k.id} ${k.name}: ${k.fields.map((f: any) => f.name).join(" ")}`), ["mine world: owner age name", "app-campaign Campaign: name world", "app-instance Campaign Instance: campaign gm players", "app-player Player: name"]);
+    assert.equal((await s.stored()).diagram.cards.length, 1, "opening it changes nothing");
+    s.sys = v;
+    await s.draw(v.diagram);
+    assert.equal((await s.stored()).diagram.cards.length, 4);
   } finally { await s.t.app.close(); }
 });
