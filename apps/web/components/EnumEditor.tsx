@@ -60,7 +60,7 @@ function ValueName({ value, label, start, locked, say, done, leave }: { value: s
 
 /** What the panel says of an enum: why it can't be changed on its node, or that changing it does so everywhere. */
 export function EnumNote({ list, base }: { list?: List; base: string }) {
-  if (!list || list.editable) return <p>Change its name and values on the block. This is the system&apos;s own list: Save diagram changes it everywhere, including on Lists.</p>;
+  if (!list || list.editable) return <p>Change its name and values on the block. This is the system&apos;s own list: changing it here changes it everywhere, including on Lists.</p>;
   return list.id === "attribute"
     ? <p>Locked here. Change attributes on the <a href={base + "/kinds/character"}>character page</a>.</p>
     : <p>Locked. You can&apos;t change this list yet.</p>;

@@ -62,6 +62,7 @@ import { PropertyPicker } from "./PropertyPicker";
 import { choiceFor, editableDiagram, propertyChoices, propertySource } from "../lib/properties";
 import { isMany, relationshipLabel, setRelationshipTarget } from "../lib/relationships";
 import { saveDiagram } from "../app/diagram-actions";
+import { autoSaver, PAUSE } from "../lib/auto-save";
 import { portUnder, blocksOf, handledAbove, handleEvent, stopHandling, subscriptions, grant, addRule, ruleFor, STANDS, standAs, type Stands,
   type Card,
   type Row,
@@ -360,6 +361,8 @@ function Editor({ system }: { system: SystemView }) {
   const [saved, setSaved] = useState(initial.saved);
   const [found, setFound] = useState(initial.found);
   const [busy, setBusy] = useState(false);
+  /** Why the last save didn't happen. */
+  const [refused, setRefused] = useState("");
   const [drawn, setDrawn] = useState(system.drawn);
   const [rules, setRules] = useState(initial.view.rules);
   // The Rules tab lists the rules first; opening one shows what it is built with.
@@ -378,10 +381,13 @@ function Editor({ system }: { system: SystemView }) {
   const [link, choose] = useState("");
   // The conditions, filters and formulae open over the canvas, each over the one it was opened from.
   const [levels, setLevels] = useState<Level[]>([]);
+  const at = useRef(revision), typed = useRef(0), untouched = useRef<Diagram | undefined>(doc);
+  const saver = useRef<ReturnType<typeof autoSaver<Diagram, Awaited<ReturnType<typeof saveDiagram>>>>>(null);
   const counted = useRef(0), unsaved = useRef(new Set<number>()), names = useRef(new Map<number, string>());
   /** A new one, or one of the system's that isn't open already. */
   function enter(level: Omit<Level, "key">) {
     if (isOpen(levels, level.kind, level.id)) return false;
+    saver.current?.flush(); // it's saved on its own from here
     setLevels([...levels, { ...level, key: ++counted.current }]);
     return true;
   }
@@ -461,7 +467,7 @@ function Editor({ system }: { system: SystemView }) {
   const right = Math.max(0, ...doc.cards.map((c) => c.position.x + 385));
   const base = "/systems/" + system.id;
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty || !unkept.current) return; // it's here when they're back
     const warn = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = true;
@@ -605,26 +611,42 @@ function Editor({ system }: { system: SystemView }) {
     if (over && targetHandle) return connect({ source, target: over, sourceHandle, targetHandle });
     if (event) say(`Drop “${event.name}” on the entity that handles it.${only.active ? " Only connected is on, so entities that aren’t connected to this one are hidden: turn it off to see them." : ""}`);
   }
-  async function save() {
-    setBusy(true);
-    try {
-      const result = await saveDiagram(system.id, editableDiagram(doc), revision);
-      if (result.revision) {
-        setRevision(result.revision);
-        // Older inside/outside tests came back as the system's conditions: show those, unless there are newer edits.
-        const next = doc.conditions?.length && result.diagram ? result.diagram : doc;
-        setSaved(next);
-        settled();
-        setDoc((now) => (now === doc ? next : now));
-        setDrawn(result.drawn ?? []);
-        say("Diagram saved.");
-      } else say(result.error ?? "Save failed. Your edits are still here.");
-    } catch {
-      say("Save failed. Check the connection before retrying.");
-    } finally {
-      setBusy(false);
-    }
-  }
+  // It saves itself a moment after an edit, but not while they're dragging or typing.
+  saver.current ??= autoSaver({
+    busy: setBusy,
+    blocked: () => !!drag.current || Date.now() - typed.current < PAUSE,
+    send: (sent) => saveDiagram(system.id, editableDiagram(sent), at.current),
+    done: (sent, result) => {
+      setRefused(result.revision ? "" : result.error ?? "Something went wrong.");
+      if (!result.revision) return;
+      setRevision((at.current = result.revision));
+      // Older inside/outside tests came back as the system's conditions: show those, unless there are newer edits.
+      const next = sent.conditions?.length && "diagram" in result && result.diagram ? result.diagram : sent;
+      setSaved(next);
+      settled();
+      setDoc((now) => (now === sent ? next : now));
+      setDrawn(("drawn" in result && result.drawn) || []);
+    },
+  });
+  useEffect(() => {
+    if (doc === saved) setRefused("");
+    if (doc === untouched.current) return saver.current!.rest(doc); // only what they change is saved by itself
+    untouched.current = undefined;
+    if (doc === saved) saver.current!.rest(doc);
+    else saver.current!.edited(doc);
+  }, [doc, saved]);
+  useEffect(() => {
+    const path = location.pathname, hidden = () => { if (document.visibilityState === "hidden") saver.current!.flush(); }, key = () => { typed.current = Date.now(); };
+    document.addEventListener("visibilitychange", hidden);
+    document.addEventListener("keydown", key, true);
+    return () => {
+      document.removeEventListener("visibilitychange", hidden);
+      document.removeEventListener("keydown", key, true);
+      // A code change starts this afresh on the same page, and goes on from the browser's copy.
+      if (location.pathname !== path) saver.current!.flush();
+      saver.current!.stop();
+    };
+  }, []);
   // An enum made here is always drawn, so only the lists the system came with are offered.
   const offered = system.enums.filter((e) => !e.mine && !doc.cards.some((c) => c.list === e.id));
   const listOf = (c: Card) => system.enums.find((e) =>
@@ -818,7 +840,7 @@ function Editor({ system }: { system: SystemView }) {
       placed={!!id && (i > 0 || doc.cards.some((c) => c[kind] === id))} close={leave}
       named={(name) => void names.current.set(level.key, name)} dirty={(is) => { if (is) unsaved.current.add(level.key); else unsaved.current.delete(level.key); }} anyDirty={() => unsaved.current.size > 0}
       saved={(next, name) => {
-        setRevision(next);
+        setRevision((at.current = next));
         leave();
         if (name) setNews({ seq: ++counted.current, kind, id, name, revision: next, ...(id ? { before: piece?.inputs ?? [] } : { at: level.at }), to: under?.key });
         say(heading(kind).replace(/s$|e$/, "") + (name ? " saved." : " removed."));
@@ -868,7 +890,7 @@ function Editor({ system }: { system: SystemView }) {
       <nav>
         <a href="/systems">Systems</a> / <strong>{system.name}</strong>{ruleName && <> / <span>{ruleName}</span></>}
         {!levels.length && <><CanvasSearch doc={doc} system={system} go={goTo} />{!rules && <FacetFilter offered={facetsOf(cards)} hidden={hidden} change={hide} />}<OnlyConnected only={only} /></>}
-        <span style={{ marginLeft: "auto" }}>{dirty ? "Unsaved" : "Saved"}</span>
+        <span className="sg-status" role="status" title={refused || undefined}>{busy ? "Saving…" : refused ? <><b>Not saved.</b> {refused}</> : dirty ? "Not saved yet" : "Saved"}</span>
         <button
           disabled={!undo.current.length}
           onClick={() => {
@@ -879,8 +901,8 @@ function Editor({ system }: { system: SystemView }) {
         >
           ↶ Undo
         </button>
-        <button className="sg-primary" disabled={!dirty || busy} onClick={save}>
-          {busy ? "Saving…" : rules ? "Save rule" : "Save diagram"}
+        <button className="sg-primary" disabled={!dirty || busy} onClick={() => void saver.current!.save(doc)}>
+          Save now
         </button>
       </nav>
       <StudioSidebar active={shownTab} setActive={openTab} back={[null, !listing && <BackTo list="rules" go={() => setListing(true)} />]}>
@@ -1017,7 +1039,8 @@ function Editor({ system }: { system: SystemView }) {
           <CanvasControls cleanUp={cleanUp} disabled={!cards.length || only.active} />
         </ReactFlow>
         {found && <KeptChanges found={found} close={() => setFound(undefined)}
-          bring={() => { replace(found.kept.doc); from.current = found.kept.key; setFound({ ...found, back: true }); }}
+          bring={() => { replace((untouched.current = found.kept.doc)); // it replaces a newer save, so not by itself
+            from.current = found.kept.key; setFound({ ...found, back: true }); }}
           discard={async () => {
             if (found.back) { replace(saved); settled(); return say("Your unsaved changes are discarded. Undo brings them back."); }
             if (!(await sure({ title: "Discard these unsaved changes?", message: "They were never saved, so they can’t be brought back.", confirm: "Discard them" }))) return;
@@ -1046,7 +1069,7 @@ function Editor({ system }: { system: SystemView }) {
             ? "Drag a published event to an empty Handles port. Name the rule, then connect its outputs to step inputs."
             : "Drag from Relationships to another entity. Name the relationship and choose One or Many here. Drag from Grants to an entity to grant it. Tick “equipped” on a field, and whoever has what it holds has its actions too. An event is a name and what it carries. Drag it to every entity that handles it; its rule can come later, from Handles. Fields, events and what each event carries are changed on the block."}
         </p>
-        <p>Entities, events, enums, Conditions, Filters and Formulae are the system’s own, so saving changes them. A rule that says “Runs in play” is what worlds on this system play by, from the moment you save it, in place of the system’s own rule with the same name and event. One marked “Draft” doesn’t run yet, and says why.</p>
+        <p>Entities, events, enums, Conditions, Filters and Formulae are the system’s own, so changing them here changes the system: the canvas saves itself a moment after each change. A rule that says “Runs in play” is what worlds on this system play by, from the moment it’s saved, in place of the system’s own rule with the same name and event. One marked “Draft” doesn’t run yet, and says why.</p>
       </aside>
       </div>
       {picking && <PiecePicker kind={picking.kind} at={picking.client} close={() => ask(null)}

@@ -732,3 +732,5 @@
 .sg-kept button {
   flex: none;
 }
+.studio .sg-status { margin-left: auto; min-width: 0; max-width: 420px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 12px; line-height: 15px; color: #a7afba; }
+.studio .sg-status b { color: #e5786d; }

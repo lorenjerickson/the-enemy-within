@@ -2,7 +2,7 @@ import type { Diagram } from "@wanderlust/contracts";
 
 /**
  * Edits that aren't saved yet, kept in this browser as they're made, so nothing that takes the page away takes them too.
- * Each tab keeps its own. They're never saved to the system by themselves.
+ * Each tab keeps its own.
  */
 export type Kept = { key: string; revision: number; at: number; doc: Diagram };
 /** `back`: they go on from what's saved now. `older`: the system has been saved since, so it's the person who decides. */
@@ -52,6 +52,12 @@ function read(key: string): Kept | undefined {
   }
 }
 
+/** Whether two drawings are the same system: a save gives an enum its list, and may put the parts of a card in another order. */
+export function alike(a: Diagram, b: Diagram) {
+  const said = (d: Diagram) => JSON.stringify(d, (k, v) => (k === "list" ? undefined : v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([x], [y]) => (x < y ? -1 : 1))) : v));
+  return said(a) === said(b);
+}
+
 /** What was left unsaved: this tab's own, otherwise the latest of another's. What's the same as `saved` is nothing to bring back. */
 export function find(systemId: string, tab: string, revision: number, saved: Diagram): Found | undefined {
   let keys: string[] = [];
@@ -60,8 +66,8 @@ export function find(systemId: string, tab: string, revision: number, saved: Dia
   } catch {
     return undefined;
   }
-  const own = keyOf(systemId, tab), same = JSON.stringify(saved);
-  const all = keys.map(read).filter((k): k is Kept => !!k && JSON.stringify(k.doc) !== same);
+  const own = keyOf(systemId, tab);
+  const all = keys.map(read).filter((k): k is Kept => !!k && !alike(k.doc, saved));
   const kept = all.find((k) => k.key === own) ?? all.sort((a, b) => b.at - a.at)[0];
   return kept && { kept, back: kept.revision === revision };
 }
