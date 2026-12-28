@@ -403,7 +403,7 @@ export class SightController {
     const by = inOrder(e), members = (await membersOf(this.repos, scope)).filter((t) => scope.as === "gm" || t.id.startsWith("party:") || seen.some((s) => s.id === t.id)).sort((a, b) => by(a.id, b.id)), long = (id: string) => (e.plans.get(id) ?? []).reduce((n, p) => n + p.seconds, 0);
     let from = 0;
     return { round: e.round, seconds: ROUND_SECONDS, second: e.second, waits: await this.held(await this.asGm(scope)),
-      who: members.map((t) => ({ token: t.id, name: t.name, ready: e.ready.has(t.id), planned: scope.as === "gm" || t.id === me ? long(t.id) : 0, mine: t.id === me, order: e.order.get(t.id) ?? null })),
+      who: members.map((t) => ({ token: t.id, name: t.name, ready: e.ready.has(t.id), planned: scope.as === "gm" || t.id === me ? long(t.id) : 0, mine: t.id === me, order: scope.as === "gm" || t.id === me ? e.order.get(t.id) ?? null : null })),
       plan: (me ? e.plans.get(me) ?? [] : []).map((p) => { const at = from; from += p.seconds; return { id: p.plan, words: p.words, gave: p.gave, from: at, seconds: p.seconds, fits: from <= ROUND_SECONDS }; }) };
   }
   /** The tokens whose actions have no second now: whoever waits for an answer, or has a roll to make, or whose last second isn't over. */

@@ -6,7 +6,8 @@ import type { AskedRoll, Declare, MyRolls, Party, RunAddress, RunView, Sight } f
 import { insidePolygon, type Point } from "@wanderlust/engine/visibility";
 import { flickers, lightNow, sightMoment, SIGHT_STEP_MS } from "@wanderlust/engine/flicker";
 import { SoftLamps } from "./MapParts";
-import { answerLink, declareEvent, moveToken, myRolls, partyNow, pingSpot, placeCharacter, putToken, rollsAsked, settleHold, sightOf } from "../app/run-actions";
+import { answerLink, declareEvent, encounterDo, moveToken, myRolls, partyNow, pingSpot, placeCharacter, putToken, rollsAsked, settleHold, sightOf } from "../app/run-actions";
+import { EncounterPanel } from "./EncounterPanel";
 import { RollAsk, RollPrompt, RuleRolls } from "./Rolls";
 import { useRouter } from "next/navigation";
 import { Attendance } from "./Attendance";
@@ -410,6 +411,13 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
     if (!r.ok) return setProblem(r.message);
     setSight(r.value);
   }
+  async function encounter(what: string) {
+    setProblem(null); setMode(null); setDeclaring(null); setSending(true);
+    const r = await encounterDo(run, what, playing?.userId, acting ?? undefined);
+    setSending(false);
+    if (!r.ok) return setProblem(r.message);
+    setSight(r.value);
+  }
   const running = sight.sight?.speeds?.running ?? 0;
 
   return (
@@ -417,7 +425,7 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
       <header className="play-top">
         <h1>{view.name}</h1>
         <span className={`chip ${gm ? "chip-amber" : "chip-teal"}`}>{gm ? "GM" : view.viewer === "player" ? "Player" : "Spectator"}</span>
-        <span className="chip">{state}</span>
+        <span className="chip">{sight.encounter ? `Encounter · round ${sight.encounter.round}` : state}</span>
         {sight.watching && <span className="chip chip-teal">Watching as {sight.watching}</span>}
         {placing && sight.place && (
           // F6P9 (the old app): "Place the party." over the map, a button for each still to place.
@@ -590,17 +598,19 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
         {picked ? (
           <>
             <h2>{picked.name}{picked.of.kind === "character" && playedBy(picked.of.id) ? ` · ${playedBy(picked.of.id)}` : ""}</h2>
-            <p className="muted">{picked.walking != null ? "Walking" : held(picked.id) ? "Waiting for the GM" : status === "in-session" ? "Free movement" : "Waiting for the session"}</p>
-            <dl className="play-facts"><dt>Doing</dt><dd>{doing(picked.id) ? doingWords(doing(picked.id)!) : picked.walking != null ? "Walking" : held(picked.id) ? "Stopped" : status === "in-session" ? "Exploring" : "Resting"}</dd><dt>On</dt><dd>{level?.name}</dd></dl>
+            <p className="muted">{picked.walking != null ? "Walking" : held(picked.id) ? "Waiting for the GM" : sight.encounter ? "In the encounter" : status === "in-session" ? "Free movement" : "Waiting for the session"}</p>
+            <dl className="play-facts"><dt>Doing</dt><dd>{doing(picked.id) ? doingWords(doing(picked.id)!) : picked.walking != null ? "Walking" : held(picked.id) ? "Stopped" : sight.encounter ? (sight.encounter.second === null ? "Planning" : "Nothing") : status === "in-session" ? "Exploring" : "Resting"}</dd><dt>On</dt><dd>{level?.name}</dd></dl>
             {acts && <p className="muted small">Click a token to act as it; hold and drag one to move it there at once.</p>}
           </>
         ) : <p className="muted">Choose a token on the map to see it here.</p>}
+        {sight.encounter ? <EncounterPanel of={sight.encounter} gm={gm && !playing} busy={sending} go={(what) => void encounter(what)} act={(token) => void actAs(token)} />
+          : gm && !playing && status === "in-session" && <p className="play-actions"><button type="button" className="secondary" disabled={sending} onClick={() => void encounter("encounter/start")}>Start an encounter</button></p>}
         {!acts && !watchingOnly && mineId && status === "in-session" && (
           <section className="play-actions" aria-label="Actions">
             <h2>Actions</h2>
             {doing(mineId) && <p role="status">{doingWords(doing(mineId)!)}</p>}
-            {can.length > 0 && <DeclareActions can={can} now={declaring} busy={sending || held(mineId) || !!doing(mineId)} begin={(d) => { setProblem(null); if (d) void take({ event: d.event, given: {} }); else setDeclaring(null); }} give={give} />}
-            {!sight.sight?.ruled && <div className="play-tiles">
+            {can.length > 0 && <DeclareActions can={can} now={declaring} busy={sending || held(mineId) || !!doing(mineId) || (!!sight.encounter && sight.encounter.second !== null)} begin={(d) => { setProblem(null); if (d) void take({ event: d.event, given: {} }); else setDeclaring(null); }} give={give} />}
+            {!sight.sight?.ruled && !sight.encounter && <div className="play-tiles">
               {(["move", "run"] as const).map((id) => (
                 <button key={id} type="button" className={`play-tile${mode === id ? " on" : ""}`} aria-pressed={mode === id} title={tileTitle(id, running)}
                   disabled={!canMove || (id === "run" && running <= 0)} onClick={() => { setDeclaring(null); setMode((m) => pressTile(m, id, running)); }}>

@@ -495,3 +495,11 @@ main.play-map { max-width: none; margin: 0; padding: 0; }
 .play .chip.play-mode-advantage { background: var(--color-teal-tint); color: var(--color-teal); }
 .play .chip.play-mode-disadvantage { background: color-mix(in srgb, var(--color-danger) 14%, transparent); color: var(--color-danger); }
 .play-die.dropped { opacity: 0.5; }
+.play-round { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--color-line-subtle); border-radius: 6px; }
+.play-plan { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.play-plan li > span { display: inline-block; max-width: calc(100% - 44px); vertical-align: top; overflow-wrap: anywhere; }
+.play-plan li > button { float: right; }
+.play-late { display: block; color: var(--color-amber); }
+.play-order { display: grid; gap: 6px; }
+.play-order li { display: flex; align-items: center; gap: 8px; }
+.play-order li > :first-child { flex: 1; min-width: 0; text-align: left; justify-content: flex-start; padding-left: 0; }

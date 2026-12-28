@@ -68,6 +68,13 @@ export async function declareEvent(run: RunAddress, what: Declare, playing?: str
   return r.ok ? { ok: true, value: r.value } : { ok: false, message: r.error.message };
 }
 
+/** An encounter: started, planned, played and ended. */
+export async function encounterDo(run: RunAddress, what: string, playing?: string, acting?: string): Promise<{ ok: true; value: Sight } | { ok: false; message: string }> {
+  if (!/^(encounter\/[a-z-]+|plan\/[\w-]+\/remove)$/.test(what)) return { ok: false, message: "That can't be done." };
+  const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).encounter(what, playing, acting);
+  return r.ok ? { ok: true, value: r.value } : { ok: false, message: r.error.message };
+}
+
 /** F6P9: the GM places a party character inside the green start area (the old "Place the party"). */
 export async function placeCharacter(run: RunAddress, character: string, at: { x: number; y: number }): Promise<{ ok: true; value: Sight } | { ok: false; message: string }> {
   const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).placeCharacter(character, at);
