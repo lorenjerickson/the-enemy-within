@@ -52,7 +52,8 @@ export function restoreView(raw: string | null, doc: Diagram, revision: number):
   if (!value || ![false, true, "all"].includes(value.rules)) return fallback;
   const tab = [0, 1, 2, 3].includes(value.tab) ? value.tab : 0;
   const card = doc.cards.find((c) => c.id === value.selected);
-  const visible = card && (value.rules === "all" || (value.rules
+  // Nothing chosen is a choice too, except that a rule is known by what's chosen on it.
+  const visible = value.selected === "" ? value.rules !== true : card && (value.rules === "all" || (value.rules
     ? rulesView(doc, card.id).cards.some((c) => c.id === card.id)
     : card.kind !== "step"));
   if (!visible) {
@@ -61,7 +62,7 @@ export function restoreView(raw: string | null, doc: Diagram, revision: number):
     if (value.rules === "all" && entity) return { rules: "all", selected: entity.id, tab };
     return { ...fallback, tab };
   }
-  const view: StudioView = { rules: value.rules, selected: card.id, tab };
+  const view: StudioView = { rules: value.rules, selected: value.selected, tab };
   if (Array.isArray(value.collapsed)) {
     const valid = new Set(doc.cards.filter((c) => c.kind !== "step")
       .flatMap((c) => (c.kind === "enum" ? ["Values"] : groups).map((g) => sectionKey(c.id, g))));
