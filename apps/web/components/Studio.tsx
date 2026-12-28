@@ -19,7 +19,7 @@ import "@xyflow/react/dist/style.css";
 import "./studio.css";
 import { forget, forgetOwn, keep, open, type Found } from "../lib/unsaved";
 import { KeptChanges } from "./KeptChanges";
-import { readView, restoreView, sectionKey, toggleSection, writeView, type StudioView } from "../lib/studio-view";
+import { readView, restoreView, sectionKey, toggleAll, toggleSection, writeView, type StudioView } from "../lib/studio-view";
 import { updateMeasurements } from "../lib/node-measurements";
 import { kindLines, listWords, matchWords, removalProblem, typeLines, typeTargets } from "../lib/field-types";
 import { EnumNote, EnumRows } from "./EnumEditor";
@@ -107,6 +107,9 @@ type Data = {
   list?: SystemView["enums"][number];
   /** The parts of entities that don't show. */
   hidden: Facet[];
+  /** The chosen node, which everything of shows: an event it handles is drawn from its publisher. */
+  chosen: string;
+  foldAll: () => void;
   toggle: (key: string) => void;
   card: Card;
   doc: Diagram;
@@ -124,13 +127,13 @@ type Data = {
   /** To the canvas of the condition, filter or formula this is a use of. */
   open?: () => void;
 };
-function Block({ data: { card: c, doc, rules, focused, focus, publish, change, say, status, collapsed, hidden, toggle, open, rule, unhandle, list }, selected }: NodeProps<Node<Data>>) {
+function Block({ data: { card: c, doc, rules, focused, focus, publish, change, say, status, collapsed, hidden, chosen, foldAll, toggle, open, rule, unhandle, list }, selected }: NodeProps<Node<Data>>) {
   const { title, detail, slots } = cardPresentation(c);
   const choices = c.operation === "Read property" ? propertyChoices(doc, c) : [];
   const update = useUpdateNodeInternals();
   // It's measured as it appears; this is for what changes on it after.
   const appeared = useRef(false);
-  useLayoutEffect(() => { if (appeared.current) update(c.id); appeared.current = true; }, [update, c.rows, c.id, rules, collapsed]);
+  useLayoutEffect(() => { if (appeared.current) update(c.id); appeared.current = true; }, [update, c.rows, c.id, rules, collapsed, hidden, chosen]);
   const shows = (f: string) => !hidden.includes(f as Facet);
   /** Whose a relationship is, and how many: "One · Creature". */
   const toOwner = (r: Row) => { const to = doc.cards.find((t) => t.id === r.ref); return to ? (isMany(r) ? "Many" : "One") + " · " + to.name : r.type; };
@@ -145,14 +148,16 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
   const editing = selected && !rules && c.kind === "entity";
   const listing = selected && !rules && c.kind === "enum" && (!list || list.editable);
   /** The events some entity handles. */
-  const heard = new Set(rules ? [] : subscriptions(doc).map((w) => w.sourceHandle));
+  const said = rules ? [] : subscriptions(doc), heard = new Set(said.map((w) => w.sourceHandle)), toChosen = new Set(said.filter((w) => w.target === chosen).map((w) => w.sourceHandle));
+  const parts = [...groups, "Starts"].every((g) => collapsed.includes(sectionKey(c.id, g)));
   return (
     <div className={"sg-card" + (selected ? " chosen" : "") + (everyFacet.every((f) => !shows(f)) ? " sg-bare" : "")}>
       <header>
         {!rules && target("entity")}
-        {!shows("Publishes") && shows("Handles") && c.rows.filter((r) => r.group === "Publishes" && heard.has(r.id)).map((r) => <Handle key={r.id} type="source" position={Position.Right} id={r.id} isConnectable={false} className="sg-event-port" />)}
+        {!shows("Publishes") && c.rows.filter((r) => r.group === "Publishes" && (shows("Handles") ? heard.has(r.id) : toChosen.has(r.id))).map((r) => <Handle key={r.id} type="source" position={Position.Right} id={r.id} isConnectable={false} className="sg-event-port" />)}
         <span>{c.kind === "entity" ? "◇" : c.kind === "enum" ? "≡" : "↳"}</span>
         {editing || (listing && (!list || list.mine)) ? <NameInput label={c.kind === "enum" ? "Enum name" : "Entity name"} value={c.name} change={(name) => change(c.id, (x, d) => (d.cards.some((o) => o !== x && o.kind !== "step" && o.name.trim().toLowerCase() === name.toLowerCase()) ? say("There's already something called " + name + ".") : renameCard(d, x, name)))} /> : title}
+        {editing && <button type="button" className="nodrag nopan sg-fold-all" aria-label={(parts ? "Expand" : "Collapse") + " all of " + c.name} title={parts ? "Expand all" : "Collapse all"} onKeyDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); foldAll(); }}>{parts ? "▸ Expand all" : "▾ Collapse all"}</button>}
         {slots && <div className="sg-detail" title={detail}>{detail}</div>}
       </header>
       {!rules && c.kind === "entity" && (editing || c.kindOf) && (
@@ -315,7 +320,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
           </section>
         );
       })}
-      {!rules && c.kind === "entity" && shows("Starts") && <StartValues card={c} doc={doc} editing={editing} edit={(fn) => change(c.id, fn)} />}
+      {!rules && c.kind === "entity" && shows("Starts") && <StartValues folded={collapsed.includes(sectionKey(c.id, "Starts"))} fold={() => toggle(sectionKey(c.id, "Starts"))} card={c} doc={doc} editing={editing} edit={(fn) => change(c.id, fn)} />}
     </div>
   );
 }
@@ -684,7 +689,7 @@ function Editor({ system }: { system: SystemView }) {
             label: r.group === "Grants" ? "grants" : relationshipLabel(r),
           })),
       )];
-  const wires = view ? every : wiresShown(cards, every, hidden);
+  const wires = view ? every : wiresShown(cards, every, hidden, selected);
   const only = useOnlyConnected({ view: rules === true ? "rule " + (cards.find((c) => c.rule)?.id ?? "") : String(rules), pane: canvas, nodes: cards, wires, chosen: selected,
     less: rules ? "" : hidden.join(), height: (id) => measurements.get(id)?.height });
   // The outline names each connection by the event, output or relationship it leaves from.
@@ -742,7 +747,7 @@ function Editor({ system }: { system: SystemView }) {
     focus(id);
   }
   /** To a node found by name, wherever it is: the tab and drawing it's in, with it chosen and in the middle. */
-  function goTo(place: Place, facet?: string) {
+  function goTo(place: Place) {
     choose("");
     // Over whatever is open, so leaving it comes back here.
     if ("piece" in place) return void enter({ kind: place.piece, id: place.id, node: place.node });
@@ -752,10 +757,8 @@ function Editor({ system }: { system: SystemView }) {
     if (step) setListing(false);
     setTab(step ? 1 : 0);
     select(place.card);
-    // What's found is shown, so that part of the entities is too: they're brought together again first.
-    const found = !step && hidden.includes(facet as Facet);
-    if (found) hide(hidden.filter((f) => f !== facet));
-    fit(place.card, 20, found ? 420 : 90);
+    // What's found is chosen, so all of it shows, whatever the others hide.
+    fit(place.card, 20, 90);
   }
   function ruleOf(handler: string) {
     const has = ruleFor(doc, handler);
@@ -997,7 +1000,7 @@ function Editor({ system }: { system: SystemView }) {
             ...only.place(c),
             selected: c.id === selected && !link,
             data: {
-              card: c, doc, rules: !!rules, focused: !!view?.focused, focus, publish, change, say, status: rules ? statusOf(c.id) : undefined, collapsed, hidden: rules ? NONE : hidden, open: openerOf(c), rule: ruleOf, unhandle: (id: string) => void unhandle(id), list: c.kind === "enum" ? listOf(c) : undefined,
+              card: c, doc, rules: !!rules, focused: !!view?.focused, focus, publish, change, say, status: rules ? statusOf(c.id) : undefined, collapsed, hidden: rules || c.id === selected ? NONE : hidden, chosen: rules || !hidden.length ? "" : selected, foldAll: () => setCollapsed((keys) => toggleAll(keys, c.id)), open: openerOf(c), rule: ruleOf, unhandle: (id: string) => void unhandle(id), list: c.kind === "enum" ? listOf(c) : undefined,
               toggle: (key: string) => setCollapsed((keys) => toggleSection(keys, key)),
             },
           }))}

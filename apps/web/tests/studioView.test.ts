@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { example, rulesView } from "../lib/diagram.ts";
-import { restoreView, readView, sectionKey, toggleSection, writeView } from "../lib/studio-view.ts";
+import { restoreView, readView, sectionKey, toggleAll, toggleSection, writeView } from "../lib/studio-view.ts";
 
 const doc = example();
 const handler = doc.cards.find((c) => c.rule)!;
@@ -81,4 +81,11 @@ test("section visibility is independent by entity and group and restores without
   assert.deepEqual(restored.viewport, viewport);
   assert.deepEqual(restoreView(stored({ collapsed: "bad" }), doc, 7), view);
   assert.equal(JSON.stringify(doc), before);
+});
+
+test("one control closes every part of an entity, or opens them all once they're all closed; another entity's stay as they are", () => {
+  const other = sectionKey("b", "Fields"), closed = toggleAll([other, sectionKey("a", "Fields")], "a");
+  assert.deepEqual([closed.includes(other), ["Fields", "Commands", "Starts"].every((g) => closed.includes(sectionKey("a", g)))], [true, true]);
+  assert.deepEqual(toggleAll(closed, "a"), [other]);
+  assert.deepEqual(toggleAll(toggleSection(closed, sectionKey("a", "Fields")), "a").sort(), [...closed].sort(), "with one open, it closes them");
 });

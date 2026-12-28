@@ -736,3 +736,6 @@
 }
 .studio .sg-status { margin-left: auto; min-width: 0; max-width: 420px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 12px; line-height: 15px; color: #a7afba; }
 .studio .sg-status b { color: #e5786d; }
+/* The chosen entity's own control: all its parts open or closed at once. */
+.studio .sg-card header .sg-fold-all { flex: none; padding: 2px 4px; color: #a7afba; font-size: 11px; white-space: nowrap; }
+.studio .sg-card header .sg-fold-all:hover, .studio .sg-card header .sg-fold-all:focus-visible { color: #ede7db; }

@@ -40,14 +40,15 @@ function PartType({ doc, type, label, list, change }: { doc: Diagram; type: stri
 }
 
 /** What an entity starts with; for an action, what it is before anyone chooses it: what's left open is asked for then. */
-export function StartValues({ card, doc, editing, edit }: { card: Card; doc: Diagram; editing: boolean; edit: Edit }) {
+export function StartValues({ card, doc, editing, edit, folded, fold }: { card: Card; doc: Diagram; editing: boolean; edit: Edit; folded: boolean; fold: () => void }) {
   const action = !!actionEventOf(doc.cards, card), fields = startFields(doc, card).filter((f) => action || editing || f.own !== undefined || f.from);
   if (!fields.length) return null;
   const set = (key: string, v?: number | string | boolean) => edit((c) => { const { [key]: _, ...rest } = c.values ?? {}; c.values = v === undefined ? rest : { ...rest, [key]: v }; });
   return (
     <section className="sg-values">
-      <small>{action ? "When it’s chosen" : "Starts with"}</small>
-      {fields.map(({ key, name, typed, choices, own, from, words }) => {
+      <div className="sg-heading"><button type="button" className="nodrag nopan" aria-expanded={!folded} onKeyDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); fold(); }}>
+        <span aria-hidden="true">{folded ? "▸" : "▾"}</span>{action ? "When it’s chosen" : "Starts with"} <span>{fields.length}</span></button></div>
+      {!folded && fields.map(({ key, name, typed, choices, own, from, words }) => {
         const open = from ?? (action ? "asked for" : "nothing"), label = action ? "What " + name + " is" : "What " + name + " starts as";
         return (
           <label key={key} className="sg-value"><span>{name}</span>

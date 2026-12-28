@@ -10,6 +10,11 @@ export type StudioView = {
   viewport?: Viewport;
 };
 
+/** Opens every part of an entity, or closes them all: closes when any is open. */
+export function toggleAll(collapsed: string[], id: string): string[] {
+  const all = [...groups, "Starts"].map((g) => sectionKey(id, g)), rest = collapsed.filter((k) => !all.includes(k));
+  return all.every((k) => collapsed.includes(k)) ? rest : [...rest, ...all];
+}
 export function sectionKey(id: string, group: string) {
   return group + ":" + id;
 }
@@ -65,7 +70,7 @@ export function restoreView(raw: string | null, doc: Diagram, revision: number):
   const view: StudioView = { rules: value.rules, selected: value.selected, tab };
   if (Array.isArray(value.collapsed)) {
     const valid = new Set(doc.cards.filter((c) => c.kind !== "step")
-      .flatMap((c) => (c.kind === "enum" ? ["Values"] : groups).map((g) => sectionKey(c.id, g))));
+      .flatMap((c) => (c.kind === "enum" ? ["Values"] : [...groups, "Starts"]).map((g) => sectionKey(c.id, g))));
     view.collapsed = [...new Set<unknown>(value.collapsed)]
       .filter((key): key is string => typeof key === "string" && valid.has(key));
   }

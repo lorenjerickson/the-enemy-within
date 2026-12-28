@@ -38,6 +38,11 @@ test("each part of the nodes takes its own wires with it, in two systems with no
   assert.deepEqual([h, k], before, "nothing of the diagram changes");
 });
 
+test("the chosen one's wires all show, from it and to what it handles, whatever is hidden on the rest", () => {
+  const h = harbor(), all = wiresOf(h), of = (id?: string) => wiresShown(h.cards, all, everyFacet, id).map((w) => `${h.cards.find((c) => c.id === w.source)!.name} > ${h.cards.find((c) => c.id === w.target)!.name}`), id = (n: string) => h.cards.find((c) => c.name === n)!.id;
+  assert.deepEqual([of(), of(id("Ship")), of(id("Dock")), of(id("Vessel"))], [["Ship > Vessel"], ["Ship > Vessel", "Ship > Size", "Ship > Dock", "Ship > Dock"], ["Ship > Vessel", "Ship > Dock", "Dock > Crane"], ["Ship > Vessel"]]);
+});
+
 test("only what some node has a place for is offered; all and none are what the toggles come to", () => {
   assert.deepEqual([facetsOf(harbor().cards), facetsOf(kitchen().cards).includes("Values"), facetsOf([])], [everyFacet, false, []]);
   const offered = facetsOf(kitchen().cards);

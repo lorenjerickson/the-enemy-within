@@ -49,8 +49,8 @@ export function useOnlyConnected<W extends Wires[number]>({ view, pane, nodes, w
   }, [what]);
 
   const visible = shown && new Set(shown.ids);
-  // A node that opens up, as the chosen one does, never covers the next.
-  const placed = less && height ? makeRoom(spots, height) : spots;
+  // A node that opens up never covers the next, except the chosen one, which lies over what's below it: what's clicked next has to stay where it is.
+  const placed = less && height ? makeRoom(spots, (id) => (id === chosen ? 0 : height(id))) : spots;
   return {
     on, active, can: on || (!!chosen && ids.includes(chosen)),
     toggle() { setTrack({ ...now, added: [], at: on ? now.at : chosen }); turn(!on); },

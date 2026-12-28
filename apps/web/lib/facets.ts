@@ -17,12 +17,13 @@ export function toggled(hidden: readonly Facet[], f: Facet, offered: readonly Fa
   return !left.length ? [] : left.length === offered.length ? [...everyFacet] : next;
 }
 
-/** The wires to draw: each goes with the part it comes from, an event's with either of its ends. What an entity is a kind of always shows. */
-export function wiresShown<W extends { source: string; sourceHandle?: string | null }>(cards: Diagram["cards"], wires: readonly W[], hidden: readonly Facet[]): W[] {
+/** The wires to draw: each goes with the part it comes from, an event's with either of its ends. What an entity is a kind of always shows, and so does everything of the chosen one, which nothing is hidden on. */
+export function wiresShown<W extends { source: string; target?: string; sourceHandle?: string | null }>(cards: Diagram["cards"], wires: readonly W[], hidden: readonly Facet[], chosen?: string): W[] {
   if (!hidden.length) return [...wires];
   const groups = new Map(cards.flatMap((c) => c.rows.map((r) => [c.id + " " + r.id, r.group as string])));
   return wires.filter((w) => {
     const group = groups.get(w.source + " " + w.sourceHandle);
+    if (w.source === chosen || (group === "Publishes" && w.target === chosen)) return true;
     return group === "Publishes" ? !hidden.includes("Publishes") || !hidden.includes("Handles") : !hidden.includes((group === "Attributes" ? "Fields" : group) as Facet);
   });
 }
