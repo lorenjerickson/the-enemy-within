@@ -272,7 +272,6 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                     </b>}
                     {origin && <div className="sg-muted">{origin}</div>}
                     {g === "Fields" && matchWords(doc, r) && <div className="sg-muted">{matchWords(doc, r)}</div>}
-                    {g === "Fields" && r.inUse && <div className="sg-muted">equipped: grants its actions</div>}
                     {g === "Fields" && r.grantor && <div className="sg-muted">what grants it</div>}
                     {(g === "Publishes" || g === "Commands") && r.type && <div className="sg-muted">{listWords(r.type)}</div>}
                     {event && (
@@ -1084,7 +1083,7 @@ function Editor({ system }: { system: SystemView }) {
             ? "Add steps, conditions, filters and formulae from the left. Connect triggered to what the rule does, and connect what the event carries to each input."
             : rules
             ? "Drag a published event to an empty Handles port. Name the rule, then connect its outputs to step inputs."
-            : "Drag from Relationships to another entity. Name the relationship and choose One or Many here. Drag from Grants to an entity to grant it. Tick “equipped” on a field, and whoever has what it holds has its actions too. An event is a name and what it carries. Drag it to every entity that handles it; its rule can come later, from Handles. A command is something a person or a rule can ask of it; draw what it does from its line. Fields, events and what each event carries are changed on the block."}
+            : "Drag from Relationships to another entity. Name the relationship and choose One or Many here. Drag from Grants to an entity to grant it. Whatever an entity’s own fields hold gives it its actions too, but not what’s inside that, and not a creature’s own. An event is a name and what it carries. Drag it to every entity that handles it; its rule can come later, from Handles. A command is something a person or a rule can ask of it; draw what it does from its line. Fields, events and what each event carries are changed on the block."}
         </p>
         <p>Entities, events, enums, Conditions, Filters and Formulae are the system’s own, so changing them here changes the system: the canvas saves itself a moment after each change. A rule that says “Runs in play” is what worlds on this system play by, from the moment it’s saved, in place of the system’s own rule with the same name and event. One marked “Draft” doesn’t run yet, and says why.</p>
       </aside>

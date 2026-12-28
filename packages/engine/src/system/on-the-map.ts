@@ -10,7 +10,7 @@ import { asWords, nice } from "./phrases.ts";
 
 /** One of the system's things, as its rules get it. `$token` is the token it is on the map, `$at` where that stands. */
 export type Thing = { $is?: string; $token?: string; $at?: { x: number; y: number }; name?: string; [k: string]: unknown };
-type Kind = { name?: string; kindOf?: string; stands?: "characters" | "creatures" | "all" | "hazards" | "triggers"; fields?: Record<string, { type: string; name?: string; inUse?: true; grantor?: true }>; grants?: string[]; values?: Record<string, unknown> };
+type Kind = { name?: string; kindOf?: string; stands?: "characters" | "creatures" | "all" | "hazards" | "triggers"; fields?: Record<string, { type: string; name?: string; link?: true; inUse?: true; grantor?: true }>; grants?: string[]; values?: Record<string, unknown> };
 /** What someone does with an area on the map that its entity has an event for. */
 export type InArea = "enters" | "leaves" | "inside";
 /** What someone does with something they have that its entity has an event for: it's in use from now on, or not any more. */
@@ -76,13 +76,16 @@ function ofAction(b: object, entity: string, when: OfAction): string | undefined
 
 /** What a field holds: the thing, or each in its list or map, with where in it that is. */
 const heldIn = (v: unknown): [string[], Thing][] => (v && typeof v === "object" ? ("$is" in v ? [[[], v as Thing]] : Object.entries(v).flatMap(([k, x]): [string[], Thing][] => (x && typeof x === "object" && "$is" in x ? [[[k], x as Thing]] : []))) : []);
-/** An action a thing has, and what it has it from: itself (no path), or something it has in use, at the end of the path. */
+/** Whether something acts for itself, as whoever's on a map does: what holds it doesn't get its actions. */
+const actsItself = (b: object, x: Thing) => !!x.$token || lineage((k) => (b as System).kinds?.[k]?.kindOf, x.$is!).some((k) => ["characters", "creatures", "all"].includes((b as System).kinds?.[k]?.stands ?? ""));
+/** An action a thing has, and what it has it from: itself (no path), or something it holds, at the end of the path. */
 type Granted = { kind: string; from: string[]; by: Thing };
-/** The actions a thing has: those its entity grants, its own and what it gets from what it's a kind of, and those of each thing it has in use. */
+/** The actions a thing has: those its entity grants, its own and what it gets from what it's a kind of, and those of each thing its own fields hold, not of what's inside those. A field marked before as in use goes on, however deep. */
 function granted(b: System, thing: Thing, from: string[] = [], above: Thing[] = []): Granted[] {
   if (!thing.$is || above.includes(thing)) return [];
-  const own = [...new Set(lineage((k) => b.kinds?.[k]?.kindOf, thing.$is).flatMap((k) => b.kinds?.[k]?.grants ?? []))].map((kind) => ({ kind, from, by: thing }));
-  return [...own, ...Object.entries(fieldsOf(b.kinds ?? {}, thing.$is)).flatMap(([k, f]) => (f.inUse ? heldIn(thing[k]).flatMap(([at, x]) => granted(b, x, [...from, k, ...at], [...above, thing])) : []))];
+  const of = (x: Thing, from: string[]) => [...new Set(lineage((k) => b.kinds?.[k]?.kindOf, x.$is!).flatMap((k) => b.kinds?.[k]?.grants ?? []))].map((kind) => ({ kind, from, by: x }));
+  const own = of(thing, from);
+  return [...own, ...Object.entries(fieldsOf(b.kinds ?? {}, thing.$is)).flatMap(([k, f]) => (f.inUse ? heldIn(thing[k]).flatMap(([at, x]) => granted(b, x, [...from, k, ...at], [...above, thing])) : above.length || f.link ? [] : heldIn(thing[k]).filter(([, x]) => x.$is && !actsItself(b, x)).flatMap(([at, x]) => of(x, [k, ...at]))))];
 }
 
 /** Everything a thing has, however deep, with where it is; someone on the map isn't something it has. */
@@ -90,10 +93,10 @@ export function hasAll(thing: Thing, at: string[] = [], above: Thing[] = []): [s
   if (above.includes(thing)) return [];
   return Object.entries(thing).filter(([k]) => !k.startsWith("$")).flatMap(([k, v]) => heldIn(v).filter(([, x]) => !x.$token && x.$is !== "position").flatMap(([p, x]): [string[], Thing][] => [[[...at, k, ...p], x], ...hasAll(x, [...at, k, ...p], [...above, thing])]));
 }
-/** What a thing has in use, however deep, with where it is. */
+/** What a thing has in use, with where it is: what its own fields hold, and, however deep, what's in a field marked before. */
 export function usedBy(b: object, thing: Thing, at: string[] = []): [string[], Thing][] {
   const kinds = (b as System).kinds ?? {};
-  return thing.$is ? Object.entries(fieldsOf(kinds, thing.$is)).flatMap(([k, f]) => ((f as { inUse?: true }).inUse ? heldIn(thing[k]).filter(([, x]) => !x.$token).flatMap(([p, x]): [string[], Thing][] => [[[...at, k, ...p], x], ...usedBy(b, x, [...at, k, ...p])]) : [])) : [];
+  return thing.$is ? Object.entries(fieldsOf(kinds, thing.$is)).flatMap(([k, f]) => ((f as { inUse?: true }).inUse ? heldIn(thing[k]).filter(([, x]) => !x.$token).flatMap(([p, x]): [string[], Thing][] => [[[...at, k, ...p], x], ...usedBy(b, x, [...at, k, ...p])]) : at.length || (f as { link?: true }).link ? [] : heldIn(thing[k]).filter(([, x]) => x.$is && x.$is !== "position" && !actsItself(b, x)).map(([p, x]): [string[], Thing] => [[k, ...p], x]))) : [];
 }
 /** A plain copy of what a field holds, to keep: someone on the map stays who they are. */
 export function copyOf(v: unknown, above: unknown[] = []): unknown {

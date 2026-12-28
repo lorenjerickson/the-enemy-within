@@ -28,10 +28,10 @@ test("speeds from a map, health that's lost and stays lost, and a bow's action f
       entity("movement", "Movement", [field("sp", "speeds", "Map of Movement Type to Number", { kind: "map", key: "mt", value: { kind: "primitive", name: "Number" } })], { values: { "sp/mtwalk": 10 } }),
       entity("item", "Item", [field("is", "slot", "Slot", { kind: "enum", id: "sl" })]),
       entity("bow", "Bow", [plain("ar", "arrows"), grants("gb", "shot", "Long shot")], { kindOf: "item", values: { is: "slhand", ar: 5 }, ...more.bow }),
-      entity("creature", "Creature", [field("mv", "movement", "Movement", is("movement")), plain("hp", "health"), { ...mapOf("eq", "equipment", ["sl", "Slot"], ["item", "Item"], { match: "is" }), inUse: true }, field("bp", "backpack", "Item", is("item")),
+      entity("creature", "Creature", [field("mv", "movement", "Movement", is("movement")), plain("hp", "health"), { ...mapOf("eq", "equipment", ["sl", "Slot"], ["item", "Item"], { match: "is" }), inUse: true }, field("bp", "backpack", "Pack", is("pack")),
         grants("gm", "move", "Move"), handles("r-move", "Move", "move", "e-move"), handles("r-shot", "Shoot", "shot", "e-shot"), event("low", "is hurting", "who:Creature"), handles("r-low", "Watch", "creature", "low")],
-      { stands: "creatures", values: { mv: "movement", hp: 10, bp: "bow" }, ...more.creature }),
-      entity("character", "Character", [], { kindOf: "creature", stands: "characters", values: { "eq/slhand": "bow", bp: "item" } }),
+      { stands: "creatures", values: { mv: "movement", hp: 10, bp: "full" }, ...more.creature }),
+      entity("character", "Character", [], { kindOf: "creature", stands: "characters", values: { "eq/slhand": "bow", bp: "pack" } }), entity("pack", "Pack", [field("pi", "inside", "Item", is("item"))]), entity("full", "Full pack", [], { kindOf: "pack", values: { pi: "bow" } }),
       entity("move", "Move", [plain("m1", "max seconds"), field("m2", "to", "Position", { kind: "primitive", name: "Position" }), event("e-move", "moving", "action:Move, mover:Creature", "second", "m1")], { values: { m1: 4 } }),
       entity("shot", "Long shot", [plain("s1", "seconds"), field("s2", "target", "Creature", is("creature")), event("e-shot", "shooting", "shot:Long shot, by:Creature", "second", "s1")], { values: { s1: 2 } })];
     // What can't be there isn't saved, and says why.
@@ -95,12 +95,12 @@ test("speeds from a map, health that's lost and stays lost, and a bow's action f
   } finally { await s.t.app.close(); await again?.app.close(); }
 });
 
-test("in another model: a value of something someone has, and an action that goes on when what granted it is no longer in use", async () => {
+test("in another model: a value of something someone has, and an action that goes on when what granted it no longer does", async () => {
   const s = await start(undefined, undefined, null);
   try {
-    const doc = (inUse: boolean): object => diagram([
-      entity("oven", "Oven", [plain("o1", "heat"), plain("o2", "lit", "Boolean"), grants("g", "bake", "Bake")], { values: { o1: 100 } }), entity("grill", "Grill", [], { kindOf: "oven", values: { o2: false } }),
-      entity("cook", "Cook", [{ ...field("c1", "station", "Oven", { kind: "entity", id: "oven" }), ...(inUse ? { inUse: true } : {}) }, field("c2", "spare", "Oven", { kind: "entity", id: "oven" }), handles("h", "Bake", "bake", "e")], { stands: "all", values: { c1: "grill", c2: "oven" } }),
+    const doc = (grant: boolean): object => diagram([
+      entity("oven", "Oven", [plain("o1", "heat"), plain("o2", "lit", "Boolean"), ...(grant ? [grants("g", "bake", "Bake")] : [])], { values: { o1: 100 } }), entity("grill", "Grill", [], { kindOf: "oven", values: { o2: false } }),
+      entity("cook", "Cook", [field("c1", "station", "Oven", is("oven")), field("c2", "spare", "Shed", is("shed")), handles("h", "Bake", "bake", "e")], { stands: "all", values: { c1: "grill", c2: "shed" } }), entity("shed", "Shed", [field("sh", "stored", "Oven", is("oven"))], { values: { sh: "oven" } }),
       entity("bake", "Bake", [plain("b1", "seconds"), event("e", "baking", "what:Bake, who:Cook", "second", "b1")], { values: { b1: 3 } }),
       handler("on", "h", [["what", "Bake"], ["who", "Cook"]]), get("st", "station", "Oven", "cook", "Cook", "c1"), change("hot", { owner: "oven", field: "o1", type: "Number", way: "gain", value: 0.5 }), change("light", { owner: "oven", field: "o2", type: "Boolean", way: "becomes", value: true })],
     wired("on.triggered > hot.when", "on.who > st.source", "st.station > hot.target", "hot.changed > light.when", "st.station > light.target"));

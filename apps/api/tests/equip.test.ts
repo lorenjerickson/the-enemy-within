@@ -23,12 +23,12 @@ const heroes = (seconds: number, more: Drawn[] = [], ...wires: string[]) => diag
   entity("axe", "Axe", [grants("gx", "hit", "Hit")], { kindOf: "item", values: { i1: "slleft" } }), entity("club", "Club", [], { kindOf: "item", values: { i1: "slleft" } }),
   entity("hit", "Hit", [plain("t1", "seconds"), event("eh", "hitting", "hit:Hit, by:Hero", "second", "t1")], { values: { t1: 2 } }),
   entity("equip", "Equip", [plain("q1", "seconds"), field("q2", "item", "Item", is("item")), field("q3", "slot", "Slot", { kind: "enum", id: "sl" }), event("eq", "equipping", "equip:Equip, by:Hero", "second", "q1")], { values: { q1: seconds } }),
-  entity("hero", "Hero", [plain("hp", "health"), plain("ready", "ready"), { ...mapOf("eqp", "hands", ["sl", "Slot"], ["item", "Item"], { match: "i1" }), inUse: true } as never, listOf("pk", "pack", "item", "Item"), grants("g1", "equip", "Equip"), handles("hE", "Equip", "equip", "eq")], { stands: "all", values: { hp: 20, ready: 0, "pk/1": "axe", "pk/2": "club" } }),
+  entity("hero", "Hero", [plain("hp", "health"), plain("ready", "ready"), { ...mapOf("eqp", "hands", ["sl", "Slot"], ["item", "Item"], { match: "i1" }), inUse: true } as never, field("bg", "bag", "Bag", is("bag")), grants("g1", "equip", "Equip"), handles("hE", "Equip", "equip", "eq")], { stands: "all", values: { hp: 20, ready: 0, bg: "bag" } }), entity("bag", "Bag", [listOf("pk", "pack", "item", "Item")], { values: { "pk/1": "axe", "pk/2": "club" } }), get("bgo", "bag", "Bag", "hero", "Hero", "bg"),
   handler("on", "hE", [["equip", "Equip"], ["by", "Hero"]]), get("it", "item", "Item", "equip", "Equip", "q2"), get("sw", "slot", "Slot", "equip", "Equip", "q3"), get("hd", "hands", "Map of Slot to Item", "hero", "Hero", "eqp"), lookUp("old", "Map of Slot to Item", "Slot", "Item"),
-  holds("back", { owner: "hero", field: "pk", type: "List of Item", way: "gain" }, "Item"), holds("put", { owner: "hero", field: "eqp", type: "Map of Slot to Item", way: "becomes" }, "Item", "Slot"), holds("take", { owner: "hero", field: "pk", type: "List of Item", way: "lose" }, "Item"),
+  holds("back", { owner: "bag", field: "pk", type: "List of Item", way: "gain" }, "Item"), holds("put", { owner: "hero", field: "eqp", type: "Map of Slot to Item", way: "becomes" }, "Item", "Slot"), holds("take", { owner: "bag", field: "pk", type: "List of Item", way: "lose" }, "Item"),
   handler("rd", "hU", [["item", "Item"], ["who", "Hero"]]), change("more", { owner: "hero", field: "ready", type: "Number", way: "gain", value: 1 }), handler("st", "hD", [["item", "Item"], ["who", "Hero"]]), change("less", { owner: "hero", field: "ready", type: "Number", way: "lose", value: 1 }), ...more,
-], wired("on.equip > it.source", "on.equip > sw.source", "on.by > hd.source", "hd.hands > old.in", "sw.slot > old.for", "on.triggered > back.when", "on.by > back.target", "old.value > back.value",
-  "on.triggered > put.when", "on.by > put.target", "it.item > put.value", "sw.slot > put.for", "put.changed > take.when", "on.by > take.target", "it.item > take.value", "rd.triggered > more.when", "rd.who > more.target", "st.triggered > less.when", "st.who > less.target", ...wires));
+], wired("on.equip > it.source", "on.equip > sw.source", "on.by > hd.source", "hd.hands > old.in", "sw.slot > old.for", "on.triggered > back.when", "on.by > bgo.source", "bgo.bag > back.target", "old.value > back.value",
+  "on.triggered > put.when", "on.by > put.target", "it.item > put.value", "sw.slot > put.for", "put.changed > take.when", "bgo.bag > take.target", "it.item > take.value", "rd.triggered > more.when", "rd.who > more.target", "st.triggered > less.when", "st.who > less.target", ...wires));
 
 test("an item goes from a pack into a slot, its action comes with it, what was there goes back, and a slot it doesn't go in is refused", async () => {
   const s = await start(undefined, undefined, null);
@@ -39,18 +39,18 @@ test("an item goes from a pack into a slot, its action comes with it, what was t
     const t = await table(s, { players: { Ada: { x: 0, y: 0 } } }), second = secondOf(s, t), can = async () => (await t.sight("Ada")).sight.declares as any[];
     assert.deepEqual((await can()).map((d) => d.words), ["Equip"], "what's in the pack isn't in use");
     const pick = async (item: string, slot: string) => { const [e] = await can(), o = (n: string, w: string) => ({ option: e.asks.find((a: any) => a.name === n).options.find((x: any) => x.name === w)?.id }); return t.declare("Ada", e.event, { item: o("item", item), slot: o("slot", slot) }); };
-    assert.deepEqual((await can())[0].asks.map((a: any) => a.options.map((x: any) => x.name)), [["Axe · Pack", "Club · Pack"], ["Left", "Right"]]);
+    assert.deepEqual((await can())[0].asks.map((a: any) => a.options.map((x: any) => x.name)), [["Axe · Bag, Pack", "Club · Bag, Pack"], ["Left", "Right"]]);
 
-    assert.equal((await pick("Axe · Pack", "Right")).status, 200);
+    assert.equal((await pick("Axe · Bag, Pack", "Right")).status, 200);
     await second();
     assert.deepEqual([await said(t), (await t.sight("Ada")).doing.length], [[], 1], "none of it happened, and the action goes on: only a rule ends it early");
     await second(); await second();
     assert.equal((await t.log()).find((e) => e.type === "action").how, "completed");
     assert.match(JSON.stringify(await t.log()), /under right has slot left, so it doesn't go there/);
 
-    assert.equal((await pick("Axe · Pack", "Left")).status, 200);
+    assert.equal((await pick("Axe · Bag, Pack", "Left")).status, 200);
     await second();
-    assert.deepEqual(await said(t), ["Hands · Left: nothing → Axe", "Pack: Axe, Club → Club", "Ready: 0 → 1"]);
+    assert.deepEqual(await said(t), ["Hands · Left: nothing → Axe", "Bag: Pack: Axe, Club → Club", "Ready: 0 → 1"]);
     // It isn't in the pack any more, and the action still knows it: its other second is the same again, and nothing's left to change.
     await second(); await second();
     assert.equal((await t.log()).find((e) => e.type === "action").how, "completed");
@@ -69,7 +69,7 @@ test("a swap: what was in use is heard of as put away; an answer waited for find
     const equip = async (name: string) => { const [e] = (await t.sight("Ada")).sight.declares, o = (n: string, w: RegExp) => ({ option: e.asks.find((a: any) => a.name === n).options.find((x: any) => w.test(x.name)).id }); assert.equal((await t.declare("Ada", e.event, { item: o("item", new RegExp(name)), slot: o("slot", /Left/) })).status, 200); };
     await equip("Axe"); await second(); await second();
     await equip("Club"); await second();
-    assert.deepEqual((await said(t)).slice(3), ["Pack: Club → Club, Axe", "Hands · Left: Axe → Club", "Pack: Club, Axe → Axe", "Ready: 1 → 2"], "only what follows from putting it away waits");
+    assert.deepEqual((await said(t)).slice(3), ["Bag: Pack: Club → Club, Axe", "Hands · Left: Axe → Club", "Bag: Pack: Club, Axe → Axe", "Ready: 1 → 2"], "only what follows from putting it away waits");
     again = await setUp([], undefined, s.t.repos as never, undefined, undefined, undefined, undefined, null);
     const ada = await again.token("email|Ada", "ada@example.test"), r = ((await again.call(t.r + "/sight", ada)).body as any).rolls[0];
     assert.equal(r.label, "Fumble");
