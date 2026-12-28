@@ -7,6 +7,7 @@ import { insidePolygon, type Point } from "@wanderlust/engine/visibility";
 import { flickers, lightNow, sightMoment, SIGHT_STEP_MS } from "@wanderlust/engine/flicker";
 import { SoftLamps } from "./MapParts";
 import { answerLink, declareEvent, encounterDo, moveToken, myRolls, partyNow, pingSpot, placeCharacter, putToken, rollsAsked, settleHold, sightOf } from "../app/run-actions";
+import { tieWords } from "../lib/encounter";
 import { EncounterPanel } from "./EncounterPanel";
 import { RollAsk, RollPrompt, RuleRolls } from "./Rolls";
 import { useRouter } from "next/navigation";
@@ -481,10 +482,21 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
             <RollAsk run={run} who={[...(party?.members ?? []).map((m) => ({ id: m.character.id, name: m.character.name })), ...sight.tokens.filter((t) => t.of.kind === "character" && !(party?.members ?? []).some((m) => m.character.id === t.of.id)).map((t) => ({ id: t.of.id, name: t.name }))]}
               asked={asked} onAsked={rollsAgain} />
           )}
-          {!!(sight.holds.length || creatureOffers.length) && (
+          {!!(sight.holds.length || creatureOffers.length || sight.encounter?.tie) && (
             <>
               <h2 className="eyebrow play-section">Waiting for you</h2>
               <ol className="plain play-holds">
+                {sight.encounter?.tie && (
+                  <li>
+                    <p>{tieWords(sight.encounter.tie)}</p>
+                    <ul className="plain play-tie">
+                      {sight.encounter.tie.who.map((w) => (
+                        <li key={w.token}><span><strong>{w.name}</strong> <span className="muted small">{w.words}</span></span>
+                          <button type="button" className="small" disabled={sending} onClick={() => void encounter(`ties/${sight.encounter!.tie!.id}/${encodeURIComponent(w.token)}`)}>{w.name} goes first</button></li>
+                      ))}
+                    </ul>
+                  </li>
+                )}
                 {sight.holds.map((h, i) => (
                   <li key={h.id}>
                     <p><strong>{h.name}</strong> {h.cause ? holdReason(h.cause) : ""}</p>

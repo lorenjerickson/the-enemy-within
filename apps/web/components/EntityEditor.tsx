@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode, useEffect, useState } from "react";
 import type { Diagram } from "@wanderlust/contracts";
-import { canBeGrantor, canBeInUse, type Card, COMES, eventUsers, inherited, lengths, partsOf, type Part, type Row, renameEvent, row, needsArea, setComes, setParts, startFields } from "../lib/diagram";
+import { canBeGrantor, canBeInUse, type Card, COMES, comesOf, onAMap, eventUsers, inherited, lengths, partsOf, type Part, type Row, renameEvent, row, needsArea, setComes, setParts, startFields } from "../lib/diagram";
 import { matchUsers, ONE_OF_POSITION, PRIMITIVES } from "../lib/field-types";
 import { actionEventOf, ofAction } from "@wanderlust/contracts/diagram";
 import { oneOfWords } from "@wanderlust/engine/system/maps";
@@ -106,9 +106,10 @@ export function EntityRows({ card, group, doc, edit, say, port }: { card: Card; 
             <label className="sg-map-part sg-part"><span>when</span>
               <select className="nodrag nopan" aria-label={"When it happens · " + r.name} value={r.comes ?? ""} onChange={(e) => { const comes = e.target.value as keyof typeof COMES | ""; edit((c, d) => setComes(d, c, at(c, r.id), comes || undefined)); }}>
                 <option value="">A rule publishes it</option>
-                {(Object.keys(COMES) as (keyof typeof COMES)[]).map((k) => <option key={k} value={k}>{COMES[k]}</option>)}
+                {comesOf(doc, card, r).map((k) => <option key={k} value={k}>{COMES[k]}</option>)}
               </select></label>
             {needsArea(doc, card, r) && <p className="sg-muted">Say which areas {card.name} is: set “on a map” above to Hazards or Triggers.</p>}
+            {r.comes === "encounter" && <p className="sg-muted">{onAMap(doc, card) ? `An encounter has its own entity now. Draw one, give it this event, and let ${card.name} handle it.` : "Each entity that handles this hears it once for every one of its own in the encounter: that one is its rule’s self."}</p>}
             {ofAction(r.comes) && <label className="sg-map-part sg-part"><span>at most</span>
               <select className="nodrag nopan" aria-label={"How many seconds it lasts at most · " + r.name} value={lengths(doc, card).some((f) => f.id === r.lasts) ? r.lasts : ""} onChange={(e) => { const lasts = e.target.value; edit((c) => { for (const x of c.rows) if (ofAction(x.comes)) x.lasts = lasts; }); }}>
                 <option value="" disabled>{lengths(doc, card).length ? "Choose the field with its seconds" : "Add a Number field for its seconds"}</option>

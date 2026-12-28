@@ -4,7 +4,7 @@
  * type. Neither names the other's.
  */
 import { drawnRules } from "./rule-graph.ts";
-import { fieldsOf, lineage, starting } from "./kinds.ts";
+import { fieldsOf, lineage, onAMap, starting } from "./kinds.ts";
 import { oneOf } from "./maps.ts";
 import { asWords, nice } from "./phrases.ts";
 
@@ -15,7 +15,7 @@ type Kind = { name?: string; kindOf?: string; stands?: "characters" | "creatures
 export type InArea = "enters" | "leaves" | "inside";
 /** What someone does with something they have that its entity has an event for: it's in use from now on, or not any more. */
 export type InUse = "used" | "unused";
-/** An encounter it's in begins. */
+/** It's the encounter itself, and it begins. */
 export type Begins = "encounter";
 /** When an action's event happens: every second it's active, or once, when it has had them all. */
 export type OfAction = "second" | "completes";
@@ -44,14 +44,17 @@ export const areaEntity = (b: object, area: "hazard" | "trigger"): string | unde
 /** Whether any of its events comes this way. */
 export const hears = (b: object, how: InArea | InUse | Begins): boolean => comes(b as System, how).length > 0;
 /** The events an area, or something someone has, has when they do this with it: each carries it, and them when it says who. */
-export function areaEvents(b: object, how: InArea | InUse | Begins, area: Thing, who: Thing): { type: string; [k: string]: unknown }[] {
+export function areaEvents(b: object, how: InArea | InUse | Begins, area: Thing, who?: Thing): { type: string; [k: string]: unknown }[] {
   const sys = b as System;
   return comes(sys, how).flatMap(([type, e]) => {
     if (!e.on || !is(sys, area.$is, e.on)) return [];
-    const roles = Object.keys(e.roles), its = roles.find((r) => is(sys, area.$is, e.roles[r]!.kind)), others = roles.filter((r) => r !== its), theirs = others.find((r) => is(sys, who.$is, e.roles[r]!.kind));
+    const roles = Object.keys(e.roles), its = roles.find((r) => is(sys, area.$is, e.roles[r]!.kind)), others = roles.filter((r) => r !== its), theirs = who && others.find((r) => is(sys, who.$is, e.roles[r]!.kind));
     return others.length && !theirs ? [] : [{ type, ...(its ? { [its]: area } : {}), ...(theirs ? { [theirs]: who } : {}) }];
   });
 }
+
+/** The entities an encounter is one of each of: those with an event for when one begins. Nothing on the map is an encounter. */
+export const encounterEntities = (b: object): string[] => [...new Set(comes(b as System, "encounter").flatMap(([, e]) => (e.on && !onAMap((b as System).kinds ?? {}, e.on) ? [e.on] : [])))];
 
 /** What has to be given for something of this type; `others` are the things not on the map, and `me` whoever gives it: what they have can be chosen too. */
 function asking(b: System, name: string, type: string, others: Thing[], label = nice(asWords(name)), me?: Thing): Ask {

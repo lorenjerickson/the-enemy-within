@@ -481,6 +481,8 @@
   padding: 0;
   color: #e9a23b;
 }
+.sg-card .react-flow__handle.sg-event-port { background: #c7a4f6; }
+.studio .sg-edit-row .sg-event-port { right: -16px; }
 .sg-card .react-flow__handle.sg-type-port {
   background: #3db5a0;
 }

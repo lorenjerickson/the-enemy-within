@@ -22,6 +22,12 @@ export const PLACE = "$position";
 export const onMap = (kinds: Record<string, { kindOf?: string; stands?: string; fields?: Record<string, unknown> } | undefined>, id: string): boolean =>
   lineage((k) => kinds[k]?.kindOf, id).some((k) => kinds[k]?.stands) && !(POSITION in fieldsOf(kinds, id));
 
+/** Whether an entity is on a map as a token or an area: it's said to be one, or something it's a kind of is, or a kind of it. */
+export const onAMap = (kinds: Record<string, { kindOf?: string; stands?: string } | undefined>, id: string): boolean => {
+  const up = (k: string) => lineage((x) => kinds[x]?.kindOf, k);
+  return Object.keys(kinds).some((k) => kinds[k]?.stands && (up(k).includes(id) || up(id).includes(k)));
+};
+
 type Starting = Record<string, { name?: string; kindOf?: string; values?: Record<string, unknown> } | undefined>;
 const entry = (v: unknown): { $start?: string } | undefined => (v && typeof v === "object" ? v : undefined);
 /** What an entity's values say before any is made a thing: what it gets from its parents, then its own; a map's by its keys. */

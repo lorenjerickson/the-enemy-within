@@ -37,7 +37,7 @@ type Step = { /** Someone's (`of`) place in the order of the encounter they're i
   "save?"?: { who: string; attribute: string; dc: string; purpose?: string; source?: string; blind?: string; skipIf?: string; mode?: string };
   spend?: string;
   "check?"?: { who: string; skill: string; purpose?: string; source?: string; blind?: string; mode?: string } };
-type Rule = { id: string; when: string | string[]; where?: string; inputs: Record<string, { kind: string; from?: string | Record<string, string>; optional?: boolean }>; let?: Record<string, string>; if?: string; then?: Step[]; else?: Step[]; template?: boolean };
+type Rule = { id: string; when: string | string[]; where?: string; each?: string; inputs: Record<string, { kind: string; from?: string | Record<string, string>; optional?: boolean }>; let?: Record<string, string>; if?: string; then?: Step[]; else?: Step[]; template?: boolean };
 export type Event = { type: string; [field: string]: unknown };
 type Scope = Record<string, unknown>;
 
@@ -81,6 +81,11 @@ export type Rolled = ReturnType<typeof throwDice>;
 export type Came = Record<string, Rolled>;
 /** A roll a rule has requested: which step's, what's rolled, and whose it is (whoever has them makes it), or the GM's. */
 export type Awaited = { key: string; step: string; formula: string; who: { [k: string]: unknown } | null };
+/**
+ * Who's there to hear an event: a rule that goes for each of its entity's own runs for each of these that is one. `to`:
+ * only for this one, by its token, and no rule that doesn't; or, when that's null, only the rules that don't.
+ */
+export type Hearers = { hears?: { [k: string]: unknown }[]; to?: string | null };
 export type Run = { events: Event[]; fired: string[]; unbound: string[]; rejected: Rejection | null; awaits?: Awaited[]; thrown?: Came };
 /** Thrown where a total is needed that isn't in yet. */
 class Waits {}
@@ -153,7 +158,7 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
    * someone's to make: one that isn't in `came` yet is in `awaits`, and then nothing that's returned has happened: the
    * same event is handled again, from the start, once they're in. `thrown` is what was rolled here, to come back the same.
    */
-  function handle(first: Event, came: Came = {}): Run {
+  function handle(first: Event, came: Came = {}, { hears = [], to }: Hearers = {}): Run {
     const awaits: Awaited[] = [], thrownHere: Came = {};
     const out: Event[] = [], fired: string[] = [], unbound: string[] = [];
     const emit = (type: string, fields: Scope, depth: number, by: string, at: string) => {
@@ -169,10 +174,13 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
       if (bad) throw new Rejected({ rule: e.type, what: e.type, say: bad });
       out.push(e);
       opts.fold?.(e);
-      for (const r of rulesFor(e.type)) {
+      const only = depth ? undefined : to;
+      for (const [r, self] of rulesFor(e.type).flatMap((r): [Rule, unknown][] => (!r.each ? (only ? [] : [[r, undefined]])
+        : only === null ? [] : hears.filter((x) => isA(bundle as never, x, r.each!) && (only === undefined || x.$token === only)).map((x) => [r, x])))) {
         // Every field and role the event declares is in scope (null when the event leaves it out).
         const decl = bundle.events[e.type];
         const scope: Scope = { ...base, ...Object.fromEntries(Object.keys({ ...decl?.roles, ...decl?.fields }).map((k) => [k, null])), ...e };
+        if (r.each) scope.self_ = self;
         if (r.where && !evaluate(r.where, scope)) continue;
         let bound = true;
         for (const [name, i] of Object.entries(r.inputs)) {
@@ -190,7 +198,7 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
         const clean = <T,>(v: T): T => (r.id.startsWith("drawn:") ? tidy(v) : v);
         // A drawn rule's dice are thrown when something first needs them, once: for the event, or for each item they depend on.
         // Where each is in what this event led to is what it's known by, so it's the same one when it's all handled again.
-        const firing = `${at}>${r.id}`;
+        const firing = `${at}>${r.id}${r.each ? "@" + (self as { $token?: string }).$token : ""}`;
         type Thrown = { as: string; at: string; totals: Map<string, number> }[];
         const roller = (within: Thrown) => (id: string, items: string, formula: unknown) => {
           const own = within.findLast((w) => !w.as || items.split(" ").includes(w.as))!, { totals } = own;
@@ -323,7 +331,7 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
       if (e instanceof Rejected) return { events: out, fired, unbound, rejected: e.r };
       throw e;
     }
-    return { events: out, fired, unbound, rejected: null, ...(awaits.length ? { awaits, thrown: thrownHere } : {}) };
+    return { events: out, fired, unbound, rejected: null, ...(awaits.length ? { awaits } : {}), ...(awaits.length || Object.keys(thrownHere).length ? { thrown: thrownHere } : {}) };
   }
   /**
    * A roll of one of the system's roll types: the platform throws the formula's dice (each face kept, signed as the
@@ -338,5 +346,5 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
   }
   // V2: an event's words, filled over the system's formulas and the event (a thing by its name).
   const words = (w: string, e: Event) => { const d = bundle.events[e.type]; return fill(w, { ...base, ...Object.fromEntries(Object.keys({ ...d?.roles, ...d?.fields }).map((k) => [k, null])), ...e }); };
-  return { handle, words, skipped, rollType, formula: (name: string) => base[name] as (...a: unknown[]) => any, lists: bundle.lists as any };
+  return { handle, words, skipped, /** Whether any rule goes for each of those that hear its event. */ toEach: runnable.some((r) => r.each), rollType, formula: (name: string) => base[name] as (...a: unknown[]) => any, lists: bundle.lists as any };
 }

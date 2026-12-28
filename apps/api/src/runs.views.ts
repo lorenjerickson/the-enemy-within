@@ -47,6 +47,8 @@ const what = (e: RunEvent): LogEntry["what"] => {
     case "PlanReady": return { type: "encounter", how: e.ready ? "ready" : "unready", round: 0, name: e.name, words: [], order: null };
     case "RoundStarted": return { type: "encounter", how: "round", round: e.round, name: "", words: e.without, order: null };
     case "RoundSecond": return { type: "encounter", how: "second", round: e.second, name: "", words: [], order: null };
+    case "TieAsked": return { type: "encounter", how: "tied", round: e.second, name: "", words: e.who.map((w) => w.name), order: null, over: e.over };
+    case "TieSettled": return { type: "encounter", how: "decided", round: 0, name: e.name, words: e.before.map((b) => b.name), order: null, over: e.over };
     case "RoundEnded": return { type: "encounter", how: "over", round: e.round, name: "", words: e.dropped.map((d) => `${d.name}'s ${d.words}`), order: null };
     case "ActionSecond": return { type: "action", name: "", what: "", how: "second", gave: [], seconds: e.second, feet: 0 };
     case "TokenMoved": return { type: "moved", name: e.name, put: !!e.put, ...(e.short ? { short: e.short } : {}), feet: Math.round(e.path.slice(1).reduce((n, p, i) => n + Math.hypot(p.x - e.path[i]!.x, p.y - e.path[i]!.y), 0)) };
@@ -95,7 +97,7 @@ export const entry = (r: Recorded, names: Map<string, string>): LogEntry => ({
 /** Who may see a recorded event: the GM everything, anyone else what's open (EV12; per character from F3/F6). */
 export const visibleTo = (scope: RunScope, r: Recorded) => scope.as === "gm" || !r.gmOnly;
 /** What an active action does each second isn't a line of the log: that it began and how it ended are. */
-const logged = (r: Recorded) => !(["ActionSecond", "RoundSecond", "PlanSet", "PlanReady", "RuleWaits"].includes(r.event.type) || (r.event.type === "RuleWaitOver" && !r.event.dropped) || (r.event.type === "TokenMoved" && r.event.action));
+const logged = (r: Recorded) => !(["ActionSecond", "RoundSecond", "TieAsked", "PlanSet", "PlanReady", "RuleWaits"].includes(r.event.type) || (r.event.type === "RuleWaitOver" && !r.event.dropped) || (r.event.type === "TokenMoved" && r.event.action));
 
 export async function runView(repos: Repos, scope: RunScope): Promise<RunView> {
   const [{ state, position }, events] = await Promise.all([repos.runs.current(scope), repos.runs.read(scope)]);

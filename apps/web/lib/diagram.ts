@@ -228,6 +228,8 @@ export function takenProblem(doc: Diagram, out: Row, t: Card, input: Row, source
 }
 /** What an entity gets from what it's a kind of, each with where it's from. */
 export const inherited = (doc: Diagram, card: Card) => lineage(doc.cards, card).slice(1).reverse().flatMap((from) => from.rows.filter((r) => r.group !== "Handles").map((r) => ({ from, r })));
+/** The events it handles because what it's a kind of does. */
+export const handledAbove = (doc: Diagram, card: Card) => lineage(doc.cards, card).slice(1).reverse().flatMap((from) => from.rows.filter((r) => r.group === "Handles").map((r) => ({ from, r })));
 /** What an entity can be a kind of: anything but itself and its own kinds. */
 export const parentChoices = (doc: Diagram, card: Card) => doc.cards.filter((c) => c.kind === "entity" && !lineage(doc.cards, c).includes(card));
 /** The rules that react to an event or publish it. */
@@ -283,6 +285,31 @@ export function subscriptions(doc: Diagram): Wire[] {
         : [],
     ),
   );
+}
+/** An event dragged to an entity that will handle it: a new rule of that entity's, called after the event. Why not, when it can't be. */
+export function handleEvent(doc: Diagram, source: Card, event: Row, target: Card): { rule: Card } | { problem: string } {
+  if (target.kind !== "entity") return { problem: "Only an entity can handle an event." };
+  if (target.rows.some((r) => r.group === "Handles" && r.event === event.id && r.ref === source.id)) return { problem: `${target.name} already handles “${event.name}”.` };
+  return { rule: bind(doc, source, event, target, doc.cards.some((c) => c.rule && c.name === event.name) ? `${event.name} · ${target.name}`.slice(0, 100) : event.name) };
+}
+/** The blocks that are only in the rule of this handler: without it, they'd be in none. */
+export function blocksOf(doc: Diagram, handler: string): Card[] {
+  const steps = doc.cards.filter((c) => c.kind === "step"), rule = steps.find((c) => c.rule === handler);
+  const reached = (from: Card[]) => {
+    const found = new Set(from.map((c) => c.id));
+    for (const id of found) for (const w of doc.wires) for (const next of w.source === id ? [w.target] : w.target === id ? [w.source] : []) if (next !== rule?.id && steps.some((c) => c.id === next)) found.add(next);
+    return found;
+  };
+  if (!rule) return [];
+  const mine = reached([rule]), others = reached(steps.filter((c) => c.rule && c !== rule));
+  return steps.filter((c) => c !== rule && mine.has(c.id) && !others.has(c.id));
+}
+/** An entity stops handling an event: its rule goes, with the blocks only that rule has. */
+export function stopHandling(doc: Diagram, handler: string) {
+  const gone = new Set(blocksOf(doc, handler));
+  doc.cards = doc.cards.filter((c) => !gone.has(c) && c.rule !== handler);
+  for (const c of doc.cards) c.rows = c.rows.filter((r) => r.id !== handler);
+  prune(doc);
 }
 export function prune(doc: Diagram) {
   for (const c of doc.cards)
@@ -657,6 +684,10 @@ export function standAs(doc: Diagram, card: Card, stands: Stands | undefined) {
 }
 /** When an event happens, other than when a rule publishes it. */
 export const COMES: Record<NonNullable<Row["comes"]>, string> = { declared: "A player declares it", moved: "Something on the map moved", second: "Every second of this action", completes: "This action completes", enters: "Someone enters it", leaves: "Someone leaves it", inside: "Every second someone is in it", used: "Someone starts using it", unused: "Someone stops using it", encounter: "An encounter begins" };
+/** Whether an entity is on a map: said to be one of its tokens or areas, or a kind of one that is, or what one is a kind of. An encounter isn't. */
+export const onAMap = (doc: Diagram, card: Card) => doc.cards.some((c) => c.stands && (lineage(doc.cards, c).includes(card) || lineage(doc.cards, card).includes(c)));
+/** When an entity's event can happen: an encounter begins for an entity of its own. */
+export const comesOf = (doc: Diagram, card: Card, event: Row) => (Object.keys(COMES) as (keyof typeof COMES)[]).filter((k) => k !== "encounter" || event.comes === k || !onAMap(doc, card));
 const USE = ["used", "unused"] as const;
 const AREA = ["enters", "leaves", "inside"] as const;
 /** What an event of an area still needs: its entity, or one it's a kind of for some area, has to be one on a map. */
@@ -667,8 +698,8 @@ export const lengths = (doc: Diagram, card: Card) => lineage(doc.cards, card).fl
 export function setComes(doc: Diagram, card: Card, event: Row, comes: Row["comes"]) {
   delete event.lasts;
   if (comes) event.comes = comes; else delete event.comes;
-  // It happens to each of those in it, so it carries whoever it is.
-  if (comes === "encounter" && !partsOf(event).some((p) => lineage(doc.cards, card).some((c) => c.name === p.type))) setParts(doc, event, [{ name: "who", type: card.name }, ...partsOf(event)]);
+  // It's the encounter's, and carries nothing but that: whoever's in it hears of it for themselves.
+  if (comes === "encounter") setParts(doc, event, [{ name: card.name.trim().toLowerCase(), type: card.name }]);
   const area = [...AREA, ...USE].some((x) => x === comes);
   if (!ofAction(comes) && !area) return;
   const most = area ? [] : lengths(doc, card), tokens = doc.cards.filter(isToken), parts = partsOf(event), is = (name: string, of: Card[]) => of.some((c) => c.name === name);

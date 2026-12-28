@@ -3,8 +3,8 @@ import { eventWords, fold, measurementOf } from "@wanderlust/engine/system/desig
 import type { SystemSummary } from "@wanderlust/contracts";
 import type { HealthChange } from "@wanderlust/engine/run";
 import { turnOfTheCentury } from "@wanderlust/engine/system/bundles";
-import { loadSystem, TooDeep, type Awaited, type Bundle, type Came, type Event, type Platform } from "@wanderlust/engine/system/interpreter";
-import { actionOf, areaEntity, areaEvents, asksToMove, declarable, entityOf, hears, usedBy, movedEvents, startsAs, valueWords, type Declarable, type Begins, type InArea, type InUse, type Thing } from "@wanderlust/engine/system/on-the-map";
+import { loadSystem, TooDeep, type Awaited, type Bundle, type Came, type Event, type Hearers, type Platform } from "@wanderlust/engine/system/interpreter";
+import { actionOf, areaEntity, areaEvents, asksToMove, declarable, encounterEntities, entityOf, hears, usedBy, movedEvents, startsAs, valueWords, type Declarable, type Begins, type InArea, type InUse, type Thing } from "@wanderlust/engine/system/on-the-map";
 import { onMap, POSITION } from "@wanderlust/engine/system/kinds";
 import { possession, type GearRules } from "@wanderlust/engine/gear";
 import { equipmentRules } from "@wanderlust/engine/system/equipment";
@@ -170,10 +170,14 @@ export function systemFrom(bundle: Bundle) {
       const entity = areaEntity(bundle, t.of), kinds = (bundle as { kinds?: Parameters<typeof onMap>[0] }).kinds ?? {};
       return entity ? { ...startsAs(bundle, entity), $is: entity, $token: t.id, $at: t.at, ...(onMap(kinds, entity) ? { [POSITION]: { $is: "position", ...t.at } } : {}), name: t.name || (kinds[entity] as { name?: string }).name || "" } : null;
     },
+    /** What an encounter is in this system, as it begins: one of each entity that has an event for that. */
+    encounter: (id: string): (Thing & { $token: string })[] => encounterEntities(bundle).map((k) => ({ ...startsAs(bundle, k), $is: k, $token: `${id}:${k}`, name: (bundle as { kinds?: Record<string, { name?: string }> }).kinds?.[k]?.name ?? "" })),
+    /** Whether any of its rules goes for each of those that are there to hear something. */
+    toEach: sys.toEach,
     hears: (how: InArea | InUse | Begins) => hears(bundle, how),
     usedBy: (thing: Thing) => usedBy(bundle, thing),
     /** What happens in the system when someone does this with an area, or with something they have. */
-    areaEvents: (how: InArea | InUse | Begins, area: Thing, who: Thing) => areaEvents(bundle, how, area, who),
+    areaEvents: (how: InArea | InUse | Begins, area: Thing, who?: Thing) => areaEvents(bundle, how, area, who),
     /** What this thing's player can declare, given what isn't on the map. */
     declarable: (thing: Thing, others: Thing[]) => declarable(bundle, thing, others),
     /** An action that's active for this thing. */
@@ -185,13 +189,13 @@ export function systemFrom(bundle: Bundle) {
     /** What follows from something having moved, for the system's own rules to hear. */
     movedEvents: (thing: Thing, from: object, to: object) => movedEvents(bundle, thing, from, to),
     /** One event, everything it leads to in order, and the words of each that is the system's own; or why it was refused. */
-    happen(event: Event, came: Came = {}): { events: Event[]; words: (string | null)[]; awaits?: (Awaited & { label: string })[]; thrown?: Came } | { refused: string } | "endless" {
+    happen(event: Event, came: Came = {}, who: Hearers = {}): { events: Event[]; words: (string | null)[]; awaits?: (Awaited & { label: string })[]; thrown?: Came } | { refused: string } | "endless" {
       try {
-        const run = sys.handle(event, came);
+        const run = sys.handle(event, came, who);
         if (run.rejected) return { refused: run.rejected.say };
         // Some of its rolls aren't in: none of it has happened.
         if (run.awaits) return { events: [], words: [], thrown: run.thrown, awaits: run.awaits.map((a) => ({ ...a, label: (bundle as { diagram?: { cards: { id: string; rollLabel?: string }[] } }).diagram?.cards.find((c) => c.id === a.step)?.rollLabel?.trim() || "Roll" })) };
-        return { events: run.events, words: run.events.map((e) => ((bundle.events as Record<string, { drawn?: boolean }>)[e.type]?.drawn ? eventWords(bundle, e, sys.words) : null)) };
+        return { events: run.events, ...(run.thrown ? { thrown: run.thrown } : {}), words: run.events.map((e) => ((bundle.events as Record<string, { drawn?: boolean }>)[e.type]?.drawn ? eventWords(bundle, e, sys.words) : null)) };
       } catch (e) {
         if (e instanceof TooDeep) return "endless";
         throw e;

@@ -428,7 +428,7 @@ export function wanderlustClient(o: ClientOptions) {
     moveToken: (token: string, to: { x: number; y: number }, playing?: string, running?: boolean, acting?: string) => call("POST", `${run(worldId, campaignId, runId)}/sight/tokens/${encodeURIComponent(token)}/move${actAs(playing, acting)}`, Sight, running ? { to, run: true } : { to }),
     /** One of the system's own events, declared for the viewer's character. */
     declare: (what: Declare, playing?: string, acting?: string) => call("POST", `${run(worldId, campaignId, runId)}/sight/declare${actAs(playing, acting)}`, Sight, what),
-    /** An encounter's round: `encounter/start`, `/ready`, `/play`…, or `plan/<id>/remove`. */
+    /** An encounter's round: `encounter/start`, `/ready`, `/play`…, `plan/<id>/remove`, or `ties/<id>/<token>`: the GM's answer to who goes first. */
     encounter: (what: string, playing?: string, acting?: string) => call("POST", `${run(worldId, campaignId, runId)}/sight/${what}${actAs(playing, acting)}`, Sight, {}),
     /** F6P9: the GM places a party character in the start area (the old "Place the party"). */
     placeCharacter: (character: string, at: { x: number; y: number }) => call("POST", `${run(worldId, campaignId, runId)}/sight/place`, Sight, { character, at }),

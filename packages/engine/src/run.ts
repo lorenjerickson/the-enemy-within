@@ -80,6 +80,7 @@ export type RunEvent =
       why: { of: "action" | "completes"; action: string } | { of: "declared"; token: string; event: string; given: Record<string, unknown>; gave: string[] } | { of: "moved"; token: string; from: { x: number; y: number }; to: { x: number; y: number }; nth: number; action?: string }
         | { of: "area"; how: "enters" | "leaves" | "inside"; area: string; token: string; at: { x: number; y: number }; nth: number; action?: string }
         | { of: "use"; how: "used" | "unused"; token: string; thing: unknown; nth: number }
+        /** `token`: which of those in it that's for, or nothing when it's for the encounter itself. */
         | { of: "encounter"; token: string; nth: number } }
   /** One of those rolls: whoever has the token makes it, or the GM. `key`: where it is in what the event led to. */
   | { type: "RuleRollAsked"; request: string; wait: string; key: string; token: string | null; name: string; label: string; formula: string }
@@ -110,6 +111,13 @@ export type RunEvent =
   | { type: "PlanReady"; token: string; name: string; ready: boolean; by: string }
   | { type: "RoundStarted"; round: number; seconds: number; /** Who hadn't said they were ready. */ without: string[]; by: string }
   | { type: "RoundSecond"; second: number }
+  /**
+   * Some of them want the same thing in the same second, and none comes before the others: the second hasn't happened, and
+   * waits for the GM to say who goes first. `dice`: what the rules threw in it, to come back the same when it does.
+   */
+  | { type: "TieAsked"; tie: string; second: number; over: string; who: { token: string; name: string; words: string }[]; dice: Record<string, Record<string, RuleRoll>> }
+  /** Who the GM said goes first, for the rest of the round, and before whom. */
+  | { type: "TieSettled"; tie: string; first: string; name: string; before: { token: string; name: string }[]; over: string; by: string }
   | { type: "RoundEnded"; round: number; /** What was planned and never began. */ dropped: { name: string; words: string }[] }
   | { type: "EncounterEnded"; by: string }
   /**
@@ -272,6 +280,8 @@ export function fold(s: RunState, e: RunEvent): RunState {
     case "PlanReady":
     case "RoundStarted":
     case "RoundSecond":
+    case "TieAsked":
+    case "TieSettled":
     case "RoundEnded":
     case "EncounterEnded":
     case "WalkHeld":
@@ -306,7 +316,7 @@ export const foldAll = (events: Iterable<RunEvent>, from: RunState = EMPTY) => {
 };
 
 /** Whether an event can be seen by everyone in the run, or by the GM only (EV12). */
-const OF_ENCOUNTERS = new Set(["EncounterStarted", "OrderSet", "PlanSet", "PlanReady", "RoundStarted", "RoundSecond", "RoundEnded", "EncounterEnded"]);
+const OF_ENCOUNTERS = new Set(["EncounterStarted", "OrderSet", "PlanSet", "PlanReady", "RoundStarted", "RoundSecond", "TieAsked", "TieSettled", "RoundEnded", "EncounterEnded"]);
 export const gmOnly = (e: RunEvent) => OF_ENCOUNTERS.has(e.type) || e.type === "RunRebased" || e.type === "TokensPlaced" || e.type === "TokenMoved" || e.type === "ActionStarted" || e.type === "ActionSecond" || e.type === "ValueSet" || e.type === "ThingSet" || e.type === "RuleWaits" || e.type === "RuleRollAsked" || e.type === "RuleRollAnswered" || e.type === "RuleWaitOver" || e.type === "ActionEnded" || e.type === "WalkHeld" || e.type === "WentOff" || e.type === "HoldSettled" ||
   e.type === "LevelLinkOffered" || e.type === "LevelLinkTaken" || e.type === "LevelLinkDeclined" || e.type === "Pinged" || e.type === "RunCharacterWritten" || e.type === "RunCharacterGivenBack" ||
   e.type === "RunDiscoveryWritten" || e.type === "RunDiscoveryRemoved" || e.type === "RunObjectiveWritten" || e.type === "RunObjectiveRemoved" ||

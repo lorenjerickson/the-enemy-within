@@ -35,6 +35,7 @@ import { MutationEditor } from "./MutationEditor";
 import { actionProblem, gateProblem, grantProblem, isPiece, unifyFields } from "@wanderlust/contracts/diagram";
 import type { Diagram, SystemView } from "@wanderlust/contracts";
 import { edgeTypes, measure } from "./DiagramEdges";
+import { useConfirm } from "./Confirm";
 import { arrange, route } from "../lib/layout";
 import { ConditionInfo } from "./ConditionLibrary";
 import { PieceCanvas } from "./PieceCanvas";
@@ -57,7 +58,7 @@ import { PropertyPicker } from "./PropertyPicker";
 import { choiceFor, editableDiagram, propertyChoices, propertySource } from "../lib/properties";
 import { isMany, relationshipLabel, setRelationshipTarget } from "../lib/relationships";
 import { saveDiagram } from "../app/diagram-actions";
-import { grant, COMES, STANDS, standAs, type Stands,
+import { blocksOf, handledAbove, handleEvent, stopHandling, subscriptions, grant, COMES, STANDS, standAs, type Stands,
   type Card,
   type Row,
   rulesView,
@@ -118,8 +119,12 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
   const connected = (r: Row) => { const w = /^Any(\[\])?$/.test(r.type) && r.group === "Inputs" && doc.wires.find((w) => w.target === c.id && w.targetHandle === r.id); return w ? doc.cards.find((o) => o.id === w.source)?.rows.find((o) => o.id === w.sourceHandle)?.type : undefined; };
   const target = (id: string) => <Handle type="target" position={Position.Left} id={id} />;
   const source = (id: string) => <Handle type="source" position={Position.Right} id={id} />;
+  const eventPort = (r: Row) => <Handle type="source" position={Position.Right} id={r.id} className="sg-event-port" title={`Drag “${r.name}” to the entity that handles it`} />;
+  const eventWords = (r: Row) => { const of = doc.cards.find((o) => o.id === r.ref); return `${of?.name} · ${of?.rows.find((e) => e.id === r.event)?.name}`; };
   // An entity is changed on its own node while it's chosen on the domain canvas.
   const editing = selected && !rules && c.kind === "entity";
+  /** The events some entity handles. */
+  const heard = new Set(rules ? [] : subscriptions(doc).map((w) => w.sourceHandle));
   return (
     <div className={"sg-card " + (selected ? "chosen" : "")}>
       <header>
@@ -176,7 +181,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
       {(c.effectId || c.action) && <div className="sg-action">{actionDetail(doc, c)}</div>}
       {c.operation === IF_ELSE ? <Cases card={c} edit={(fn) => change(c.id, fn)} target={target} source={source} /> : (c.kind === "entity" ? groups : c.kind === "enum" ? ["Values"] : ["Inputs", "Outputs"]).map((g) => {
         const rows = c.rows.filter((r) => r.group === g);
-        const got = rules || c.kind !== "entity" ? [] : inherited(doc, c).filter((x) => x.r.group === g);
+        const got = rules || c.kind !== "entity" ? [] : g === "Handles" ? handledAbove(doc, c) : inherited(doc, c).filter((x) => x.r.group === g);
         const count = slots && (g === "Inputs" || g === "Outputs") ? slots[g] : 0;
         const layout = count ? { minHeight: `calc(var(--sg-group-height) + ${count} * var(--sg-row-height))` } : undefined;
         if (!rows.length && (focused || slots)) {
@@ -185,7 +190,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
         const key = sectionKey(c.id, g);
         const folded = !rules && collapsed.includes(key);
         // Keep each wire on its own original handle, even in the compact heading.
-        const ports = folded ? rows.filter((r) => (g === "Relationships" || g === "Grants" ? r.ref : typeTargets(r).length)) : [];
+        const ports = folded ? rows.filter((r) => (g === "Handles" ? false : g === "Publishes" ? heard.has(r.id) : g === "Relationships" || g === "Grants" ? r.ref : typeTargets(r).length)) : [];
         return (
           <section key={g} style={layout}>
             {rules ? <small>{g}</small> : (
@@ -214,13 +219,13 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
               <Fragment key={r.id}>
                 {from !== got[i - 1]?.from && <div className="sg-from">from {from.name}</div>}
                 <div className="sg-row sg-got">
-                  <div><b>{g === "Publishes" ? "ϟ " : ""}{r.name}</b></div>
-                  {g !== "Publishes" && g !== "Grants" && <span>{g === "Relationships" ? toOwner(r) : r.type}</span>}
+                  <div><b>{g === "Publishes" ? "ϟ " : ""}{g === "Handles" ? eventWords(r) : r.name}</b></div>
+                  {g !== "Publishes" && g !== "Grants" && g !== "Handles" && <span>{g === "Relationships" ? toOwner(r) : r.type}</span>}
                 </div>
               </Fragment>
             ))}
             {!folded && editing && (g === "Fields" || g === "Publishes") ? <EntityRows card={c} group={g} doc={doc} edit={(fn) => change(c.id, fn)} say={say}
-              port={(r) => typeTargets(r).length > 0 && <Handle type="source" position={Position.Right} id={r.id} isConnectable={false} className="sg-type-port" />} /> : <>
+              port={(r) => (g === "Publishes" ? eventPort(r) : typeTargets(r).length > 0 && <Handle type="source" position={Position.Right} id={r.id} isConnectable={false} className="sg-type-port" />)} /> : <>
             {!folded && rows.map((r) => {
               const owner = doc.cards.find((t) => t.id === r.ref);
               const origin = r.group === "Outputs" && choiceFor(r, choices)?.label;
@@ -260,6 +265,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                     (rules && (g === "Publishes" || g === "Handles")) ||
                     (!rules && (g === "Relationships" || g === "Grants"))) &&
                     source(r.id)}
+                  {!rules && g === "Publishes" && eventPort(r)}
                   {!rules && typeTargets(r).length > 0 &&
                     <Handle type="source" position={Position.Right} id={r.id} isConnectable={false} className="sg-type-port" />}
                 </div>
@@ -382,6 +388,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
   });
   const [measurements, setMeasurements] = useState(() => new Map<string, Dimensions>());
   const graph = useReactFlow();
+  const sure = useConfirm();
   useLayoutEffect(() => {
     writeView(system.id, revision, { rules, selected: selected || (rules === true ? shown.current : ""), tab, viewport, collapsed });
   }, [system.id, revision, rules, selected, tab, viewport, collapsed]);
@@ -428,6 +435,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
   }
   function focus(id: string) {
     const card = doc.cards.find((c) => c.id === id);
+    if (card?.rule) setListing(false);
     if (card?.rule || (!rules && card?.kind === "step")) setRules(true);
     else if (rules && card?.kind === "entity" && !cards.some((c) => c.id === id)) {
       setRules(rulesView(doc, id).cards.some((c) => c.id === id) ? true : "all");
@@ -505,6 +513,12 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
       setRelationshipTarget(r, t);
       if (!out) s.rows.push(r);
       select(s.id);
+    } else if (!rules && b === "entity" && out?.group === "Publishes") {
+      const made = handleEvent(d, s, out, t);
+      if ("problem" in made) return say(made.problem);
+      select(t.id);
+      applyEdit(d);
+      return say(`${t.name} handles “${out.name}” now. Open its rule from Handles on ${t.name}.`);
     } else if (rules && out?.group === "Publishes" && b === "new") {
       if (t.rows.some((r) => r.event === a && r.ref === s.id)) return say("This event already has a handler here.");
       const ctx = bind(d, s, out, t);
@@ -528,7 +542,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
       return say(
         rules
           ? "Drag a published event to Drop event here, or an output to a step input."
-          : "Drag a relationship to an entity header.",
+          : "Drag a relationship, an action it grants or an event to an entity’s header.",
       );
     applyEdit(d);
   }
@@ -562,7 +576,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
   const cards = view?.cards ?? doc.cards.filter((c) => c.kind !== "step");
   const wires = view
     ? view.wires
-    : [...kindLines(cards), ...typeLines(cards), ...cards.flatMap((c) =>
+    : [...kindLines(cards), ...typeLines(cards), ...subscriptions(doc).map((w) => ({ ...w, targetHandle: "entity", label: "handled by" })), ...cards.flatMap((c) =>
         c.rows
           .filter((r) => (r.group === "Relationships" || r.group === "Grants") && r.ref)
           .map((r) => ({
@@ -651,7 +665,16 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
     select(context.id);
     fit();
   }
+  /** Stops an entity handling an event; a rule with anything in it is asked about first, and Undo brings it back. */
+  async function unhandle(id: string) {
+    const rule = doc.cards.find((c) => c.rule === id), more = blocksOf(doc, id).length;
+    if (more && !(await sure({ title: `Remove the rule “${rule?.name}”?`, message: `${doc.cards.find((c) => c.rows.some((r) => r.id === id))?.name} stops handling this event, and the rule’s ${more === 1 ? "one block goes" : `${more} blocks go`} with it. Undo brings it all back.`, confirm: "Remove rule" }))) return;
+    const d = editableDiagram(doc);
+    stopHandling(d, id);
+    applyEdit(d);
+  }
   function removeLink() {
+    if (doc.cards.some((c) => c.rows.some((r) => r.id === link && r.group === "Handles"))) return void unhandle(link);
     const d = editableDiagram(doc);
     const wire = d.wires.find((w) => w.id === link);
     if (wire) {
@@ -926,7 +949,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
         {link ? (
           <button onClick={removeLink}>Disconnect</button>
         ) : (
-          current && <Inspector key={current.id} card={current} doc={doc} edit={edit} focus={focus} say={say} list={listOf(current)} base={base}
+          current && <Inspector key={current.id} card={current} doc={doc} edit={edit} unhandle={(id) => void unhandle(id)} focus={focus} say={say} list={listOf(current)} base={base}
             piece={used && piecesOf(system, used).find((p) => p.id === current[used])}
             openPiece={() => openerOf(current)?.()} />
         )}
@@ -936,7 +959,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
             ? "Add steps, conditions, filters and formulae from the left. Connect triggered to what the rule does, and connect what the event carries to each input."
             : rules
             ? "Drag a published event to an empty Handles port. Name the rule, then connect its outputs to step inputs."
-            : "Drag from Relationships to another entity’s header. Name the relationship and choose One or Many here. Drag from Grants to an action’s header to give it that action. Tick “in use” on a field, and whoever has what it holds has its actions too; an action is an entity with an event that comes every second of it, or when it completes. Set “on a map” to Hazards or Triggers for something the GM puts there, and its events can happen when someone enters it, leaves it, or is in it. Fields, events and what each event carries are changed on the block."}
+            : "Drag from Relationships to another entity’s header. Name the relationship and choose One or Many here. Drag from Grants to an action’s header to give it that action. Tick “in use” on a field, and whoever has what it holds has its actions too; an action is an entity with an event that comes every second of it, or when it completes. Drag from an event to an entity’s header to have that entity handle it, then open the rule from Handles. Set “on a map” to Hazards or Triggers for something the GM puts there, and its events can happen when someone enters it, leaves it, or is in it. Fields, events and what each event carries are changed on the block."}
         </p>
         <p>Entities, events, enums, Conditions, Filters and Formulae are the system’s own, so saving changes them. A rule that says “Runs in play” is what worlds on this system play by, from the moment you save it, in place of the system’s own rule with the same name and event. One marked “Draft” doesn’t run yet, and says why.</p>
       </aside>
@@ -953,6 +976,7 @@ function Inspector({
   card,
   doc,
   edit,
+  unhandle,
   focus,
   say,
   list,
@@ -960,6 +984,7 @@ function Inspector({
   piece,
   openPiece,
 }: {
+  unhandle: (handler: string) => void;
   piece?: Piece;
   openPiece: () => void;
   say: (message: string) => void;
@@ -1065,11 +1090,7 @@ function Inspector({
                       {owner?.name} · {r.name} ↗
                     </button>
                     <button
-                      onClick={() =>
-                        edit((c) => {
-                          c.rows = c.rows.filter((i) => i.id !== r.id);
-                        })
-                      }
+                      onClick={() => unhandle(r.id)}
                     >
                       Remove handler
                     </button>

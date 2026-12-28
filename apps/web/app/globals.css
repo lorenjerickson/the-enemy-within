@@ -441,6 +441,8 @@ main.play-map { max-width: none; margin: 0; padding: 0; }
 .play-holds { display: grid; gap: 10px; margin-bottom: 12px; }
 .play-holds li { display: grid; gap: 6px; font-size: 13px; padding: 8px; border: 1px solid var(--color-line-subtle); border-radius: 8px; }
 .play-holds li p { margin: 0; }
+.play-tie { display: grid; gap: 6px; }
+.play-tie li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; border: 0; padding: 0; }
 .play-hold-actions, .play-step-in { display: flex; flex-wrap: wrap; gap: 6px; align-items: end; }
 .play-step-in .play-field { flex-basis: 100%; }
 .play-waiting { font-weight: 600; color: var(--color-amber); }

@@ -101,6 +101,7 @@ export function logLine(e: LogEntry): string {
       if (w.how === "planned") return `${w.name} plans ${who || "nothing"}`;
       if (w.how === "ready" || w.how === "unready") return `${w.name} is ${w.how === "ready" ? "ready" : "still planning"}`;
       if (w.how === "round") return `Round ${w.round} begins${who ? `, without waiting for ${who}` : ""}`;
+      if (w.how === "decided") return `You decided ${w.name} goes first, before ${who}${w.over ? ` (${w.over})` : ""}`;
       if (w.how === "over") return `Round ${w.round} is over${who ? `. Never begun: ${who}` : ""}`;
       return "";
     }

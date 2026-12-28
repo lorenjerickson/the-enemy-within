@@ -10,7 +10,7 @@
 import { comparisonCalled, isIn } from "./comparisons.ts";
 import { isDice } from "../dice.ts";
 import { numbered, type RoundTo } from "../numbers.ts";
-import { lineage, PLACE, POSITION } from "./kinds.ts";
+import { lineage, onAMap, PLACE, POSITION } from "./kinds.ts";
 import { mapInWords, oneOfWords } from "./maps.ts";
 import { keyOf, phraseOf } from "./phrases.ts";
 import { ENDS, OR_DEFAULT, picksOf, stepTitle, TESTS, YES } from "./value-steps.ts";
@@ -19,13 +19,13 @@ type Port = { id: string; name: string; type: string; group: string; ref?: strin
 type Card = { id: string; name: string; kind: string; kindOf?: string; operation?: string; rule?: string; condition?: string; filter?: string; formula?: string; filterBy?: string; each?: boolean; number?: number; dice?: string; said?: string | boolean; inclusive?: boolean; round?: RoundTo; isa?: string; math?: string;
   mutation?: { owner: string; field: string; way: string; value: number | boolean }; enum?: string; pick?: string; publish?: { entity: string; event: string }; rows: Port[] };
 type Wire = { source: string; sourceHandle: string; target: string; targetHandle: string };
-type Event = { roles: Record<string, { kind: string; count: string }>; fields: Record<string, unknown> };
+type Event = { on?: string; comes?: string; roles: Record<string, { kind: string; count: string }>; fields: Record<string, unknown> };
 type Step = { request?: string; interrupt?: string; order?: string; if?: string; do?: Step[]; forEach?: string; as?: string; emit?: string; with?: Record<string, string>; change?: string; of?: string; by?: string; to?: string; move?: string };
 const DICE = "Dice formula";
 /** What a value or a step needs around it: the For eachs whose item it uses, outermost first, and what has to be true. */
 type Needs = { loops: Card[]; guards: string[] };
-type Compiled = { id: string; name: string; when: string; inputs: Record<string, { kind: string; optional?: boolean }>; then: Step[] };
-type Kinds = Record<string, { fields?: Record<string, { row?: string }> } | undefined>;
+type Compiled = { id: string; name: string; when: string; /** It runs once for each of this entity's own that hears the event, as `self_`. */ each?: string; inputs: Record<string, { kind: string; optional?: boolean }>; then: Step[] };
+type Kinds = Record<string, { kindOf?: string; stands?: string; name?: string; fields?: Record<string, { row?: string }> } | undefined>;
 type Drawn = { kinds?: Kinds; events: Record<string, Event>; diagram?: { cards?: Card[]; wires?: Wire[] } };
 
 /** A drawn rule: what it runs as, or the block that keeps it a draft and why. */
@@ -72,6 +72,15 @@ export function drawnRules(b: object): DrawnRule[] {
       const when = eventOf(binding?.ref, binding?.event);
       if (!when.name) throw new Draft(handler, `“${when.words ?? "Its event"}” isn't something that happens in this system yet.`);
       const heard = events[when.name]!, used = new Set([handler.id]);
+      /** Whose rule it is: the entity that handles the event. */
+      const owner = [...cards.values()].find((c) => c.rows.some((r) => r.id === handler.rule))!, isA = (id: string, of: string) => lineage((k) => kinds[k]?.kindOf, id).includes(of);
+      let each: string | undefined;
+      if (heard.comes === "encounter" && heard.on) {
+        const whose = kinds[heard.on]?.name ?? "";
+        if (onAMap(kinds, heard.on)) throw new Draft(handler, `An encounter has its own entity now, so “${when.words}” can't be ${whose}'s. Draw an entity for the encounter, give it an event for when an encounter begins, and let ${whose} handle that.`);
+        const not = [...Object.entries(heard.roles).filter(([, r]) => !isA(heard.on!, r.kind)).map(([k]) => k), ...Object.keys(heard.fields)][0];
+        if (not) throw new Draft(handler, `“${when.words}” can't carry ${not}: an encounter begins with nothing but itself. For whoever handles it, use self.`);
+      }
 
       const loops = new Map<Card, { as: string; list: string } & Needs>();
 
@@ -84,6 +93,16 @@ export function drawnRules(b: object): DrawnRule[] {
         if (!goes(out.type, input.type) && !/^Any(\[\])?$/.test(input.type) && out.type !== "Any") throw new Draft(to, `${input.name} takes ${input.type}, not ${out.type}.`);
         if (from === handler) {
           const k = keyOf(out.name);
+          // Whoever handles it: the one the event is about, or, when it says of none of them, each that's there to hear it.
+          if (k === "self" && !(k in heard.roles) && !(k in heard.fields)) {
+            const mine = Object.entries(heard.roles).filter(([, r]) => isA(r.kind, owner.id)).map(([k]) => k);
+            if (mine.length > 1) throw new Draft(to, `“${when.words}” carries ${mine.slice(0, -1).join(", ")} and ${mine.at(-1)}, and either could be the ${out.type} that handles it. Connect the one you mean to ${input.name}, not self.`);
+            if (mine.length) return mine[0];
+            const [wider] = Object.entries(heard.roles).find(([, r]) => isA(owner.id, r.kind)) ?? [];
+            if (wider) throw new Draft(to, `“${when.words}” carries ${wider}, which may or may not be the ${out.type} that handles it. Put ${wider} through “Is a” and connect that to ${input.name}, not self.`);
+            each = owner.id;
+            return "self_";
+          }
           if (!(k in heard.roles) && !(k in heard.fields)) throw new Draft(to, `Connect ${input.name} to something “${when.words}” carries.`);
           return k;
         }
@@ -416,7 +435,7 @@ export function drawnRules(b: object): DrawnRule[] {
       if (idle) throw new Draft(cards.get(idle)!, `Nothing in the rule uses ${title(cards.get(idle)!)}.`);
 
       const inputs = Object.fromEntries(Object.entries(heard.roles).map(([r, x]) => [r, { kind: x.kind, ...(x.count === "optional" ? { optional: true } : {}) }]));
-      return { card: handler.id, name, rule: { id: "drawn:" + handler.id, name, when: when.name, inputs, then } };
+      return { card: handler.id, name, rule: { id: "drawn:" + handler.id, name, when: when.name, ...(each ? { each } : {}), inputs, then } };
     } catch (e) {
       if (e instanceof Draft) return { card: handler.id, name, problem: { card: e.card.id, words: e.words } };
       throw e;

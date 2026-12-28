@@ -4,7 +4,7 @@ import { editableDiagram, propertyChoices, propertySource } from "../lib/propert
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Diagram } from "@wanderlust/contracts";
-import { effectUse, poisonChain, upgradePoison, row, canUpgradeFilter, upgradeFilter, example, subscriptions, prune, compatible, rulesView, entity, step, cardPresentation, setPublish, shapes, bind, setParts, partsOf, renameEvent, renameCard, eventUsers } from "../lib/diagram.ts";
+import { blocksOf, handledAbove, handleEvent, stopHandling, effectUse, poisonChain, upgradePoison, row, canUpgradeFilter, upgradeFilter, example, subscriptions, prune, compatible, rulesView, entity, step, cardPresentation, setPublish, shapes, bind, setParts, partsOf, renameEvent, renameCard, eventUsers } from "../lib/diagram.ts";
 
 test("independent handlers keep their publisher and payload across a save and a move", () => {
   const d = Diagram.parse(JSON.parse(JSON.stringify(example())));
@@ -460,4 +460,27 @@ test("an event's name and what it carries change everywhere it's heard or publis
   assert.deepEqual([event.type, out.name, doc.wires.length], ["who:Being, before:Number, cause:Text", "Got hurt", 2 + doc.wires.filter((w) => w.target === handler.id).length]);
   assert.deepEqual(handler.rows.slice(3).map((r) => r.name + ":" + r.type), ["who:Being", "before:Number", "cause:Text", "triggered:Signal"]);
   assert.deepEqual(eventUsers(doc, event.id), [handler.name]);
+});
+test("an event is dragged to who handles it: two entities can, a kind hears what its parent does, and taking a wire away takes its rule", () => {
+  const bell = entity("Bell", 0, 0), lamp = entity("Lamp", 0, 0), door = entity("Door", 0, 0), spot = { ...entity("Spotlight", 0, 0), kindOf: lamp.id };
+  const rung = row("Publishes", "rung", "bell:Bell");
+  bell.rows.push(rung);
+  const d = { version: 1 as const, cards: [bell, lamp, door, spot], wires: [] } as Parameters<typeof handleEvent>[0];
+  const a = handleEvent(d, bell, rung, lamp), b = handleEvent(d, bell, rung, door);
+  assert.ok("rule" in a && "rule" in b);
+  assert.deepEqual([a.rule.name, b.rule.name], ["rung", "rung · Door"]);
+  assert.deepEqual(subscriptions(d).map((w) => [w.source, w.sourceHandle, w.target]), [[bell.id, rung.id, lamp.id], [bell.id, rung.id, door.id]]);
+  assert.deepEqual(handleEvent(d, bell, rung, door), { problem: "Door already handles “rung”." });
+  assert.deepEqual(handledAbove(d, spot).map((x) => [x.from.name, x.r.name]), [["Lamp", "rung"]]);
+  // What it carries, and the one that handles it, are both there for the rule.
+  assert.deepEqual(a.rule.rows.filter((r) => r.name === "self" || r.name === "bell").map((r) => [r.name, r.type]), [["self", "Lamp"], ["bell", "Bell"]]);
+
+  const mine = step("Constant", 0, 0), both = step("Constant", 0, 0), loose = step("Constant", 0, 0);
+  d.cards.push(mine, both, loose);
+  const wire = (from: typeof bell, to: typeof bell) => d.wires.push({ id: from.id + to.id, source: from.id, target: to.id, sourceHandle: from.rows.at(-1)!.id, targetHandle: to.rows[0].id });
+  wire(a.rule, mine); wire(a.rule, both); wire(b.rule, both);
+  assert.deepEqual(blocksOf(d, a.rule.rule!), [mine]);
+  stopHandling(d, a.rule.rule!);
+  assert.deepEqual(subscriptions(d).map((w) => w.target), [door.id]);
+  assert.deepEqual([a.rule, mine, both, loose, b.rule].map((c) => d.cards.some((x) => x.id === c.id)), [false, false, true, true, true]);
 });

@@ -15,7 +15,7 @@ import { runningRules } from "./rule-graph.ts";
 
 type Step = { put?: string; add?: string; drop?: string; at?: string; move?: string; order?: string; interrupt?: string; request?: string; change?: string; of?: string; by?: string; reject?: string; say?: string; emit?: string; with?: Record<string, string>; throw?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
   let?: Record<string, string>; save?: Record<string, string>; "save?"?: Record<string, string>; "check?"?: Record<string, string>; onPass?: Step[]; onFail?: Step[] };
-type Rule = { id: string; when: string | string[]; where?: string; inputs: Record<string, { kind: string }>; let?: Record<string, string>; if?: string; then?: Step[]; else?: Step[] };
+type Rule = { id: string; when: string | string[]; where?: string; each?: string; inputs: Record<string, { kind: string }>; let?: Record<string, string>; if?: string; then?: Step[]; else?: Step[] };
 type BundleLike = {
   system: { requiresPlatform?: { functions?: Record<string, unknown>; events?: string[] } };
   kinds?: Record<string, unknown>;
@@ -91,7 +91,7 @@ export function validateBundle(b: BundleLike): string[] {
     const checkOpen = (where: string, src: unknown) => { if (typeof src === "string") try { parse(src); } catch (e) { problems.push(`${where}: doesn't parse (${(e as Error).message}): ${src}`); } };
 
     at("where", r.where, heard);
-    const names = new Set([...heard, ...Object.keys(r.inputs)]);
+    const names = new Set([...heard, ...Object.keys(r.inputs), ...(r.each ? ["self_"] : [])]);
     for (const [k, x] of Object.entries(r.let ?? {})) { at(`let.${k}`, x, names); names.add(k); }
     at("if", r.if, names);
     const steps = (path: string, ss: Step[] | undefined, names: Set<string>) => {

@@ -3,7 +3,7 @@ import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Req } from
 import { z } from "zod";
 import { foldAll, type RunEvent, type RunToken } from "@wanderlust/engine/run";
 import { firstFeet, pathToward, shortestPath } from "@wanderlust/engine/movement";
-import { DEPTH_CAP } from "@wanderlust/engine/system/interpreter";
+import { DEPTH_CAP, type Came } from "@wanderlust/engine/system/interpreter";
 import { actionEvent, alike, changed, copyOf, fromCopy, hasAll, inWords, longest, markHeld, setValue, whereHeld, type Declarable, type Thing } from "@wanderlust/engine/system/on-the-map";
 import { nice } from "@wanderlust/engine/system/phrases";
 import { firstStop } from "@wanderlust/engine/walkStops";
@@ -19,7 +19,7 @@ import { VIEW_SECONDS, mediaKey, newId, refused, type ObjectStore, type RunScope
 import { RUN_QUEUE, RunQueue } from "./runs.queue.ts";
 import { ActionClock } from "./runs.clock.ts";
 import { activeOf, carriedBy, ended, type Active } from "./f6b.actions.ts";
-import { encounterOf, ENCOUNTER_WORDS, inOrder, membersOf, ROUND_SECONDS, type Encounter } from "./f6e.encounter.ts";
+import { encounterOf, ENCOUNTER_WORDS, inOrder, membersOf, ROUND_SECONDS, tied, Undecided, type Dice, type Encounter } from "./f6e.encounter.ts";
 import { asOf, doneView, waitsOf, type Given, type RollView, type Wait, type Why } from "./f6b.waits.ts";
 import { RunsGateway } from "./runs.gateway.ts";
 import { signed } from "./auth/guard.ts";
@@ -48,6 +48,8 @@ export const ACTING_WORDS = { watching: "They're playing: look, don't touch." } 
 export type Sight = {
   /** The encounter everyone is in: its round, the second being played (nothing while everyone plans), who's ready, and what whoever this is plans. */
   encounter?: { round: number; seconds: number; second: number | null; waits: boolean;
+    /** The GM is deciding who goes first; what about, for the GM. */
+    deciding: boolean; tie: { id: string; over: string; who: { token: string; name: string; words: string }[] } | null;
     who: { token: string; name: string; ready: boolean; planned: number; mine: boolean; order: number | null }[];
     plan: { id: string; words: string; gave: string[]; from: number; seconds: number; fits: boolean }[] } | null;
   tokens: SeenToken[];
@@ -81,7 +83,7 @@ export const DECLARE_WORDS = {
   active: (name: string, words: string) => `${name}'s ${words} isn't over yet.`,
 } as const;
 /** One active action's event this second, whose it is, and which action. */
-type Heard = { event: { type: string; [k: string]: unknown }; about: { id: string; name: string }; action?: string; /** What it was, when it wasn't an action's. */ why?: Why };
+type Heard = { event: { type: string; [k: string]: unknown }; about: { id: string; name: string }; action?: string; /** What it was, when it wasn't an action's. */ why?: Why; /** Which of those that hear it it's for, or null when it's for none of them; everyone, unless it says. */ to?: string | null; /** How much of what's in this step of the log already was so when they heard of it. */ seen?: number };
 /** A hazard or trigger the system has an entity for. */
 type Area = { id: string; of: "hazard" | "trigger"; level: string; area: TrapArea; thing: Thing };
 type Happened = ReturnType<Awaited<ReturnType<typeof systemOf>>["happen"]>;
@@ -288,7 +290,7 @@ export class SightController {
   }
   /** Whether anyone in the run has something to answer: in an encounter, everyone waits for them. */
   private async held(scope: RunScope) {
-    return !!((await waitsOf(this.repos, scope)).length || (await holdsOf(this.repos, scope)).length || (await offersOf(this.repos, scope)).length);
+    return !!((await encounterOf(this.repos, scope))?.tie || (await waitsOf(this.repos, scope)).length || (await holdsOf(this.repos, scope)).length || (await offersOf(this.repos, scope)).length);
   }
   /**
    * One second of a round: whoever is doing nothing begins the next thing they planned, and then it's a second as any
@@ -324,8 +326,13 @@ export class SightController {
     if (await this.held(scope)) return false;
     const actions = (await activeOf(this.repos, scope)).sort((a, b) => by(a.token, b.token)), inside = over ? [] : (await this.inside(scope)).sort((a, b) => by(a.token.id, b.token.id));
     const beat: RunEvent[] = over ? [] : [{ type: "RoundSecond", second: encounter.second + 1 }];
-    try { await record(await this.oneSecond(scope, actions, inside, beat)); }
+    try { await record(await this.oneSecond(scope, actions, inside, beat, { ...encounter.dice })); }
     catch (e) {
+      if (e instanceof Undecided) {
+        const who = e.who.map((id) => { const a = actions.find((x) => x.token === id); return { token: id, name: tokens.find((t) => t.id === id)?.name ?? "", words: a ? a.words + (a.gave.length ? ` (${a.gave.join(", ")})` : "") : "" }; });
+        await record([{ type: "TieAsked", tie: newId(), second: Math.min(encounter.second + 1, ROUND_SECONDS), over: e.over, who, dice: e.dice }]);
+        return false;
+      }
       if ((e as { reason?: string }).reason !== "endless") throw e;
       await record([...beat, ...actions.flatMap((a): RunEvent[] => [{ type: "RuleSaid", id: a.token, what: a.words, words: `${a.name}'s ${a.words}: ${DECLARE_WORDS.endless}` }, ended(a, "interrupted")])]);
     }
@@ -350,8 +357,10 @@ export class SightController {
     if (how === "start") {
       if (encounter) throw refused("encounter", ENCOUNTER_WORDS.already);
       await this.queue.run(scope.runId, scope.userId, "an encounter", async () => {
-        const { position } = await this.repos.runs.current(scope), system = await systemOf(this.repos, scope), start: RunEvent[] = [{ type: "EncounterStarted", encounter: newId(), by }, ...(await activeOf(this.repos, scope)).map((a) => ended(a, "interrupted"))], heard: Heard[] = [];
-        if (system.hears("encounter")) for (const t of members) for (const [nth, event] of (await this.heardBegin(this.repos, scope, t)).entries()) heard.push({ event, about: { id: t.of.id, name: t.name }, why: { of: "encounter", token: t.id, nth } });
+        const { position } = await this.repos.runs.current(scope), start: RunEvent[] = [{ type: "EncounterStarted", encounter: newId(), by }, ...(await activeOf(this.repos, scope)).map((a) => ended(a, "interrupted"))], heard: Heard[] = [];
+        // It begins once; each of those in it hears of it for themselves, so that one's roll doesn't keep the others waiting.
+        for (const [nth, event] of (await this.heardBegin(withAhead(this.repos, start), scope)).entries())
+          for (const t of [null, ...members]) heard.push({ event, about: { id: t?.of.id ?? "", name: t?.name ?? "The encounter" }, why: { of: "encounter", token: t?.id ?? "", nth }, to: t?.id ?? null, seen: start.length });
         const events = await this.andThen(scope, start, undefined, heard);
         await this.gateway.published(scope, await this.repos.runs.append(scope, { idempotencyKey: newId(), expectedPosition: position, decide: () => ({ ok: true, events }) }));
       });
@@ -392,9 +401,50 @@ export class SightController {
     if (!token) throw refused("not-on-map", WALK_WORDS.notOnMap);
     return { id: token.id, name: token.name, encounter };
   }
-  private async heardBegin(repos: Repos, scope: RunScope, token: RunToken) {
-    const me = (await this.things(repos, scope, token.level)).things.get(token.id);
-    return me ? (await systemOf(repos, scope)).areaEvents("encounter", me, me) : [];
+  /** The GM says who goes first of those who want the same thing in the same second, and the round goes on. */
+  @Post("ties/:tie/:token")
+  @HttpCode(200)
+  @Needs({ as: "viewer" })
+  async settleTie(@Req() req: unknown, @Param("tie") id: string, @Param("token") first: string, @Query("acting") acting?: string): Promise<Sight> {
+    const scope = signed(req).scope as RunScope;
+    if (scope.as !== "gm") throw refused("not-gm", ENCOUNTER_WORDS.notGm);
+    const tie = (await encounterOf(this.repos, scope))?.tie, who = tie?.who.find((w) => w.token === first);
+    if (!tie || tie.tie !== id || !who) throw refused("no-tie", ENCOUNTER_WORDS.settled);
+    await recordInRun(this.repos, this.queue, this.gateway, scope, { type: "TieSettled", tie: id, first, name: who.name, before: tie.who.filter((w) => w !== who).map(({ token, name }) => ({ token, name })), over: tie.over, by: scope.userId });
+    return this.sightFor(scope, undefined, acting);
+  }
+  /** What the encounter is in the system, with the values it has by now. */
+  private async begun(repos: Repos, scope: RunScope): Promise<(Thing & { $token: string })[]> {
+    const on = await encounterOf(repos, scope), all = on ? (await systemOf(repos, scope)).encounter(on.encounter) : [];
+    if (all.length) for (const { event: e } of await repos.runs.read({ ...scope, as: "gm" } as RunScope)) {
+      const it = e.type === "ValueSet" || e.type === "ThingSet" ? all.find((x) => x.$token === e.token) : undefined;
+      if (it && e.type === "ValueSet") setValue(it, e.path, e.value, e.to);
+      if (it && e.type === "ThingSet") setValue(it, e.path, e.value, fromCopy(e.to, await this.everyone(repos, scope, await membersOf(repos, scope))));
+    }
+    for (const x of all) markHeld(x);
+    return all;
+  }
+  private async heardBegin(repos: Repos, scope: RunScope) {
+    const system = await systemOf(repos, scope);
+    return (await this.begun(repos, scope)).flatMap((x) => system.areaEvents("encounter", x));
+  }
+  /** These tokens as things, wherever they are. */
+  private async everyone(repos: Repos, scope: RunScope, tokens: RunToken[]): Promise<Map<string, Thing>> {
+    const out = new Map<string, Thing>();
+    for (const level of new Set(tokens.map((t) => t.level))) for (const [id, thing] of (await this.things(repos, scope, level)).things) if (tokens.some((t) => t.id === id)) out.set(id, thing);
+    return out;
+  }
+  /**
+   * An event, and all the rules make of it. A rule of an entity that isn't told which one it's for goes for each that's
+   * there to hear it: everyone and every area where it happens, or everyone in the encounter when that's what it's about.
+   */
+  private async happen(repos: Repos, scope: RunScope, event: { type: string; [k: string]: unknown }, came: Came = {}, to?: string | null): Promise<Happened> {
+    const system = await systemOf(repos, scope);
+    if (!system.toEach) return to ? { events: [], words: [] } : system.happen(event, came);
+    const carried = new Map(Object.values(event).flatMap((v): [string, Thing][] => { const t = (v as Thing | null)?.$token; return t ? [[t, v as Thing]] : []; }));
+    const all = await tokensOf(repos, scope), level = all.find((t) => carried.has(t.id))?.level, there = level ? all.filter((t) => t.level === level) : await membersOf(repos, scope);
+    const areas = (await this.areas(repos, scope)).filter((a) => there.some((t) => t.level === a.level)).map((a) => a.thing);
+    return system.happen(event, came, { hears: [...(await this.everyone(repos, scope, there)).values(), ...areas].map((x) => carried.get(x.$token!) ?? x), ...(to === undefined ? {} : { to }) });
   }
   /** The encounter as whoever looks sees it: others' plans are theirs until they're played. */
   private async encounterFor(scope: RunScope, me: string | undefined, seen: { id: string }[]): Promise<NonNullable<Sight["encounter"]> | null> {
@@ -402,7 +452,7 @@ export class SightController {
     if (!e) return null;
     const by = inOrder(e), members = (await membersOf(this.repos, scope)).filter((t) => scope.as === "gm" || t.id.startsWith("party:") || seen.some((s) => s.id === t.id)).sort((a, b) => by(a.id, b.id)), long = (id: string) => (e.plans.get(id) ?? []).reduce((n, p) => n + p.seconds, 0);
     let from = 0;
-    return { round: e.round, seconds: ROUND_SECONDS, second: e.second, waits: await this.held(await this.asGm(scope)),
+    return { round: e.round, seconds: ROUND_SECONDS, second: e.second, deciding: !!e.tie, tie: e.tie && scope.as === "gm" ? { id: e.tie.tie, over: e.tie.over, who: e.tie.who } : null, waits: await this.held(await this.asGm(scope)),
       who: members.map((t) => ({ token: t.id, name: t.name, ready: e.ready.has(t.id), planned: scope.as === "gm" || t.id === me ? long(t.id) : 0, mine: t.id === me, order: scope.as === "gm" || t.id === me ? e.order.get(t.id) ?? null : null })),
       plan: (me ? e.plans.get(me) ?? [] : []).map((p) => { const at = from; from += p.seconds; return { id: p.plan, words: p.words, gave: p.gave, from: at, seconds: p.seconds, fits: from <= ROUND_SECONDS }; }) };
   }
@@ -448,7 +498,7 @@ export class SightController {
     const { things } = await this.things(repos, scope, by.level), me = things.get(by.id)!, was = fromCopy(thing, things) as Thing;
     return (await systemOf(repos, scope)).areaEvents(how, hasAll(me).find(([, x]) => alike(x, was))?.[1] ?? was, me);
   }
-  private async oneSecond(scope: RunScope, actions: Active[], inside: { area: string; token: RunToken }[], start: RunEvent[] = []): Promise<RunEvent[]> {
+  private async oneSecond(scope: RunScope, actions: Active[], inside: { area: string; token: RunToken }[], start: RunEvent[] = [], dice?: Dice): Promise<RunEvent[]> {
     const out: RunEvent[] = [...start], heard: Heard[] = [], system = await systemOf(this.repos, scope), waiting = await this.waiting(this.repos, scope, actions), completing: string[] = [];
     for (const a of actions) {
       if (waiting.has(a.token)) continue;
@@ -471,7 +521,7 @@ export class SightController {
       const what = { how: "inside" as const, area, token: token.id, at: token.at };
       for (const [nth, event] of (await this.heardArea(this.repos, scope, what)).entries()) heard.push({ event, about: { id: token.of.id, name: token.name }, why: { of: "area", ...what, nth } });
     }
-    return this.andThen(scope, out, undefined, heard, undefined, completing);
+    return this.andThen(scope, out, undefined, heard, undefined, completing, dice);
   }
   /**
    * What the rules hear of an action, a second of it or that it completes; no event when it has none for that, and nothing
@@ -542,32 +592,32 @@ export class SightController {
     const then = asOf(this.repos, wait.state), system = await systemOf(this.repos, scope), { why } = wait, over: RunEvent = { type: "RuleWaitOver", wait: wait.wait };
     const came = { ...wait.thrown, ...Object.fromEntries(wait.rolls.map((x) => [x.key, x.answer!])) }, seen = wait.state - position;
     const ofOne = why.of === "action" || why.of === "completes", action = ofOne ? (await activeOf(then, scope)).find((a) => a.action === why.action) : undefined, who = "token" in why ? why.token : action?.token;
+    if (why.of === "encounter") {
+      const event = (await this.heardBegin(then, scope))[why.nth], t = (await tokensOf(then, scope)).find((x) => x.id === why.token), to = why.token || null;
+      return event ? await this.andThen(scope, start, undefined, [{ event, about: { id: t?.of.id ?? "", name: t?.name ?? "The encounter" } }], { wait, seen, decided: await this.happen(then, scope, event, came, to) }) : [...start, over];
+    }
     const token = (await tokensOf(then, scope)).find((t) => t.id === who);
     if (!token) return [...start, over];
     const { things, others } = await this.things(then, scope, token.level), me = things.get(token.id)!, about = { id: token.of.id, name: token.name };
     try {
       if (why.of === "moved") {
         const event = (await this.heardMove(then, scope, token.id, token.level, why.from, why.to))[why.nth];
-        return event ? await this.andThen(scope, start, undefined, [{ event, about, action: why.action }], { wait, seen, decided: system.happen(event, came) }) : [...start, over];
+        return event ? await this.andThen(scope, start, undefined, [{ event, about, action: why.action }], { wait, seen, decided: await this.happen(then, scope, event, came) }) : [...start, over];
       }
       if (why.of === "use") {
         const event = (await this.heardUse(then, scope, token, why))[why.nth];
-        return event ? await this.andThen(scope, start, undefined, [{ event, about }], { wait, seen, decided: system.happen(event, came) }) : [...start, over];
-      }
-      if (why.of === "encounter") {
-        const event = (await this.heardBegin(then, scope, token))[why.nth];
-        return event ? await this.andThen(scope, start, undefined, [{ event, about }], { wait, seen, decided: system.happen(event, came) }) : [...start, over];
+        return event ? await this.andThen(scope, start, undefined, [{ event, about }], { wait, seen, decided: await this.happen(then, scope, event, came) }) : [...start, over];
       }
       if (why.of === "area") {
         const event = (await this.heardArea(then, scope, why))[why.nth];
-        return event ? await this.andThen(scope, start, undefined, [{ event, about }], { wait, seen, decided: system.happen(event, came) }) : [...start, over];
+        return event ? await this.andThen(scope, start, undefined, [{ event, about }], { wait, seen, decided: await this.happen(then, scope, event, came) }) : [...start, over];
       }
       const what = action ? system.actionOf(action.kind, me, others, action.from) : why.of === "declared" ? system.declarable(me, others).find((d) => d.event === why.event) : undefined;
       const given = (action ? action.given : why.of === "declared" ? why.given : {}) as Given, carried = what && carriedBy(what, given, things, others, me, action?.held);
       if (!what || !carried) return [...start, over];
-      if (action) { const event = actionEvent(what, action.action, me, carried, why.of === "completes" ? "completes" : "second"); return !event ? [...start, over] : await this.andThen(scope, start, undefined, [{ event, about, action: action.action }], { wait, seen, decided: system.happen(event, came) }); }
+      if (action) { const event = actionEvent(what, action.action, me, carried, why.of === "completes" ? "completes" : "second"); return !event ? [...start, over] : await this.andThen(scope, start, undefined, [{ event, about, action: action.action }], { wait, seen, decided: await this.happen(then, scope, event, came) }); }
       const event = { type: what.event, ...(what.self ? { [what.self]: me } : {}), ...carried };
-      return await this.andThen(scope, start, { event, by: token, given, gave: why.of === "declared" ? why.gave : [] }, [], { wait, seen, decided: system.happen(event, came) });
+      return await this.andThen(scope, start, { event, by: token, given, gave: why.of === "declared" ? why.gave : [] }, [], { wait, seen, decided: await this.happen(then, scope, event, came) });
     } catch (e) {
       if ((e as { reason?: string }).reason !== "endless") throw e;
       return [...start, over, { type: "RuleSaid", id: about.id, what: "roll", words: `${about.name}: ${DECLARE_WORDS.endless}` }, ...(action ? [ended(action, "interrupted")] : [])];
@@ -590,31 +640,51 @@ export class SightController {
    * recorded, so rules that set each other off without end leave everything where it was. `heard` is a second of the active
    * actions: they're all decided before any is carried out, and a walk goes as far as it gets in that second.
    */
-  private async andThen(scope: RunScope, start: RunEvent[], declared?: { event: { type: string; [k: string]: unknown }; by: { id: string; name: string; of: { id: string } }; given: Given; gave: string[]; inSight?: (p: Point) => boolean }, heard: Heard[] = [], again?: Again, completing: string[] = []): Promise<RunEvent[]> {
+  private async andThen(scope: RunScope, start: RunEvent[], declared?: { event: { type: string; [k: string]: unknown }; by: { id: string; name: string; of: { id: string } }; given: Given; gave: string[]; inSight?: (p: Point) => boolean }, heard: Heard[] = [], again?: Again, completing: string[] = [], dice?: Dice): Promise<RunEvent[]> {
     type Moved = Extract<RunEvent, { type: "TokenMoved" }>;
     const out = [...start], system = await systemOf(this.repos, scope), ahead = withAhead(this.repos, out);
     const moved = start.filter((e): e is Moved => e.type === "TokenMoved");
     let asked = 0, stuck = 0, turns = 0;
     const round = await encounterOf(this.repos, scope), playing = !!round && round.second !== null;
-    const first = new Map<string, { id: string; name: string; to: unknown }>(); // who a value was changed for already in this second of a round
+    const first = new Map<string, { id: string; name: string; to: unknown; token?: string }>(); // who a value was changed for already in this second of a round
+    // What two or more of them want in this second of a round with nothing to say who goes first. `dice`: what the rules threw in it before it waited for that.
+    const ties: { key: string; over: string; who: Set<string> }[] = [];
+    const clash = (a: string | undefined, b: string | undefined, key: string, over: string) => {
+      if (!dice || !round || !a || !b || !tied(round, a, b)) return;
+      const had = ties.find((t) => t.key === key && (key || t.who.has(a) || t.who.has(b)));
+      if (had) had.who.add(a).add(b); else ties.push({ key, over, who: new Set([a, b]) });
+    };
+    const times = new Map<string, number>();
+    /** What the rules make of it, with the same dice as when this second was tried before. */
+    const happen = async (event: { type: string; [k: string]: unknown }, about: string, to?: string | null) => {
+      if (!dice) return this.happen(ahead, scope, event, {}, to);
+      const of = `${event.type}|${about}`, n = (times.get(of) ?? 0) + 1, key = `${of}|${n}`; times.set(of, n);
+      const got = await this.happen(ahead, scope, event, dice[key], to);
+      if (typeof got === "object" && "thrown" in got && got.thrown) dice[key] = { ...dice[key], ...got.thrown };
+      return got;
+    };
     /** In a round, two who want the same thing in the same second: whoever comes first in the order has it, and none of the other's happens. */
-    const beaten = async (events: { type: string; [k: string]: unknown }[], about: { id: string; name: string }) => {
+    const beaten = async (events: { type: string; [k: string]: unknown }[], about: { id: string; name: string }, action: string) => {
+      const token = (await activeOf(ahead, scope)).find((a) => a.action === action)?.token;
       const mine: [string, unknown][] = [];
       for (const e of events) {
         const whose = e.type === "ValueChanged" && e.added === undefined ? whereHeld(e.thing as Thing) : undefined;
         if (!whose || e.how === "add") continue;
         const key = JSON.stringify([whose, e.value, e.at ?? null, e.how === "drop" ? inWords(e.what) : null]), to = JSON.stringify(e.how === "drop" ? "gone" : copyOf(e.how ? e.what : e.to) ?? null), had = first.get(key);
-        if (had && had.id !== about.id && (e.how === "drop" || had.to !== to)) return had;
+        if (had && had.id !== about.id && (e.how === "drop" || had.to !== to)) {
+          clash(had.token, token, key, `${(e.thing as Thing).name ?? "Its"}’s ${system.valueWords({ ...(e.thing as Thing), $token: "it" }, String(e.value))}`);
+          return had;
+        }
         mine.push([key, to]);
       }
-      for (const [key, to] of mine) first.set(key, { ...about, to });
+      for (const [key, to] of mine) first.set(key, { ...about, to, token });
       return undefined;
     };
     const long = new Map<Moved, number>(); // how many entries a second's walk is
     const interrupt = async (id?: string) => { const a = (await activeOf(ahead, scope)).find((x) => x.action === id); if (a) out.push(ended(a, "interrupted")); };
     const handle = async (event: { type: string; [k: string]: unknown }, about: { id: string; name: string }, own: typeof declared, action: string | undefined, why: Why, decided?: Happened, seen = 0) => {
       if (++turns > DEPTH_CAP) throw refused("endless", DECLARE_WORDS.endless);
-      const got = decided ?? system.happen(event);
+      const got = decided ?? await happen(event, about.id);
       if (got === "endless") throw refused("endless", DECLARE_WORDS.endless);
       const say = (what: string, words: string) => out.push({ type: "RuleSaid", id: about.id, what, words });
       if ("awaits" in got && got.awaits) {
@@ -633,7 +703,7 @@ export class SightController {
         say(event.type, got.refused);
         return;
       }
-      const ahead1 = playing && action ? await beaten(got.events, about) : undefined;
+      const ahead1 = playing && action ? await beaten(got.events, about, action) : undefined;
       if (ahead1) { say(event.type, `${about.name} is too late: ${ahead1.name} came first.`); return; }
       const use: Extract<Why, { of: "use" }>[] = [];
       for (const [i, e] of got.events.entries()) {
@@ -650,9 +720,9 @@ export class SightController {
         if (e.type === "ValueChanged") {
           // Kept as a change of what it is by now: another action's rules may have changed it in this same second.
           const whose = whereHeld(e.thing as Thing), on = whose && (await tokensOf(ahead, scope)).find((t) => t.id === whose.token);
-          const area = whose && !on ? (await this.areas(ahead, scope)).find((a) => a.id === whose.token) : undefined, token = on ?? (area && { id: area.id, name: area.thing.name ?? "" });
+          const area = whose && !on ? [...(await this.areas(ahead, scope)).map((a) => a.thing), ...await this.begun(ahead, scope)].find((x) => x.$token === whose.token) : undefined, token = on ?? (area && { id: whose!.token, name: area.name ?? "" });
           if (!whose || !token) continue;
-          const now = whose.path.reduce<unknown>((x, k) => (x as Thing | undefined)?.[k], on ? (await this.things(ahead, scope, on.level)).things.get(on.id) : area!.thing) as Thing | undefined;
+          const now = whose.path.reduce<unknown>((x, k) => (x as Thing | undefined)?.[k], on ? (await this.things(ahead, scope, on.level)).things.get(on.id) : area) as Thing | undefined;
           if (!now) continue;
           if (e.how) {
             const field = e.value as string, had = now[field], at = e.at as string | undefined, has = changed(had, { how: String(e.how), what: e.what, at }), one = (v: unknown) => inWords(at === undefined ? v : (v as Record<string, unknown> | undefined)?.[at]);
@@ -680,7 +750,7 @@ export class SightController {
         const walls = await walkBlockersOn(ahead, scope, token.level, await speedsOf(ahead, scope, token));
         // To a spot the player sees, by what they see, as every walk; one the rule worked out can be out of sight.
         const whole = pathToward(token.at, to, walls, own?.inSight && token.id === own.by.id && own.inSight(to) ? own.inSight : undefined, system.tokenReach());
-        const most = e.atMost ?? (action ? await walkingPace(ahead, scope, token) : null), path = await this.clear(ahead, scope, token, most == null ? whole : firstFeet(whole, Math.max(0, Number(most))), playing && !!action, system.tokenReach() * 2, (who) => { if (moved.some((m) => m.token === who.id)) say(e.type, `${token.name} stops short of ${who.name}, who came first.`); });
+        const most = e.atMost ?? (action ? await walkingPace(ahead, scope, token) : null), path = await this.clear(ahead, scope, token, most == null ? whole : firstFeet(whole, Math.max(0, Number(most))), playing && !!action, system.tokenReach() * 2, (who) => { if (!moved.some((m) => m.token === who.id)) return; clash(who.id, token.id, "", ENCOUNTER_WORDS.spot); say(e.type, `${token.name} stops short of ${who.name}, who came first.`); });
         const end = path.at(-1)!, far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y) >= 0.1;
         if (path.length < 2 || !far(end, token.at)) { if (far(to, token.at)) stuck++; continue; }
         // A second's walk is walked in that second, however far it is, and isn't where a move ends.
@@ -703,8 +773,9 @@ export class SightController {
       await handle(declared.event, { id: declared.by.of.id, name: declared.by.name }, declared, undefined, again?.wait.why ?? { of: "declared", token: declared.by.id, event: declared.event.type, given: declared.given, gave: declared.gave }, again?.decided, again?.seen);
       if (!again && asked && asked === stuck) throw refused("no-route", WALK_WORDS.noRoute);
     }
-    const decided = heard.map((h) => again?.decided ?? system.happen(h.event));
-    for (const [i, h] of heard.entries()) await handle(h.event, h.about, undefined, h.action, again?.wait.why ?? h.why ?? { of: "action", action: h.action! }, decided[i], again?.seen);
+    const decided: Happened[] = [];
+    for (const h of heard) decided.push(again?.decided ?? await happen(h.event, h.action ?? h.about.id, h.to));
+    for (const [i, h] of heard.entries()) await handle(h.event, h.about, undefined, h.action, again?.wait.why ?? h.why ?? { of: "action", action: h.action! }, decided[i], h.seen ?? again?.seen);
     /** A second's walk ended where it had got to: its action was interrupted there. What was read before it is as far back as it was. */
     const cut = async (m: Moved, done: Point[]): Promise<Moved> => {
       const i = out.indexOf(m), n = long.get(m)!, before = withAhead(this.repos, out.slice(0, i)), token = (await tokensOf(before, scope)).find((t) => t.id === m.token)!;
@@ -748,9 +819,11 @@ export class SightController {
       if (got?.event) done.push({ a, event: got.event, about: got.about });
     }
     for (const { a } of done) out.push({ type: "ActionSecond", action: a.action, second: a.seconds, completes: true });
-    const seen = out.length, came = done.map((d) => system.happen(d.event));
+    const seen = out.length, came: Happened[] = [];
+    for (const d of done) came.push(await happen(d.event, d.a.action));
     for (const [i, { a, event, about }] of done.entries()) await handle(event, about, undefined, a.action, { of: "completes", action: a.action }, came[i], seen);
     if (done.length) await follow();
+    if (ties.length) throw new Undecided([...ties[0]!.who], ties[0]!.over, dice!);
     return out;
   }
 
