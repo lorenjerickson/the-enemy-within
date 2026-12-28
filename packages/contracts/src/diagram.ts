@@ -171,11 +171,11 @@ export function itemType(cards: { id: string; name: string; rows: { id: string; 
 export const ofAction = (comes?: string) => comes === "second" || comes === "completes";
 /** What makes an entity an action: the event it has every second it's active or the one when it completes, its own or from what it's a kind of. */
 export const actionEventOf = (cards: Diagram["cards"], card: Diagram["cards"][number]) => lineage(cards, card).flatMap((c) => c.rows).find((r) => r.group === "Publishes" && ofAction(r.comes));
-/** An entity that grants something that isn't an action, or isn't one any more. */
+/** An entity that grants something that isn't an entity, or grants it twice. */
 export function grantProblem(doc: Diagram): string | undefined {
   for (const c of doc.cards) for (const r of c.rows) if (r.group === "Grants") {
     const to = doc.cards.find((x) => x.id === r.ref);
-    if (c.kind !== "entity" || to?.kind !== "entity" || !actionEventOf(doc.cards, to)) return `${c.name} grants ${to?.name ?? r.name}, which isn't an action. An action has an event that comes every second, or when it completes.`;
+    if (c.kind !== "entity" || to?.kind !== "entity") return `${c.name} grants ${to?.name ?? r.name}, which isn't an entity.`;
     if (c.rows.some((x) => x !== r && x.group === "Grants" && x.ref === r.ref)) return `${c.name} grants ${to.name} twice.`;
   }
 }
@@ -322,7 +322,7 @@ function typeProblem(doc: Diagram): string | undefined {
       if (t && (c.kind !== "entity" || r.group !== "Fields")) return "Only an entity's field has a chosen type.";
       const held = t?.kind === "list" ? t.of : t;
       if (r.grantor && t?.kind !== "entity" && t?.kind !== "oneOf") return `${c.name}'s ${r.name} can't be what grants it: choose an entity.`;
-      if (r.inUse && !typeUses(t).some((u) => u.kind === "entity")) return `${c.name}'s ${r.name} doesn't hold anything that can be in use.`;
+      if (r.inUse && !typeUses(t).some((u) => u.kind === "entity")) return `${c.name}'s ${r.name} doesn't hold anything that can be equipped.`;
       if (held?.kind === "oneOf" && new Set(held.of).size < 2) return `${c.name}'s ${r.name} is one of several entities: choose at least two.`;
       if (typeUses(t).some((u) => cards.get(u.id)?.kind !== u.kind)) return `${c.name}'s ${r.name} has a type that's no longer on the canvas.`;
       if (t?.kind === "map" && t.match) {

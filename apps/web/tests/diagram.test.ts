@@ -4,7 +4,9 @@ import { editableDiagram, propertyChoices, propertySource } from "../lib/propert
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Diagram } from "@wanderlust/contracts";
-import { portUnder, blocksOf, handledAbove, handleEvent, stopHandling, effectUse, poisonChain, upgradePoison, row, canUpgradeFilter, upgradeFilter, example, subscriptions, prune, compatible, rulesView, entity, step, cardPresentation, setPublish, shapes, bind, setParts, partsOf, renameEvent, renameCard, eventUsers } from "../lib/diagram.ts";
+import { addRule, portUnder, blocksOf, handledAbove, handleEvent, stopHandling, effectUse, poisonChain, upgradePoison, row, canUpgradeFilter, upgradeFilter, example, subscriptions, prune, compatible, rulesView, entity, step, cardPresentation, setPublish, shapes, bind, setParts, partsOf, renameEvent, renameCard, eventUsers } from "../lib/diagram.ts";
+import { findable } from "../lib/find.ts";
+import { listRules } from "../lib/rule-list.ts";
 
 test("independent handlers keep their publisher and payload across a save and a move", () => {
   const d = Diagram.parse(JSON.parse(JSON.stringify(example())));
@@ -466,13 +468,16 @@ test("an event is dragged to who handles it: two entities can, a kind hears what
   const rung = row("Publishes", "rung", "bell:Bell");
   bell.rows.push(rung);
   const d = { version: 1 as const, cards: [bell, lamp, door, spot], wires: [] } as Parameters<typeof handleEvent>[0];
-  const a = handleEvent(d, bell, rung, lamp), b = handleEvent(d, bell, rung, door);
-  assert.ok("rule" in a && "rule" in b);
-  assert.deepEqual([a.rule.name, b.rule.name], ["rung", "rung · Door"]);
-  assert.deepEqual(subscriptions(d).map((w) => [w.source, w.sourceHandle, w.target]), [[bell.id, rung.id, lamp.id], [bell.id, rung.id, door.id]]);
-  assert.deepEqual(handleEvent(d, bell, rung, door), { problem: "Door already handles “rung”." });
+  assert.deepEqual([handleEvent(d, bell, rung, lamp), handleEvent(d, bell, rung, door), handleEvent(d, bell, rung, bell)], [undefined, undefined, undefined]);
+  assert.deepEqual(subscriptions(d).map((w) => [w.source, w.sourceHandle, w.target]), [[bell.id, rung.id, bell.id], [bell.id, rung.id, lamp.id], [bell.id, rung.id, door.id]]);
+  assert.equal(handleEvent(d, bell, rung, door), "Door already handles “rung”.");
   assert.deepEqual(handledAbove(d, spot).map((x) => [x.from.name, x.r.name]), [["Lamp", "rung"]]);
-  // What it carries, and the one that handles it, are both there for the rule.
+  // Said, and nothing more: no rule until one is added.
+  assert.deepEqual([d.cards.length, eventUsers(d, rung.id)], [4, ["Bell", "Lamp", "Door"]]);
+  const of = (c: typeof bell) => c.rows.find((r) => r.group === "Handles")!.id;
+  stopHandling(d, of(bell));
+  const a = { rule: addRule(d, of(lamp))! }, b = { rule: addRule(d, of(door))! };
+  assert.deepEqual([a.rule.name, b.rule.name, a.rule.rule, lamp.rows.filter((r) => r.group === "Handles").length], ["rung", "rung · Door", of(lamp), 1]);
   assert.deepEqual(a.rule.rows.filter((r) => r.name === "self" || r.name === "bell").map((r) => [r.name, r.type]), [["self", "Lamp"], ["bell", "Bell"]]);
 
   const mine = step("Constant", 0, 0), both = step("Constant", 0, 0), loose = step("Constant", 0, 0);
@@ -493,4 +498,19 @@ test("a wire let go anywhere on an entity is for the entity: an event, a relatio
   assert.equal(portUnder(false, from, at(3), undefined), undefined);
   assert.equal(portUnder(false, from, at(3), from), "entity", "its own event too");
   assert.deepEqual([at(3), at(1)].map((p) => portUnder(true, from, p, to)), ["new", undefined], "on the rules canvas only an event is");
+});
+test("events declared and handled with no rule anywhere: every kind of thing they carry, saved and opened again as they were", () => {
+  const names = ["Creature", "Lever", "Item", "Action", "Area", "Encounter", "Round", "Tick", "Trap"], d = { version: 1 as const, cards: names.map((n) => entity(n, 0, 0)), wires: [] } as Parameters<typeof handleEvent>[0];
+  const of = (n: string) => d.cards.find((c) => c.name === n)!, says = (n: string, name: string, type: string) => { const e = row("Publishes", name, type); of(n).rows.push(e); return e; };
+  says("Creature", "creature.actiondeclared", "creature:Creature, lever:Lever"); says("Creature", "creature.tokenMoved", "self:Creature, newPosition:Position"); says("Creature", "creature.item.equipped", "creature:Creature, item:Item");
+  says("Tick", "tick.started", "second:Number, encounter:Encounter, round:Round"); says("Action", "action.completed", "creature:Creature, action:Action"); says("Area", "area.creatureEntered", "area:Area, creature:Creature");
+  const started = says("Encounter", "encounter.started", "encounter:Encounter");
+  for (const n of ["Creature", "Trap"]) assert.equal(handleEvent(d, of("Encounter"), started, of(n)), undefined);
+  prune(d);
+  const saved = Diagram.parse(JSON.parse(JSON.stringify(d)));
+  assert.deepEqual(saved, JSON.parse(JSON.stringify(d)));
+  assert.deepEqual([rulesView(saved, "").focused, listRules(saved, { rules: [] }, "").length], [false, 0]);
+  renameCard(saved, saved.cards.find((c) => c.name === "Encounter")!, "Fight"); renameEvent(saved, saved.cards.find((c) => c.name === "Fight")!.rows[0], "fight.started");
+  assert.equal(saved.cards.find((c) => c.name === "Tick")!.rows[0].type, "second:Number, encounter:Fight, round:Round");
+  assert.deepEqual(findable(saved, { conditions: [], filters: [], formulas: [], vocabulary: {} } as never).filter((e) => e.key === started.id).map((e) => e.name), ["fight.started"]);
 });

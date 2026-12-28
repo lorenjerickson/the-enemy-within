@@ -170,11 +170,8 @@ test("nothing to do with movement: each entity is offered what it grants, and no
       entity("nap", "Nap", [plain("n1", "minutes"), event("e-nap", "napped", "nap:Nap, who:Beast", "second", "n1")], { values: { n1: 3 } }),
       entity("folk", "Folk", [grants("g1", "song", "Song"), event("heard", "a verse was sung", "by:Folk"), handles("h", "Sing", "song", "e-song"), ...rows], { stands: "characters" }), entity("beast", "Beast", [grants("g2", "nap", "Nap")], { stands: "creatures" }),
       handler("on", "h", [["what", "Song"], ["singer", "Folk"]]), prop("r", "loud", "Boolean", "Song", "song", "song", "s3"), publish("p", "folk", "heard", [["by", "Folk"]])], wired("on.triggered > p.when", "on.singer > p.by", "on.what > r.source", "r.loud > p.if"));
-    // Only an action can be granted, said in words.
-    const no = await s.t.call(`/systems/${s.sys.id}/diagram`, s.gm, { method: "PUT", json: { diagram: doc(undefined, [grants("g3", "beast", "Beast")]), revision: s.sys.revision } });
-    assert.equal(no.status >= 400, true);
-    assert.match(JSON.stringify(no.body), /Folk grants Beast, which isn't an action/);
-    await s.draw(doc({ values: { s2: "tonelow" } }));
+    // Anything can be granted; what isn't an action is never offered in play.
+    await s.draw(doc({ values: { s2: "tonelow" } }, [grants("g3", "beast", "Beast")]));
     assert.deepEqual(s.problems(), [null]);
     const t = await table(s, { players: { Ada: { x: 10, y: 10 } }, creatures: { Bo: { x: 20, y: 10 } } }), second = secondOf(s, t);
     const bo = (await t.tokens()).Bo!.id, before = await t.spots(), beast = `?acting=${encodeURIComponent(bo)}`;

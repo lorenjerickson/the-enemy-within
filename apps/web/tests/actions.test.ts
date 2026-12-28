@@ -40,22 +40,21 @@ test("saying an event comes every second makes its entity an action, with who do
   assert.ok(at);
 });
 
-test("an entity is wired to the actions it grants, its kinds get them, and nothing else can be granted", () => {
+test("an entity is wired to the actions it grants, and its kinds get them; any entity can be granted, and nothing else", () => {
   const { doc, beast, hound, bark, howl, rock, barking } = drawing();
-  assert.match(grant(doc, beast, bark)!, /^Bark isn’t an action/);
   setComes(doc, bark, barking, "second");
   assert.equal(grant(doc, beast, bark), undefined);
   assert.equal(grant(doc, beast, bark), "Beast already grants Bark.");
   assert.equal(grant(doc, hound, bark), "Hound already grants Bark, from Beast.");
-  assert.equal(grant(doc, hound, howl), undefined, "a kind of an action is one");
-  assert.match(grant(doc, beast, rock)!, /^Rock isn’t an action/);
-  assert.deepEqual(inherited(doc, hound).filter((x) => x.r.group === "Grants").map((x) => [x.from.name, x.r.name]), [["Beast", "Bark"]]);
+  assert.equal(grant(doc, hound, howl), undefined);
+  assert.equal(grant(doc, beast, rock), undefined, "nothing says yet what an action is");
+  assert.equal(grant(doc, beast, step("Constant", 0, 0)), "Only an entity can be granted.");
+  assert.deepEqual(inherited(doc, hound).filter((x) => x.r.group === "Grants").map((x) => [x.from.name, x.r.name]), [["Beast", "Bark"], ["Beast", "Rock"]]);
   renameCard(doc, bark, "Yap");
   assert.deepEqual(beast.rows.find((r) => r.group === "Grants")!.name, "Yap");
   assert.deepEqual([grantProblem(doc), Diagram.safeParse(doc).success], [undefined, true]);
   setComes(doc, bark, barking, undefined);
-  assert.match(grantProblem(doc)!, /^Beast grants Yap, which isn't an action/);
-  assert.equal(Diagram.safeParse(doc).success, false);
+  assert.deepEqual([grantProblem(doc), Diagram.safeParse(doc).success], [undefined, true]);
 });
 
 test("a rule reads where a token is, from the entity itself, unless it has a position of its own", () => {

@@ -94,7 +94,8 @@ export function drawnRules(b: object): DrawnRule[] {
         if (from === handler) {
           const k = keyOf(out.name);
           // Whoever handles it: the one the event is about, or, when it says of none of them, each that's there to hear it.
-          if (k === "self" && !(k in heard.roles) && !(k in heard.fields)) {
+          // The third thing a handler gives is its own self; an event can carry one too.
+          if (k === "self" && (out === handler.rows.filter((r) => r.group === "Outputs")[1] || (!(k in heard.roles) && !(k in heard.fields)))) {
             const mine = Object.entries(heard.roles).filter(([, r]) => isA(r.kind, owner.id)).map(([k]) => k);
             if (mine.length > 1) throw new Draft(to, `“${when.words}” carries ${mine.slice(0, -1).join(", ")} and ${mine.at(-1)}, and either could be the ${out.type} that handles it. Connect the one you mean to ${input.name}, not self.`);
             if (mine.length) return mine[0];

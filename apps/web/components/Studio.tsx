@@ -58,7 +58,7 @@ import { PropertyPicker } from "./PropertyPicker";
 import { choiceFor, editableDiagram, propertyChoices, propertySource } from "../lib/properties";
 import { isMany, relationshipLabel, setRelationshipTarget } from "../lib/relationships";
 import { saveDiagram } from "../app/diagram-actions";
-import { portUnder, blocksOf, handledAbove, handleEvent, stopHandling, subscriptions, grant, COMES, STANDS, standAs, type Stands,
+import { portUnder, blocksOf, handledAbove, handleEvent, stopHandling, subscriptions, grant, addRule, ruleFor, STANDS, standAs, type Stands,
   type Card,
   type Row,
   rulesView,
@@ -105,10 +105,13 @@ type Data = {
   say: (words: string) => void;
   /** Whether this drawn rule runs in play, or what keeps it a draft, as it was last saved. */
   status?: { runs: boolean; words: string };
+  /** To the rule for an event an entity handles; one it doesn't have yet is started. */
+  rule: (handler: string) => void;
+  unhandle: (handler: string) => void;
   /** To the canvas of the condition, filter or formula this is a use of. */
   open?: () => void;
 };
-function Block({ data: { card: c, doc, rules, focused, focus, publish, change, say, status, collapsed, toggle, open }, selected }: NodeProps<Node<Data>>) {
+function Block({ data: { card: c, doc, rules, focused, focus, publish, change, say, status, collapsed, toggle, open, rule, unhandle }, selected }: NodeProps<Node<Data>>) {
   const { title, detail, slots } = cardPresentation(c);
   const choices = c.operation === "Read property" ? propertyChoices(doc, c) : [];
   const update = useUpdateNodeInternals();
@@ -120,7 +123,8 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
   const target = (id: string) => <Handle type="target" position={Position.Left} id={id} />;
   const source = (id: string) => <Handle type="source" position={Position.Right} id={id} />;
   const eventPort = (r: Row) => <Handle type="source" position={Position.Right} id={r.id} className="sg-event-port" title={`Drag “${r.name}” to the entity that handles it`} />;
-  const eventWords = (r: Row) => { const of = doc.cards.find((o) => o.id === r.ref); return `${of?.name} · ${of?.rows.find((e) => e.id === r.event)?.name}`; };
+  /** An event an entity handles: its name, who publishes it and what it carries. */
+  const handled = (r: Row) => { const of = doc.cards.find((o) => o.id === r.ref), e = of?.rows.find((x) => x.id === r.event); return e && <><b>ϟ {e.name}</b><div className="sg-muted">from {of!.name}</div>{e.type && <div className="sg-muted">{listWords(e.type)}</div>}</>; };
   // An entity is changed on its own node while it's chosen on the domain canvas.
   const editing = selected && !rules && c.kind === "entity";
   /** The events some entity handles. */
@@ -219,7 +223,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
               <Fragment key={r.id}>
                 {from !== got[i - 1]?.from && <div className="sg-from">from {from.name}</div>}
                 <div className="sg-row sg-got">
-                  <div><b>{g === "Publishes" ? "ϟ " : ""}{g === "Handles" ? eventWords(r) : r.name}</b></div>
+                  <div>{g === "Handles" ? handled(r) : <b>{g === "Publishes" ? "ϟ " : ""}{r.name}</b>}{g === "Publishes" && r.type && <div className="sg-muted">{listWords(r.type)}</div>}</div>
                   {g !== "Publishes" && g !== "Grants" && g !== "Handles" && <span>{g === "Relationships" ? toOwner(r) : r.type}</span>}
                 </div>
               </Fragment>
@@ -234,29 +238,29 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                 <div key={r.id} className="sg-row">
                   {(g === "Inputs" || (g === "Handles" && rules)) && target(r.id)}
                   <div>
-                    <b>
+                    {event ? handled(r) : <b>
                       {g === "Publishes" ? "ϟ " : ""}
-                      {event ? owner?.name + " · " + event.name : g === "Fields" ? fieldLabel(c, r) : r.name}
-                    </b>
+                      {g === "Fields" ? fieldLabel(c, r) : r.name}
+                    </b>}
                     {origin && <div className="sg-muted">{origin}</div>}
                     {g === "Fields" && matchWords(doc, r) && <div className="sg-muted">{matchWords(doc, r)}</div>}
-                    {g === "Fields" && r.inUse && <div className="sg-muted">in use: grants its actions</div>}
+                    {g === "Fields" && r.inUse && <div className="sg-muted">equipped: grants its actions</div>}
                     {g === "Fields" && r.grantor && <div className="sg-muted">what grants it</div>}
-                    {g === "Publishes" && r.comes && <div className="sg-muted">{COMES[r.comes]}</div>}
                     {g === "Publishes" && r.type && <div className="sg-muted">{listWords(r.type)}</div>}
                     {event && (
                       <button
                         className="nodrag"
                         onClick={(e) => {
                           e.stopPropagation();
-                          focus(doc.cards.find((t) => t.rule === r.id)!.id);
+                          rule(r.id);
                         }}
                       >
-                        {r.name} ↗
+                        {ruleFor(doc, r.id) ? r.name + " ↗" : "＋ Add its rule"}
                       </button>
                     )}
                   </div>
                   {ownCases(c).length > 1 && ownCases(c).includes(r.id) && <button type="button" className="nodrag nopan" aria-label={"Remove " + r.name} onClick={(e) => { e.stopPropagation(); change(c.id, (x) => removePick(x, r.id)); }}>×</button>}
+                  {event && editing && <button type="button" className="nodrag nopan" aria-label={"Stop handling " + event.name} onClick={(e) => { e.stopPropagation(); unhandle(r.id); }}>×</button>}
                   {g === "Grants" && editing && <button type="button" className="nodrag nopan" aria-label={"Stop granting " + r.name} onClick={(e) => { e.stopPropagation(); change(c.id, (x) => { x.rows = x.rows.filter((o) => o.id !== r.id); }); }}>×</button>}
                   {g !== "Publishes" && g !== "Grants" && !event && (
                     <span>{g === "Relationships" ? toOwner(r) : (c.operation === "Select" || isValueStep(c) || comparisonCalled(c.operation)) && r.type === "Any" ? "" : listWords(connected(r) ?? r.type)}</span>
@@ -275,7 +279,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
             {!folded && ((rules && !focused && g === "Handles") || (!rules && (g === "Relationships" || g === "Grants")) ? (
               <div className="sg-row sg-slot">
                 {rules ? target("new") : source(g === "Grants" ? "grant" : "new")}
-                {rules ? "Drop event here" : g === "Grants" ? "Drag to an action" : "Drag to an entity"}
+                {rules ? "Drop event here" : g === "Grants" ? "Drag to an entity to grant it" : "Drag to an entity"}
               </div>
             ) : (
               !rows.length && !got.length && <i>None</i>
@@ -516,13 +520,13 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
       if (!out) s.rows.push(r);
       select(s.id);
     } else if (!rules && b === "entity" && out?.group === "Publishes") {
-      const made = handleEvent(d, s, out, t);
-      if ("problem" in made) return say(made.problem);
+      const no = handleEvent(d, s, out, t);
+      if (no) return say(no);
       select(t.id);
-      if (applyEdit(d)) say(`${t.name} handles “${out.name}” now. Open its rule from Handles on ${t.name}.`);
+      if (applyEdit(d)) say(`${t.name} handles “${out.name}” now.`);
       return;
     } else if (rules && out?.group === "Publishes" && b === "new") {
-      if (t.rows.some((r) => r.event === a && r.ref === s.id)) return say("This event already has a handler here.");
+      if (t.rows.some((r) => r.event === a && r.ref === s.id && ruleFor(d, r.id))) return say("This event already has a handler here.");
       const ctx = bind(d, s, out, t);
       select(ctx.id);
       fit(ctx.id);
@@ -671,6 +675,17 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
     select(place.card);
     fit(place.card);
   }
+  function ruleOf(handler: string) {
+    const has = ruleFor(doc, handler);
+    if (has) return focus(has.id);
+    const d = editableDiagram(doc), made = addRule(d, handler);
+    if (!made || !applyEdit(d)) return;
+    setRules(true);
+    setListing(false);
+    setTab(1);
+    select(made.id);
+    fit();
+  }
   function newRule(name: string, source: string, event: string, target: string) {
     const d = editableDiagram(doc), at = (id: string) => d.cards.find((c) => c.id === id)!;
     const context = bind(d, at(source), at(source).rows.find((r) => r.id === event)!, at(target), name);
@@ -785,9 +800,9 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
             </button>
             {rules &&
               c.rows
-                .filter((r) => r.group === "Handles")
+                .filter((r) => r.group === "Handles" && ruleFor(doc, r.id))
                 .map((r) => (
-                  <button key={r.id} onClick={() => focus(doc.cards.find((t) => t.rule === r.id)!.id)}>
+                  <button key={r.id} onClick={() => ruleOf(r.id)}>
                     　↳ {r.name}
                   </button>
                 ))}
@@ -898,7 +913,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
             ...only.place(c),
             selected: c.id === selected && !link,
             data: {
-              card: c, doc, rules: !!rules, focused: !!view?.focused, focus, publish, change, say, status: rules ? statusOf(c.id) : undefined, collapsed, open: openerOf(c),
+              card: c, doc, rules: !!rules, focused: !!view?.focused, focus, publish, change, say, status: rules ? statusOf(c.id) : undefined, collapsed, open: openerOf(c), rule: ruleOf, unhandle: (id: string) => void unhandle(id),
               toggle: (key: string) => setCollapsed((keys) => toggleSection(keys, key)),
             },
           }))}
@@ -966,7 +981,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
         {link ? (
           <button onClick={removeLink}>Disconnect</button>
         ) : (
-          current && <Inspector key={current.id} card={current} doc={doc} edit={edit} unhandle={(id) => void unhandle(id)} focus={focus} say={say} list={listOf(current)} base={base}
+          current && <Inspector key={current.id} card={current} doc={doc} edit={edit} rule={ruleOf} unhandle={(id) => void unhandle(id)} focus={focus} say={say} list={listOf(current)} base={base}
             piece={used && piecesOf(system, used).find((p) => p.id === current[used])}
             openPiece={() => openerOf(current)?.()} />
         )}
@@ -976,7 +991,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
             ? "Add steps, conditions, filters and formulae from the left. Connect triggered to what the rule does, and connect what the event carries to each input."
             : rules
             ? "Drag a published event to an empty Handles port. Name the rule, then connect its outputs to step inputs."
-            : "Drag from Relationships to another entity. Name the relationship and choose One or Many here. Drag from Grants to an action to give it that action. Tick “in use” on a field, and whoever has what it holds has its actions too; an action is an entity with an event that comes every second of it, or when it completes. Drag from an event to an entity to have that entity handle it, then open the rule from Handles. Set “on a map” to Hazards or Triggers for something the GM puts there, and its events can happen when someone enters it, leaves it, or is in it. Fields, events and what each event carries are changed on the block."}
+            : "Drag from Relationships to another entity. Name the relationship and choose One or Many here. Drag from Grants to an entity to grant it. Tick “equipped” on a field, and whoever has what it holds has its actions too. An event is a name and what it carries. Drag it to every entity that handles it; its rule can come later, from Handles. Fields, events and what each event carries are changed on the block."}
         </p>
         <p>Entities, events, enums, Conditions, Filters and Formulae are the system’s own, so saving changes them. A rule that says “Runs in play” is what worlds on this system play by, from the moment you save it, in place of the system’s own rule with the same name and event. One marked “Draft” doesn’t run yet, and says why.</p>
       </aside>
@@ -993,6 +1008,7 @@ function Inspector({
   card,
   doc,
   edit,
+  rule,
   unhandle,
   focus,
   say,
@@ -1001,6 +1017,7 @@ function Inspector({
   piece,
   openPiece,
 }: {
+  rule: (handler: string) => void;
   unhandle: (handler: string) => void;
   piece?: Piece;
   openPiece: () => void;
@@ -1103,8 +1120,8 @@ function Inspector({
               if (g === "Handles")
                 return (
                   <div key={r.id}>
-                    <button onClick={() => focus(doc.cards.find((c) => c.rule === r.id)!.id)}>
-                      {owner?.name} · {r.name} ↗
+                    <button onClick={() => rule(r.id)}>
+                      {owner?.name} · {owner?.rows.find((e) => e.id === r.event)?.name} {ruleFor(doc, r.id) ? "↗" : "＋ Add its rule"}
                     </button>
                     <button
                       onClick={() => unhandle(r.id)}

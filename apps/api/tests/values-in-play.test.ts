@@ -38,7 +38,7 @@ test("speeds from a map, health that's lost and stays lost, and a bow's action f
     const refused = async (d: object) => { const r = await s.t.call(`/systems/${s.sys.id}/diagram`, s.gm, { method: "PUT", json: { diagram: d, revision: s.sys.revision } }); assert.ok(r.status >= 400); return JSON.stringify(r.body); };
     assert.match(await refused(diagram(model({ bow: { values: { is: "slback" } } }))), /Character's equipment starts with a Bow under hand, but its slot starts as back/);
     assert.match(await refused(diagram([entity("a", "Box", [field("a1", "inside", "Box", is("a"))], { values: { a1: "a" } })])), /Box can't start with something that starts with a Box/);
-    assert.match(await refused(diagram([entity("a", "Box", [{ ...plain("a1", "size"), inUse: true }])])), /Box's size doesn't hold anything that can be in use/);
+    assert.match(await refused(diagram([entity("a", "Box", [{ ...plain("a1", "size"), inUse: true }])])), /Box's size doesn't hold anything that can be equipped/);
 
     await s.draw(diagram(model()));
     const list = s.sys.enums.find((e: any) => e.name === "Movement Type").id;

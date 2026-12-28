@@ -153,10 +153,15 @@ export function fromSystem(sys: Pick<SystemView, "kinds" | "attributes"> & Parti
 export function compatible(a: string, b: string, cards: Card[] = []) {
   return goesAs(cards, a, b) || a === "Any" || b === "Any" || (a.endsWith("[]") && b.endsWith("[]") && (a === "Any[]" || b === "Any[]"));
 }
+/** The rule for an event an entity handles, when it has one: handling it is enough to be said on its own. */
+export const ruleFor = (doc: Diagram, handler: string) => doc.cards.find((c) => c.rule === handler);
 // A binding owns a rule. Its context is a projection of this exact event and receiver.
 export function bind(doc: Diagram, source: Card, event: Row, target: Card, name = event.name) {
-  const handler = { ...row("Handles", name), event: event.id, ref: source.id };
-  target.rows.push(handler);
+  // One it already says it handles, and has no rule for yet, gets this one.
+  const said = target.rows.find((r) => r.group === "Handles" && r.event === event.id && r.ref === source.id && !ruleFor(doc, r.id));
+  const handler = said ?? { ...row("Handles", name), event: event.id, ref: source.id };
+  handler.name = name;
+  if (!said) target.rows.push(handler);
   const context: Card = {
     ...entity(
       name,
@@ -232,9 +237,9 @@ export const inherited = (doc: Diagram, card: Card) => lineage(doc.cards, card).
 export const handledAbove = (doc: Diagram, card: Card) => lineage(doc.cards, card).slice(1).reverse().flatMap((from) => from.rows.filter((r) => r.group === "Handles").map((r) => ({ from, r })));
 /** What an entity can be a kind of: anything but itself and its own kinds. */
 export const parentChoices = (doc: Diagram, card: Card) => doc.cards.filter((c) => c.kind === "entity" && !lineage(doc.cards, c).includes(card));
-/** The rules that react to an event or publish it. */
+/** The rules that react to an event or publish it, and the entities that handle it without one yet. */
 export const eventUsers = (doc: Diagram, id: string) => [...new Set(doc.cards.flatMap((c) => [
-  ...c.rows.filter((r) => r.group === "Handles" && r.event === id).map((r) => r.name),
+  ...c.rows.filter((r) => r.group === "Handles" && r.event === id).map((r) => (ruleFor(doc, r.id) ? r.name : c.name)),
   ...(c.publish?.event === id ? rulesAbove(doc, c.id) : []),
 ]))];
 /** The rules a step is part of, by name: the handlers its wires lead back to. */
@@ -293,11 +298,16 @@ export function portUnder(onRules: boolean, from: Card | undefined, port: string
   if (onRules) return group === "Publishes" ? "new" : undefined;
   return from?.kind === "entity" && (port === "new" || port === "grant" || group === "Publishes" || group === "Relationships" || group === "Grants") ? "entity" : undefined;
 }
-/** An event dragged to an entity that will handle it: a new rule of that entity's, called after the event. Why not, when it can't be. */
-export function handleEvent(doc: Diagram, source: Card, event: Row, target: Card): { rule: Card } | { problem: string } {
-  if (target.kind !== "entity") return { problem: "Only an entity can handle an event." };
-  if (target.rows.some((r) => r.group === "Handles" && r.event === event.id && r.ref === source.id)) return { problem: `${target.name} already handles “${event.name}”.` };
-  return { rule: bind(doc, source, event, target, doc.cards.some((c) => c.rule && c.name === event.name) ? `${event.name} · ${target.name}`.slice(0, 100) : event.name) };
+/** An event dragged to an entity that handles it. That's all it says: its rule can come later. Why not, when it can't be. */
+export function handleEvent(doc: Diagram, source: Card, event: Row, target: Card): string | undefined {
+  if (target.kind !== "entity") return "Only an entity can handle an event.";
+  if (target.rows.some((r) => r.group === "Handles" && r.event === event.id && r.ref === source.id)) return `${target.name} already handles “${event.name}”.`;
+  target.rows.push({ ...row("Handles", event.name), event: event.id, ref: source.id });
+}
+/** A rule for an event an entity already handles, called after the event. */
+export function addRule(doc: Diagram, handler: string): Card | undefined {
+  const target = doc.cards.find((c) => c.rows.some((r) => r.id === handler)), said = target?.rows.find((r) => r.id === handler), source = doc.cards.find((c) => c.id === said?.ref), event = source?.rows.find((r) => r.id === said?.event);
+  return target && source && event && bind(doc, source, event, target, doc.cards.some((c) => c.rule && c.name === event.name) ? `${event.name} · ${target.name}`.slice(0, 100) : event.name);
 }
 /** The blocks that are only in the rule of this handler: without it, they'd be in none. */
 export function blocksOf(doc: Diagram, handler: string): Card[] {
@@ -569,8 +579,8 @@ export function example(library: Definition[] = [], effects: EffectDraft[] = [])
 
 // Traverse steps only. A shared receiver or publisher does not join sibling rules.
 export function rulesView(doc: Diagram, selected: string, showAll = false) {
-  const bindings = subscriptions(doc);
-  const all = { cards: doc.cards.filter((c) => c.kind !== "enum"), wires: [...bindings, ...doc.wires], focused: false };
+  const every = subscriptions(doc), bindings = every.filter((w) => ruleFor(doc, w.id));
+  const all = { cards: doc.cards.filter((c) => c.kind !== "enum"), wires: [...every, ...doc.wires], focused: false };
   if (showAll || !bindings.length) return all;
 
   const steps = doc.cards.filter((c) => c.kind === "step");
@@ -693,8 +703,6 @@ export function standAs(doc: Diagram, card: Card, stands: Stands | undefined) {
 export const COMES: Record<NonNullable<Row["comes"]>, string> = { declared: "A player declares it", moved: "Something on the map moved", second: "Every second of this action", completes: "This action completes", enters: "Someone enters it", leaves: "Someone leaves it", inside: "Every second someone is in it", used: "Someone starts using it", unused: "Someone stops using it", encounter: "An encounter begins" };
 /** Whether an entity is on a map: said to be one of its tokens or areas, or a kind of one that is, or what one is a kind of. An encounter isn't. */
 export const onAMap = (doc: Diagram, card: Card) => doc.cards.some((c) => c.stands && (lineage(doc.cards, c).includes(card) || lineage(doc.cards, card).includes(c)));
-/** When an entity's event can happen: an encounter begins for an entity of its own. */
-export const comesOf = (doc: Diagram, card: Card, event: Row) => (Object.keys(COMES) as (keyof typeof COMES)[]).filter((k) => k !== "encounter" || event.comes === k || !onAMap(doc, card));
 const USE = ["used", "unused"] as const;
 const AREA = ["enters", "leaves", "inside"] as const;
 /** What an event of an area still needs: its entity, or one it's a kind of for some area, has to be one on a map. */
@@ -753,7 +761,7 @@ export const canBeInUse = (r: Row) => typeUses(r.fieldType).some((u) => u.kind =
 export const canBeGrantor = (doc: Diagram, c: Card, r: Row) => r.group === "Fields" && (r.fieldType?.kind === "entity" || r.fieldType?.kind === "oneOf") && !!actionEventOf(doc.cards, c);
 /** Wires an entity to an action it grants, or says why not. */
 export function grant(doc: Diagram, card: Card, action: Card, moved?: Row): string | undefined {
-  if (!actionEventOf(doc.cards, action)) return `${action.name} isn’t an action. To make it one, give it an event that comes every second of it, or when it completes.`;
+  if (action.kind !== "entity") return "Only an entity can be granted.";
   const had = lineage(doc.cards, card).find((c) => c.rows.some((r) => r !== moved && r.group === "Grants" && r.ref === action.id));
   if (had) return had === card ? `${card.name} already grants ${action.name}.` : `${card.name} already grants ${action.name}, from ${had.name}.`;
   const r = moved ?? row("Grants", "");
