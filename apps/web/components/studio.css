@@ -701,3 +701,21 @@
 .studio .sg-card .sg-open { width: auto; margin: 0; padding: 6px 16px; border: 0; background: none; color: #e9a23b; text-align: left; }
 .studio .sg-card .sg-add-case { width: auto; margin: 0 12px 6px; padding: 0 4px; border: 0; background: none; }
 .studio .sg-card .sg-row > button[aria-label^="Remove case"] { width: auto; margin: 0; padding: 0 4px; border: 0; background: none; }
+/* Which parts of the entities show: a row of toggles, or one button that opens them where the header has no room. */
+.sg-facets { position: relative; flex: none; }
+.studio nav .sg-facets button { white-space: nowrap; }
+.studio nav .sg-facets-open { display: none; }
+.sg-facets-list { display: flex; gap: 2px; padding: 2px; border: 1px solid #323b48; border-radius: 7px; }
+.studio nav .sg-facets-list button { padding: 5px 8px; border: 1px solid transparent; border-radius: 5px; color: #a7afba; font-size: 13px; }
+.studio nav .sg-facets-list button[aria-pressed="true"] { background: #262e39; color: #ede7db; }
+.studio nav .sg-facets-list .sg-facet[aria-pressed="false"] { text-decoration: line-through; }
+.sg-facets.hiding .sg-facets-list { border-color: #e9a23b; }
+.studio nav .sg-facets.hiding .sg-facets-open { border-color: #e9a23b; color: #e9a23b; }
+@media (max-width: 1700px) {
+  .studio nav .sg-facets-open { display: block; }
+  .sg-facets-list { display: none; position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; min-width: 180px; flex-direction: column; background: #161b22; box-shadow: 0 12px 32px #000a; }
+  .sg-facets.open .sg-facets-list { display: flex; }
+  .studio nav .sg-facets-list button { text-align: left; }
+}
+/* Only its name, and what it's a kind of. */
+.sg-card.sg-bare { width: 208px; }

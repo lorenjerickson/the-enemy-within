@@ -42,6 +42,8 @@ import { PieceCanvas } from "./PieceCanvas";
 import type { Kind } from "../lib/condition-graph";
 import type { Place } from "../lib/find";
 import { CanvasSearch } from "./CanvasSearch";
+import { FacetFilter } from "./FacetFilter";
+import { everyFacet, facetsOf, readHidden, type Facet, wiresShown, writeHidden } from "../lib/facets";
 import { ConstantValue } from "./ConstantValue";
 import { RoundWay } from "./RoundWay";
 import { comparisonCalled } from "@wanderlust/engine/system/comparisons";
@@ -94,6 +96,8 @@ import { portUnder, blocksOf, handledAbove, handleEvent, stopHandling, subscript
 } from "../lib/diagram";
 type Data = {
   collapsed: string[];
+  /** The parts of entities that don't show. */
+  hidden: Facet[];
   toggle: (key: string) => void;
   card: Card;
   doc: Diagram;
@@ -111,11 +115,14 @@ type Data = {
   /** To the canvas of the condition, filter or formula this is a use of. */
   open?: () => void;
 };
-function Block({ data: { card: c, doc, rules, focused, focus, publish, change, say, status, collapsed, toggle, open, rule, unhandle }, selected }: NodeProps<Node<Data>>) {
+function Block({ data: { card: c, doc, rules, focused, focus, publish, change, say, status, collapsed, hidden, toggle, open, rule, unhandle }, selected }: NodeProps<Node<Data>>) {
   const { title, detail, slots } = cardPresentation(c);
   const choices = c.operation === "Read property" ? propertyChoices(doc, c) : [];
   const update = useUpdateNodeInternals();
-  useLayoutEffect(() => update(c.id), [update, c.rows, c.id, rules, collapsed]);
+  // It's measured as it appears; this is for what changes on it after.
+  const appeared = useRef(false);
+  useLayoutEffect(() => { if (appeared.current) update(c.id); appeared.current = true; }, [update, c.rows, c.id, rules, collapsed]);
+  const shows = (f: string) => !hidden.includes(f as Facet);
   /** Whose a relationship is, and how many: "One · Creature". */
   const toOwner = (r: Row) => { const to = doc.cards.find((t) => t.id === r.ref); return to ? (isMany(r) ? "Many" : "One") + " · " + to.name : r.type; };
   /** An input that takes anything shows what's connected to it. */
@@ -130,9 +137,10 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
   /** The events some entity handles. */
   const heard = new Set(rules ? [] : subscriptions(doc).map((w) => w.sourceHandle));
   return (
-    <div className={"sg-card " + (selected ? "chosen" : "")}>
+    <div className={"sg-card" + (selected ? " chosen" : "") + (everyFacet.every((f) => !shows(f)) ? " sg-bare" : "")}>
       <header>
         {!rules && target("entity")}
+        {!shows("Publishes") && shows("Handles") && c.rows.filter((r) => r.group === "Publishes" && heard.has(r.id)).map((r) => <Handle key={r.id} type="source" position={Position.Right} id={r.id} isConnectable={false} className="sg-event-port" />)}
         <span>{c.kind === "entity" ? "◇" : c.kind === "enum" ? "≡" : "↳"}</span>
         {editing ? <NameInput label="Entity name" value={c.name} change={(name) => change(c.id, (x, d) => (d.cards.some((o) => o !== x && o.kind !== "step" && o.name.trim().toLowerCase() === name.toLowerCase()) ? say("There's already something called " + name + ".") : renameCard(d, x, name)))} /> : title}
         {slots && <div className="sg-detail" title={detail}>{detail}</div>}
@@ -147,7 +155,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
           {c.kindOf && <Handle type="source" position={Position.Right} id="kind" isConnectable={false} className="sg-kind-port" />}
         </div>
       )}
-      {!rules && c.kind === "entity" && (editing || c.stands) && (
+      {!rules && c.kind === "entity" && shows("Map") && (editing || c.stands) && (
         <div className="sg-kind">
           <span>on a map</span>
           {editing ? <select className="nodrag nopan" aria-label={"What " + c.name + " is on a map"} value={c.stands ?? ""} onChange={(e) => { const is = e.target.value as Stands | ""; change(c.id, (x, d) => standAs(d, x, is || undefined)); }}>
@@ -183,7 +191,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
       {open && <button type="button" className="nodrag nopan sg-open" aria-label={"Open " + c.name} onClick={(e) => { e.stopPropagation(); open(); }}>Open ↗</button>}
       {status && <div className={"sg-status" + (status.runs ? " runs" : "")}>{status.words}</div>}
       {(c.effectId || c.action) && <div className="sg-action">{actionDetail(doc, c)}</div>}
-      {c.operation === IF_ELSE ? <Cases card={c} edit={(fn) => change(c.id, fn)} target={target} source={source} /> : (c.kind === "entity" ? groups : c.kind === "enum" ? ["Values"] : ["Inputs", "Outputs"]).map((g) => {
+      {c.operation === IF_ELSE ? <Cases card={c} edit={(fn) => change(c.id, fn)} target={target} source={source} /> : (c.kind === "entity" ? groups : c.kind === "enum" ? ["Values"] : ["Inputs", "Outputs"]).filter(shows).map((g) => {
         const rows = c.rows.filter((r) => r.group === g);
         const got = rules || c.kind !== "entity" ? [] : g === "Handles" ? handledAbove(doc, c) : inherited(doc, c).filter((x) => x.r.group === g);
         const count = slots && (g === "Inputs" || g === "Outputs") ? slots[g] : 0;
@@ -288,7 +296,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
           </section>
         );
       })}
-      {!rules && c.kind === "entity" && <StartValues card={c} doc={doc} editing={editing} edit={(fn) => change(c.id, fn)} />}
+      {!rules && c.kind === "entity" && shows("Starts") && <StartValues card={c} doc={doc} editing={editing} edit={(fn) => change(c.id, fn)} />}
     </div>
   );
 }
@@ -319,6 +327,7 @@ function Cases({ card, edit, target, source }: { card: Card; edit: (fn: (c: Card
   );
 }
 const nodeTypes = { block: Block };
+const NONE: Facet[] = [];
 const ruleMime = "application/x-wanderlust-rule-node";
 export default function Studio({ system }: { system: SystemView }) {
   // Resolve tab-local state after hydration, before React Flow fits its first set of nodes.
@@ -349,6 +358,8 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
   const [tab, setTab] = useState(initial.view.tab);
   const [collapsed, setCollapsed] = useState(initial.view.collapsed ?? []);
   const [viewport, setViewport] = useState(initial.view.viewport);
+  const [hidden, setHidden] = useState(() => readHidden(system.id));
+  const hide = (next: Facet[]) => { setHidden(next); writeHidden(system.id, next); };
   const canvas = useRef<HTMLElement>(null);
   const [query, search] = useState("");
   // A rule's own list has everything it can use, so what's looked for there is its own.
@@ -392,6 +403,10 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
   });
   const [measurements, setMeasurements] = useState(() => new Map<string, Dimensions>());
   const graph = useReactFlow();
+  // Every node changes at once then, so they're measured at once: one at a time, each would have all the wires routed again.
+  const remeasure = useUpdateNodeInternals();
+  const drawnAs = useRef(hidden);
+  useLayoutEffect(() => { if (drawnAs.current !== hidden && !rules) remeasure(doc.cards.flatMap((c) => (c.kind === "step" ? [] : [c.id]))); drawnAs.current = hidden; }, [remeasure, hidden]);
   const sure = useConfirm();
   useLayoutEffect(() => {
     writeView(system.id, revision, { rules, selected: selected || (rules === true ? shown.current : ""), tab, viewport, collapsed });
@@ -410,7 +425,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
         const r = card.getBoundingClientRect();
         return r.left < area.right && r.right > area.left && r.top < area.bottom && r.bottom > area.top;
       });
-      if (cards.length && (!initial.view.viewport || !visible)) void graph.fitView({ maxZoom: 1 });
+      if (cards.length && !only.isActive() && (!initial.view.viewport || !visible)) void graph.fitView({ maxZoom: 1 });
     });
     return () => cancelAnimationFrame(frame);
   }, [initial, graph]);
@@ -429,13 +444,13 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
-  function fit(id?: string, tries = 20) {
+  function fit(id?: string, tries = 20, after = 90) {
     setTimeout(() => {
       // Switching views draws the cards again: a card can't be brought into view until it has a size.
       if (id && tries && !graph.getInternalNode(id)?.measured.width) return fit(id, tries - 1);
-      if (only.isActive()) return; // it fits what it shows itself
+      if (id ? only.isNarrowed() : only.isActive()) return; // it fits what it shows itself
       void graph.fitView({ padding: 0.16, maxZoom: 1, duration: 240, ...(id ? { nodes: [{ id }] } : {}) });
-    }, 90);
+    }, after);
   }
   function focus(id: string) {
     const card = doc.cards.find((c) => c.id === id);
@@ -593,7 +608,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
   if (rules === true && selected && !rulesView(doc, shown.current).cards.some((c) => c.id === selected)) shown.current = selected;
   const view = rules ? rulesView(doc, shown.current, rules === "all") : null;
   const cards = view?.cards ?? doc.cards.filter((c) => c.kind !== "step");
-  const wires = view
+  const every = view
     ? view.wires
     : [...kindLines(cards), ...typeLines(cards), ...subscriptions(doc).map((w) => ({ ...w, targetHandle: "entity", label: "handled by" })), ...cards.flatMap((c) =>
         c.rows
@@ -607,9 +622,11 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
             label: r.group === "Grants" ? "grants" : relationshipLabel(r),
           })),
       )];
-  const only = useOnlyConnected({ view: rules === true ? "rule " + (cards.find((c) => c.rule)?.id ?? "") : String(rules), pane: canvas, nodes: cards, wires, chosen: selected });
+  const wires = view ? every : wiresShown(cards, every, hidden);
+  const only = useOnlyConnected({ view: rules === true ? "rule " + (cards.find((c) => c.rule)?.id ?? "") : String(rules), pane: canvas, nodes: cards, wires, chosen: selected,
+    less: rules ? "" : hidden.join(), height: (id) => measurements.get(id)?.height });
   // The outline names each connection by the event, output or relationship it leaves from.
-  const flows = wires.map((w) => {
+  const flows = every.map((w) => {
     const from = cards.find((c) => c.id === w.source)?.rows.find((r) => r.id === w.sourceHandle);
     return { source: w.source, target: w.target, label: w.sourceHandle === "kind" ? "a kind of" : from && (from.group === "Relationships" ? relationshipLabel(from) : from.group === "Grants" ? "grants" : from.name) };
   });
@@ -663,7 +680,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
     focus(id);
   }
   /** To a node found by name, wherever it is: the tab and drawing it's in, with it chosen and in the middle. */
-  function goTo(place: Place) {
+  function goTo(place: Place, facet?: string) {
     choose("");
     // Over whatever is open, so leaving it comes back here.
     if ("piece" in place) return void enter({ kind: place.piece, id: place.id, node: place.node });
@@ -673,7 +690,10 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
     if (step) setListing(false);
     setTab(step ? 1 : 0);
     select(place.card);
-    fit(place.card);
+    // What's found is shown, so that part of the entities is too: they're brought together again first.
+    const found = !step && hidden.includes(facet as Facet);
+    if (found) hide(hidden.filter((f) => f !== facet));
+    fit(place.card, 20, found ? 420 : 90);
   }
   function ruleOf(handler: string) {
     const has = ruleFor(doc, handler);
@@ -821,7 +841,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
       <div style={{ display: "contents" }} inert={levels.length > 0}>
       <nav>
         <a href="/systems">Systems</a> / <strong>{system.name}</strong>{ruleName && <> / <span>{ruleName}</span></>}
-        {!levels.length && <><CanvasSearch doc={doc} system={system} go={goTo} /><OnlyConnected only={only} /></>}
+        {!levels.length && <><CanvasSearch doc={doc} system={system} go={goTo} />{!rules && <FacetFilter offered={facetsOf(cards)} hidden={hidden} change={hide} />}<OnlyConnected only={only} /></>}
         <span style={{ marginLeft: "auto" }}>{dirty ? "Unsaved" : "Saved"}</span>
         <button
           disabled={!undo.current.length}
@@ -913,7 +933,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
             ...only.place(c),
             selected: c.id === selected && !link,
             data: {
-              card: c, doc, rules: !!rules, focused: !!view?.focused, focus, publish, change, say, status: rules ? statusOf(c.id) : undefined, collapsed, open: openerOf(c), rule: ruleOf, unhandle: (id: string) => void unhandle(id),
+              card: c, doc, rules: !!rules, focused: !!view?.focused, focus, publish, change, say, status: rules ? statusOf(c.id) : undefined, collapsed, hidden: rules ? NONE : hidden, open: openerOf(c), rule: ruleOf, unhandle: (id: string) => void unhandle(id),
               toggle: (key: string) => setCollapsed((keys) => toggleSection(keys, key)),
             },
           }))}

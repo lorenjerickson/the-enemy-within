@@ -14,7 +14,7 @@ const near = 152;
 const line = 25;
 /** How big a drawing is on a canvas of the usual shape: the smaller, the larger it's shown when it all fits. */
 const size = (bs: Box[]) => { const b = around(bs); return Math.max(b.width / 1.6, b.height); };
-function around(bs: Box[]) {
+export function around(bs: Box[]) {
   const x = Math.min(...bs.map((b) => b.x)), y = Math.min(...bs.map((b) => b.y));
   return { x, y, width: Math.max(...bs.map(right)) - x, height: Math.max(...bs.map(bottom)) - y };
 }
@@ -210,6 +210,65 @@ export function gatherAround(at: string, boxes: Box[], links: Link[], canvas: { 
     if (c < cost) { best = placed; cost = c; }
   }
   return best;
+}
+
+/** Everything as close together as it goes, in the number of columns that shows it largest on a canvas of this size, and what's linked near each other. */
+export function pack(boxes: Box[], links: Link[], canvas: { width: number; height: number }): Box[] {
+  if (!boxes.length) return [];
+  const wide = Math.max(...boxes.map((b) => b.width)) + PACKED.across, near = new Map(boxes.map((b) => [b.id, new Set<string>()]));
+  for (const w of links) if (w.source !== w.target) { near.get(w.source)?.add(w.target); near.get(w.target)?.add(w.source); }
+  // Each after what it's linked to, starting from what has the most.
+  const order: Box[] = [], left = new Map(boxes.map((b) => [b.id, b])), degree = (b: Box) => near.get(b.id)!.size;
+  while (left.size) {
+    const queue = [[...left.values()].reduce((a, b) => (degree(b) > degree(a) ? b : a)).id];
+    for (const id of queue) {
+      const b = left.get(id);
+      if (!b) continue;
+      left.delete(id);
+      order.push(b);
+      queue.push(...[...near.get(id)!].filter((n) => left.has(n)).sort((x, y) => near.get(x)!.size - near.get(y)!.size));
+    }
+  }
+  const tall = (col: Box[]) => col.reduce((sum, b) => sum + b.height + PACKED.down, -PACKED.down);
+  let columns: Box[][] = [order], cost = Infinity;
+  for (let n = 1; n <= boxes.length; n++) {
+    // The lowest height that needs no more than this many columns.
+    let low = Math.max(...boxes.map((b) => b.height)), high = tall(order), best = [order];
+    const fill = (most: number) => { const cols: Box[][] = [[]]; for (const b of order) { if (cols.at(-1)!.length && tall([...cols.at(-1)!, b]) > most) cols.push([]); cols.at(-1)!.push(b); } return cols; };
+    while (high - low > 1) { const most = (low + high) / 2, cols = fill(most); if (cols.length > n) low = most; else { high = most; best = cols; } }
+    const c = Math.max((best.length * wide - PACKED.across) / canvas.width, Math.max(...best.map(tall)) / canvas.height);
+    if (c < cost - 1e-9) { columns = best; cost = c; }
+  }
+  // Then any two change places when that brings what's linked closer and makes nothing taller.
+  const most = Math.max(...columns.map(tall)), at = new Map<string, Point>();
+  const put = (i: number) => { let y = 0; for (const b of columns[i]!) { at.set(b.id, { x: i * wide, y }); y += b.height + PACKED.down; } };
+  columns.forEach((_, i) => put(i));
+  const middle = new Map(boxes.map((b) => [b.id, b.height / 2]));
+  const length = () => { let sum = 0; for (const [id, all] of near) for (const n of all) if (id < n) { const a = at.get(id)!, b = at.get(n)!; sum += Math.abs(a.x - b.x) + Math.abs(a.y + middle.get(id)! - b.y - middle.get(n)!); } return sum; };
+  let now = length();
+  for (let round = 0, better = links.length > 0; better && round < 6; round++) {
+    better = false;
+    for (let i = 0; i < columns.length; i++) for (let k = 0; k < columns[i]!.length; k++) for (let j = i; j < columns.length; j++) for (let l = i === j ? k + 1 : 0; l < columns[j]!.length; l++) {
+      const swap = () => { const a = columns[i]![k]!; columns[i]![k] = columns[j]![l]!; columns[j]![l] = a; put(i); if (j !== i) put(j); };
+      swap();
+      const then = length();
+      if (then < now - 1 && tall(columns[i]!) <= most && tall(columns[j]!) <= most) { now = then; better = true; } else swap();
+    }
+  }
+  return boxes.map((b) => ({ ...b, ...at.get(b.id)! }));
+}
+/** The room left between what's packed: enough for a wire to go through. */
+export const PACKED = { across: 72, down: 40 };
+
+/** Where each goes now that some are taller: those under one in the same column move down to make room. */
+export function makeRoom(spots: ReadonlyMap<string, Point>, height: (id: string) => number | undefined): ReadonlyMap<string, Point> {
+  const out = new Map<string, Point>(), floor = new Map<number, number>();
+  for (const [id, p] of [...spots].sort(([, a], [, b]) => a.y - b.y)) {
+    const y = Math.max(p.y, floor.get(p.x) ?? -Infinity);
+    out.set(id, { x: p.x, y });
+    floor.set(p.x, y + (height(id) ?? 0) + PACKED.down);
+  }
+  return out;
 }
 
 // Keep independent inputs and loop completion outside the per-item region.

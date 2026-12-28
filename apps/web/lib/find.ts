@@ -5,8 +5,9 @@ import { cardPresentation, rulesView, type Card } from "./diagram.ts";
 
 /** Where a node is: on the system's own canvas, or in one of its conditions, filters or formulae (the drawing itself, with no node). */
 export type Place = { card: string } | { piece: Kind; id: string; node?: string };
-export type Found = { key: string; name: string; what: string; place: Place };
-type Entry = Found & { names: string[]; holds: string[] };
+export type Found = { key: string; name: string; what: string; place: Place; /** The part of its node it's in. */ facet?: string };
+/** `within`: the part of the node each of what it holds is in. */
+type Entry = Found & { names: string[]; holds: string[]; within?: string[] };
 
 const HOLDS = ["Fields", "Attributes", "Relationships", "Grants", "Values"];
 const inside = (what: string, where?: string) => (where ? `${what}, in ${where}` : what);
@@ -21,9 +22,9 @@ export function findable(doc: Diagram, system: Pick<SystemView, "conditions" | "
     if (c.rule) rules.push({ key: c.id, name: c.name || "Untitled", what: "rule", place, names: [c.name], holds: [] });
     else if (c.kind === "step") steps.push({ key: c.id, name: detail ? `${title}: ${detail}` : title, what: inside("step", ruleOf(c)), place, names: [detail, title], holds: [] });
     else {
-      domain.push({ key: c.id, name: title, what: c.kind, place, names: [title], holds: c.rows.filter((r) => HOLDS.includes(r.group)).map((r) => r.name) });
+      domain.push({ key: c.id, name: title, what: c.kind, place, names: [title], holds: c.rows.filter((r) => HOLDS.includes(r.group)).map((r) => r.name), within: c.rows.filter((r) => HOLDS.includes(r.group)).map((r) => r.group) });
       for (const r of c.rows) if (r.group === "Publishes")
-        events.push({ key: r.id, name: r.name, what: inside("event", title), place, names: [r.name], holds: r.type.split(",").map((x) => x.split(":")[0]!.trim()).filter(Boolean) });
+        events.push({ key: r.id, name: r.name, what: inside("event", title), place, facet: "Publishes", names: [r.name], holds: r.type.split(",").map((x) => x.split(":")[0]!.trim()).filter(Boolean) });
     }
   }
   for (const [piece, all] of [["condition", system.conditions], ["filter", system.filters], ["formula", system.formulas]] as const) for (const p of all) {
@@ -43,10 +44,10 @@ export function find(entries: Entry[], query: string): Found[] {
   const q = query.trim().toLowerCase();
   if (!q) return [];
   const has = (s: string) => s.toLowerCase().includes(q), ranks: Found[][] = [[], [], []];
-  for (const { names, holds, ...e } of entries) {
+  for (const { names, holds, within, ...e } of entries) {
     if (names.some((n) => n.toLowerCase().startsWith(q))) ranks[0]!.push(e);
     else if (names.some(has)) ranks[1]!.push(e);
-    else { const held = holds.find(has); if (held) ranks[2]!.push({ ...e, what: `${e.what}, has ${held}` }); }
+    else { const i = holds.findIndex(has); if (i >= 0) ranks[2]!.push({ ...e, what: `${e.what}, has ${holds[i]}`, ...(within ? { facet: within[i] } : {}) }); }
   }
   return ranks.flat();
 }
