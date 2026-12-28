@@ -5,14 +5,14 @@ import type { RunScope } from "@wanderlust/services";
 import type { Repos } from "./deps.ts";
 
 /** An action active in a run: how it was chosen, the seconds it's had, and how far its token went in them. */
-export type Active = Extract<RunEvent, { type: "ActionStarted" }> & { second: number; feet: number };
+export type Active = Extract<RunEvent, { type: "ActionStarted" }> & { second: number; feet: number; /** The rules have heard that it completes. */ completes?: true };
 
 /** The run's active actions, in the order they were chosen, as its log has them. */
 export async function activeOf(repos: Repos, scope: RunScope): Promise<Active[]> {
   const on = new Map<string, Active>();
   for (const { event: e } of await repos.runs.read({ ...scope, as: "gm" } as RunScope)) {
     if (e.type === "ActionStarted") on.set(e.action, { ...e, second: 0, feet: 0 });
-    else if (e.type === "ActionSecond") { const a = on.get(e.action); if (a) a.second = e.second; }
+    else if (e.type === "ActionSecond") { const a = on.get(e.action); if (a) { a.second = e.second; if (e.completes) a.completes = true; } }
     else if (e.type === "ActionEnded") on.delete(e.action);
     else if (e.type === "SessionEnded" || e.type === "RunEnded") on.clear();
     else if (e.type === "TokenMoved" && e.action) {

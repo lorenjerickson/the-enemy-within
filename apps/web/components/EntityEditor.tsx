@@ -2,7 +2,7 @@ import { Fragment, type ReactNode, useEffect, useState } from "react";
 import type { Diagram } from "@wanderlust/contracts";
 import { canBeGrantor, canBeInUse, type Card, COMES, eventUsers, inherited, lengths, partsOf, type Part, type Row, renameEvent, row, needsArea, setComes, setParts, startFields } from "../lib/diagram";
 import { matchUsers, ONE_OF_POSITION, PRIMITIVES } from "../lib/field-types";
-import { everySecond } from "@wanderlust/contracts/diagram";
+import { actionEventOf, ofAction } from "@wanderlust/contracts/diagram";
 import { oneOfWords } from "@wanderlust/engine/system/maps";
 import { ChoiceRows, FieldTypePicker, ListParts, MapParts, OneOfParts } from "./FieldTypePicker";
 
@@ -41,7 +41,7 @@ function PartType({ doc, type, label, list, change }: { doc: Diagram; type: stri
 
 /** What an entity starts with; for an action, what it is before anyone chooses it: what's left open is asked for then. */
 export function StartValues({ card, doc, editing, edit }: { card: Card; doc: Diagram; editing: boolean; edit: Edit }) {
-  const action = !!everySecond(doc.cards, card), fields = startFields(doc, card).filter((f) => action || editing || f.own !== undefined || f.from);
+  const action = !!actionEventOf(doc.cards, card), fields = startFields(doc, card).filter((f) => action || editing || f.own !== undefined || f.from);
   if (!fields.length) return null;
   const set = (key: string, v?: number | string | boolean) => edit((c) => { const { [key]: _, ...rest } = c.values ?? {}; c.values = v === undefined ? rest : { ...rest, [key]: v }; });
   return (
@@ -109,8 +109,8 @@ export function EntityRows({ card, group, doc, edit, say, port }: { card: Card; 
                 {(Object.keys(COMES) as (keyof typeof COMES)[]).map((k) => <option key={k} value={k}>{COMES[k]}</option>)}
               </select></label>
             {needsArea(doc, card, r) && <p className="sg-muted">Say which areas {card.name} is: set “on a map” above to Hazards or Triggers.</p>}
-            {r.comes === "second" && <label className="sg-map-part sg-part"><span>at most</span>
-              <select className="nodrag nopan" aria-label={"How many seconds it lasts at most · " + r.name} value={lengths(doc, card).some((f) => f.id === r.lasts) ? r.lasts : ""} onChange={(e) => { const lasts = e.target.value; edit((c) => { at(c, r.id).lasts = lasts; }); }}>
+            {ofAction(r.comes) && <label className="sg-map-part sg-part"><span>at most</span>
+              <select className="nodrag nopan" aria-label={"How many seconds it lasts at most · " + r.name} value={lengths(doc, card).some((f) => f.id === r.lasts) ? r.lasts : ""} onChange={(e) => { const lasts = e.target.value; edit((c) => { for (const x of c.rows) if (ofAction(x.comes)) x.lasts = lasts; }); }}>
                 <option value="" disabled>{lengths(doc, card).length ? "Choose the field with its seconds" : "Add a Number field for its seconds"}</option>
                 {lengths(doc, card).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
               </select></label>}

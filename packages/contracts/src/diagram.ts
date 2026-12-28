@@ -35,9 +35,10 @@ const row = z.object({
   pick: key.optional(),
   // Where an event comes from, when a rule doesn't publish it: a player declares it, something on the map moved, or
   // this entity is an action, and it happens every second the action is active, for as long as its field `lasts` says.
+  // Or it happens once, when the action has had all of those seconds.
   // Or this entity is an area on the map, and someone comes into it, leaves it, or is in it for another second.
   // Or it's something people have, and someone has it in use from now on, or not any more.
-  comes: z.enum(["declared", "moved", "second", "enters", "leaves", "inside", "used", "unused"]).optional(),
+  comes: z.enum(["declared", "moved", "second", "completes", "enters", "leaves", "inside", "used", "unused"]).optional(),
   lasts: key.optional(),
   fieldType: fieldType.optional(),
   // What this field holds is in use, so whoever has it has the actions it grants.
@@ -166,13 +167,15 @@ export function itemType(cards: { id: string; name: string; rows: { id: string; 
   const t = out.property && cards.flatMap((c) => c.rows).find((r) => r.id === out.property!.field)?.fieldType;
   return t?.kind !== "map" ? undefined : t.value.kind === "primitive" ? t.value.name : cards.find((c) => c.id === (t.value as { id: string }).id)?.name;
 }
-/** What makes an entity an action: the event it has every second it's active, its own or from what it's a kind of. */
-export const everySecond = (cards: Diagram["cards"], card: Diagram["cards"][number]) => lineage(cards, card).flatMap((c) => c.rows).find((r) => r.group === "Publishes" && r.comes === "second");
+/** Whether an event that comes then is an action's. */
+export const ofAction = (comes?: string) => comes === "second" || comes === "completes";
+/** What makes an entity an action: the event it has every second it's active or the one when it completes, its own or from what it's a kind of. */
+export const actionEventOf = (cards: Diagram["cards"], card: Diagram["cards"][number]) => lineage(cards, card).flatMap((c) => c.rows).find((r) => r.group === "Publishes" && ofAction(r.comes));
 /** An entity that grants something that isn't an action, or isn't one any more. */
 export function grantProblem(doc: Diagram): string | undefined {
   for (const c of doc.cards) for (const r of c.rows) if (r.group === "Grants") {
     const to = doc.cards.find((x) => x.id === r.ref);
-    if (c.kind !== "entity" || to?.kind !== "entity" || !everySecond(doc.cards, to)) return `${c.name} grants ${to?.name ?? r.name}, which isn't an action. An action has an event that comes every second.`;
+    if (c.kind !== "entity" || to?.kind !== "entity" || !actionEventOf(doc.cards, to)) return `${c.name} grants ${to?.name ?? r.name}, which isn't an action. An action has an event that comes every second, or when it completes.`;
     if (c.rows.some((x) => x !== r && x.group === "Grants" && x.ref === r.ref)) return `${c.name} grants ${to.name} twice.`;
   }
 }

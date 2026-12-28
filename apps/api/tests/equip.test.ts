@@ -43,7 +43,9 @@ test("an item goes from a pack into a slot, its action comes with it, what was t
 
     assert.equal((await pick("Axe · Pack", "Right")).status, 200);
     await second();
-    assert.deepEqual([await said(t), (await t.sight("Ada")).doing], [[], []], "none of it happened, and it's over");
+    assert.deepEqual([await said(t), (await t.sight("Ada")).doing.length], [[], 1], "none of it happened, and the action goes on: only a rule ends it early");
+    await second(); await second();
+    assert.equal((await t.log()).find((e) => e.type === "action").how, "completed");
     assert.match(JSON.stringify(await t.log()), /under right has slot left, so it doesn't go there/);
 
     assert.equal((await pick("Axe · Pack", "Left")).status, 200);

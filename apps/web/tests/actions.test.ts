@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Diagram } from "@wanderlust/contracts";
-import { grantProblem, heldWays } from "@wanderlust/contracts/diagram";
+import { actionEventOf, grantProblem, heldWays } from "@wanderlust/contracts/diagram";
 import { bind, COMES, entity, grant, inherited, lengths, needsArea, prune, renameCard, row, setComes, startFields, step, type Card } from "../lib/diagram";
 import { doingWords } from "../lib/declare";
 import { setFieldType } from "../lib/field-types";
@@ -26,6 +26,9 @@ test("saying an event comes every second makes its entity an action, with who do
   assert.deepEqual(startFields(doc, bark).map((f) => f.typed), ["Number", "entity", "Boolean"]);
   setComes(doc, bark, barking, "second");
   assert.equal(COMES.second, "Every second of this action");
+  // One for when it completes does too, with the same seconds.
+  const only = drawing(), end = row("Publishes", "struck"); only.rock.rows.push({ ...row("Fields", "seconds"), type: "Number" }, end); setComes(only.doc, only.rock, end, "completes"); prune(only.doc);
+  assert.deepEqual([end.lasts, actionEventOf(only.doc.cards, only.rock)], [only.rock.rows.find((r) => r.name === "seconds")!.id, end]);
   assert.deepEqual([barking.type, barking.lasts, lengths(doc, howl).map((r) => r.name)], ["action:Bark, who:Beast", long.id, ["seconds"]]);
   setComes(doc, bark, barking, "second");
   assert.equal(barking.type, "action:Bark, who:Beast", "said once");

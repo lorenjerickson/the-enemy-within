@@ -2,7 +2,7 @@ import { COMPARISONS, comparisonCalled, isIn } from "@wanderlust/engine/system/c
 import { stepTitle, YES } from "@wanderlust/engine/system/value-steps";
 import { isValueStep, typeValueStep, valueStepProblem } from "./value-steps";
 import { oneOfWords, partsIn } from "@wanderlust/engine/system/maps";
-import { everySecond, isPiece, goesAs, isEntityField, itemType, lineage, typeUses, heldWays, writeInputs, writeTarget } from "@wanderlust/contracts/diagram";
+import { actionEventOf, ofAction, isPiece, goesAs, isEntityField, itemType, lineage, typeUses, heldWays, writeInputs, writeTarget } from "@wanderlust/contracts/diagram";
 import { poisonDraft, type EffectDraft } from "./diagram-actions";
 import { conditionConnection, defineCondition, type Definition } from "./conditions";
 import { caseProblem, IF_ELSE, typeCases, typeEnums } from "./cases";
@@ -655,21 +655,23 @@ export function standAs(doc: Diagram, card: Card, stands: Stands | undefined) {
   if (stands) card.stands = stands; else delete card.stands;
 }
 /** When an event happens, other than when a rule publishes it. */
-export const COMES: Record<NonNullable<Row["comes"]>, string> = { declared: "A player declares it", moved: "Something on the map moved", second: "Every second of this action", enters: "Someone enters it", leaves: "Someone leaves it", inside: "Every second someone is in it", used: "Someone starts using it", unused: "Someone stops using it" };
+export const COMES: Record<NonNullable<Row["comes"]>, string> = { declared: "A player declares it", moved: "Something on the map moved", second: "Every second of this action", completes: "This action completes", enters: "Someone enters it", leaves: "Someone leaves it", inside: "Every second someone is in it", used: "Someone starts using it", unused: "Someone stops using it" };
 const USE = ["used", "unused"] as const;
 const AREA = ["enters", "leaves", "inside"] as const;
 /** What an event of an area still needs: its entity, or one it's a kind of for some area, has to be one on a map. */
 export const needsArea = (doc: Diagram, card: Card, event: Row) => AREA.some((x) => x === event.comes) && !doc.cards.some((c) => c.stands && !isToken(c) && lineage(doc.cards, c).includes(card));
 /** The fields that can say how long an action lasts, its own and those it gets. */
 export const lengths = (doc: Diagram, card: Card) => lineage(doc.cards, card).flatMap((c) => c.rows).filter((r) => isEntityField(r) && r.type === "Number");
-/** Says when an event happens. One that comes every second makes its entity an action, so it carries the action and who's doing it; one of an area, or of something people have, carries that and whoever it is. */
+/** Says when an event happens. One that comes every second, or when it completes, makes its entity an action, so it carries the action and who's doing it; one of an area, or of something people have, carries that and whoever it is. */
 export function setComes(doc: Diagram, card: Card, event: Row, comes: Row["comes"]) {
   delete event.lasts;
   if (comes) event.comes = comes; else delete event.comes;
   const area = [...AREA, ...USE].some((x) => x === comes);
-  if (comes !== "second" && !area) return;
+  if (!ofAction(comes) && !area) return;
   const most = area ? [] : lengths(doc, card), tokens = doc.cards.filter(isToken), parts = partsOf(event), is = (name: string, of: Card[]) => of.some((c) => c.name === name);
-  if (most.length === 1) event.lasts = most[0]!.id;
+  // It lasts as long for both of its events.
+  const said = card.rows.find((r) => r !== event && ofAction(r.comes) && r.lasts)?.lasts;
+  if (!area && (said || most.length === 1)) event.lasts = said ?? most[0]!.id;
   const who = tokens.find((t) => tokens.every((o) => lineage(doc.cards, o).includes(t))) ?? tokens[0];
   setParts(doc, event, [...(parts.some((p) => is(p.type, lineage(doc.cards, card))) ? [] : [{ name: area ? card.name.trim().toLowerCase() : "action", type: card.name }]), ...(!who || parts.some((p) => is(p.type, lineage(doc.cards, who))) ? [] : [{ name: "who", type: who.name }]), ...parts]);
 }
@@ -680,7 +682,7 @@ export type Start = { key: string; name: string; typed?: "enum" | "entity" | "Nu
  * it's chosen: what's left open is asked for then, and so is anything it needs from the table (no `typed`).
  */
 export function startFields(doc: Diagram, card: Card): Start[] {
-  const line = lineage(doc.cards, card), action = everySecond(doc.cards, card);
+  const line = lineage(doc.cards, card), action = actionEventOf(doc.cards, card);
   return line.toReversed().flatMap((of) => of.rows.filter((r) => isEntityField(r) && r.name !== "name" && !r.grantor).flatMap((r) => {
     const t = r.fieldType, map = t?.kind === "map" ? t : undefined, is = map ? map.value : t, keys = map && doc.cards.find((c) => c.id === map.key)?.rows;
     // A list starts with things, one after another: there's always room for one more.
@@ -707,10 +709,10 @@ const canStart = (f: Start | undefined, v: unknown) => !!f?.typed && (f.choices 
 /** Whether a field holds something that can be in use, so that its actions are for whoever has it. */
 export const canBeInUse = (r: Row) => typeUses(r.fieldType).some((u) => u.kind === "entity");
 /** Whether a field of an action can be what granted it. */
-export const canBeGrantor = (doc: Diagram, c: Card, r: Row) => r.group === "Fields" && (r.fieldType?.kind === "entity" || r.fieldType?.kind === "oneOf") && !!everySecond(doc.cards, c);
+export const canBeGrantor = (doc: Diagram, c: Card, r: Row) => r.group === "Fields" && (r.fieldType?.kind === "entity" || r.fieldType?.kind === "oneOf") && !!actionEventOf(doc.cards, c);
 /** Wires an entity to an action it grants, or says why not. */
 export function grant(doc: Diagram, card: Card, action: Card, moved?: Row): string | undefined {
-  if (!everySecond(doc.cards, action)) return `${action.name} isn’t an action. To make it one, give it an event that comes every second of it.`;
+  if (!actionEventOf(doc.cards, action)) return `${action.name} isn’t an action. To make it one, give it an event that comes every second of it, or when it completes.`;
   const had = lineage(doc.cards, card).find((c) => c.rows.some((r) => r !== moved && r.group === "Grants" && r.ref === action.id));
   if (had) return had === card ? `${card.name} already grants ${action.name}.` : `${card.name} already grants ${action.name}, from ${had.name}.`;
   const r = moved ?? row("Grants", "");

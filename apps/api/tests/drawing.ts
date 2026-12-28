@@ -13,7 +13,7 @@ export const entity = (id: string, name: string, rows: Row[] = [], more: object 
 export const field = (id: string, name: string, type: string, fieldType: object): Row => ({ id, group: "Fields", name, type, fieldType });
 export const plain = (id: string, name: string, type = "Number") => field(id, name, type, { kind: "primitive", name: type });
 export const link = (id: string, name: string, ref: string, type: string): Row => ({ id, group: "Relationships", name, ref, type });
-export const event = (id: string, name: string, type: string, comes?: "declared" | "moved" | "second" | "enters" | "leaves" | "inside" | "used" | "unused", lasts?: string): Row => ({ id, group: "Publishes", name, type, ...(comes ? { comes } : {}), ...(lasts ? { lasts } : {}) });
+export const event = (id: string, name: string, type: string, comes?: "declared" | "moved" | "second" | "completes" | "enters" | "leaves" | "inside" | "used" | "unused", lasts?: string): Row => ({ id, group: "Publishes", name, type, ...(comes ? { comes } : {}), ...(lasts ? { lasts } : {}) });
 /** An action an entity grants. */
 export const grants = (id: string, ref: string, name: string): Row => ({ id, group: "Grants", name, ref, type: name });
 export const handles = (id: string, name: string, ref: string, of: string): Row => ({ id, group: "Handles", name, type: "", ref, event: of });

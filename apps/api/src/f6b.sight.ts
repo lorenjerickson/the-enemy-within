@@ -274,11 +274,11 @@ export class SightController {
     });
   }
   /** The tokens whose actions have no second now: whoever waits for an answer, or has a roll to make, or whose last second isn't over. */
-  private async waiting(scope: RunScope, actions: Active[]): Promise<Set<string>> {
-    const out = new Set([...await holdsOf(this.repos, scope), ...await offersOf(this.repos, scope)].map((w) => w.token));
+  private async waiting(repos: Repos, scope: RunScope, actions: Active[]): Promise<Set<string>> {
+    const out = new Set([...await holdsOf(repos, scope), ...await offersOf(repos, scope)].map((w) => w.token));
     // Everyone else goes on.
-    for (const w of await waitsOf(this.repos, scope)) {
-      const { why } = w, of = why.of === "action" && actions.find((a) => a.action === why.action);
+    for (const w of await waitsOf(repos, scope)) {
+      const { why } = w, of = (why.of === "action" || why.of === "completes") && actions.find((a) => a.action === why.action);
       for (const token of [of && of.token, ...w.rolls.filter((x) => !x.answer).map((x) => x.token)]) if (token) out.add(token);
     }
     return out;
@@ -316,28 +316,41 @@ export class SightController {
     return (await systemOf(repos, scope)).areaEvents(how, hasAll(me).find(([, x]) => alike(x, was))?.[1] ?? was, me);
   }
   private async oneSecond(scope: RunScope, actions: Active[], inside: { area: string; token: RunToken }[]): Promise<RunEvent[]> {
-    const out: RunEvent[] = [], heard: Heard[] = [], system = await systemOf(this.repos, scope), waiting = await this.waiting(scope, actions);
+    const out: RunEvent[] = [], heard: Heard[] = [], system = await systemOf(this.repos, scope), waiting = await this.waiting(this.repos, scope, actions), completing: string[] = [];
     for (const a of actions) {
       if (waiting.has(a.token)) continue;
       const token = (await tokensOf(this.repos, scope)).find((t) => t.id === a.token);
       if (token && a.second >= a.seconds) {
+        // Its last second was waited for: only now is it completing.
+        if (!a.completes && (await this.heardOf(this.repos, scope, a, token, "completes"))) { completing.push(a.action); continue; }
         out.push(ended(a, "completed"));
         // Where a move ends counts once, when the whole of it is over.
         if (a.feet) out.push(...(await this.walk(scope, token, [token.at, token.at], token.at, undefined, this.repos, "end")).slice(1));
         continue;
       }
-      // Its own things for each, so that nothing one action's rules change is there for another's until it's carried out.
-      const { things, others } = token ? await this.things(this.repos, scope, token.level) : { things: new Map<string, Thing>(), others: [] }, me = things.get(a.token);
-      const what = me && system.actionOf(a.kind, me, others, a.from), carried = what && carriedBy(what, a.given as Declare["given"], things, others, me, a.held);
-      if (!token || !me || !carried) { out.push(ended(a, "interrupted")); continue; }
+      const got = token && (await this.heardOf(this.repos, scope, a, token, "second"));
+      if (!got) { out.push(ended(a, "interrupted")); continue; }
       out.push({ type: "ActionSecond", action: a.action, second: a.second + 1 });
-      heard.push({ event: actionEvent(what, a.action, me, carried), about: { id: token.of.id, name: token.name }, action: a.action });
+      if (got.event) heard.push({ event: got.event, about: got.about, action: a.action });
+      if (a.second + 1 >= a.seconds) completing.push(a.action);
     }
     for (const { area, token } of inside) {
       const what = { how: "inside" as const, area, token: token.id, at: token.at };
       for (const [nth, event] of (await this.heardArea(this.repos, scope, what)).entries()) heard.push({ event, about: { id: token.of.id, name: token.name }, why: { of: "area", ...what, nth } });
     }
-    return this.andThen(scope, out, undefined, heard);
+    return this.andThen(scope, out, undefined, heard, undefined, completing);
+  }
+  /**
+   * What the rules hear of an action, a second of it or that it completes; no event when it has none for that, and nothing
+   * when it can't go on. It has its own things, so that nothing one action's rules change is there for another's until
+   * it's carried out.
+   */
+  private async heardOf(repos: Repos, scope: RunScope, a: Active, token: RunToken, when: "second" | "completes") {
+    const { things, others } = await this.things(repos, scope, token.level), me = things.get(a.token), system = await systemOf(repos, scope);
+    const what = me && system.actionOf(a.kind, me, others, a.from), carried = what && carriedBy(what, a.given as Declare["given"], things, others, me, a.held);
+    if (!me || !carried) return undefined;
+    const event = actionEvent(what, a.action, me, carried, when);
+    return when === "completes" && !event ? undefined : { event, about: { id: token.of.id, name: token.name } };
   }
 
   /** The things of the system on this level, by token, with their values; and the ones that aren't on the map. */
@@ -395,7 +408,7 @@ export class SightController {
   private async goOn(scope: RunScope, wait: Wait, start: RunEvent[], position: number): Promise<RunEvent[]> {
     const then = asOf(this.repos, wait.state), system = await systemOf(this.repos, scope), { why } = wait, over: RunEvent = { type: "RuleWaitOver", wait: wait.wait };
     const came = { ...wait.thrown, ...Object.fromEntries(wait.rolls.map((x) => [x.key, x.answer!])) }, seen = wait.state - position;
-    const action = why.of === "action" ? (await activeOf(then, scope)).find((a) => a.action === why.action) : undefined, who = why.of === "action" ? action?.token : why.token;
+    const ofOne = why.of === "action" || why.of === "completes", action = ofOne ? (await activeOf(then, scope)).find((a) => a.action === why.action) : undefined, who = "token" in why ? why.token : action?.token;
     const token = (await tokensOf(then, scope)).find((t) => t.id === who);
     if (!token) return [...start, over];
     const { things, others } = await this.things(then, scope, token.level), me = things.get(token.id)!, about = { id: token.of.id, name: token.name };
@@ -415,7 +428,7 @@ export class SightController {
       const what = action ? system.actionOf(action.kind, me, others, action.from) : why.of === "declared" ? system.declarable(me, others).find((d) => d.event === why.event) : undefined;
       const given = (action ? action.given : why.of === "declared" ? why.given : {}) as Given, carried = what && carriedBy(what, given, things, others, me, action?.held);
       if (!what || !carried) return [...start, over];
-      if (action) { const event = actionEvent(what, action.action, me, carried); return await this.andThen(scope, start, undefined, [{ event, about, action: action.action }], { wait, seen, decided: system.happen(event, came) }); }
+      if (action) { const event = actionEvent(what, action.action, me, carried, why.of === "completes" ? "completes" : "second"); return !event ? [...start, over] : await this.andThen(scope, start, undefined, [{ event, about, action: action.action }], { wait, seen, decided: system.happen(event, came) }); }
       const event = { type: what.event, ...(what.self ? { [what.self]: me } : {}), ...carried };
       return await this.andThen(scope, start, { event, by: token, given, gave: why.of === "declared" ? why.gave : [] }, [], { wait, seen, decided: system.happen(event, came) });
     } catch (e) {
@@ -440,7 +453,7 @@ export class SightController {
    * recorded, so rules that set each other off without end leave everything where it was. `heard` is a second of the active
    * actions: they're all decided before any is carried out, and a walk goes as far as it gets in that second.
    */
-  private async andThen(scope: RunScope, start: RunEvent[], declared?: { event: { type: string; [k: string]: unknown }; by: { id: string; name: string; of: { id: string } }; given: Given; gave: string[]; inSight?: (p: Point) => boolean }, heard: Heard[] = [], again?: Again): Promise<RunEvent[]> {
+  private async andThen(scope: RunScope, start: RunEvent[], declared?: { event: { type: string; [k: string]: unknown }; by: { id: string; name: string; of: { id: string } }; given: Given; gave: string[]; inSight?: (p: Point) => boolean }, heard: Heard[] = [], again?: Again, completing: string[] = []): Promise<RunEvent[]> {
     type Moved = Extract<RunEvent, { type: "TokenMoved" }>;
     const out = [...start], system = await systemOf(this.repos, scope), ahead = withAhead(this.repos, out);
     const moved = start.filter((e): e is Moved => e.type === "TokenMoved");
@@ -464,8 +477,8 @@ export class SightController {
       if (again?.wait.why === why) out.push({ type: "RuleWaitOver", wait: again.wait.wait });
       if ("refused" in got) {
         if (own && !again) throw refused("rule", got.refused);
+        // None of it happened; an action goes on, unless a rule says otherwise.
         say(event.type, got.refused);
-        await interrupt(action);
         return;
       }
       const use: Extract<Why, { of: "use" }>[] = [];
@@ -541,7 +554,9 @@ export class SightController {
       out.splice(i, n, now, ...walk.slice(1));
       return now;
     };
-    for (let m of moved) {
+    let walked = 0;
+    const follow = async () => { for (; walked < moved.length; walked++) {
+      let m = moved[walked]!;
       // The areas it came into or left on the way, in order. The walk stands, unless what a rule makes of one ends its action there.
       const areas = (await this.areas(ahead, scope)).filter((a) => a.level === m.level);
       for (const c of areas.flatMap((a) => crossings(a.area, m.path).map((x) => ({ ...x, area: a.id, zone: { kind: a.of, id: a.id, name: a.thing.name ?? "" } }))).sort((a, b) => a.feet - b.feet)) {
@@ -564,7 +579,19 @@ export class SightController {
         if (!e) break;
         await handle(e, { id: token.of.id, name: token.name }, undefined, m.action, { of: "moved", token: m.token, from, to, nth, ...(m.action ? { action: m.action } : {}) }, undefined, seen);
       }
+    } };
+    await follow();
+    // Actions that have had all their seconds, and are still going, complete: all are decided before any is carried out.
+    // One that waits for a roll of its last second completes once that's over.
+    const last = (await activeOf(ahead, scope)).filter((a) => completing.includes(a.action)), busy = last.length ? await this.waiting(ahead, scope, last) : new Set(), done: { a: Active; event: Heard["event"]; about: Heard["about"] }[] = [];
+    for (const a of last) {
+      const token = busy.has(a.token) ? undefined : (await tokensOf(ahead, scope)).find((t) => t.id === a.token), got = token && (await this.heardOf(ahead, scope, a, token, "completes"));
+      if (got?.event) done.push({ a, event: got.event, about: got.about });
     }
+    for (const { a } of done) out.push({ type: "ActionSecond", action: a.action, second: a.seconds, completes: true });
+    const seen = out.length, came = done.map((d) => system.happen(d.event));
+    for (const [i, { a, event, about }] of done.entries()) await handle(event, about, undefined, a.action, { of: "completes", action: a.action }, came[i], seen);
+    if (done.length) await follow();
     return out;
   }
 
@@ -765,7 +792,7 @@ export class SightController {
 
   private async sightFor(scope: RunScope, watch?: string, acting?: string): Promise<Sight> {
     // Whoever looks finds the actions' seconds passing, as after a restart or once a walk's been settled.
-    const active = await activeOf(this.repos, scope), stand = active.length ? await this.waiting(scope, active) : new Set();
+    const active = await activeOf(this.repos, scope), stand = active.length ? await this.waiting(this.repos, scope, active) : new Set();
     const doing = active.map((a) => ({ token: a.token, words: a.words, second: a.second, seconds: a.seconds }));
     if (active.some((a) => !stand.has(a.token)) || (await this.inside(await this.asGm(scope))).length) this.clock.keep(scope.runId, () => this.second(scope));
     // F6b2 (map parity J): the GM can watch the map as one character sees it.

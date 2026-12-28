@@ -15,14 +15,18 @@ type Kind = { name?: string; kindOf?: string; stands?: "characters" | "creatures
 export type InArea = "enters" | "leaves" | "inside";
 /** What someone does with something they have that its entity has an event for: it's in use from now on, or not any more. */
 export type InUse = "used" | "unused";
-type Event = { on?: string; comes?: "declared" | "moved" | "second" | InArea | InUse; lasts?: string; phrase?: string; roles: Record<string, { kind: string }>; fields: Record<string, string> };
+/** When an action's event happens: every second it's active, or once, when it has had them all. */
+export type OfAction = "second" | "completes";
+type Event = { on?: string; comes?: "declared" | "moved" | OfAction | InArea | InUse; lasts?: string; phrase?: string; roles: Record<string, { kind: string }>; fields: Record<string, string> };
 type System = { kinds?: Record<string, Kind>; events?: Record<string, Event>; lists?: Record<string, { values?: unknown }> };
 
 /** One thing an event carries that whoever declares it has to give: a token, a spot, one of a list, or a value they type. */
 export type Ask = { name: string; label: string; token: boolean; spot: boolean; options: { id: string; name: string }[]; type: "int" | "text" | null; kind: "thing" | "value" | "yes-no" };
 export type Declarable = { event: string; words: string; self: string | null; asks: Ask[]; problem: string | null; /** What it is as an action, when it's one. */ action?: Action };
 /** An action as it's chosen: its entity, its event, what it is before anything is chosen, and what's chosen for it. */
-type Action = { kind: string; name: string; /** Where in whoever does it what granted it is. */ from: string[]; event: string; /** What its event carries it as. */ as: string | null; lasts: string; has: Record<string, unknown>; chosen: string[]; parts: string[]; /** Its fields that are whoever does it. */ doer: string[] };
+/** One of an action's events: when it happens, what it carries the action and whoever does it as, and what else it carries, with its type. */
+type Hears = { when: OfAction; event: string; as: string | null; self: string | null; parts: [string, string][] };
+type Action = { kind: string; name: string; /** Where in whoever does it what granted it is. */ from: string[]; hears: Hears[]; lasts: string; has: Record<string, unknown>; chosen: string[]; /** Its fields that are whoever does it. */ doer: string[] };
 
 const is = (b: System, entity: string | undefined, of: string) => !!entity && lineage((k) => b.kinds?.[k]?.kindOf, entity).includes(of);
 const comes = (b: System, how: Event["comes"]) => Object.entries(b.events ?? {}).filter(([, e]) => e.comes === how);
@@ -59,9 +63,9 @@ function asking(b: System, name: string, type: string, others: Thing[], label = 
 }
 const canGive = (a: Ask) => a.token || a.spot || !!a.type || !!a.options.length;
 
-/** The event an entity has every second it's active, its own or the nearest it gets from what it's a kind of: that's what makes it an action. */
-export function secondEvent(b: object, entity: string): string | undefined {
-  const sys = b as System, all = comes(sys, "second");
+/** The event an entity has every second it's active, or when it completes, its own or the nearest it gets from what it's a kind of: having either makes it an action. */
+function ofAction(b: object, entity: string, when: OfAction): string | undefined {
+  const sys = b as System, all = comes(sys, when);
   for (const k of lineage((x) => sys.kinds?.[x]?.kindOf, entity)) { const own = all.find(([, e]) => e.on === k); if (own) return own[0]; }
 }
 
@@ -146,28 +150,33 @@ export const actionOf = (b: object, kind: string, thing: Thing, others: Thing[],
 /** One of those as it can be chosen: what it has no value for is asked for, and so is what its event carries besides. */
 function choosable(b: System, { kind, from, by }: Omit<Granted, "by"> & { by?: Thing }, thing: Thing, others: Thing[]): Declarable[] {
   const entity = thing.$is;
-  const event = secondEvent(b, kind);
-  if (!event) return [];
-  const e = b.events![event]!, words = b.kinds?.[kind]?.name ?? kind, fields = Object.entries(fieldsOf(b.kinds ?? {}, kind)).filter(([k]) => k !== "name");
+  const all = (["second", "completes"] as const).flatMap((when) => { const event = ofAction(b, kind, when); return event ? [{ when, event, e: b.events![event]! }] : []; });
+  if (!all.length) return [];
+  const words = b.kinds?.[kind]?.name ?? kind, fields = Object.entries(fieldsOf(b.kinds ?? {}, kind)).filter(([k]) => k !== "name"), lasts = all.find((x) => x.e.lasts)?.e.lasts;
   const has = startsAs(b, kind);
   for (const [k, f] of fields) if (f.grantor) { if (by && (oneOf(f.type) ?? [f.type]).some((t) => is(b, by.$is, t))) has[k] = by; else delete has[k]; }
-  const as = Object.keys(e.roles).find((r) => is(b, kind, e.roles[r]!.kind)) ?? null;
-  const self = Object.keys(e.roles).find((r) => r !== as && is(b, entity, e.roles[r]!.kind)) ?? null;
-  const doer = fields.filter(([k, f]) => k === self && is(b, entity, f.type)).map(([k]) => k);
+  // What each of its events carries: the action, who's doing it, and what else.
+  const hears = all.map(({ when, event, e }): Hears => {
+    const as = Object.keys(e.roles).find((r) => is(b, kind, e.roles[r]!.kind)) ?? null, self = Object.keys(e.roles).find((r) => r !== as && is(b, entity, e.roles[r]!.kind)) ?? null;
+    return { when, event, as, self, parts: [...Object.entries(e.roles).map(([k, r]) => [k, r.kind] as [string, string]), ...Object.entries(e.fields)].filter(([k]) => k !== as && k !== self) };
+  });
+  const doer = fields.filter(([k, f]) => hears.some((h) => h.self === k) && is(b, entity, f.type)).map(([k]) => k);
   const mine = fields.filter(([k, f]) => !f.grantor && !(k in has) && !doer.includes(k)).map(([k, f]) => asking(b, k, f.type, others, nice(f.name ?? asWords(k)), thing)).filter(canGive);
-  const parts = [...Object.entries(e.roles).map(([k, r]) => [k, r.kind] as const), ...Object.entries(e.fields)].filter(([k]) => k !== as && k !== self);
+  const parts = [...new Map(hears.flatMap((h) => h.parts))].filter(([k]) => !doer.includes(k));
   const more = parts.filter(([k]) => !fields.some(([f]) => f === k)).map(([k, type]) => asking(b, k, type, others, undefined, thing)), none = more.find((a) => !canGive(a));
-  return [{ event: "action:" + kind, words, self, asks: [...mine, ...more],
-    problem: !e.lasts ? "It doesn't say how long it lasts." : none ? `There's no ${none.label.toLowerCase()} to choose.` : null,
-    action: { kind, name: words, from, event, as, lasts: e.lasts ?? "", has, chosen: mine.map((a) => a.name), parts: parts.map(([k]) => k), doer } }];
+  return [{ event: "action:" + kind, words, self: hears[0]!.self, asks: [...mine, ...more],
+    problem: !lasts ? "It doesn't say how long it lasts." : none ? `There's no ${none.label.toLowerCase()} to choose.` : null,
+    action: { kind, name: words, from, hears, lasts: lasts ?? "", has, chosen: mine.map((a) => a.name), doer } }];
 }
 
-/** An active action's event for one second of it: the action with everything chosen for it, and who's doing it. */
-export function actionEvent(what: Declarable, id: string, me: Thing, carried: Record<string, unknown>): { type: string; [k: string]: unknown } {
+/** An active action's event for one second of it, or for when it completes, if it has that one: the action with everything chosen for it, and who's doing it. */
+export function actionEvent(what: Declarable, id: string, me: Thing, carried: Record<string, unknown>, when: OfAction): { type: string; [k: string]: unknown } | undefined {
+  const h = what.action!.hears.find((x) => x.when === when);
+  if (!h) return undefined;
   const a = what.action!, action: Record<string, unknown> = { $is: a.kind, $action: id, name: a.name, ...a.has };
   for (const k of a.chosen) action[k] = carried[k];
   for (const k of a.doer) action[k] = me;
-  return { type: a.event, ...(what.self ? { [what.self]: me } : {}), ...(a.as ? { [a.as]: action } : {}), ...Object.fromEntries(a.parts.map((k) => [k, k in action ? action[k] : carried[k]])) };
+  return { type: h.event, ...(h.self ? { [h.self]: me } : {}), ...(h.as ? { [h.as]: action } : {}), ...Object.fromEntries(h.parts.map(([k]) => [k, k in action ? action[k] : carried[k]])) };
 }
 /** The most seconds it lasts, when that's more than none. */
 export function longest(what: Declarable, carried: Record<string, unknown>): number | null {

@@ -68,14 +68,14 @@ export type RunEvent =
    * second it's active the system's rules hear of it (ActionSecond), until its time is used up or a rule interrupts it.
    */
   | { type: "ActionStarted"; action: string; token: string; name: string; kind: string; words: string; /** Where in whoever does it what granted it is, when it isn't them. */ from?: string[]; given: Record<string, unknown>; /** What was chosen from what they have, as it was. */ held?: Record<string, unknown>; gave: string[]; seconds: number; by: string }
-  | { type: "ActionSecond"; action: string; second: number }
+  | { type: "ActionSecond"; action: string; second: number; /** It has had all its seconds, and the rules hear that it completes. */ completes?: true }
   /**
    * The rules' answer to something waits for rolls they requested: none of it has happened. Once they're all in, the rules
    * get the same event again, with everything as it was `behind` positions before this one, and with what else was rolled
    * for it (`thrown`). The same `wait` again: that led to more rolls.
    */
   | { type: "RuleWaits"; wait: string; behind: number; thrown: Record<string, RuleRoll>;
-      why: { of: "action"; action: string } | { of: "declared"; token: string; event: string; given: Record<string, unknown>; gave: string[] } | { of: "moved"; token: string; from: { x: number; y: number }; to: { x: number; y: number }; nth: number; action?: string }
+      why: { of: "action" | "completes"; action: string } | { of: "declared"; token: string; event: string; given: Record<string, unknown>; gave: string[] } | { of: "moved"; token: string; from: { x: number; y: number }; to: { x: number; y: number }; nth: number; action?: string }
         | { of: "area"; how: "enters" | "leaves" | "inside"; area: string; token: string; at: { x: number; y: number }; nth: number; action?: string }
         | { of: "use"; how: "used" | "unused"; token: string; thing: unknown; nth: number } }
   /** One of those rolls: whoever has the token makes it, or the GM. `key`: where it is in what the event led to. */
