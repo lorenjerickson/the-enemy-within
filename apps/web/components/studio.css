@@ -665,6 +665,8 @@
 .sg-found li[aria-selected="true"] { background: #262e39; }
 .sg-found li .sg-muted { display: block; }
 .sg-found p { margin: 0; padding: 7px 9px; }
+.studio nav .sg-only { flex: none; white-space: nowrap; }
+.studio nav .sg-only[aria-pressed="true"] { border-color: #e9a23b; color: #e9a23b; }
 /* If / else: each case with its own answer across from it. */
 .sg-cases .sg-row + .sg-row > b:nth-last-child(2) { margin-left: auto; }
 .sg-cases .sg-row > div { min-width: 0; }

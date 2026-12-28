@@ -189,6 +189,29 @@ export function arrange(boxes: Box[], links: Link[], scopes: Scope[] = []): Box[
   }
 }
 
+/** One card with the rest close around it: what leads to it on its left, everything else on its right, each in as many columns
+ *  as show it all largest on a canvas of this size. */
+export function gatherAround(at: string, boxes: Box[], links: Link[], canvas: { width: number; height: number }): Box[] {
+  const middle = boxes.find((b) => b.id === at)!, leads = new Set(links.filter((w) => w.target === at && w.source !== at).map((w) => w.source));
+  const port = (b: Box) => Math.min(...links.flatMap((w) => (w.source === at && w.target === b.id ? [w.from.y] : w.target === at && w.source === b.id ? [w.to.y] : [])), middle.height);
+  const rest = boxes.filter((b) => b !== middle).sort((a, b) => port(a) - port(b));
+  const sides = [rest.filter((b) => leads.has(b.id)), rest.filter((b) => !leads.has(b.id))];
+  let best: Box[] = boxes, cost = Infinity;
+  for (let l = Math.min(1, sides[0]!.length); l <= sides[0]!.length; l++) for (let r = Math.min(1, sides[1]!.length); r <= sides[1]!.length; r++) {
+    const [left, right] = [l, r].map((n, i) => (n ? columnsOf(sides[i]!, sides[i]!.reduce((sum, b) => sum + b.height + gap, 0) / n) : []));
+    const placed: Box[] = [];
+    let x = 0;
+    for (const column of [...left!.reverse(), [middle], ...right!]) {
+      let y = -(column.reduce((sum, b) => sum + b.height + gap, -gap) / 2);
+      for (const b of column) { placed.push({ ...b, x, y: Math.round(y) }); y += b.height + gap; }
+      x += Math.max(...column.map((b) => b.width)) + gutter;
+    }
+    const { width, height } = around(placed), c = Math.max(width / canvas.width, height / canvas.height) + width / 1e6;
+    if (c < cost) { best = placed; cost = c; }
+  }
+  return best;
+}
+
 // Keep independent inputs and loop completion outside the per-item region.
 function apart(group: Box[], scope: Scope) {
   const body = group.filter((b) => scope.members.has(b.id));

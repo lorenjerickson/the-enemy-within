@@ -23,6 +23,7 @@ import { kindLines, listWords, matchWords, removalProblem, typeLines, typeTarget
 import { EnumEditor } from "./EnumEditor";
 import { EntityRows, NameInput } from "./EntityEditor";
 import { CanvasControls } from "./CanvasControls";
+import { OnlyConnected, useOnlyConnected } from "./OnlyConnected";
 import { DiagramOutline, reveal } from "./DiagramOutline";
 import { BackTo, StudioSidebar } from "./StudioSidebar";
 import { LoopBoundary } from "./LoopBoundary";
@@ -377,7 +378,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
   const [measurements, setMeasurements] = useState(() => new Map<string, Dimensions>());
   const graph = useReactFlow();
   useLayoutEffect(() => {
-    writeView(system.id, revision, { rules, selected, tab, viewport, collapsed });
+    writeView(system.id, revision, { rules, selected: selected || (rules === true ? shown.current : ""), tab, viewport, collapsed });
   }, [system.id, revision, rules, selected, tab, viewport, collapsed]);
   useLayoutEffect(() => {
     if (!graph.viewportInitialized) return;
@@ -416,6 +417,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
     setTimeout(() => {
       // Switching views draws the cards again: a card can't be brought into view until it has a size.
       if (id && tries && !graph.getInternalNode(id)?.measured.width) return fit(id, tries - 1);
+      if (only.isActive()) return; // it fits what it shows itself
       void graph.fitView({ padding: 0.16, maxZoom: 1, duration: 240, ...(id ? { nodes: [{ id }] } : {}) });
     }, 90);
   }
@@ -477,7 +479,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
   }
   /** Pressed, or dropped where the pointer is. */
   function placeOffer(o: RuleOffer | Asks, client?: { x: number; y: number }) {
-    const point = client && graph.screenToFlowPosition(client);
+    const point = client && only.spotAt(client);
     if (!("asks" in o)) return o.piece ? placeDefinition(o.piece.kind, o.piece.of, point) : add(o.step, o.enum, point, o.math);
     const r = canvas.current!.getBoundingClientRect(), spot = client ?? { x: r.left + r.width / 2 - 146, y: r.top + r.height / 3 };
     ask({ kind: o.asks, client: spot, at: point ?? "next" });
@@ -544,9 +546,9 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
   const offered = system.enums.filter((e) => !e.mine && !doc.cards.some((c) => c.list === e.id));
   const listOf = (c: Card) => system.enums.find((e) =>
     e.id === (c.list ?? system.diagram?.cards.find((p) => p.id === c.id)?.list));
-  // Choosing something this rule shows, such as an entity other rules share, stays on this rule.
+  // Choosing something this rule shows, such as an entity other rules share, stays on this rule, and so does choosing nothing.
   const shown = useRef(selected);
-  if (rules === true && !rulesView(doc, shown.current).cards.some((c) => c.id === selected)) shown.current = selected;
+  if (rules === true && selected && !rulesView(doc, shown.current).cards.some((c) => c.id === selected)) shown.current = selected;
   const view = rules ? rulesView(doc, shown.current, rules === "all") : null;
   const cards = view?.cards ?? doc.cards.filter((c) => c.kind !== "step");
   const wires = view
@@ -563,6 +565,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
             label: relationshipLabel(r),
           })),
       )];
+  const only = useOnlyConnected({ view: rules === true ? "rule " + (cards.find((c) => c.rule)?.id ?? "") : String(rules), pane: canvas, nodes: cards, wires, chosen: selected });
   // The outline names each connection by the event, output or relationship it leaves from.
   const flows = wires.map((w) => {
     const from = cards.find((c) => c.id === w.source)?.rows.find((r) => r.id === w.sourceHandle);
@@ -756,7 +759,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
       <div style={{ display: "contents" }} inert={levels.length > 0}>
       <nav>
         <a href="/systems">Systems</a> / <strong>{system.name}</strong>{ruleName && <> / <span>{ruleName}</span></>}
-        {!levels.length && <CanvasSearch doc={doc} system={system} go={goTo} />}
+        {!levels.length && <><CanvasSearch doc={doc} system={system} go={goTo} /><OnlyConnected only={only} /></>}
         <span style={{ marginLeft: "auto" }}>{dirty ? "Unsaved" : "Saved"}</span>
         <button
           disabled={!undo.current.length}
@@ -834,24 +837,24 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
           const def = doc.effects?.find((d) => d.id === e.dataTransfer.getData(effectMime));
           if (!def) return;
           e.preventDefault();
-          placeEffect(def, graph.screenToFlowPosition({ x: e.clientX, y: e.clientY }));
+          placeEffect(def, only.spotAt({ x: e.clientX, y: e.clientY }));
         }}
       >
         <ReactFlow
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
-          nodes={cards.map((c) => ({
+          nodes={cards.filter((c) => only.shows(c.id)).map((c) => ({
             id: c.id,
             type: "block",
             measured: measurements.get(c.id),
-            position: c.position,
+            ...only.place(c),
             selected: c.id === selected && !link,
             data: {
               card: c, doc, rules: !!rules, focused: !!view?.focused, focus, publish, change, say, status: rules ? statusOf(c.id) : undefined, collapsed, open: openerOf(c),
               toggle: (key: string) => setCollapsed((keys) => toggleSection(keys, key)),
             },
           }))}
-          edges={wires.map((w) => ({
+          edges={only.wires.map((w) => ({
             ...w,
             type: "routed",
             selected: w.id === link,
@@ -873,13 +876,14 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
             select(e.source);
             choose("");
           }}
-          onPaneClick={() => choose("")}
+          onPaneClick={() => { choose(""); select(""); only.off(); }}
           onConnect={connect}
           onNodeDragStart={() => {
-            drag.current = doc;
+            if (!only.active) drag.current = doc;
           }}
           onNodesChange={(changes) => {
             setMeasurements((previous) => updateMeasurements(previous, changes));
+            if (only.active) return only.moved(changes);
             for (const change of changes)
               if (change.type === "position" && change.position)
                 setDoc((d) => ({
@@ -894,13 +898,13 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
           minZoom={0.1}
           maxZoom={2}
           defaultViewport={initial.view.viewport}
-          onMoveEnd={(_, next) => setViewport(next)}
+          onMoveEnd={(_, next) => { if (!only.isActive()) setViewport(next); }}
           deleteKeyCode={null}
           colorMode="dark"
         >
-          {scopes.length > 0 && <LoopBoundary scopes={scopes} />}
+          {scopes.length > 0 && !only.active && <LoopBoundary scopes={scopes} />}
           <Background color="#364251" gap={20} />
-          <CanvasControls cleanUp={cleanUp} disabled={!cards.length} />
+          <CanvasControls cleanUp={cleanUp} disabled={!cards.length || only.active} />
         </ReactFlow>
         {message && (
           <button className="sg-notice" role="status" onClick={() => say("")}>
@@ -909,7 +913,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
         )}
       </main>
       <aside>
-        <h2>{link ? "Connection" : (current ? cardPresentation(current).title : "Entity")}</h2>
+        {(link || current) && <h2>{link ? "Connection" : cardPresentation(current!).title}</h2>}
         {link ? (
           <button onClick={removeLink}>Disconnect</button>
         ) : (

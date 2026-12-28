@@ -17,6 +17,7 @@ import type { Diagram } from "@wanderlust/contracts/diagram";
 import type { Place } from "../lib/find";
 import { CanvasSearch } from "./CanvasSearch";
 import { CanvasControls } from "./CanvasControls";
+import { OnlyConnected, useOnlyConnected } from "./OnlyConnected";
 import { ConditionRows } from "./ConditionLibrary";
 import { edgeTypes, measure } from "./DiagramEdges";
 import { DiagramOutline, reveal } from "./DiagramOutline";
@@ -125,6 +126,7 @@ function Composer({ kind, system, revision, piece, placed, close, saved, doc, st
   const problems = useMemo(() => graphProblems(graph, cx), [graph, cx]);
   const wires = useMemo(() => wiresOf(graph), [graph]), loops = useMemo(() => loopsOf(graph, cx), [graph, cx]);
   const shown = useMemo(() => graph.nodes.map((n) => shownNode(graph, n, cx)), [graph, cx]);
+  const only = useOnlyConnected({ view: "", pane, nodes: graph.nodes.map((n) => ({ id: n.id, position: { x: n.x, y: n.y } })), wires, chosen: chosen.node });
   // Most nodes give one thing, so the outline names a connection by the input it goes to; the first node's by which input it is.
   const flows = wires.map((w) => ({ source: w.source, target: w.target,
     label: w.sourceHandle === "out" ? shown.find((s) => s.id === w.target)?.inputs.find((i) => i.id === w.targetHandle)?.name : shown.find((s) => s.id === w.source)?.outputs.find((o) => o.id === w.sourceHandle)?.name }));
@@ -197,7 +199,7 @@ function Composer({ kind, system, revision, piece, placed, close, saved, doc, st
       ...(users.length ? {} : { own: <AddInput types={system.vocabulary.types} add={(name, type) => set({ inputs: [...inputs, { id: inputId(name, inputs.map((x) => x.id)), name, type }] })} /> }),
     };
   }
-  const fit = (id?: string) => setTimeout(() => void flow.fitView({ padding: id ? 0.16 : 0.05, maxZoom: 1, duration: 240, ...(id ? { nodes: [{ id }] } : {}) }), 90);
+  const fit = (id?: string) => setTimeout(() => void (only.isActive() || flow.fitView({ padding: id ? 0.16 : 0.05, maxZoom: 1, duration: 240, ...(id ? { nodes: [{ id }] } : {}) })), 90);
   function arranged(g: Graph): Graph | null {
     const { boxes, links } = measure(g.nodes.map((n) => flow.getInternalNode(n.id)), wires);
     if (boxes.length !== g.nodes.length || links.length !== wires.length) return null;
@@ -225,13 +227,13 @@ function Composer({ kind, system, revision, piece, placed, close, saved, doc, st
 
   /** Pressed, or dropped where the pointer is. */
   function place(o: Offer | Asks, client?: { x: number; y: number }) {
-    if (!("asks" in o)) return add(o, client && flow.screenToFlowPosition(client));
+    if (!("asks" in o)) return add(o, client && only.spotAt(client));
     const r = pane.current!.getBoundingClientRect(), spot = client ?? { x: r.left + r.width / 2 - 146, y: r.top + r.height / 3 };
-    pickFrom({ kind: o.asks, client: spot, at: client ? flow.screenToFlowPosition(client) : "next" });
+    pickFrom({ kind: o.asks, client: spot, at: client ? only.spotAt(client) : "next" });
   }
   function add(o: Offer, at?: { x: number; y: number }) {
     const box = pane.current!.getBoundingClientRect(), step = (dropped.current++ % 6) * 36;
-    const made = addNode(graph, o, at ?? flow.screenToFlowPosition({ x: box.left + box.width / 2 - 146 + step, y: box.top + box.height / 2 - 80 + step }));
+    const made = addNode(graph, o, at ?? only.spotAt({ x: box.left + box.width / 2 - 146 + step, y: box.top + box.height / 2 - 80 + step }));
     draw(made.graph);
     choose({ node: made.id });
   }
@@ -270,7 +272,7 @@ function Composer({ kind, system, revision, piece, placed, close, saved, doc, st
       <nav>
         <Path system={system} trail={trail} />
         <strong ref={heading} tabIndex={-1}>{draft.name.trim() || title}</strong><span className="sg-muted">{words.title}</span>
-        {top && <CanvasSearch doc={doc} system={system} go={find} />}
+        {top && <><CanvasSearch doc={doc} system={system} go={find} /><OnlyConnected only={only} /></>}
         <span style={{ marginLeft: "auto" }}>{dirty ? "Unsaved" : ""}</span>
         <button disabled={!undo.current.length} onClick={() => { setDraft(undo.current.pop()!); tell(""); }}>↶ Undo</button>
         <button className="sg-primary" disabled={busy || !dirty} onClick={save}>{busy ? "Saving…" : "Save " + kind}</button>
@@ -292,20 +294,21 @@ function Composer({ kind, system, revision, piece, placed, close, saved, doc, st
           place(o, { x: e.clientX, y: e.clientY });
         }}>
         <ReactFlow nodeTypes={nodeTypes} edgeTypes={edgeTypes}
-          nodes={graph.nodes.map((n, i): Drawn => ({ id: n.id, type: "graph", position: { x: n.x, y: n.y }, measured: measurements.get(n.id), selected: n.id === chosen.node, data: { shown: shown[i]!, failing: stuck.has(n.id), ...onNode(n) } }))}
-          edges={wires.map((w) => { const color = w.id === chosen.wire ? "#e9a23b" : "#c7a4f6"; return { ...w, type: "routed", selected: w.id === chosen.wire, style: { stroke: color, strokeWidth: 2 }, markerEnd: { type: MarkerType.ArrowClosed, color } }; })}
-          onNodeClick={(_, n) => choose({ node: n.id })} onNodeDoubleClick={(_, n) => { const used = usedBy(graph.nodes.find((x) => x.id === n.id)); if (used) open(used.kind, used.piece.id); }} onEdgeClick={(_, e) => choose({ wire: e.id })} onPaneClick={() => choose({})} onConnect={join}
-          onNodeDragStart={() => { drag.current = draft; }}
+          nodes={graph.nodes.map((n, i): Drawn => ({ id: n.id, type: "graph", ...only.place({ id: n.id, position: { x: n.x, y: n.y } }), measured: measurements.get(n.id), selected: n.id === chosen.node, data: { shown: shown[i]!, failing: stuck.has(n.id), ...onNode(n) } })).filter((n) => only.shows(n.id))}
+          edges={only.wires.map((w) => { const color = w.id === chosen.wire ? "#e9a23b" : "#c7a4f6"; return { ...w, type: "routed", selected: w.id === chosen.wire, style: { stroke: color, strokeWidth: 2 }, markerEnd: { type: MarkerType.ArrowClosed, color } }; })}
+          onNodeClick={(_, n) => choose({ node: n.id })} onNodeDoubleClick={(_, n) => { const used = usedBy(graph.nodes.find((x) => x.id === n.id)); if (used) open(used.kind, used.piece.id); }} onEdgeClick={(_, e) => choose({ wire: e.id })} onPaneClick={() => { choose({}); only.off(); }} onConnect={join}
+          onNodeDragStart={() => { if (!only.active) drag.current = draft; }}
           onNodesChange={(changes) => {
             setMeasurements((was) => updateMeasurements(was, changes));
+            if (only.active) return only.moved(changes);
             const moved = new Map(changes.flatMap((c) => (c.type === "position" && c.position ? [[c.id, c.position] as const] : [])));
             if (moved.size) setDraft((d) => ({ ...d, graph: { nodes: d.graph.nodes.map((n) => { const p = moved.get(n.id); return p ? { ...n, x: Math.round(p.x), y: Math.round(p.y) } : n; }) } }));
           }}
           onNodeDragStop={() => { if (drag.current) undo.current = [...undo.current.slice(-39), drag.current]; drag.current = null; }}
           minZoom={0.1} maxZoom={2} deleteKeyCode={null} colorMode="dark">
-          {loops.length > 0 && <LoopBoundary scopes={loops} />}
+          {loops.length > 0 && !only.active && <LoopBoundary scopes={loops} />}
           <Background color="#364251" gap={20} />
-          <CanvasControls cleanUp={cleanUp} />
+          <CanvasControls cleanUp={cleanUp} disabled={only.active} />
         </ReactFlow>
         {message && <button className="sg-notice" role="status" onClick={() => tell("")}>{message} ×</button>}
         {picking && <PiecePicker kind={picking.kind} at={picking.client} defined={offers(system.vocabulary, piece?.id).find(([g]) => g === headingOf(picking.kind))?.[1] ?? []} close={() => pickFrom(null)}
