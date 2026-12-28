@@ -3,7 +3,7 @@
  * not any of it is on a map. Each has an id of its own, so whatever holds it holds that one and not a copy. The run's
  * log keeps what changed; something nothing holds any more is simply never reached again.
  */
-import type { Command } from "./domain.ts";
+import type { Command } from "./interpreter.ts";
 import { fieldsOf, lineage } from "./kinds.ts";
 import { oneOf } from "./maps.ts";
 import { asWords, nice } from "./phrases.ts";
