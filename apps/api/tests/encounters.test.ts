@@ -51,7 +51,8 @@ const hands = (s: S, t: T) => {
   const self = {
     second,
     post: (path: string, who: string, acting?: string) => t.call(`${t.r}/sight/${path}${as(who, acting)}`, t.who[who]!, {}),
-    must: async (path: string, who: string, acting?: string) => { const r = await self.post(path, who, acting); assert.ok(r.status < 300, `${path}: ${JSON.stringify(r.body)}`); return r.body; },
+    /** Waits its turn when it's asked too much in ten seconds, as an unlucky run of rolls does. */
+    must: async (path: string, who: string, acting?: string) => { let r = await self.post(path, who, acting); for (let i = 0; i < 30 && r.body?.reason === "busy"; i++) { await new Promise((ok) => setTimeout(ok, 500)); r = await self.post(path, who, acting); } assert.ok(r.status < 300, `${path}: ${JSON.stringify(r.body)}`); return r.body; },
     look: async (who: string, acting?: string) => t.ok(`${t.r}/sight${as(who, acting)}`, t.who[who]!),
     plan: async (who: string, words: string, given: object = {}, acting?: string) => {
       const d = (await self.look(who, acting)).sight.declares.find((x: any) => x.words === words), r = await t.declare(who, d.event, given, as(who, acting));

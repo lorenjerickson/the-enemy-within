@@ -40,7 +40,7 @@ test("a field holds a condition: the system says only that, making no condition 
     await s.draw(diagram([entity("e-door", "Door", [asks("d1", "opens when"), asks("d2", "breaks when"), int("d3", "width")])]));
     assert.deepEqual((await s.bundle()).kinds["e-door"].fields.opensWhen, { type: "condition", name: "opens when", row: "d1" });
     await s.reload();
-    assert.deepEqual([s.sys.conditions, s.sys.diagram.cards.length, s.row("d1").type, s.row("d1").fieldType], [[], 1, "Condition", { kind: "condition" }]);
+    assert.deepEqual([s.sys.conditions, s.sys.diagram.cards.filter((c: any) => !c.app).length, s.row("d1").type, s.row("d1").fieldType], [[], 1, "Condition", { kind: "condition" }]);
     assert.deepEqual(s.sys.vocabulary.paths["e-door"].map((p: { label: string }) => p.label), ["width"]);
   } finally { await s.t.app.close(); }
 });

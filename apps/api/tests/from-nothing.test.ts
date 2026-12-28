@@ -61,7 +61,7 @@ test("what's drawn is the system's: a condition reads it, a rule runs on it, and
   const s = await start();
   try {
     await s.draw(doc([creature([health, changed, down])]));
-    assert.deepEqual(s.sys.kinds.map((k: any) => [k.name, k.fields.map((f: any) => f.name + ":" + f.type), k.events.map((e: any) => e.phrase)]), [["Creature", ["health:int"], ["Health changed", "Went down"]]]);
+    assert.deepEqual(s.sys.kinds.filter((k: any) => !k.id.startsWith("app-")).map((k: any) => [k.name, k.fields.map((f: any) => f.name + ":" + f.type), k.events.map((e: any) => e.phrase)]), [["Creature", ["health:int"], ["Health changed", "Went down"]]]);
     s.sys = await s.ok(`/systems/${s.sys.id}/conditions`, { revision: s.sys.revision, condition: justWentDown });
     const all = (rows = [health, changed, down, handles], name = "Creature") => doc([creature(rows, name), ...steps(s.sys.conditions[0].id, name)], wires);
     await s.draw(all());
@@ -77,7 +77,7 @@ test("what's drawn is the system's: a condition reads it, a rule runs on it, and
     // New names: nothing that uses them notices.
     const renamed = (r: any) => ({ ...r, type: r.type.replace("Creature", "Being") });
     await s.draw(all([{ ...health, name: "Hit points" }, { ...renamed(changed), name: "Hurt" }, renamed(down), handles], "Being"));
-    assert.deepEqual([s.sys.drawn[0].problem, s.sys.kinds[0].name, s.sys.kinds[0].events[0].phrase], [null, "Being", "Hurt"]);
+    assert.deepEqual([s.sys.drawn[0].problem, ...s.sys.kinds.filter((k: any) => !k.id.startsWith("app-")).slice(0, 1).flatMap((k: any) => [k.name, k.events[0].phrase])], [null, "Being", "Hurt"]);
     assert.deepEqual(s.sys.vocabulary.paths.c1.map((p: any) => p.label), ["hit points"]);
     assert.deepEqual(await play(0, 5), ["e1", "e2"]);
   } finally { await s.t.app.close(); }
