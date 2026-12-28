@@ -127,7 +127,22 @@ const counter = (inside: boolean, last: boolean) => system([entity("game", "Game
   ...(inside ? ["t.triggered > inc.when", "t.game > inc.target", "inc.changed > again.when"] : ["t.triggered > again.when", "g.triggered > inc.when", "g.game > inc.target", "inc.changed > next.when", "g.game > next.game"]), ...(last ? ["t.triggered > end.when"] : []));
 const overs = (inside: boolean, last: boolean) => { const b = counter(inside, last), game = { $is: "game", $id: "g", n: 0 }; assert.deepEqual(problems(b), []); return load(b).handle({ type: "play", self_: game, player_: null }, {}, { hears: "carried" }).events.filter((e) => e.type === "over").length; };
 test("two checks from one event both see it as it was when the rule that adds one is another", () => assert.deepEqual([overs(false, false), overs(false, true)], [1, 1]));
-test("and when the first branch adds one itself", { todo: "a change counts straight away, so the second check sees it when it was wired after" }, () => assert.deepEqual([overs(true, false), overs(true, true)], [1, 1]));
+test("and when the first branch adds one itself", () => assert.deepEqual([overs(true, false), overs(true, true)], [1, 1]));
+
+test("three branches from one event: only the one that was so when it came, in any order; and what follows a change sees it", () => {
+  // n under two: add one, then say so when it's now two. n is two: add one. n over two: over.
+  const model = [entity("game", "Game", [num("g.n", "n"), row("go", "Commands", "Go"), row("two", "Publishes", "two", "game:Game"), row("over", "Publishes", "over", "game:Game")])];
+  const calc = (id: string, op: string, n: number) => [step(id + "k", "Constant", "", "value:Number", { number: n }), step(id, op, "first:Any,second:Any", "result:Boolean,first:Any,second:Any")];
+  const parts = [starts("s", "go", "Game"), read("n", "Game", "g.n", "Number"), ...calc("lt", "Less than", 2), ...calc("eq", "Equal to", 2), ...calc("gt", "Greater than", 2), step("one", "Constant", "", "value:Number", { number: 1 }), change("a", "game", "Number", "g.n", "Number", "gain", false), change("b", "game", "Number", "g.n", "Number", "gain", false), publish("c", "game", "over", "game:Game"),
+    read("m", "Game", "g.n", "Number"), ...calc("now", "Equal to", 2), publish("d", "game", "two", "game:Game")];
+  const wired = ["s.self > n.object", ...["lt", "eq", "gt"].flatMap((k) => [`n.value > ${k}.first`, `${k}k.value > ${k}.second`]), "lt.result > a.if", "eq.result > b.if", "gt.result > c.if", "s.self > a.target", "s.self > b.target", "s.self > c.game", "one.value > a.value", "one.value > b.value", "s.self > m.object", "m.value > now.first", "nowk.value > now.second", "a.changed > d.when", "now.result > d.if", "s.self > d.game"];
+  for (const order of [["a", "b", "c"], ["a", "c", "b"], ["b", "a", "c"], ["b", "c", "a"], ["c", "a", "b"], ["c", "b", "a"]]) {
+    const b = system(model, parts, ...wired, ...order.map((k) => `s.triggered > ${k}.when`)), game = { $is: "game", $id: "g", n: 1 };
+    assert.deepEqual(problems(b), []);
+    const sys = load(b), go = () => sys.handle({ type: "go", self_: game, player_: null }, {}, { hears: "carried" }).events.slice(1).map((e) => (e.type === "ValueChanged" ? game.n : e.type));
+    assert.deepEqual([go(), go(), go()], [[3 - 1, "two"], [3], ["over"]], order.join());
+  }
+});
 
 test("what can't be drawn is a draft that says why", () => {
   const w = WORKSHOP();

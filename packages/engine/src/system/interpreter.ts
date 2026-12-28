@@ -34,7 +34,7 @@ export type Bundle = {
   /** What can be asked of its entities, by the row each is drawn as. */
   commands?: Record<string, Command>;
 };
-type Step = { /** Gives this command to `of`. */ give?: string; /** With `emit`: once everything that handles it is finished. */ handled?: Step[]; /** Why it's refused, worked out. */ because?: string; /** Someone's (`of`) place in the order of the encounter they're in: the highest is first. */ order?: string; /** With `change`: what a field holds from now on (under the key `at`, in a map), what a list has added, or what's taken out of it. */ put?: string; add?: string; drop?: string; at?: string; /** Has someone make a roll, and waits for it. */ request?: string; /** Has the platform move this thing `to` a position, by at most so many feet. */ move?: string; /** Has the platform end this action, or the one this thing is doing. */ interrupt?: string; change?: string; /** Whose value, when it isn't one of the rule's inputs. */ of?: string; by?: string; reject?: string; say?: string; emit?: string; with?: Record<string, string>; throw?: string; variant?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
+type Step = { /** One of several from the same signal: whether it runs is decided before any of them does. */ early?: true; /** Gives this command to `of`. */ give?: string; /** With `emit`: once everything that handles it is finished. */ handled?: Step[]; /** Why it's refused, worked out. */ because?: string; /** Someone's (`of`) place in the order of the encounter they're in: the highest is first. */ order?: string; /** With `change`: what a field holds from now on (under the key `at`, in a map), what a list has added, or what's taken out of it. */ put?: string; add?: string; drop?: string; at?: string; /** Has someone make a roll, and waits for it. */ request?: string; /** Has the platform move this thing `to` a position, by at most so many feet. */ move?: string; /** Has the platform end this action, or the one this thing is doing. */ interrupt?: string; change?: string; /** Whose value, when it isn't one of the rule's inputs. */ of?: string; by?: string; reject?: string; say?: string; emit?: string; with?: Record<string, string>; throw?: string; variant?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
   let?: Record<string, string>; save?: { who: string; attribute: string; dc: string; purpose?: string }; onPass?: Step[]; onFail?: Step[];
   /** F6c1: a save or check asked of whoever plays `who`: a player's character waits for its player (SaveRequested,
    * CheckRequested); anyone else is rolled now by the server (SaveRolled, CheckRolled). `source` names what asked. */
@@ -155,7 +155,7 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { limit?: n
   /** Words with {expressions} in them, filled in. */
   const fill = (words: string, scope: Scope) => words.replace(/\{([^{}]+)\}/g, (_, x: string) => { const v = evaluate(x, scope); return v && typeof v === "object" && "name" in v ? String((v as { name: unknown }).name) : String(v ?? ""); });
   // Rules this interpreter can't run yet (an input "from" prose, or a step kind it doesn't know) are left out and listed.
-  const KNOWN = new Set(["reject", "say", "if", "let", "forEach", "as", "do", "set", "to", "throw", "variant", "save", "save?", "check?", "spend", "onPass", "onFail", "emit", "with", "note", "change", "of", "by", "put", "add", "drop", "at", "move", "interrupt", "request", "order", "give", "because", "handled"]);
+  const KNOWN = new Set(["reject", "say", "if", "let", "forEach", "as", "do", "set", "to", "throw", "variant", "save", "save?", "check?", "spend", "onPass", "onFail", "emit", "with", "note", "change", "of", "by", "put", "add", "drop", "at", "move", "interrupt", "request", "order", "give", "because", "handled", "early"]);
   const why = (r: Rule): string | null => {
     for (const [n, i] of Object.entries(r.inputs)) for (const f of typeof i.from === "object" ? Object.values(i.from) : [i.from]) if (f && !/^\w+$/.test(f)) return `input ${n} from prose`;
     const bad = (ss: Step[] = []): string | null => { for (const s of ss) { const k = Object.keys(s).find((k) => !KNOWN.has(k)); if (k) return `step "${k}"`; const d = bad(s.do) ?? bad(s.onPass) ?? bad(s.onFail) ?? bad(s.handled); if (d) return d; } return null; };
@@ -293,9 +293,12 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { limit?: n
           return made.nth;
         };
         const run = function* (steps: Step[], here: Scope, at: string): Work {
+          // Those from one signal all see things as they were when it came, whichever was drawn first. One that needs a roll waits for its turn.
+          const decided = new Map<Step, boolean>();
+          if (queued) for (const s of steps) if (s.early) try { decided.set(s, !!evaluate(s.if!, here)); } catch (e) { if (!(e instanceof Waits)) throw e; }
           for (const [n, s] of steps.entries()) {
             const spot = `${at}.${n}`;
-            if (s.if && !evaluate(s.if, here)) continue;
+            if (s.if && !(decided.get(s) ?? evaluate(s.if, here))) continue;
             let waits = false; // F6c3: a save waiting for its player: the rest of this step runs when it's rolled
             if (s.forEach) { for (const [i, x] of (evaluate(s.forEach, here) as unknown[]).entries()) {
               const inner: Scope = { ...here, [s.as!]: x }, own: Thrown = [...thrown.get(here)!, { as: s.as!, at: `${spot}:${i}`, totals: new Map(), made: new Map() }];

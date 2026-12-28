@@ -20,7 +20,7 @@ type Card = { id: string; name: string; kind: string; kindOf?: string; operation
   mutation?: { owner: string; field: string; way: string; value: number | boolean }; enum?: string; pick?: string; publish?: { entity: string; event: string }; command?: { entity: string; command: string }; rows: Port[] };
 type Wire = { source: string; sourceHandle: string; target: string; targetHandle: string };
 type Event = { on?: string; comes?: string; roles: Record<string, { kind: string; count: string }>; fields: Record<string, unknown> };
-type Step = { give?: string; reject?: string; because?: string; handled?: Step[]; request?: string; interrupt?: string; order?: string; if?: string; do?: Step[]; forEach?: string; as?: string; emit?: string; with?: Record<string, string>; change?: string; of?: string; by?: string; to?: string; move?: string };
+type Step = { /** One of several from the same signal: whether it runs is decided before any of them does. */ early?: true; give?: string; reject?: string; because?: string; handled?: Step[]; request?: string; interrupt?: string; order?: string; if?: string; do?: Step[]; forEach?: string; as?: string; emit?: string; with?: Record<string, string>; change?: string; of?: string; by?: string; to?: string; move?: string };
 const DICE = "Dice formula";
 /** What a value or a step needs around it: the For eachs whose item it uses, outermost first, and what has to be true. */
 type Needs = { loops: Card[]; guards: string[] };
@@ -383,7 +383,12 @@ export function drawnRules(b: object): DrawnRule[] {
         while (left.length) {
           const first = left.shift()!, loop = missing(first);
           // While a roll is waited for, only what follows from it waits: each of the others is a branch of its own.
-          if (!loop) { const does = first.run(open); out.push(...(asks && steps.length > 1 ? [{ do: does }] : does)); continue; }
+          if (!loop) { 
+            let does = first.run(open);
+            const only = steps.length > 1 && does.length === 1 ? does[0]!.if : undefined;
+            if (only) { const { if: _, ...rest } = does[0]!; does = [asks ? { if: only, early: true, do: [rest] } : { ...does[0]!, early: true }]; } else if (asks && steps.length > 1) does = [{ do: does }];
+            out.push(...does); continue;
+          }
           const group = [first, ...left.filter((s) => missing(s) === loop)], { as, list, guards } = loops.get(loop)!;
           left.splice(0, left.length, ...left.filter((s) => !group.includes(s)));
           out.push(...all(guards, [{ forEach: `filled(${list})`, as, do: place(group, [...open, loop], path) }]), ...after(loop, "done", open, path));
