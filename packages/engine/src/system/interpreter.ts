@@ -16,10 +16,11 @@ import { addDice, diceFrom, rollDice, rollEach, takeDice, throwDice } from "../d
 import { compile, ExprError } from "./expr.ts";
 import { validateBundle } from "./validate.ts";
 import { badEntry, badField, filled, isA } from "./maps.ts";
-import type { Command } from "./domain.ts";
 import { rounded, same, tidy } from "../numbers.ts";
 import { feetBetween, pointAway, pointToward, positionOf } from "./position.ts";
 import { runningRules } from "./rule-graph.ts";
+/** Something that can be asked of one of an entity: what it carries, and nothing of how it's done. */
+export type Command = { on: string; name: string; /** What it carries, in the order it was drawn. */ order: string[]; roles: Record<string, { kind: string; count: string }>; fields: Record<string, string> };
 
 const nthOf = (value: unknown, cases: unknown[]) => (value == null ? -1 : cases.findIndex((c) => c != null && same(c, value)));
 

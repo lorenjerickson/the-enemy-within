@@ -144,6 +144,12 @@ test("three branches from one event: only the one that was so when it came, in a
   }
 });
 
+test("a rule that uses self says so when its event doesn't carry that entity, and still runs; one whose event does says nothing", () => {
+  const note = (carries: string) => { const b = system([entity("game", "Game", [row("go", "Publishes", "go", carries), row("h", "Handles", "Hear", "", { ref: "game", event: "go" }), row("over", "Publishes", "over", "game:Game")])], [hears("t", "h", "Game", "Game", carries), publish("p", "game", "over", "game:Game")], "t.triggered > p.when", "t.self > p.game"); return drawnRules(b).map((r) => ("problem" in r ? r.problem.words : r.note)); };
+  assert.deepEqual(note("count:Number"), ["go doesn't carry a Game, so self is empty here when a command leads to it, and nothing runs."]);
+  assert.deepEqual(note("game:Game"), [undefined]);
+});
+
 test("what can't be drawn is a draft that says why", () => {
   const w = WORKSHOP();
   assert.deepEqual(problems(system(w, [starts("go", "start", "Campaign Instance", "title:Text"), step("s", "Constant", "", "value:Text", { said: "x" }), step("eq", "Equal to", "first:Any,second:Any", "result:Boolean,first:Any,second:Any"), step("no", "Refuse", "when:Signal,if:Boolean", "", { said: "No." })],

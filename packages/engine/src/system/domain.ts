@@ -3,7 +3,7 @@
  * system, and the drawing only says where they sit. A drawn entity is known by its card and a drawn event by its row, so
  * a new name changes nothing that uses them.
  */
-import type { Bundle } from "./interpreter.ts";
+import type { Bundle, Command } from "./interpreter.ts";
 import { fieldsOf, lineage, onMap, POSITION, startingWith, startsInside } from "./kinds.ts";
 import { eachOf, mapOf, oneOf, oneOfWords, partsIn } from "./maps.ts";
 import { aThing, keyOf } from "./phrases.ts";
@@ -17,8 +17,6 @@ type Stands = "characters" | "creatures" | "all" | "hazards" | "triggers";
 type Comes = "declared" | "moved" | "second" | "completes" | "enters" | "leaves" | "inside" | "used" | "unused" | "encounter";
 type Kind = { stands?: Stands; name?: string; /** The one this is a kind of. */ kindOf?: string; mine?: boolean; drawn?: true; fields?: Record<string, Field>; /** The actions it grants. */ grants?: string[]; /** As an action: what its fields are, unless they're asked for. */ values?: Record<string, unknown> };
 type Event = { mine?: boolean; drawn?: true; on?: string; comes?: Comes; /** The action's field that says how many seconds it lasts at most. */ lasts?: string; phrase?: string; roles: Record<string, { kind: string; count: string }>; fields: Record<string, string>; say?: string };
-/** Something that can be asked of one of an entity: what it carries, and nothing of how it's done. */
-export type Command = { on: string; name: string; /** What it carries, in the order it was drawn. */ order: string[]; roles: Record<string, { kind: string; count: string }>; fields: Record<string, string> };
 type Domain = { kinds?: Record<string, Kind>; events?: Record<string, Event>; commands?: Record<string, Command> };
 type Said = {
   /** An event in the system's words. */
