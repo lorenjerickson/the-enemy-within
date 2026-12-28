@@ -188,6 +188,23 @@ export function systemFrom(bundle: Bundle) {
     movesThings: (can: Declarable[]): boolean => can.some((d) => !d.problem) && (asks ??= asksToMove(bundle)),
     /** What follows from something having moved, for the system's own rules to hear. */
     movedEvents: (thing: Thing, from: object, to: object) => movedEvents(bundle, thing, from, to),
+    /** What a thing of this entity starts as. */
+    starts: (entity: string) => startsAs(bundle, entity),
+    /** Whether this can be asked of this thing by this player now. */
+    available: sys.available,
+    /** A command, and everything it leads to: only what's carried is there for a rule. Refused, none of it happens. */
+    command(id: string, self_: Thing, player_: Thing | null, carried: Record<string, unknown>, came: Came = {}) {
+      try {
+        const run = sys.handle({ ...carried, type: id, self_, player_ }, came, { hears: "carried" });
+        if (run.rejected) return { refused: run.rejected.say };
+        const label = (step: string) => (bundle as { diagram?: { cards: { id: string; rollLabel?: string }[] } }).diagram?.cards.find((c) => c.id === step)?.rollLabel?.trim() || "Roll";
+        if (run.awaits) return { thrown: run.thrown, awaits: run.awaits.map((a) => ({ ...a, label: label(a.step) })) };
+        return { events: run.events, words: run.events.slice(1).flatMap((e) => ((bundle.events as Record<string, { drawn?: boolean }>)[e.type]?.drawn || e.type === "DiceRolled" ? [eventWords(bundle, e, sys.words)] : [])) };
+      } catch (e) {
+        if (e instanceof TooDeep) return { refused: e.message, endless: true };
+        throw e;
+      }
+    },
     /** One event, everything it leads to in order, and the words of each that is the system's own; or why it was refused. */
     happen(event: Event, came: Came = {}, who: Hearers = {}): { events: Event[]; words: (string | null)[]; awaits?: (Awaited & { label: string })[]; thrown?: Came } | { refused: string } | "endless" {
       try {

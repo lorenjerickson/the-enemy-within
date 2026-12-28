@@ -96,11 +96,13 @@ export function usedBy(b: object, thing: Thing, at: string[] = []): [string[], T
   return thing.$is ? Object.entries(fieldsOf(kinds, thing.$is)).flatMap(([k, f]) => ((f as { inUse?: true }).inUse ? heldIn(thing[k]).filter(([, x]) => !x.$token).flatMap(([p, x]): [string[], Thing][] => [[[...at, k, ...p], x], ...usedBy(b, x, [...at, k, ...p])]) : [])) : [];
 }
 /** A plain copy of what a field holds, to keep: someone on the map stays who they are. */
-export function copyOf(v: unknown): unknown {
+export function copyOf(v: unknown, above: unknown[] = []): unknown {
   if (!v || typeof v !== "object") return v;
-  if (Array.isArray(v)) return v.map(copyOf);
+  if (Array.isArray(v)) return v.map((x) => copyOf(x, above));
   if ("$token" in v) return { $ref: v.$token };
-  return Object.fromEntries(Object.entries(v).filter(([k, x]) => x !== undefined && k !== "$of" && k !== "$path").map(([k, x]) => [k, copyOf(x)]));
+  // Something that leads back to what has it is that one again.
+  if (above.includes(v)) return { $ref: (v as Thing).$id };
+  return Object.fromEntries(Object.entries(v).filter(([k, x]) => x !== undefined && k !== "$of" && k !== "$path").map(([k, x]) => [k, copyOf(x, [...above, v])]));
 }
 /** The same to use: each `$ref` is that token again, or nothing when they aren't there. */
 export function fromCopy(v: unknown, things: Map<string, Thing>): unknown {

@@ -36,6 +36,7 @@ const what = (e: RunEvent): LogEntry["what"] => {
     case "ValueSet": return { type: "value", name: e.name, what: e.words, from: e.from, to: e.to };
     case "RuleRollAsked": return { type: "rule-roll", how: "asked", name: e.name, label: e.label, formula: e.formula, total: null };
     case "RuleRollAnswered": return { type: "rule-roll", how: "rolled", name: e.name, label: e.label, formula: e.came.formula, total: e.came.total };
+    case "StateSet":
     case "RuleWaits":
     case "RuleWaitOver": return { type: "rule-roll", how: "dropped", name: ("dropped" in e && e.dropped?.name) || "", label: ("dropped" in e && e.dropped?.label) || "", formula: "", total: null };
     case "ActionStarted": return { type: "action", name: e.name, what: e.words, how: "started", gave: e.gave, seconds: e.seconds, feet: 0 };
@@ -97,7 +98,7 @@ export const entry = (r: Recorded, names: Map<string, string>): LogEntry => ({
 /** Who may see a recorded event: the GM everything, anyone else what's open (EV12; per character from F3/F6). */
 export const visibleTo = (scope: RunScope, r: Recorded) => scope.as === "gm" || !r.gmOnly;
 /** What an active action does each second isn't a line of the log: that it began and how it ended are. */
-const logged = (r: Recorded) => !(["ActionSecond", "RoundSecond", "TieAsked", "PlanSet", "PlanReady", "RuleWaits"].includes(r.event.type) || (r.event.type === "RuleWaitOver" && !r.event.dropped) || (r.event.type === "TokenMoved" && r.event.action));
+const logged = (r: Recorded) => !(["ActionSecond", "RoundSecond", "TieAsked", "PlanSet", "PlanReady", "RuleWaits", "StateSet"].includes(r.event.type) || (r.event.type === "RuleWaitOver" && !r.event.dropped) || (r.event.type === "TokenMoved" && r.event.action));
 
 export async function runView(repos: Repos, scope: RunScope): Promise<RunView> {
   const [{ state, position }, events] = await Promise.all([repos.runs.current(scope), repos.runs.read(scope)]);

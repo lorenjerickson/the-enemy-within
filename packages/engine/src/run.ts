@@ -81,9 +81,11 @@ export type RunEvent =
         | { of: "area"; how: "enters" | "leaves" | "inside"; area: string; token: string; at: { x: number; y: number }; nth: number; action?: string }
         | { of: "use"; how: "used" | "unused"; token: string; thing: unknown; nth: number }
         /** `token`: which of those in it that's for, or nothing when it's for the encounter itself. */
-        | { of: "encounter"; token: string; nth: number } }
+        | { of: "encounter"; token: string; nth: number }
+        /** Given by a player (`by`) to the thing `on`; worked out afresh from how things are once the rolls are in. */
+        | { of: "command"; command: string; on: string; by: string; given: Record<string, unknown> } }
   /** One of those rolls: whoever has the token makes it, or the GM. `key`: where it is in what the event led to. */
-  | { type: "RuleRollAsked"; request: string; wait: string; key: string; token: string | null; name: string; label: string; formula: string }
+  | { type: "RuleRollAsked"; request: string; wait: string; key: string; token: string | null; /** Whose it is, when they have no token for it. */ player?: string; name: string; label: string; formula: string }
   /** It was made: every die and term, and what they come to. What that means is up to the rules. */
   | { type: "RuleRollAnswered"; request: string; name: string; label: string; came: RuleRoll; by: string; gm: boolean }
   /** All of it is in and what follows from it happened, or the GM dropped it and none of it does. */
@@ -98,6 +100,8 @@ export type RunEvent =
    * someone on the map as `{ $ref }`. `was` and `now`: what that is in words.
    */
   | { type: "ThingSet"; token: string; name: string; path: string[]; value: string; words: string; was: string; now: string; to: unknown; by: string }
+  /** What a command led to being so, for what the campaign instance holds and for the tokens: only what changed. */
+  | { type: "StateSet"; by: string; things: Record<string, Record<string, unknown>>; tokens: Record<string, Record<string, unknown>> }
   /** seconds and feet: how long it was active, and how far its token went in that time. */
   | { type: "ActionEnded"; action: string; token: string; name: string; words: string; how: "completed" | "interrupted" | "abandoned"; seconds: number; feet: number }
   /**
@@ -269,6 +273,7 @@ export function fold(s: RunState, e: RunEvent): RunState {
     case "ActionSecond":
     case "ValueSet":
     case "ThingSet":
+    case "StateSet":
     case "RuleWaits":
     case "RuleRollAsked":
     case "RuleRollAnswered":
@@ -317,7 +322,7 @@ export const foldAll = (events: Iterable<RunEvent>, from: RunState = EMPTY) => {
 
 /** Whether an event can be seen by everyone in the run, or by the GM only (EV12). */
 const OF_ENCOUNTERS = new Set(["EncounterStarted", "OrderSet", "PlanSet", "PlanReady", "RoundStarted", "RoundSecond", "TieAsked", "TieSettled", "RoundEnded", "EncounterEnded"]);
-export const gmOnly = (e: RunEvent) => OF_ENCOUNTERS.has(e.type) || e.type === "RunRebased" || e.type === "TokensPlaced" || e.type === "TokenMoved" || e.type === "ActionStarted" || e.type === "ActionSecond" || e.type === "ValueSet" || e.type === "ThingSet" || e.type === "RuleWaits" || e.type === "RuleRollAsked" || e.type === "RuleRollAnswered" || e.type === "RuleWaitOver" || e.type === "ActionEnded" || e.type === "WalkHeld" || e.type === "WentOff" || e.type === "HoldSettled" ||
+export const gmOnly = (e: RunEvent) => OF_ENCOUNTERS.has(e.type) || e.type === "RunRebased" || e.type === "TokensPlaced" || e.type === "TokenMoved" || e.type === "ActionStarted" || e.type === "ActionSecond" || e.type === "ValueSet" || e.type === "ThingSet" || e.type === "StateSet" || e.type === "RuleWaits" || e.type === "RuleRollAsked" || e.type === "RuleRollAnswered" || e.type === "RuleWaitOver" || e.type === "ActionEnded" || e.type === "WalkHeld" || e.type === "WentOff" || e.type === "HoldSettled" ||
   e.type === "LevelLinkOffered" || e.type === "LevelLinkTaken" || e.type === "LevelLinkDeclined" || e.type === "Pinged" || e.type === "RunCharacterWritten" || e.type === "RunCharacterGivenBack" ||
   e.type === "RunDiscoveryWritten" || e.type === "RunDiscoveryRemoved" || e.type === "RunObjectiveWritten" || e.type === "RunObjectiveRemoved" ||
   e.type === "DiscoveryRevealed" || e.type === "RevealRetracted" || e.type === "ObjectiveAssigned" || e.type === "ObjectiveSettled" || e.type === "CheckRolled" || e.type === "RollAsked" || e.type === "RollAnswered" || e.type === "RollClosed" || e.type === "HazardLanded" ||

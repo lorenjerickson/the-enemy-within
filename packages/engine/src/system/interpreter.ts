@@ -96,7 +96,8 @@ export type Awaited = { key: string; step: string; formula: string; who: { [k: s
  * Who's there to hear an event: a rule that goes for each of its entity's own runs for each of these that is one. `to`:
  * only for this one, by its token, and no rule that doesn't; or, when that's null, only the rules that don't.
  */
-export type Hearers = { hears?: { [k: string]: unknown }[]; to?: string | null };
+/** `hears`: those there to hear it; or "carried", when only what an event itself carries is there. */
+export type Hearers = { hears?: { [k: string]: unknown }[] | "carried"; to?: string | null };
 export type Run = { events: Event[]; fired: string[]; unbound: string[]; rejected: Rejection | null; awaits?: Awaited[]; thrown?: Came };
 /** Thrown where a total is needed that isn't in yet. */
 class Waits {}
@@ -218,7 +219,7 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { limit?: n
       opts.fold?.(e);
       const only = depth ? undefined : to;
       for (const [r, self] of rulesFor(e.type).flatMap((r): [Rule, unknown][] => (!r.each ? (only ? [] : [[r, undefined]])
-        : only === null ? [] : hears.filter((x) => isA(bundle as never, x, r.each!) && (only === undefined || x.$token === only)).map((x) => [r, x])))) {
+        : only === null ? [] : (hears === "carried" ? [...new Set(Object.values(e))] as { [k: string]: unknown }[] : hears).filter((x) => isA(bundle as never, x, r.each!) && (only === undefined || x.$token === only)).map((x) => [r, x])))) {
         // Every field and role the event declares is in scope (null when the event leaves it out).
         const decl = asked ?? bundle.events[e.type];
         const scope: Scope = { ...base, ...Object.fromEntries(Object.keys({ ...decl?.roles, ...decl?.fields }).map((k) => [k, null])), ...e };

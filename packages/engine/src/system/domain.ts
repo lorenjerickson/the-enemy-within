@@ -18,7 +18,7 @@ type Comes = "declared" | "moved" | "second" | "completes" | "enters" | "leaves"
 type Kind = { stands?: Stands; name?: string; /** The one this is a kind of. */ kindOf?: string; mine?: boolean; drawn?: true; fields?: Record<string, Field>; /** The actions it grants. */ grants?: string[]; /** As an action: what its fields are, unless they're asked for. */ values?: Record<string, unknown> };
 type Event = { mine?: boolean; drawn?: true; on?: string; comes?: Comes; /** The action's field that says how many seconds it lasts at most. */ lasts?: string; phrase?: string; roles: Record<string, { kind: string; count: string }>; fields: Record<string, string>; say?: string };
 /** Something that can be asked of one of an entity: what it carries, and nothing of how it's done. */
-export type Command = { on: string; name: string; roles: Record<string, { kind: string; count: string }>; fields: Record<string, string> };
+export type Command = { on: string; name: string; /** What it carries, in the order it was drawn. */ order: string[]; roles: Record<string, { kind: string; count: string }>; fields: Record<string, string> };
 type Domain = { kinds?: Record<string, Kind>; events?: Record<string, Event>; commands?: Record<string, Command> };
 type Said = {
   /** An event in the system's words. */
@@ -168,7 +168,7 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
     const twice = parts.find((p, i) => p.key && parts.findIndex((q) => q.key === p.key) !== i);
     if (twice) problems.push(`“${r.name}” carries ${twice.name} twice.`);
     if (parts.some((p) => !p.key || !p.is)) continue;
-    commands[r.id] = { on: c.id, name: r.name.trim(), roles: Object.fromEntries(parts.filter((p) => p.is! in kinds).map((p) => [p.key, { kind: p.is!, count: "one" }])), fields: Object.fromEntries(parts.filter((p) => !(p.is! in kinds)).map((p) => [p.key, p.is!])) };
+    commands[r.id] = { on: c.id, name: r.name.trim(), order: parts.map((p) => p.key), roles: Object.fromEntries(parts.filter((p) => p.is! in kinds).map((p) => [p.key, { kind: p.is!, count: "one" }])), fields: Object.fromEntries(parts.filter((p) => !(p.is! in kinds)).map((p) => [p.key, p.is!])) };
   }
   if (Object.keys(commands).length) domain.commands = commands; else delete domain.commands;
   return { bundle: out, problems };

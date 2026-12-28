@@ -31,6 +31,8 @@ import { keptOut, partyOf, recordInRun } from "./f3c.players.ts";
 const LEFT_OUT = "The GM has left you out of this session.";
 import { inStart, tokensOf, toPlace, type SeenToken } from "./f6b.tokens.ts";
 import { hazardsLand } from "./f6c.hazards.ts";
+import { finishCommand } from "./live.ts";
+import { Live } from "@wanderlust/engine/system/live";
 
 
 /** F6P5: `run` walks at the token's running speed (the old Run tile). */
@@ -540,11 +542,12 @@ export class SightController {
   private async things(repos: Repos, scope: RunScope, level: string): Promise<{ things: Map<string, Thing>; others: Thing[] }> {
     const system = await systemOf(repos, scope);
     const things = new Map((await tokensOf(repos, scope)).filter((t) => t.level === level).map((t) => [t.id, system.thing(t)]));
-    const others = this.values(things);
+    const others = this.values(things), live = new Live(things);
     // What has changed since, as the run's log has it.
     for (const { event: e } of await repos.runs.read({ ...scope, as: "gm" } as RunScope)) {
       if (e.type === "ValueSet" && things.has(e.token)) setValue(things.get(e.token)!, e.path, e.value, e.to);
-      if (e.type === "ThingSet" && things.has(e.token)) setValue(things.get(e.token)!, e.path, e.value, fromCopy(e.to, things));
+      if (e.type === "ThingSet" && things.has(e.token)) setValue(things.get(e.token)!, e.path, e.value, live.open(e.to));
+      if (e.type === "StateSet") live.apply(e);
     }
     for (const thing of things.values()) markHeld(thing);
     return { things, others };
@@ -572,7 +575,7 @@ export class SightController {
     const done = await this.queue.run(scope.runId, scope.userId, "a roll", async () => {
       const { position } = await this.repos.runs.current(gm), wait = (await waitsOf(this.repos, gm)).find((w) => w.rolls.some((x) => x.request === id && !x.answer)), roll = wait?.rolls.find((x) => x.request === id);
       if (!wait || !roll) throw refused("no-roll", ROLL_ASK_WORDS.gone);
-      if (scope.as !== "gm" && (await this.playerOf(gm, roll.token)) !== scope.userId) throw refused("not-yours", ROLL_ASK_WORDS.notYours);
+      if (scope.as !== "gm" && (roll.player ?? await this.playerOf(gm, roll.token)) !== scope.userId) throw refused("not-yours", ROLL_ASK_WORDS.notYours);
       const events: RunEvent[] = [];
       let came: ReturnType<typeof throwDice> | null = null;
       if (how === "drop") events.push({ type: "RuleWaitOver", wait: wait.wait, dropped: { name: roll.name, label: roll.label, by: scope.userId } });
@@ -580,7 +583,7 @@ export class SightController {
         came = throwDice(roll.formula);
         events.push({ type: "RuleRollAnswered", request: id, name: roll.name, label: roll.label, came, by: scope.userId, gm: scope.as === "gm" });
         const now = { ...wait, rolls: wait.rolls.map((x) => (x.request === id ? { ...x, answer: came! } : x)) };
-        if (now.rolls.every((x) => x.answer)) events.push(...(await this.goOn(gm, now, events, position)).slice(1));
+        if (now.rolls.every((x) => x.answer)) events.push(...(now.why.of === "command" ? await finishCommand(this.repos, gm, now) : (await this.goOn(gm, now, events, position)).slice(1)));
       }
       await this.gateway.published(gm, await this.repos.runs.append(gm, { idempotencyKey: newId(), expectedPosition: position, decide: () => ({ ok: true, events }) }));
       return came && doneView(roll, came);
@@ -1044,7 +1047,7 @@ export class SightController {
     const seen0 = await this.seen(scope, watching, await this.actor(scope, acting));
     const gm = await this.asGm(scope), rolls: RollView[] = [];
     for (const x of (await waitsOf(this.repos, gm)).flatMap((w) => w.rolls)) if (!x.answer) {
-      const player = await this.playerOf(gm, x.token), yours = scope.as === "gm" ? !player : scope.as === "player" && player === scope.userId;
+      const player = x.player ?? await this.playerOf(gm, x.token), yours = scope.as === "gm" ? !player : scope.as === "player" && player === scope.userId;
       if (yours || scope.as === "gm") rolls.push({ id: x.request, name: x.name, label: x.label, formula: x.formula, yours });
     }
     const seen = { ...seen0, encounter: round && (await this.encounterFor(scope, seen0.sight?.token, seen0.tokens)), rolls, place: await this.place(scope), doing: doing.filter((d) => seen0.tokens.some((t) => t.id === d.token)) };
