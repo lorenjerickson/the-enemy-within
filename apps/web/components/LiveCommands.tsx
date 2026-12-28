@@ -24,8 +24,8 @@ export function LiveCommands({ run, playing, token, changed }: { run: RunAddress
     void liveOf(run, playing).then((v) => { if (v && mine === asked.current) setView(v); });
   }, [changed, playing]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const t = token && view?.things.find((x) => x.token === token); if (t) setPick(t.id); }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
-  const here = view?.things.find((t) => t.id === "instance"), rest = view?.things.filter((t) => t !== here) ?? [], picked = rest.find((t) => t.id === pick);
-  if (!view || (!here?.commands.length && !rest.some((t) => t.commands.length) && !rest.some((t) => t.values.length))) return null;
+  const here = view?.things.find((t) => t.id === "instance"), rest = view?.things.filter((t) => t !== here && (t.values.length || t.commands.length)) ?? [], picked = rest.find((t) => t.id === pick);
+  if (!view || (!here?.commands.length && !rest.length)) return null;
   async function send(on: string, command: string, given: Given) {
     setBusy(true); setSaid(null);
     const r = await giveCommand(run, { on, command, given }, playing);
@@ -53,7 +53,7 @@ export function LiveCommands({ run, playing, token, changed }: { run: RunAddress
   const values = (t: Thing) => t.values.length > 0 && <dl className="play-facts">{t.values.map((v) => <div key={v.name} style={{ display: "contents" }}><dt>{v.name}</dt><dd>{v.words}</dd></div>)}</dl>;
   return <section className="play-actions" aria-label="Commands">
     {here && <><h2>{here.name}</h2>{values(here)}{commands(here)}</>}
-    {rest.length > 0 && <label>Look at<select aria-label="Look at" value={picked ? pick : ""} onChange={(e) => { setPick(e.target.value); setOpen(null); setSaid(null); }}><option value="">Choose something…</option>{rest.map((t) => <option key={t.id} value={t.id}>{t.name === t.what ? t.name : `${t.name} · ${t.what}`}</option>)}</select></label>}
+    {rest.length > 0 && <label>Look at<select aria-label="Look at" value={picked ? pick : ""} onChange={(e) => { setPick(e.target.value); setOpen(null); setSaid(null); }}><option value="">Choose something…</option>{rest.map((t) => <option key={t.id} value={t.id}>{t.name === t.what || !t.what ? t.name : `${t.name} · ${t.what}`}</option>)}</select></label>}
     {picked && <>{values(picked)}{commands(picked)}</>}
     {said && <p role="alert">{said}</p>}
   </section>;

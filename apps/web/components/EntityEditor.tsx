@@ -117,7 +117,7 @@ export function EntityRows({ card, group, doc, edit, say, port, draw, drop }: { 
               </Fragment>
             ))}
             <button type="button" className="nodrag sg-part" onClick={() => parts(r, [...partsOf(r), { name: free("value", partsOf(r).map((p) => p.name)), type: "Number" }])}>＋ Carries</button>
-            {group === "Commands" && <button type="button" className="nodrag sg-part" onClick={() => draw?.(r.id)}>{ruleFor(doc, r.id) ? "Open what it does ↗" : "Draw what it does ↗"}</button>}
+            {group === "Commands" && <button type="button" className="nodrag sg-part" onClick={(e) => { e.stopPropagation(); draw?.(r.id); }}>{ruleFor(doc, r.id) ? "Open what it does ↗" : "Draw what it does ↗"}</button>}
           </>}
         </Fragment>
       ))}
