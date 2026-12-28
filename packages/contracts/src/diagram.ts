@@ -28,7 +28,7 @@ const row = z.object({
   id: key,
   name: label,
   type: z.string().max(4000),
-  group: z.enum(["Fields", "Attributes", "Relationships", "Grants", "Publishes", "Handles", "Inputs", "Outputs", "Values"]),
+  group: z.enum(["Fields", "Attributes", "Relationships", "Grants", "Publishes", "Handles", "Commands", "Inputs", "Outputs", "Values"]),
   ref: key.optional(),
   event: key.optional(),
   // On an If / else: the enum's value (its row) this case is, with nothing to connect.
@@ -128,11 +128,13 @@ const card = z.object({
   // The enum whose values an Enum step gives, and the one of them (its row) a Select picks.
   enum: key.optional(),
   pick: key.optional(),
-  // Which entity an Is a asks for.
+  // Which entity an Is a asks for, and which one a Create makes.
   isa: key.optional(),
   math: z.enum(["+", "-", "*", "/"]).optional(),
   // What a Publish event publishes: an event of one of the entities.
   publish: z.object({ entity: key, event: key }).optional(),
+  // What a Give command gives: a command of one of the entities.
+  command: z.object({ entity: key, command: key }).optional(),
   position: point,
   rows: z.array(row).max(500),
 });
@@ -315,7 +317,7 @@ function typeProblem(doc: Diagram): string | undefined {
       if (c.kindOf === c.id || above.some((a) => a.kindOf === c.id)) return `${c.name} can't be a kind of itself.`;
       const had = above.flatMap((a) => a.rows.filter((r) => r.group !== "Handles").map((r) => ({ a, r })));
       for (const r of c.rows.filter((x) => x.group !== "Handles")) {
-        const part = (x: typeof r) => (x.group === "Publishes" || x.group === "Grants" ? x.group : "Fields");
+        const part = (x: typeof r) => (x.group === "Publishes" || x.group === "Grants" || x.group === "Commands" ? x.group : "Fields");
         const twice = had.find((h) => part(h.r) === part(r) && h.r.name.trim().toLowerCase() === r.name.trim().toLowerCase());
         if (twice) return `${c.name} already has ${twice.r.name}, from ${twice.a.name}. Give its own another name.`;
       }

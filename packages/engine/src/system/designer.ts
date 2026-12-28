@@ -3,6 +3,7 @@
  * system from nothing (the platform's own concepts) or as an independent copy of any system they can see, changes its
  * attributes, and sees a sample character built from it. Every change is checked whole (validate.ts) before it's kept.
  */
+import { changed } from "./on-the-map.ts";
 import { loadSystem, type Bundle } from "./interpreter.ts";
 import { possession as gear } from "../gear.ts";
 import { validateBundle } from "./validate.ts";
@@ -395,7 +396,8 @@ export function sandboxPlatform(things: Thing[], possession: Record<string, unkn
   };
 }
 export function fold(e: { type: string; [k: string]: unknown }) {
-  if (e.type === "ValueChanged") { const t = e.thing as Thing; if (t.attributes && (e.value as string).replace(/ /g, "_") in t.attributes) t.attributes[(e.value as string).replace(/ /g, "_")] = e.to as number; else t[e.value as string] = e.to; }
+  if (e.type === "ValueChanged" && e.how) { const t = e.thing as Thing, k = e.value as string; t[k] = changed(t[k], e as never); }
+  else if (e.type === "ValueChanged") { const t = e.thing as Thing; if (t.attributes && (e.value as string).replace(/ /g, "_") in t.attributes) t.attributes[(e.value as string).replace(/ /g, "_")] = e.to as number; else t[e.value as string] = e.to; }
   if (e.type === "HealthChanged") { const t = e.subject as Thing; t.health = { ...t.health, current: e.current as number, temporary: e.temporary as number }; }
 }
 

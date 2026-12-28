@@ -13,9 +13,9 @@
 import { freeNames, parse } from "./expr.ts";
 import { runningRules } from "./rule-graph.ts";
 
-type Step = { put?: string; add?: string; drop?: string; at?: string; move?: string; order?: string; interrupt?: string; request?: string; change?: string; of?: string; by?: string; reject?: string; say?: string; emit?: string; with?: Record<string, string>; throw?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
+type Step = { give?: string; because?: string; handled?: Step[]; put?: string; add?: string; drop?: string; at?: string; move?: string; order?: string; interrupt?: string; request?: string; change?: string; of?: string; by?: string; reject?: string; say?: string; emit?: string; with?: Record<string, string>; throw?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
   let?: Record<string, string>; save?: Record<string, string>; "save?"?: Record<string, string>; "check?"?: Record<string, string>; onPass?: Step[]; onFail?: Step[] };
-type Rule = { id: string; when: string | string[]; where?: string; each?: string; inputs: Record<string, { kind: string }>; let?: Record<string, string>; if?: string; then?: Step[]; else?: Step[] };
+type Rule = { command?: true; available?: string; id: string; when: string | string[]; where?: string; each?: string; inputs: Record<string, { kind: string }>; let?: Record<string, string>; if?: string; then?: Step[]; else?: Step[] };
 type BundleLike = {
   system: { requiresPlatform?: { functions?: Record<string, unknown>; events?: string[] } };
   kinds?: Record<string, unknown>;
@@ -26,7 +26,7 @@ type BundleLike = {
 };
 
 /** Names the interpreter itself gives every expression: the dice functions it runs, and the bundle's own data. */
-export const INTERPRETER_NAMES = ["rolled", "requested", "chosen_", "caseOf_", "given_", "constant_", "words_", "rounded_", "compared_", "operand_", "filled", "addDice", "takeDice", "diceFrom", "roll", "kept", "lists", "time", "round", "progression", "equipment", "moving", "isA", "asA", "positionOf", "feetBetween", "pointToward", "pointAway"];
+export const INTERPRETER_NAMES = ["rolled", "requested", "created_", "chosen_", "caseOf_", "given_", "constant_", "words_", "rounded_", "compared_", "operand_", "filled", "addDice", "takeDice", "diceFrom", "roll", "kept", "lists", "time", "round", "progression", "equipment", "moving", "isA", "asA", "positionOf", "feetBetween", "pointToward", "pointAway"];
 
 /** The platform functions a bundle declares: "name(args)" keys, or bare names in a list. */
 export function declaredPlatformFunctions(b: BundleLike): string[] {
@@ -75,23 +75,25 @@ export function validateBundle(b: BundleLike): string[] {
   // A roll type's result reads the faces thrown, the formula's number added, the mode and a bonus.
   for (const [n, t] of Object.entries(b.dice?.rollTypes ?? {})) check(`roll type ${n}`, t.result, new Set(["faces", "plus", "mode", "bonus"]));
 
+  const events: BundleLike["events"] = { ...b.events, ...(b as { commands?: BundleLike["events"] }).commands };
   for (const r of [...b.rules, ...(runningRules(b) as BundleLike["rules"])]) {
     const whens = Array.isArray(r.when) ? r.when : [r.when];
     const heard = new Set<string>(["type"]); // the event's own type is always in scope
     for (const w of whens) {
-      const e = b.events[w];
+      const e = events[w];
       if (e) for (const k of [...Object.keys(e.roles), ...Object.keys(e.fields)]) heard.add(k);
       else if (!platformEvents.has(w)) problems.push(`${r.id}: listens for undeclared ${w}`);
     }
     // A platform event's fields aren't declared in the bundle: a rule on one may use any name it carries, so only
     // the rule's own names are checked there.
-    const open = whens.some((w) => !b.events[w]);
+    const open = whens.some((w) => !events[w]);
     for (const [n, i] of Object.entries(r.inputs)) if (!kinds.has(i.kind)) problems.push(`${r.id}: input ${n} kind ${i.kind} unknown`);
     const at = (where: string, src: unknown, names: Set<string>) => (open ? checkOpen(`${r.id}.${where}`, src) : check(`${r.id}.${where}`, src, names));
     const checkOpen = (where: string, src: unknown) => { if (typeof src === "string") try { parse(src); } catch (e) { problems.push(`${where}: doesn't parse (${(e as Error).message}): ${src}`); } };
 
     at("where", r.where, heard);
-    const names = new Set([...heard, ...Object.keys(r.inputs), ...(r.each ? ["self_"] : [])]);
+    const names = new Set([...heard, ...Object.keys(r.inputs), ...(r.each || r.command ? ["self_"] : []), ...(r.command ? ["player_"] : [])]);
+    at("available", r.available, new Set(["self_", "player_"]));
     for (const [k, x] of Object.entries(r.let ?? {})) { at(`let.${k}`, x, names); names.add(k); }
     at("if", r.if, names);
     const steps = (path: string, ss: Step[] | undefined, names: Set<string>) => {
@@ -130,6 +132,9 @@ export function validateBundle(b: BundleLike): string[] {
         at(`${p}.interrupt`, s.interrupt, names);
         if (s.order) { at(`${p}.order`, s.order, names); at(`${p}.of`, s.of, names); }
         at(`${p}.request`, s.request, names);
+        at(`${p}.because`, s.because, names);
+        if (s.give) { at(`${p}.of`, s.of, names); for (const [k, x] of Object.entries(s.with ?? {})) at(`${p}.with.${k}`, x, names); }
+        steps(`${p}.handled`, s.handled, new Set(names));
         if (s.emit) {
           const e = b.events[s.emit];
           if (!e) problems.push(`${r.id}: emits undeclared ${s.emit}`);

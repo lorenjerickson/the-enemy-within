@@ -17,7 +17,9 @@ type Stands = "characters" | "creatures" | "all" | "hazards" | "triggers";
 type Comes = "declared" | "moved" | "second" | "completes" | "enters" | "leaves" | "inside" | "used" | "unused" | "encounter";
 type Kind = { stands?: Stands; name?: string; /** The one this is a kind of. */ kindOf?: string; mine?: boolean; drawn?: true; fields?: Record<string, Field>; /** The actions it grants. */ grants?: string[]; /** As an action: what its fields are, unless they're asked for. */ values?: Record<string, unknown> };
 type Event = { mine?: boolean; drawn?: true; on?: string; comes?: Comes; /** The action's field that says how many seconds it lasts at most. */ lasts?: string; phrase?: string; roles: Record<string, { kind: string; count: string }>; fields: Record<string, string>; say?: string };
-type Domain = { kinds?: Record<string, Kind>; events?: Record<string, Event> };
+/** Something that can be asked of one of an entity: what it carries, and nothing of how it's done. */
+export type Command = { on: string; name: string; roles: Record<string, { kind: string; count: string }>; fields: Record<string, string> };
+type Domain = { kinds?: Record<string, Kind>; events?: Record<string, Event>; commands?: Record<string, Command> };
 type Said = {
   /** An event in the system's words. */
   phrase: (event: string) => string;
@@ -158,6 +160,17 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
       fields: Object.fromEntries(parts.filter((p) => !(p.is! in kinds)).map((p) => [p.key, p.is!])),
     };
   }
+  // A command is known by its row too. One that carries something the system doesn't have yet stays only a drawing.
+  const commands: Record<string, Command> = {};
+  for (const c of entities) for (const r of c.rows) if (r.group === "Commands") {
+    const parts = partsIn(r.type).map((p) => ({ name: p.name, key: keyOf(p.name), is: typeOf(p.type) }));
+    if (!r.name.trim()) problems.push(`${c.name}: a command needs a name.`);
+    const twice = parts.find((p, i) => p.key && parts.findIndex((q) => q.key === p.key) !== i);
+    if (twice) problems.push(`“${r.name}” carries ${twice.name} twice.`);
+    if (parts.some((p) => !p.key || !p.is)) continue;
+    commands[r.id] = { on: c.id, name: r.name.trim(), roles: Object.fromEntries(parts.filter((p) => p.is! in kinds).map((p) => [p.key, { kind: p.is!, count: "one" }])), fields: Object.fromEntries(parts.filter((p) => !(p.is! in kinds)).map((p) => [p.key, p.is!])) };
+  }
+  if (Object.keys(commands).length) domain.commands = commands; else delete domain.commands;
   return { bundle: out, problems };
 }
 
