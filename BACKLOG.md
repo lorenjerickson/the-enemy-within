@@ -1,5 +1,9 @@
 # Backlog
 
+## Executable system models · 2026-12-25
+
+**Migration plan (proposed, planning complete; no new code approved).** See [Executable system models](docs/executable-model-plan.md) for EM-00–EM-21, the checklist covering all 54 current rules, cross-cutting policy, Studio/compiler/runtime work, dependencies and verification. EM-00 is a sandbox-only proof on `poc/health-rule-graph` (26911209), not merged. Next proposed slice: EM-01–07, limited to the achievable interactive health authoring → Prove it → Try it loop; further implementation remains subject to the code freeze and explicit approval. Preserve the existing cleanup document and drafts.
+
 ## System diagrams · 2026-12-24
 
 **Back links in the left panel.** Loren, 2026-12-25: "move the back to filters , back to conditions, back to XXX navigation links inside the panel where the list actually lives". Requirement 6 of the series. Built on `slice/diagram-outline`, merged into local main 2026-12-25 on Loren's "merge it" (`7bac7391`), not pushed. "Back to rules", "Back to conditions" and "Back to filters" sit at the top of the left panel, one component (`BackTo`). The header keeps the breadcrumb whatever is open. The question about unsaved changes is asked under the link, as the same two choices.
