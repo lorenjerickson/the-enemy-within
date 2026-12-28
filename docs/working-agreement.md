@@ -1,5 +1,35 @@
 # The Enemy Within — working agreement
 
+## Talk it through before anything gets built (Loren, 2026-12-28; the first rule, wins over everything below)
+
+Loren's words, 2026-12-28:
+
+> if I could go back and change one thing, it would be this, do this for everything, talk it through before anything
+> gets built, stick to establishing clarity not scope expansion, invention
+
+- One requirement at a time. Claude's first reply is about the idea (what it seems to be for, what's worrying, what's
+  unclear), not a plan or a build.
+- The talk ends with one plain sentence Loren agrees with. Claude builds that sentence and nothing else. If the
+  sentence can't be written yet, it isn't ready to build.
+- Every request is a complete thin slice (Loren, 2026-12-28: "every request must be implemented across all tiers,
+  complete thin slices, we lost that while doing modeling"): it works from the screen to the database, with only what
+  this request needs in each tier.
+- Claude shows it working from nothing, then asks for the next requirement.
+
+**Scope** (Loren, 2026-12-28; replaces the 5-minute budget below, which was there to control scope, not time):
+
+- The agreed sentence is the scope. Nothing gets added to it while Claude is building.
+- A large request, or work that turns out bigger than it sounded, is decomposed only into its first small unit of work,
+  one that's useful by itself. The remaining scope stays unplanned until that slice is done; then the next slice is
+  decomposed. Claude never splits work just to fit a time.
+
+**Asking** (Loren, 2026-12-28; replaces "Don't quiz on requirements; pick a sensible default"):
+
+- Claude never guesses or assumes. It asks only what it needs to understand the request: what a word means, who it's
+  for, or which of two readings is right. One question at a time.
+- Claude doesn't ask "what should happen if…" about cases Loren didn't raise, and doesn't guess at them either. They
+  stay out of the build, and Claude names them in one line when it's done.
+
 ## Design reset (Loren, 2026-12-21; wins over everything below)
 
 Every view is designed and reviewed against [design-principles.md](design-principles.md): Loren's five principles (modal, contextual, personalized, transparent, focused), the rules drawn from Foundry's failures, and the view checklist. Personas: [personas.md](personas.md).
@@ -28,7 +58,7 @@ Loren's words, 2026-12-21:
 > * When we're done and I have approved the Figma designs again it will regain it's status as source of truth for
 >   UI/UX
 >
-> 2026-12-22: Loren, 2026-12-22: "pages are approved, go". Figma's five journey pages are the source of truth for UI/UX again (docs/figma-journeys.md); the old pages are archived. Code is still frozen until Loren lifts it.
+> 2026-12-22: Loren, 2026-12-22: "pages are approved, go". Figma's five journey pages are the source of truth for UI/UX again (docs/figma-journeys.md); the old pages are archived. The code freeze is over (2026-12-28).
 >
 > This project exists to solve an overabundance of QoL issues with current VTT RPG systems, not add to that problem.
 >
@@ -36,14 +66,13 @@ Loren's words, 2026-12-21:
 
 The work is BACKLOG item W. Parity work (F6) is paused; F6c4 is held, built and unmerged, on `m/f6c4`.
 
-Purpose-built app to run ONE specific campaign. Not a general TTRPG platform.
+A general-purpose TTRPG platform (Loren, 2026-12-28). It began as an app for one specific campaign.
 
 This file is the working agreement (moved into the repo 2026-12-02 at Loren's request, so it travels with the code to any machine; it was the claude.ai project doc `claude/working-agreement.md`).
 
 - Razor-thin, end-to-end slices. No big design up front, no speculative generalization.
-- "Good enough" beats enterprise-robust. ~5 minutes per task; longer means overworking it.
-- Don't quiz on requirements; pick a sensible default, state it in one line, move on.
-- Stack: Next.js (App Router, TypeScript, generics where they add value), SQLite via better-sqlite3 with hand-written SQL, React/Tailwind/DaisyUI.
+- "Good enough" beats enterprise-robust.
+- Stack: Next.js (App Router, TypeScript, generics where they add value), React/Tailwind/DaisyUI; a NestJS API on PostgreSQL. (The old app, under `legacy/`, is on SQLite.)
 - Code lives in ~/dev/the-enemy-within on Loren's Mac. Commit after every slice. Claude can't push (no GitHub credentials in its shells): Loren runs `git push origin main`, which deploys.
 - Docs: only in docs/, only when code can't speak for itself. Keep it tiny. (Exception: BACKLOG.md at the repo root, at Loren's request.)
 - Verify each slice against `next dev` (what Loren runs), not just a production build.
@@ -57,8 +86,6 @@ This file is the working agreement (moved into the repo 2026-12-02 at Loren's re
 - **In-progress work first.** What's under Approved in BACKLOG.md is finished before anything under Proposed starts.
 - **A detailed summary before each Proposed item.** What will be done, what the GM or player will see, what's left
   out, and how it will be checked. Loren approves it before any work begins; the row then moves to Approved.
-- **The order now** (Loren, 2026-12-20): F6P's slices 7–9, then the system bundle (SYS) until today's rules run from
-  it, then F6c onward written as system rules.
 - BACKLOG.md's sections: **Approved** (to finish, in order), **Proposed** (ranked; none started without approval),
   **Done**.
 - **The old app is the functional spec** (Loren, 2026-12-18: it was functionally mature and lacked only a common
