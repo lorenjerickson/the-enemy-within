@@ -4,7 +4,7 @@ import { editableDiagram, propertyChoices, propertySource } from "../lib/propert
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Diagram } from "@wanderlust/contracts";
-import { blocksOf, handledAbove, handleEvent, stopHandling, effectUse, poisonChain, upgradePoison, row, canUpgradeFilter, upgradeFilter, example, subscriptions, prune, compatible, rulesView, entity, step, cardPresentation, setPublish, shapes, bind, setParts, partsOf, renameEvent, renameCard, eventUsers } from "../lib/diagram.ts";
+import { portUnder, blocksOf, handledAbove, handleEvent, stopHandling, effectUse, poisonChain, upgradePoison, row, canUpgradeFilter, upgradeFilter, example, subscriptions, prune, compatible, rulesView, entity, step, cardPresentation, setPublish, shapes, bind, setParts, partsOf, renameEvent, renameCard, eventUsers } from "../lib/diagram.ts";
 
 test("independent handlers keep their publisher and payload across a save and a move", () => {
   const d = Diagram.parse(JSON.parse(JSON.stringify(example())));
@@ -483,4 +483,14 @@ test("an event is dragged to who handles it: two entities can, a kind hears what
   stopHandling(d, a.rule.rule!);
   assert.deepEqual(subscriptions(d).map((w) => w.target), [door.id]);
   assert.deepEqual([a.rule, mine, both, loose, b.rule].map((c) => d.cards.some((x) => x.id === c.id)), [false, false, true, true, true]);
+});
+test("a wire let go anywhere on an entity is for the entity: an event, a relationship, an action it grants; and nothing else is", () => {
+  const from = { ...entity("Encounter", 0, 0), rows: [row("Fields", "round", "Number"), row("Relationships", "in", "Place"), row("Grants", "Flee", "Flee"), row("Publishes", "encounter.started", "")] }, to = entity("Creature", 0, 0), other = step("Constant", 0, 0);
+  const at = (i: number) => from.rows[i].id;
+  assert.deepEqual([at(3), at(1), at(2), "new", "grant"].map((p) => portUnder(false, from, p, to)), Array(5).fill("entity"));
+  assert.deepEqual([at(0), "kind", null].map((p) => portUnder(false, from, p, to)), [undefined, undefined, undefined]);
+  assert.equal(portUnder(false, from, at(3), other), undefined);
+  assert.equal(portUnder(false, from, at(3), undefined), undefined);
+  assert.equal(portUnder(false, from, at(3), from), "entity", "its own event too");
+  assert.deepEqual([at(3), at(1)].map((p) => portUnder(true, from, p, to)), ["new", undefined], "on the rules canvas only an event is");
 });

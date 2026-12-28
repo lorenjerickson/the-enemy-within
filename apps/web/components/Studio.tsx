@@ -58,7 +58,7 @@ import { PropertyPicker } from "./PropertyPicker";
 import { choiceFor, editableDiagram, propertyChoices, propertySource } from "../lib/properties";
 import { isMany, relationshipLabel, setRelationshipTarget } from "../lib/relationships";
 import { saveDiagram } from "../app/diagram-actions";
-import { blocksOf, handledAbove, handleEvent, stopHandling, subscriptions, grant, COMES, STANDS, standAs, type Stands,
+import { portUnder, blocksOf, handledAbove, handleEvent, stopHandling, subscriptions, grant, COMES, STANDS, standAs, type Stands,
   type Card,
   type Row,
   rulesView,
@@ -450,17 +450,19 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
     say("");
     choose("");
   }
-  function applyEdit(d: Diagram) {
+  /** Whether it was made; if not, why is on the canvas. */
+  function applyEdit(d: Diagram): boolean {
     prune(d);
     const problem = gateProblem(d) ?? actionProblem(d) ?? grantProblem(d);
-    if (problem) return say(problem);
+    if (problem) { say(problem); return false; }
     const reads = new Set(doc.cards.filter((c) => c.operation === "Read property" || c.each).map((c) => c.id));
     const cleared = doc.cards.some((c) => c.mutation && d.cards.some((next) => next.id === c.id && !next.mutation));
-    if (cleared && !confirm("This change clears the field a Change Value changes, and its value. Continue?")) return;
+    if (cleared && !confirm("This change clears the field a Change Value changes, and its value. Continue?")) return false;
     const retained = new Set(d.wires.map((w) => w.id));
     const lost = doc.wires.filter((w) => reads.has(w.source) && w.id !== link && !retained.has(w.id));
-    if (lost.length && !confirm(`This change removes ${lost.length} downstream connection(s). Continue?`)) return;
+    if (lost.length && !confirm(`This change removes ${lost.length} downstream connection(s). Continue?`)) return false;
     replace(d);
+    return true;
   }
   function edit(fn: (c: Card, d: Diagram) => void) {
     const d = editableDiagram(doc),
@@ -517,8 +519,8 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
       const made = handleEvent(d, s, out, t);
       if ("problem" in made) return say(made.problem);
       select(t.id);
-      applyEdit(d);
-      return say(`${t.name} handles “${out.name}” now. Open its rule from Handles on ${t.name}.`);
+      if (applyEdit(d)) say(`${t.name} handles “${out.name}” now. Open its rule from Handles on ${t.name}.`);
+      return;
     } else if (rules && out?.group === "Publishes" && b === "new") {
       if (t.rows.some((r) => r.event === a && r.ref === s.id)) return say("This event already has a handler here.");
       const ctx = bind(d, s, out, t);
@@ -542,9 +544,22 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
       return say(
         rules
           ? "Drag a published event to Drop event here, or an output to a step input."
-          : "Drag a relationship, an action it grants or an event to an entity’s header.",
+          : "Drag a relationship, an action it grants or an event to an entity.",
       );
     applyEdit(d);
+  }
+  /** A wire let go somewhere React Flow has no port: anywhere on an entity counts as the entity, and anywhere else says where it goes. */
+  function letGo(e: MouseEvent | TouchEvent, state: { isValid: boolean | null; fromNode: { id: string } | null; fromHandle: { id?: string | null; type: string } | null }) {
+    if (state.isValid || !state.fromNode || state.fromHandle?.type !== "source") return;
+    const { clientX: x, clientY: y } = "changedTouches" in e ? e.changedTouches[0] : e;
+    const over = document.elementsFromPoint(x, y).map((el) => el.closest<HTMLElement>(".react-flow__node")?.dataset.id).find(Boolean);
+    const source = state.fromNode.id, sourceHandle = state.fromHandle.id ?? null, from = cards.find((c) => c.id === source), to = cards.find((c) => c.id === over);
+    const event = from?.rows.find((r) => r.id === sourceHandle && r.group === "Publishes");
+    // Let go where it started: not a drag to anywhere.
+    if (over === source && document.elementsFromPoint(x, y).some((el) => el.matches(`.react-flow__handle[data-handleid="${CSS.escape(sourceHandle ?? "")}"]`))) return;
+    const targetHandle = portUnder(!!rules, from, sourceHandle, to);
+    if (over && targetHandle) return connect({ source, target: over, sourceHandle, targetHandle });
+    if (event) say(`Drop “${event.name}” on the entity that handles it.${only.active ? " Only connected is on, so entities that aren’t connected to this one are hidden: turn it off to see them." : ""}`);
   }
   async function save() {
     setBusy(true);
@@ -797,6 +812,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
           disabled={!undo.current.length}
           onClick={() => {
             setDoc(undo.current.pop()!);
+            say("");
             choose("");
           }}
         >
@@ -910,6 +926,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
           }}
           onPaneClick={() => { choose(""); select(""); only.off(); }}
           onConnect={connect}
+          onConnectEnd={letGo}
           onNodeDragStart={() => {
             if (!only.active) drag.current = doc;
           }}
@@ -959,7 +976,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
             ? "Add steps, conditions, filters and formulae from the left. Connect triggered to what the rule does, and connect what the event carries to each input."
             : rules
             ? "Drag a published event to an empty Handles port. Name the rule, then connect its outputs to step inputs."
-            : "Drag from Relationships to another entity’s header. Name the relationship and choose One or Many here. Drag from Grants to an action’s header to give it that action. Tick “in use” on a field, and whoever has what it holds has its actions too; an action is an entity with an event that comes every second of it, or when it completes. Drag from an event to an entity’s header to have that entity handle it, then open the rule from Handles. Set “on a map” to Hazards or Triggers for something the GM puts there, and its events can happen when someone enters it, leaves it, or is in it. Fields, events and what each event carries are changed on the block."}
+            : "Drag from Relationships to another entity. Name the relationship and choose One or Many here. Drag from Grants to an action to give it that action. Tick “in use” on a field, and whoever has what it holds has its actions too; an action is an entity with an event that comes every second of it, or when it completes. Drag from an event to an entity to have that entity handle it, then open the rule from Handles. Set “on a map” to Hazards or Triggers for something the GM puts there, and its events can happen when someone enters it, leaves it, or is in it. Fields, events and what each event carries are changed on the block."}
         </p>
         <p>Entities, events, enums, Conditions, Filters and Formulae are the system’s own, so saving changes them. A rule that says “Runs in play” is what worlds on this system play by, from the moment you save it, in place of the system’s own rule with the same name and event. One marked “Draft” doesn’t run yet, and says why.</p>
       </aside>

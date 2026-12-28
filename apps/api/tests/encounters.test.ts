@@ -328,3 +328,20 @@ test("any entity can handle another's event for each of its own; one drawn befor
     await h.must("encounter/start", "gm"); assert.equal((await h.look("gm")).encounter.round, 1, "and encounters run without it");
   } finally { await s.t.app.close(); }
 });
+test("handled by a creature, an encounter's start is heard once by each creature and each character, which is a kind of one", async () => {
+  const s = await start(undefined, undefined, null);
+  try {
+    await s.draw(diagram([
+      entity("creature", "Creature", [plain("hp", "health"), plain("ini", "initiative"), handles("h", "encounter.started", "enc", "es")], { stands: "creatures", values: { hp: 10, ini: 0 } }),
+      entity("char", "Character", [plain("xp", "xp")], { stands: "characters", kindOf: "creature" }),
+      entity("enc", "Encounter", [plain("rn", "round"), event("es", "encounter.started", "encounter:Encounter", "encounter")]),
+      eachOwn("on", "h", "Creature", [["encounter", "Encounter"]]), dice("d", "1d1 + 6"), requests("ask", "Initiative"), num("keep", "creature", "ini", "becomes", 0), placed("order"),
+    ], wired("on.triggered > ask.when", "on.self > ask.who", "d.value > ask.roll", "ask.rolled > keep.when", "on.self > keep.target", "ask.total > keep.value", "ask.rolled > order.when", "on.self > order.who", "ask.total > order.order")));
+    assert.deepEqual(s.problems(), [null]);
+    const t = await table(s, { players: { Ada: { x: 0, y: 0 }, Ben: { x: 5, y: 9 } }, creatures: { Gil: { x: 9, y: 0 }, Hob: { x: 90, y: 90 } } }), h = hands(s, t);
+    await h.must("encounter/start", "gm");
+    assert.deepEqual((await Promise.all(["Ada", "Ben", "gm"].map((w) => h.look(w)))).map((l) => l.rolls.filter((r: any) => r.yours).length), [1, 1, 2]);
+    for (const w of ["Ada", "Ben", "gm"]) await h.roll(w);
+    assert.deepEqual((await h.said()).filter((w: string) => /Initiative: /.test(w)).sort(), ["Ada Initiative: 0 → 7", "Ben Initiative: 0 → 7", "Gil Initiative: 0 → 7", "Hob Initiative: 0 → 7"]);
+  } finally { await s.t.app.close(); }
+});

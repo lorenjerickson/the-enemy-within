@@ -286,6 +286,13 @@ export function subscriptions(doc: Diagram): Wire[] {
     ),
   );
 }
+/** Where a wire let go anywhere on a node goes: an event, a relationship or an action it grants is for the entity itself, not one of its ports. */
+export function portUnder(onRules: boolean, from: Card | undefined, port: string | null | undefined, over: Card | undefined): string | undefined {
+  const group = from?.rows.find((r) => r.id === port)?.group;
+  if (over?.kind !== "entity") return undefined;
+  if (onRules) return group === "Publishes" ? "new" : undefined;
+  return from?.kind === "entity" && (port === "new" || port === "grant" || group === "Publishes" || group === "Relationships" || group === "Grants") ? "entity" : undefined;
+}
 /** An event dragged to an entity that will handle it: a new rule of that entity's, called after the event. Why not, when it can't be. */
 export function handleEvent(doc: Diagram, source: Card, event: Row, target: Card): { rule: Card } | { problem: string } {
   if (target.kind !== "entity") return { problem: "Only an entity can handle an event." };

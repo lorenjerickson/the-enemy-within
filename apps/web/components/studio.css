@@ -230,6 +230,8 @@
 .sg-card .react-flow__handle:hover {
   background: #e9a23b;
 }
+/* While a wire is being drawn, the entity it would go to. */
+.studio .react-flow:has(.react-flow__connection) .react-flow__node:hover .sg-card { outline: 2px solid #c7a4f6; outline-offset: 3px; }
 .sg-slot .react-flow__handle {
   background: #16312e;
   border: 2px solid #3db5a0;
