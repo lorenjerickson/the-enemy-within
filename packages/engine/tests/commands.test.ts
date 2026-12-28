@@ -117,6 +117,18 @@ test("a chain far longer than it could be before ends as drawn; one without an e
   assert.ok(performance.now() - from < 3000 && EVENT_LIMIT === 5000);
 });
 
+/** A counter: "under three, again" and "is three, over", each its own check. `inside`: the first branch adds one itself; otherwise the next rule does. */
+const counter = (inside: boolean, last: boolean) => system([entity("game", "Game", [num("g.n", "n"), row("play", "Commands", "Play"), row("go", "Publishes", "go", "game:Game"), row("turn", "Publishes", "turn", "game:Game"), row("over", "Publishes", "over", "game:Game"), row("h1", "Handles", "Turn", "", { ref: "game", event: "turn" }), row("h2", "Handles", "Go", "", { ref: "game", event: "go" })])], [
+  starts("s", "play", "Game"), publish("p", "game", "turn", "game:Game"),
+  hears("t", "h1", "Game", "Game", "game:Game"), read("n", "Game", "g.n", "Number"), step("k", "Constant", "", "value:Number", { number: 3 }), step("lt", "Less than", "first:Number,second:Number", "result:Boolean,first:Number,second:Number"), step("eq", "Equal to", "first:Any,second:Any", "result:Boolean,first:Any,second:Any"),
+  ...(inside ? [step("c1", "Constant", "", "value:Number", { number: 1 }), change("inc", "game", "Number", "g.n", "Number", "gain", false), publish("again", "game", "turn", "game:Game")] : [publish("again", "game", "go", "game:Game")]), publish("end", "game", "over", "game:Game"),
+  ...(inside ? [] : [hears("g", "h2", "Game", "Game", "game:Game"), step("c1", "Constant", "", "value:Number", { number: 1 }), change("inc", "game", "Number", "g.n", "Number", "gain", false), publish("next", "game", "turn", "game:Game")]),
+], "s.triggered > p.when", "s.self > p.game", "t.game > n.object", "n.value > lt.first", "k.value > lt.second", "n.value > eq.first", "k.value > eq.second", "lt.result > " + (inside ? "inc" : "again") + ".if", "eq.result > end.if", ...(last ? [] : ["t.triggered > end.when"]), "t.game > end.game", "c1.value > inc.value", "t.game > again.game",
+  ...(inside ? ["t.triggered > inc.when", "t.game > inc.target", "inc.changed > again.when"] : ["t.triggered > again.when", "g.triggered > inc.when", "g.game > inc.target", "inc.changed > next.when", "g.game > next.game"]), ...(last ? ["t.triggered > end.when"] : []));
+const overs = (inside: boolean, last: boolean) => { const b = counter(inside, last), game = { $is: "game", $id: "g", n: 0 }; assert.deepEqual(problems(b), []); return load(b).handle({ type: "play", self_: game, player_: null }, {}, { hears: "carried" }).events.filter((e) => e.type === "over").length; };
+test("two checks from one event both see it as it was when the rule that adds one is another", () => assert.deepEqual([overs(false, false), overs(false, true)], [1, 1]));
+test("and when the first branch adds one itself", { todo: "a change counts straight away, so the second check sees it when it was wired after" }, () => assert.deepEqual([overs(true, false), overs(true, true)], [1, 1]));
+
 test("what can't be drawn is a draft that says why", () => {
   const w = WORKSHOP();
   assert.deepEqual(problems(system(w, [starts("go", "start", "Campaign Instance", "title:Text"), step("s", "Constant", "", "value:Text", { said: "x" }), step("eq", "Equal to", "first:Any,second:Any", "result:Boolean,first:Any,second:Any"), step("no", "Refuse", "when:Signal,if:Boolean", "", { said: "No." })],

@@ -238,6 +238,8 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { limit?: n
         const steps = ok ? r.then : r.else;
         if (!steps) continue;
         fired.push(r.id);
+        // In what a command leads to, what a rule publishes waits for the whole of that rule.
+        const queued = hears === "carried", later: (() => Work)[] = [];
         // What a drawn rule gives the rest of the system has none of a computer's own noise in it.
         const clean = <T,>(v: T): T => (r.id.startsWith("drawn:") ? tidy(v) : v);
         // A drawn rule's dice are thrown when something first needs them, once: for the event, or for each item they depend on.
@@ -385,13 +387,21 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { limit?: n
               if (!isA(bundle as never, self_, commands[s.give]!.on)) continue; // nobody to ask
               yield visit({ type: s.give, self_, player_: first.player_ ?? null, ...Object.fromEntries(Object.entries(s.with ?? {}).map(([k, x]) => [k, clean(evaluate(x, here))])) }, depth + 1, firing + spot);
             }
-            const before = awaits.length;
-            if (s.emit && !waits) yield emit(s.emit, Object.fromEntries(Object.entries(s.with ?? {}).map(([k, x]) => [k, clean(evaluate(x, here))])), depth, r.id, firing + spot);
-            // A roll one of them needs isn't in: they aren't finished.
-            if (s.handled && awaits.length === before) yield upTo(() => run(s.handled!, here, spot + "h"));
+            if (s.emit && !waits) {
+              const what = s.emit, carried = Object.fromEntries(Object.entries(s.with ?? {}).map(([k, x]) => [k, clean(evaluate(x, here))]));
+              const deliver = function* (): Work {
+                const before = awaits.length;
+                yield emit(what, carried, depth, r.id, firing + spot);
+                // A roll one of them needs isn't in: they aren't finished.
+                if (s.handled && awaits.length === before) yield upTo(() => run(s.handled!, here, spot + "h"));
+              };
+              if (queued) later.push(deliver); else yield deliver();
+            }
           }
         };
         yield upTo(() => run(steps, scope, ""));
+        // What it published is heard once all of it is done, in the order it was published.
+        for (const deliver of later) yield deliver();
       }
     }
     try {
