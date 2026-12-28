@@ -636,25 +636,31 @@ function finishApplication(doc: Diagram, apply: Card) {
 
 /** Which tokens on a map an entity is. */
 export type Stands = NonNullable<Card["stands"]>;
-export const STANDS: Record<Stands, string> = { characters: "Players’ characters", creatures: "Other creatures", all: "Every token" };
+export const STANDS: Record<Stands, string> = { characters: "Players’ characters", creatures: "Other creatures", all: "Every token", hazards: "Hazards", triggers: "Triggers" };
+/** Whether it's a token on a map, and not an area the GM puts there. */
+export const isToken = (c: Card) => !!c.stands && c.stands !== "hazards" && c.stands !== "triggers";
 /** A token is one entity, so choosing it here takes it from whichever had it. */
 export function standAs(doc: Diagram, card: Card, stands: Stands | undefined) {
   if (stands) for (const c of doc.cards) if (c.stands === stands) delete c.stands;
   if (stands) card.stands = stands; else delete card.stands;
 }
 /** When an event happens, other than when a rule publishes it. */
-export const COMES: Record<NonNullable<Row["comes"]>, string> = { declared: "A player declares it", moved: "Something on the map moved", second: "Every second of this action" };
+export const COMES: Record<NonNullable<Row["comes"]>, string> = { declared: "A player declares it", moved: "Something on the map moved", second: "Every second of this action", enters: "Someone enters it", leaves: "Someone leaves it", inside: "Every second someone is in it" };
+const AREA = ["enters", "leaves", "inside"] as const;
+/** What an event of an area still needs: its entity, or one it's a kind of for some area, has to be one on a map. */
+export const needsArea = (doc: Diagram, card: Card, event: Row) => AREA.some((x) => x === event.comes) && !doc.cards.some((c) => c.stands && !isToken(c) && lineage(doc.cards, c).includes(card));
 /** The fields that can say how long an action lasts, its own and those it gets. */
 export const lengths = (doc: Diagram, card: Card) => lineage(doc.cards, card).flatMap((c) => c.rows).filter((r) => isEntityField(r) && r.type === "Number");
-/** Says when an event happens. One that comes every second makes its entity an action, so it carries the action and who's doing it. */
+/** Says when an event happens. One that comes every second makes its entity an action, so it carries the action and who's doing it; one of an area carries that and whoever it is. */
 export function setComes(doc: Diagram, card: Card, event: Row, comes: Row["comes"]) {
   delete event.lasts;
   if (comes) event.comes = comes; else delete event.comes;
-  if (comes !== "second") return;
-  const most = lengths(doc, card), tokens = doc.cards.filter((c) => c.stands), parts = partsOf(event), is = (name: string, of: Card[]) => of.some((c) => c.name === name);
+  const area = AREA.some((x) => x === comes);
+  if (comes !== "second" && !area) return;
+  const most = area ? [] : lengths(doc, card), tokens = doc.cards.filter(isToken), parts = partsOf(event), is = (name: string, of: Card[]) => of.some((c) => c.name === name);
   if (most.length === 1) event.lasts = most[0]!.id;
   const who = tokens.find((t) => tokens.every((o) => lineage(doc.cards, o).includes(t))) ?? tokens[0];
-  setParts(doc, event, [...(parts.some((p) => is(p.type, lineage(doc.cards, card))) ? [] : [{ name: "action", type: card.name }]), ...(!who || parts.some((p) => is(p.type, lineage(doc.cards, who))) ? [] : [{ name: "who", type: who.name }]), ...parts]);
+  setParts(doc, event, [...(parts.some((p) => is(p.type, lineage(doc.cards, card))) ? [] : [{ name: area ? card.name.trim().toLowerCase() : "action", type: card.name }]), ...(!who || parts.some((p) => is(p.type, lineage(doc.cards, who))) ? [] : [{ name: "who", type: who.name }]), ...parts]);
 }
 /** One of the values an entity starts with, as its node shows it: a field's, or a map's under one of its keys. */
 export type Start = { key: string; name: string; typed?: "enum" | "entity" | "Number" | "Text" | "Boolean" | "Dice formula"; choices?: { id: string; name: string }[]; own?: number | string | boolean; from?: string; words: (v: unknown) => string };

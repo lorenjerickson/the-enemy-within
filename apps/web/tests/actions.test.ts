@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Diagram } from "@wanderlust/contracts";
 import { grantProblem } from "@wanderlust/contracts/diagram";
-import { bind, COMES, entity, grant, inherited, lengths, prune, renameCard, row, setComes, startFields, step, type Card } from "../lib/diagram";
+import { bind, COMES, entity, grant, inherited, lengths, needsArea, prune, renameCard, row, setComes, startFields, step, type Card } from "../lib/diagram";
 import { doingWords } from "../lib/declare";
 import { setFieldType } from "../lib/field-types";
 import { editableDiagram, propertyChoices } from "../lib/properties";
@@ -115,4 +115,17 @@ test("Request Roll's ports and words, and what grants an action is never asked f
   assert.ok(!startFields(doc, bark).some((f) => f.name === "from"));
   prune(doc); assert.equal(from.grantor, true);
   setFieldType(doc, from, { kind: "primitive", name: "Number" }); prune(doc); assert.equal(from.grantor, undefined);
+});
+
+test("saying an event comes when someone enters an area has it carry the area and who it is, and asks which areas those are", () => {
+  const { doc, beast, rock } = drawing(), hit = row("Publishes", "stumbled over");
+  rock.rows.push(hit);
+  setComes(doc, rock, hit, "enters");
+  assert.deepEqual([hit.type, hit.lasts, needsArea(doc, rock, hit)], ["rock:Rock, who:Beast", undefined, true]);
+  // A kind of it that's an area will do; an area is never who something happens to.
+  const boulder = entity("Boulder", 0, 0); Object.assign(boulder, { stands: "hazards", kindOf: rock.id }); doc.cards.unshift(boulder);
+  assert.equal(needsArea(doc, rock, hit), false);
+  setComes(doc, rock, hit, undefined); hit.type = "";
+  setComes(doc, rock, hit, "inside");
+  assert.deepEqual([hit.type, beast.stands], ["rock:Rock, who:Beast", "creatures"]);
 });

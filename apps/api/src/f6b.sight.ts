@@ -6,7 +6,7 @@ import { firstFeet, pathToward, shortestPath } from "@wanderlust/engine/movement
 import { DEPTH_CAP } from "@wanderlust/engine/system/interpreter";
 import { actionEvent, longest, markHeld, setValue, whereHeld, type Thing } from "@wanderlust/engine/system/on-the-map";
 import { firstStop } from "@wanderlust/engine/walkStops";
-import { firedByStep, firedWhereStanding, type TrapArea, type Zone } from "@wanderlust/engine/traps";
+import { crossings, firedByStep, inTrap, firedWhereStanding, type TrapArea, type Zone } from "@wanderlust/engine/traps";
 import type { LevelLink } from "@wanderlust/engine/levelLinks";
 import { throwDice } from "@wanderlust/engine/dice";
 import { AnswerLink, Declare, type RollDone, PingAt, SettleHold, effectsFrom, type PlayLight } from "@wanderlust/contracts";
@@ -75,7 +75,9 @@ export const DECLARE_WORDS = {
   active: (name: string, words: string) => `${name}'s ${words} isn't over yet.`,
 } as const;
 /** One active action's event this second, whose it is, and which action. */
-type Heard = { event: { type: string; [k: string]: unknown }; about: { id: string; name: string }; action?: string };
+type Heard = { event: { type: string; [k: string]: unknown }; about: { id: string; name: string }; action?: string; /** What it was, when it wasn't an action's. */ why?: Why };
+/** A hazard or trigger the system has an entity for. */
+type Area = { id: string; of: "hazard" | "trigger"; level: string; area: TrapArea; thing: Thing };
 type Happened = ReturnType<Awaited<ReturnType<typeof systemOf>>["happen"]>;
 /** The rules' answer to what waited for rolls, now they're in; `seen`: how far the log was when they first heard of it, from where it is. */
 type Again = { wait: Wait; seen: number; decided: Happened };
@@ -255,15 +257,17 @@ export class SightController {
     const scope = await this.asGm(of);
     return this.queue.run(scope.runId, "clock", "a second of actions", async () => {
       const { state, position } = await this.repos.runs.current(scope), actions = state.status === "in-session" ? await activeOf(this.repos, scope) : [];
-      if (!actions.length) return false;
+      const inside = state.status === "in-session" ? await this.inside(scope) : [];
+      if (!actions.length && !inside.length) return false;
       let events: RunEvent[];
-      try { events = await this.oneSecond(scope, actions); }
+      try { events = await this.oneSecond(scope, actions, inside); }
       catch (e) {
         // Rules that set each other off without end would do it again every second.
         if ((e as { reason?: string }).reason !== "endless") throw e;
         events = actions.flatMap((a): RunEvent[] => [{ type: "RuleSaid", id: a.token, what: a.words, words: `${a.name}'s ${a.words}: ${DECLARE_WORDS.endless}` }, ended(a, "interrupted")]);
       }
-      if (!events.length) return false;
+      // Someone in an area is another second in it later, whatever came of this one.
+      if (!events.length) return inside.length > 0;
       await this.gateway.published(scope, await this.repos.runs.append(scope, { idempotencyKey: newId(), expectedPosition: position, decide: () => ({ ok: true, events }) }));
       return true;
     });
@@ -278,7 +282,31 @@ export class SightController {
     }
     return out;
   }
-  private async oneSecond(scope: RunScope, actions: Active[]): Promise<RunEvent[]> {
+  /** The hazards and triggers the system has an entity for, with the values they have by now. */
+  private async areas(repos: Repos, scope: RunScope): Promise<Area[]> {
+    const system = await systemOf(repos, scope), log = await repos.runs.read({ ...scope, as: "gm" } as RunScope);
+    const all = await Promise.all((["hazard", "trigger"] as const).map(async (of) => (system.area({ id: "", name: "", at: { x: 0, y: 0 }, of }) ? (await repos.authoring.list(scope, of)).flatMap((x): Area[] => {
+      const f = x.fields as { name?: string; shape?: Parameters<typeof areaOf>[0] }, area = areaOf(f.shape), level = x.links.find((l) => l.kind === "level")?.to as string | undefined;
+      return area && level ? [{ id: x.id, of, level, area, thing: system.area({ id: x.id, name: f.name ?? "", at: middleOf(area), of })! }] : [];
+    }) : [])));
+    const out = new Map(all.flat().map((a) => [a.id, a]));
+    for (const { event: e } of log) if (e.type === "ValueSet" && out.has(e.token)) setValue(out.get(e.token)!.thing, e.path, e.value, e.to);
+    for (const a of out.values()) markHeld(a.thing);
+    return [...out.values()];
+  }
+  /** Who's in an area that has an event for every second of that, and isn't being asked about it already. */
+  private async inside(scope: RunScope): Promise<{ area: string; token: RunToken }[]> {
+    if (!(await systemOf(this.repos, scope)).hears("inside")) return [];
+    const [areas, tokens, waits] = await Promise.all([this.areas(this.repos, scope), tokensOf(this.repos, scope), waitsOf(this.repos, scope)]);
+    return areas.flatMap((a) => tokens.filter((t) => t.level === a.level && inTrap(a.area, t.at) && !waits.some(({ why }) => why.of === "area" && why.how === "inside" && why.area === a.id && why.token === t.id)).map((token) => ({ area: a.id, token })));
+  }
+  /** What the rules hear of someone and an area, when they're at a spot; read afresh, so nothing one rule changes is there for another. */
+  private async heardArea(repos: Repos, scope: RunScope, { how, area: id, token, at }: Pick<Extract<Why, { of: "area" }>, "how" | "area" | "token" | "at">) {
+    const area = (await this.areas(repos, scope)).find((a) => a.id === id), who = area && (await this.things(repos, scope, area.level)).things.get(token);
+    if (!area || !who) return [];
+    return (await systemOf(repos, scope)).areaEvents(how, area.thing, { ...who, $at: at, ...("position" in who ? { position: { $is: "position", ...at } } : {}) });
+  }
+  private async oneSecond(scope: RunScope, actions: Active[], inside: { area: string; token: RunToken }[]): Promise<RunEvent[]> {
     const out: RunEvent[] = [], heard: Heard[] = [], system = await systemOf(this.repos, scope), waiting = await this.waiting(scope, actions);
     for (const a of actions) {
       if (waiting.has(a.token)) continue;
@@ -295,6 +323,10 @@ export class SightController {
       if (!token || !me || !carried) { out.push(ended(a, "interrupted")); continue; }
       out.push({ type: "ActionSecond", action: a.action, second: a.second + 1 });
       heard.push({ event: actionEvent(what, a.action, me, carried), about: { id: token.of.id, name: token.name }, action: a.action });
+    }
+    for (const { area, token } of inside) {
+      const what = { how: "inside" as const, area, token: token.id, at: token.at };
+      for (const [nth, event] of (await this.heardArea(this.repos, scope, what)).entries()) heard.push({ event, about: { id: token.of.id, name: token.name }, why: { of: "area", ...what, nth } });
     }
     return this.andThen(scope, out, undefined, heard);
   }
@@ -360,6 +392,10 @@ export class SightController {
         const event = (await this.heardMove(then, scope, token.id, token.level, why.from, why.to))[why.nth];
         return event ? await this.andThen(scope, start, undefined, [{ event, about, action: why.action }], { wait, seen, decided: system.happen(event, came) }) : [...start, over];
       }
+      if (why.of === "area") {
+        const event = (await this.heardArea(then, scope, why))[why.nth];
+        return event ? await this.andThen(scope, start, undefined, [{ event, about }], { wait, seen, decided: system.happen(event, came) }) : [...start, over];
+      }
       const what = action ? system.actionOf(action.kind, me, others, action.from) : why.of === "declared" ? system.declarable(me, others).find((d) => d.event === why.event) : undefined;
       const given = (action ? action.given : why.of === "declared" ? why.given : {}) as Given, carried = what && carriedBy(what, given, things, others);
       if (!what || !carried) return [...start, over];
@@ -393,6 +429,7 @@ export class SightController {
     const out = [...start], system = await systemOf(this.repos, scope), ahead = withAhead(this.repos, out);
     const moved = start.filter((e): e is Moved => e.type === "TokenMoved");
     let asked = 0, stuck = 0, turns = 0;
+    const long = new Map<Moved, number>(); // how many entries a second's walk is
     const interrupt = async (id?: string) => { const a = (await activeOf(ahead, scope)).find((x) => x.action === id); if (a) out.push(ended(a, "interrupted")); };
     const handle = async (event: { type: string; [k: string]: unknown }, about: { id: string; name: string }, own: typeof declared, action: string | undefined, why: Why, decided?: Happened, seen = 0) => {
       if (++turns > DEPTH_CAP) throw refused("endless", DECLARE_WORDS.endless);
@@ -423,9 +460,10 @@ export class SightController {
         }
         if (e.type === "ValueChanged") {
           // Kept as a change of what it is by now: another action's rules may have changed it in this same second.
-          const whose = whereHeld(e.thing as Thing), token = whose && (await tokensOf(ahead, scope)).find((t) => t.id === whose.token);
+          const whose = whereHeld(e.thing as Thing), on = whose && (await tokensOf(ahead, scope)).find((t) => t.id === whose.token);
+          const area = whose && !on ? (await this.areas(ahead, scope)).find((a) => a.id === whose.token) : undefined, token = on ?? (area && { id: area.id, name: area.thing.name ?? "" });
           if (!whose || !token) continue;
-          const now = whose.path.reduce<unknown>((x, k) => (x as Thing | undefined)?.[k], (await this.things(ahead, scope, token.level)).things.get(token.id)) as Thing | undefined;
+          const now = whose.path.reduce<unknown>((x, k) => (x as Thing | undefined)?.[k], on ? (await this.things(ahead, scope, on.level)).things.get(on.id) : area!.thing) as Thing | undefined;
           if (!now) continue;
           const value = e.value as string, was = now[value], from = typeof was === "boolean" || typeof was === "number" ? was : null;
           const to = e.added === undefined ? e.to as number | boolean : Math.round((Number(from ?? 0) + Number(e.added)) * 1e9) / 1e9;
@@ -450,7 +488,7 @@ export class SightController {
         // A second's walk is walked in that second, however far it is, and isn't where a move ends.
         const inOne = path.slice(1).reduce((n, p, i) => n + Math.hypot(p.x - path[i]!.x, p.y - path[i]!.y), 0);
         const walk = action ? await this.walk(scope, token, path, end, inOne, ahead, "on the way") : await this.walk(scope, token, path, end, undefined, ahead), went = walk[0] as Moved;
-        if (action) { walk[0] = { ...went, action }; out.push(...walk); moved.push(walk[0]); continue; }
+        if (action) { walk[0] = { ...went, action }; out.push(...walk); moved.push(walk[0]); long.set(walk[0], walk.length); continue; }
         const short = far(end, whole.at(-1)!) ? "limit" as const : far(end, to) ? "near" as const : undefined;
         if (short && went.path === path) walk[0] = { ...went, short };
         out.push(...walk);
@@ -462,8 +500,29 @@ export class SightController {
       if (!again && asked && asked === stuck) throw refused("no-route", WALK_WORDS.noRoute);
     }
     const decided = heard.map((h) => again?.decided ?? system.happen(h.event));
-    for (const [i, h] of heard.entries()) await handle(h.event, h.about, undefined, h.action, again?.wait.why ?? { of: "action", action: h.action! }, decided[i], again?.seen);
-    for (const m of moved) {
+    for (const [i, h] of heard.entries()) await handle(h.event, h.about, undefined, h.action, again?.wait.why ?? h.why ?? { of: "action", action: h.action! }, decided[i], again?.seen);
+    /** A second's walk ended where it had got to: its action was interrupted there. What was read before it is as far back as it was. */
+    const cut = async (m: Moved, done: Point[]): Promise<Moved> => {
+      const i = out.indexOf(m), n = long.get(m)!, before = withAhead(this.repos, out.slice(0, i)), token = (await tokensOf(before, scope)).find((t) => t.id === m.token)!;
+      const feet = done.slice(1).reduce((sum, p, k) => sum + Math.hypot(p.x - done[k]!.x, p.y - done[k]!.y), 0), walk = await this.walk(scope, token, done, done.at(-1)!, feet, before, "on the way"), now = { ...walk[0] as Moved, action: m.action! };
+      for (const [k, e] of out.entries()) if (k > i && e.type === "RuleWaits" && k + 1 - e.behind <= i) out[k] = { ...e, behind: e.behind - n + walk.length };
+      out.splice(i, n, now, ...walk.slice(1));
+      return now;
+    };
+    for (let m of moved) {
+      // The areas it came into or left on the way, in order. The walk stands, unless what a rule makes of one ends its action there.
+      const areas = (await this.areas(ahead, scope)).filter((a) => a.level === m.level);
+      for (const c of areas.flatMap((a) => crossings(a.area, m.path).map((x) => ({ ...x, area: a.id, zone: { kind: a.of, id: a.id, name: a.thing.name ?? "" } }))).sort((a, b) => a.feet - b.feet)) {
+        const going = async () => m.action && (await activeOf(ahead, scope)).some((a) => a.action === m.action), went = await going();
+        const what = { how: c.how, area: c.area, token: m.token, at: c.at }, by = (await tokensOf(ahead, scope)).find((t) => t.id === m.token);
+        for (let nth = 0; by; nth++) {
+          const seen = out.length, e = (await this.heardArea(ahead, scope, what))[nth];
+          if (!e) break;
+          if (!nth && c.how === "enters") out.push({ type: "WentOff", token: m.token, name: by.name, level: m.level, zone: c.zone, when: "enter", by: scope.userId });
+          await handle(e, { id: by.of.id, name: by.name }, undefined, undefined, { of: "area", ...what, nth }, undefined, seen);
+        }
+        if (went && !(await going())) { m = await cut(m, c.done); break; }
+      }
       const token = (await tokensOf(ahead, scope)).find((t) => t.id === m.token);
       if (!token) continue;
       const from = m.path[0]!, to = m.path.at(-1)!;
@@ -676,7 +735,7 @@ export class SightController {
     // Whoever looks finds the actions' seconds passing, as after a restart or once a walk's been settled.
     const active = await activeOf(this.repos, scope), stand = active.length ? await this.waiting(scope, active) : new Set();
     const doing = active.map((a) => ({ token: a.token, words: a.words, second: a.second, seconds: a.seconds }));
-    if (active.some((a) => !stand.has(a.token))) this.clock.keep(scope.runId, () => this.second(scope));
+    if (active.some((a) => !stand.has(a.token)) || (await this.inside(await this.asGm(scope))).length) this.clock.keep(scope.runId, () => this.second(scope));
     // F6b2 (map parity J): the GM can watch the map as one character sees it.
     const watching = scope.as === "gm" && watch && !acting ? watch : null;
     const seen0 = await this.seen(scope, watching, await this.actor(scope, acting));
@@ -836,6 +895,7 @@ export function rayFeet(mapFeet: { width: number; height: number } | null, on: P
   return Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
 }
 
+const middleOf = (a: TrapArea): Point => (a.shape === "circle" ? { x: a.x, y: a.y } : a.shape === "rect" ? { x: a.x + a.w / 2, y: a.y + a.h / 2 } : { x: (a.x1 + a.x2) / 2, y: (a.y1 + a.y2) / 2 });
 /** A stored area as the engine's zones have it: both in feet, at the size drawn (G1); a thing at a spot has none. */
 function areaOf(shape: { kind: string; at?: Point; radius?: number; a?: Point; b?: Point } | undefined): TrapArea | null {
   if (shape?.kind === "circle" && shape.at && shape.radius) return { shape: "circle", x: shape.at.x, y: shape.at.y, r: shape.radius };
@@ -862,11 +922,13 @@ async function stopOf(repos: Repos, scope: RunScope, token: SeenToken, path: Poi
   ]);
   const index = new Map(tokens.map((t, i) => [t.id, i + 1]));
   const firedFor = (id: string) => events.flatMap((r) => ((r.event.type === "WalkHeld" && r.event.cause.id === id) || (r.event.type === "WentOff" && r.event.zone.id === id) ? [index.get(r.event.token) ?? 0] : []));
+  // Those the system has an entity for do only what its rules say.
+  const ruled = (of: "hazard" | "trigger") => !!system.area({ id: "", name: "", at: { x: 0, y: 0 }, of });
   const onLevel = (x: { links: { kind: string; to: unknown }[] }) => x.links.some((l) => l.kind === "level" && l.to === token.level);
   type Z = Zone & { cause: Cause; stops: boolean };
   const zones: Z[] = [
-    ...triggers.filter(onLevel).map((t) => ({ t, f: t.fields as unknown as { name?: string; shape?: Parameters<typeof areaOf>[0]; fires?: string[]; whom?: keyof typeof WHO; once?: boolean; steps?: { do: string }[] }, kind: "trigger" as const })),
-    ...hazards.filter(onLevel).map((t) => ({ t, f: t.fields as unknown as { name?: string; shape?: Parameters<typeof areaOf>[0]; catches?: string[]; whom?: keyof typeof WHO; once?: boolean; stops?: boolean }, kind: "hazard" as const })),
+    ...(ruled("trigger") ? [] : triggers).filter(onLevel).map((t) => ({ t, f: t.fields as unknown as { name?: string; shape?: Parameters<typeof areaOf>[0]; fires?: string[]; whom?: keyof typeof WHO; once?: boolean; steps?: { do: string }[] }, kind: "trigger" as const })),
+    ...(ruled("hazard") ? [] : hazards).filter(onLevel).map((t) => ({ t, f: t.fields as unknown as { name?: string; shape?: Parameters<typeof areaOf>[0]; catches?: string[]; whom?: keyof typeof WHO; once?: boolean; stops?: boolean }, kind: "hazard" as const })),
   ].flatMap(({ t, f, kind }) => {
     // F6P6 (the old play/walk.ts): a trigger stops the walk only with a Stop step, a hazard only when set to stop.
     const stops = system.zoneStops(kind, f); // SYS3: the system says what holds a walk

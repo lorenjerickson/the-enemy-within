@@ -75,7 +75,8 @@ export type RunEvent =
    * for it (`thrown`). The same `wait` again: that led to more rolls.
    */
   | { type: "RuleWaits"; wait: string; behind: number; thrown: Record<string, RuleRoll>;
-      why: { of: "action"; action: string } | { of: "declared"; token: string; event: string; given: Record<string, unknown>; gave: string[] } | { of: "moved"; token: string; from: { x: number; y: number }; to: { x: number; y: number }; nth: number; action?: string } }
+      why: { of: "action"; action: string } | { of: "declared"; token: string; event: string; given: Record<string, unknown>; gave: string[] } | { of: "moved"; token: string; from: { x: number; y: number }; to: { x: number; y: number }; nth: number; action?: string }
+        | { of: "area"; how: "enters" | "leaves" | "inside"; area: string; token: string; at: { x: number; y: number }; nth: number; action?: string } }
   /** One of those rolls: whoever has the token makes it, or the GM. `key`: where it is in what the event led to. */
   | { type: "RuleRollAsked"; request: string; wait: string; key: string; token: string | null; name: string; label: string; formula: string }
   /** It was made: every die and term, and what they come to. What that means is up to the rules. */

@@ -10,8 +10,10 @@ import { asWords, nice } from "./phrases.ts";
 
 /** One of the system's things, as its rules get it. `$token` is the token it is on the map, `$at` where that stands. */
 export type Thing = { $is?: string; $token?: string; $at?: { x: number; y: number }; name?: string; [k: string]: unknown };
-type Kind = { name?: string; kindOf?: string; stands?: "characters" | "creatures" | "all"; fields?: Record<string, { type: string; name?: string; inUse?: true; grantor?: true }>; grants?: string[]; values?: Record<string, unknown> };
-type Event = { on?: string; comes?: "declared" | "moved" | "second"; lasts?: string; phrase?: string; roles: Record<string, { kind: string }>; fields: Record<string, string> };
+type Kind = { name?: string; kindOf?: string; stands?: "characters" | "creatures" | "all" | "hazards" | "triggers"; fields?: Record<string, { type: string; name?: string; inUse?: true; grantor?: true }>; grants?: string[]; values?: Record<string, unknown> };
+/** What someone does with an area on the map that its entity has an event for. */
+export type InArea = "enters" | "leaves" | "inside";
+type Event = { on?: string; comes?: "declared" | "moved" | "second" | InArea; lasts?: string; phrase?: string; roles: Record<string, { kind: string }>; fields: Record<string, string> };
 type System = { kinds?: Record<string, Kind>; events?: Record<string, Event>; lists?: Record<string, { values?: unknown }> };
 
 /** One thing an event carries that whoever declares it has to give: a token, a spot, one of a list, or a value they type. */
@@ -27,6 +29,20 @@ const comes = (b: System, how: Event["comes"]) => Object.entries(b.events ?? {})
 export function entityOf(b: object, token: "character" | "creature"): string | undefined {
   const kinds = Object.entries((b as System).kinds ?? {});
   return (kinds.find(([, k]) => k.stands === `${token}s`) ?? kinds.find(([, k]) => k.stands === "all"))?.[0];
+}
+
+/** The entity the hazards or the triggers on a map are, when the system says one is: its rules decide what they do, not the platform. */
+export const areaEntity = (b: object, area: "hazard" | "trigger"): string | undefined => Object.entries((b as System).kinds ?? {}).find(([, k]) => k.stands === `${area}s`)?.[0];
+/** Whether any of its events comes this way. */
+export const hears = (b: object, how: InArea): boolean => comes(b as System, how).length > 0;
+/** The events an area has when someone does this with it: each carries the area, and them when it says who. */
+export function areaEvents(b: object, how: InArea, area: Thing, who: Thing): { type: string; [k: string]: unknown }[] {
+  const sys = b as System;
+  return comes(sys, how).flatMap(([type, e]) => {
+    if (!e.on || !is(sys, area.$is, e.on)) return [];
+    const roles = Object.keys(e.roles), its = roles.find((r) => is(sys, area.$is, e.roles[r]!.kind)), others = roles.filter((r) => r !== its), theirs = others.find((r) => is(sys, who.$is, e.roles[r]!.kind));
+    return others.length && !theirs ? [] : [{ type, ...(its ? { [its]: area } : {}), ...(theirs ? { [theirs]: who } : {}) }];
+  });
 }
 
 /** What has to be given for something of this type; `others` are the things not on the map. */

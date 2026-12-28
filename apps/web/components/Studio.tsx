@@ -141,7 +141,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
         <div className="sg-kind">
           <span>on a map</span>
           {editing ? <select className="nodrag nopan" aria-label={"What " + c.name + " is on a map"} value={c.stands ?? ""} onChange={(e) => { const is = e.target.value as Stands | ""; change(c.id, (x, d) => standAs(d, x, is || undefined)); }}>
-            <option value="">Not a token</option>
+            <option value="">Nothing on it</option>
             {(Object.keys(STANDS) as Stands[]).map((k) => <option key={k} value={k}>{STANDS[k]}</option>)}
           </select> : <b>{STANDS[c.stands!]}</b>}
         </div>
@@ -932,7 +932,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
             ? "Add steps, conditions, filters and formulae from the left. Connect triggered to what the rule does, and connect what the event carries to each input."
             : rules
             ? "Drag a published event to an empty Handles port. Name the rule, then connect its outputs to step inputs."
-            : "Drag from Relationships to another entity’s header. Name the relationship and choose One or Many here. Drag from Grants to an action’s header to give it that action. Tick “in use” on a field, and whoever has what it holds has its actions too; an action is an entity with an event that comes every second of it. Fields, events and what each event carries are changed on the block."}
+            : "Drag from Relationships to another entity’s header. Name the relationship and choose One or Many here. Drag from Grants to an action’s header to give it that action. Tick “in use” on a field, and whoever has what it holds has its actions too; an action is an entity with an event that comes every second of it. Set “on a map” to Hazards or Triggers for something the GM puts there, and its events can happen when someone enters it, leaves it, or is in it. Fields, events and what each event carries are changed on the block."}
         </p>
         <p>Entities, events, enums, Conditions, Filters and Formulae are the system’s own, so saving changes them. A rule that says “Runs in play” is what worlds on this system play by, from the moment you save it, in place of the system’s own rule with the same name and event. One marked “Draft” doesn’t run yet, and says why.</p>
       </aside>

@@ -5,7 +5,7 @@ import type { start } from "./drawing.ts";
 
 type Pt = { x: number; y: number };
 type S = Pick<Awaited<ReturnType<typeof start>>, "t" | "gm" | "sys">;
-export async function table(s: S, o: { players: Record<string, Pt>; creatures?: Record<string, Pt>; structures?: object[]; triggers?: object[] }) {
+export async function table(s: S, o: { players: Record<string, Pt>; creatures?: Record<string, Pt>; structures?: object[]; triggers?: object[]; hazards?: object[] }) {
   const call = (path: string, who: string, json?: unknown, method = json === undefined ? "GET" : "POST") => s.t.call(path, who, json === undefined && method === "GET" ? {} : { method, json });
   const ok = async (path: string, who: string, json?: unknown, method?: string) => { const r = await call(path, who, json, method); assert.ok(r.status < 300, `${path}: ${JSON.stringify(r.body)}`); return r.body; };
   const { gm } = s, w = "/worlds/" + (await ok("/worlds", gm, { name: "Throwaway world", systemId: s.sys.id })).id;
@@ -15,6 +15,7 @@ export async function table(s: S, o: { players: Record<string, Pt>; creatures?: 
   const body = (await ok(w + "/creatures", gm, { fields: { ...NEW_CREATURE, name: "Someone", type: "humanoid", health: "5d1", playable: true } })).id;
   for (const x of o.structures ?? []) await add("structures", x);
   for (const x of o.triggers ?? []) await add("triggers", x);
+  for (const x of o.hazards ?? []) await add("hazards", x);
   for (const [name, at] of Object.entries(o.creatures ?? {})) await add("placements", { at, name, creature: (await ok(w + "/creatures", gm, { fields: { ...NEW_CREATURE, name, type: "humanoid", health: "5d1" } })).id });
   await ok(w + "/versions", gm, {});
   const campaign = (await ok(w + "/campaigns", gm, { name: "Throwaway campaign" })).id, c = `${w}/campaigns/${campaign}`;

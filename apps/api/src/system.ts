@@ -4,7 +4,7 @@ import type { SystemSummary } from "@wanderlust/contracts";
 import type { HealthChange } from "@wanderlust/engine/run";
 import { turnOfTheCentury } from "@wanderlust/engine/system/bundles";
 import { loadSystem, TooDeep, type Awaited, type Bundle, type Came, type Event, type Platform } from "@wanderlust/engine/system/interpreter";
-import { actionOf, asksToMove, declarable, entityOf, movedEvents, startsAs, valueWords, type Declarable, type Thing } from "@wanderlust/engine/system/on-the-map";
+import { actionOf, areaEntity, areaEvents, asksToMove, declarable, entityOf, hears, movedEvents, startsAs, valueWords, type Declarable, type InArea, type Thing } from "@wanderlust/engine/system/on-the-map";
 import { onMap, POSITION } from "@wanderlust/engine/system/kinds";
 import { possession, type GearRules } from "@wanderlust/engine/gear";
 import { equipmentRules } from "@wanderlust/engine/system/equipment";
@@ -165,6 +165,13 @@ export function systemFrom(bundle: Bundle) {
       const kinds = (bundle as { kinds?: Parameters<typeof onMap>[0] }).kinds ?? {};
       return { ...startsAs(bundle, entity), ...(entity ? { $is: entity } : {}), $token: t.id, $at: t.at, ...(entity && onMap(kinds, entity) ? { [POSITION]: { $is: "position", x: t.at.x, y: t.at.y } } : {}), name: t.name };
     },
+    /** What a hazard or a trigger on the map is in this system, when it says one is: its rules decide what those do, not the platform. */
+    area: (t: { id: string; name: string; at: { x: number; y: number }; of: "hazard" | "trigger" }): Thing | null => {
+      const entity = areaEntity(bundle, t.of), kinds = (bundle as { kinds?: Parameters<typeof onMap>[0] }).kinds ?? {};
+      return entity ? { ...startsAs(bundle, entity), $is: entity, $token: t.id, $at: t.at, ...(onMap(kinds, entity) ? { [POSITION]: { $is: "position", ...t.at } } : {}), name: t.name || (kinds[entity] as { name?: string }).name || "" } : null;
+    },
+    hears: (how: InArea) => hears(bundle, how),
+    areaEvents: (how: InArea, area: Thing, who: Thing) => areaEvents(bundle, how, area, who),
     /** What this thing's player can declare, given what isn't on the map. */
     declarable: (thing: Thing, others: Thing[]) => declarable(bundle, thing, others),
     /** An action that's active for this thing. */

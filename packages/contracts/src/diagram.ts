@@ -35,7 +35,8 @@ const row = z.object({
   pick: key.optional(),
   // Where an event comes from, when a rule doesn't publish it: a player declares it, something on the map moved, or
   // this entity is an action, and it happens every second the action is active, for as long as its field `lasts` says.
-  comes: z.enum(["declared", "moved", "second"]).optional(),
+  // Or this entity is an area on the map, and someone comes into it, leaves it, or is in it for another second.
+  comes: z.enum(["declared", "moved", "second", "enters", "leaves", "inside"]).optional(),
   lasts: key.optional(),
   fieldType: fieldType.optional(),
   // What this field holds is in use, so whoever has it has the actions it grants.
@@ -80,8 +81,9 @@ const card = z.object({
   kind: z.enum(["entity", "step", "enum"]),
   // The entity this one is a kind of: it has everything that one has, and goes wherever that one is taken.
   kindOf: key.optional(),
-  // What this entity is on a map: a token of a player's character, of any other creature, or both.
-  stands: z.enum(["characters", "creatures", "all"]).optional(),
+  // What this entity is on a map: a token of a player's character, of any other creature, or both; or the hazards or the
+  // triggers the GM puts there.
+  stands: z.enum(["characters", "creatures", "all", "hazards", "triggers"]).optional(),
   // What an entity's fields start as, by the field, its own or what it gets from what it's a kind of; a map's by the field
   // and one of its keys (`field/key`). An enum's value is its row; an entity it starts with is that entity. An action's
   // that isn't here is asked for when it's chosen.

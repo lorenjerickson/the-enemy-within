@@ -9,13 +9,14 @@ import { eachOf, mapOf, oneOf, oneOfWords, partsIn } from "./maps.ts";
 import { aThing, keyOf } from "./phrases.ts";
 
 type FieldType = { kind: string; id?: string; name?: string; /** A map's. */ key?: string; value?: FieldType; match?: string; /** The entities it can be one of, or what a list is of. */ of?: string[] | FieldType };
-type Row = { id: string; name: string; type: string; group: string; ref?: string; event?: string; comes?: "declared" | "moved" | "second"; lasts?: string; inUse?: true; grantor?: true; fieldType?: FieldType };
+type Row = { id: string; name: string; type: string; group: string; ref?: string; event?: string; comes?: Comes; lasts?: string; inUse?: true; grantor?: true; fieldType?: FieldType };
 type Card = { id: string; name: string; kind: string; kindOf?: string; stands?: Stands; values?: Record<string, unknown>; list?: string; publish?: { entity: string; event: string }; rows: Row[] };
 type Field = { type: string; name?: string; row?: string; link?: true; many?: true; /** What it holds is in use: its actions are for whoever has it. */ inUse?: true; /** On an action: it's what granted it. */ grantor?: true; /** In a map of things: the thing's field that has to be the key it's under. */ match?: string };
 /** Which tokens on a map an entity is. */
-type Stands = "characters" | "creatures" | "all";
+type Stands = "characters" | "creatures" | "all" | "hazards" | "triggers";
+type Comes = "declared" | "moved" | "second" | "enters" | "leaves" | "inside";
 type Kind = { stands?: Stands; name?: string; /** The one this is a kind of. */ kindOf?: string; mine?: boolean; drawn?: true; fields?: Record<string, Field>; /** The actions it grants. */ grants?: string[]; /** As an action: what its fields are, unless they're asked for. */ values?: Record<string, unknown> };
-type Event = { mine?: boolean; drawn?: true; on?: string; comes?: "declared" | "moved" | "second"; /** The action's field that says how many seconds it lasts at most. */ lasts?: string; phrase?: string; roles: Record<string, { kind: string; count: string }>; fields: Record<string, string>; say?: string };
+type Event = { mine?: boolean; drawn?: true; on?: string; comes?: Comes; /** The action's field that says how many seconds it lasts at most. */ lasts?: string; phrase?: string; roles: Record<string, { kind: string; count: string }>; fields: Record<string, string>; say?: string };
 type Domain = { kinds?: Record<string, Kind>; events?: Record<string, Event> };
 type Said = {
   /** An event in the system's words. */

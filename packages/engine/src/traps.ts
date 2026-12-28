@@ -70,6 +70,25 @@ export function entersTrap(a: TrapArea, from: Point, to: Point): boolean {
   return false;
 }
 
+/** Each time a walk comes into an area or leaves it, in order: where (within an inch), how far along, and the walk up to there. */
+export function crossings(a: TrapArea, path: Point[]): { how: "enters" | "leaves"; at: Point; feet: number; done: Point[] }[] {
+  const out: ReturnType<typeof crossings> = [];
+  let within = inTrap(a, path[0]!), feet = 0;
+  for (let i = 1; i < path.length; i++) {
+    const from = path[i - 1]!, to = path[i]!, long = Math.hypot(to.x - from.x, to.y - from.y), n = Math.max(1, Math.ceil(long / SAMPLE));
+    const on = (k: number) => ({ x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k });
+    for (let k = 1; k <= n; k++) {
+      if (inTrap(a, on(k / n)) === within) continue;
+      let was = (k - 1) / n, is = k / n;
+      for (let half = 0; half < 5; half++) { const mid = (was + is) / 2; if (inTrap(a, on(mid)) === within) was = mid; else is = mid; }
+      within = !within;
+      out.push({ how: within ? "enters" : "leaves", at: on(is), feet: feet + long * is, done: [...path.slice(0, i), on(is)] });
+    }
+    feet += long;
+  }
+  return out;
+}
+
 /** Whether the trap may spring on this token now: it's for their side and isn't spent (for them). */
 export function mayFire(t: Pick<Trap, "who" | "often" | "firedFor">, tokenId: number, side: Allegiance): boolean {
   if (t.who && t.who !== side) return false;
