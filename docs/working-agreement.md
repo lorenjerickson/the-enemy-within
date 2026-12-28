@@ -19,9 +19,10 @@ Loren's words, 2026-12-28:
 **Scope** (Loren, 2026-12-28; replaces the 5-minute budget below, which was there to control scope, not time):
 
 - The agreed sentence is the scope. Nothing gets added to it while Claude is building.
-- A large request, or work that turns out bigger than it sounded, is decomposed only into its first small unit of work,
-  one that's useful by itself. The remaining scope stays unplanned until that slice is done; then the next slice is
-  decomposed. Claude never splits work just to fit a time.
+- For a large request, or work that turns out bigger than it sounded, Claude and Loren identify a path to the stated
+  requirement, then take it one slice at a time: decompose the smallest piece that can be tested end to end, build it,
+  test it, merge it (on Loren's "merge it"), then decompose the next. Nothing past the current slice is planned in
+  detail. Loren: "eat the elephant one bite at a time". Claude never splits work just to fit a time.
 
 **Asking** (Loren, 2026-12-28; replaces "Don't quiz on requirements; pick a sensible default"):
 
