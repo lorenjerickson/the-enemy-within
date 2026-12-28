@@ -7,7 +7,7 @@ import { poisonDraft, type EffectDraft } from "./diagram-actions";
 import { conditionConnection, defineCondition, type Definition } from "./conditions";
 import { caseProblem, IF_ELSE, typeCases, typeEnums } from "./cases";
 import { editableDiagram, syncProperties } from "./properties";
-import { listWords, ONE_OF_POSITION, PRIMITIVES, setFieldType, syncFieldTypes } from "./field-types";
+import { listWords, ONE_OF_POSITION, PRIMITIVES, setFieldType, syncFieldTypes, valueProblem } from "./field-types";
 import type { ConditionView, FilterView, FormulaView, Diagram, SystemView } from "@wanderlust/contracts";
 export type Card = Diagram["cards"][number];
 export type Row = Card["rows"][number];
@@ -107,6 +107,19 @@ export function enumCard(name: string, x: number, y: number, list?: SystemView["
   return { ...entity(list?.name ?? name, x, y, list?.values.map((v) => row("Values", v.value))), kind: "enum",
     ...(list ? { list: list.id } : {}) };
 }
+/** Names an enum's value, or puts a new one of that name there. Why not, when it can't be. */
+export function nameValue(card: Card, at: number, name: string, fresh = false): string | undefined {
+  const was = card.rows[at]?.name;
+  if (fresh) card.rows.splice(at, 0, row("Values", name)); else card.rows[at]!.name = name;
+  const problem = valueProblem(card);
+  if (problem) { if (fresh) card.rows.splice(at, 1); else card.rows[at]!.name = was!; }
+  return problem;
+}
+export function moveValue(card: Card, at: number, by: number) {
+  const [v] = card.rows.splice(at, 1);
+  if (v) card.rows.splice(at + by, 0, v);
+}
+export function removeValue(card: Card, id: string) { card.rows = card.rows.filter((r) => r.id !== id); }
 export function fromSystem(sys: Pick<SystemView, "kinds" | "attributes"> & Partial<Pick<SystemView, "enums">>): Diagram {
   const cards: Card[] = sys.kinds.map((k, i) => ({
     ...entity(k.name, (i % 3) * 390, Math.floor(i / 3) * 850, [

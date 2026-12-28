@@ -453,30 +453,19 @@
   outline-offset: -2px;
 }
 
-.sg-value {
+.sg-enum-value {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) repeat(3, 26px);
+  grid-template-columns: minmax(0, 1fr) repeat(3, 20px);
   gap: 4px;
-  margin: 5px 0;
+  align-items: center;
 }
-.sg-value p {
-  grid-column: 1 / -1;
-  margin: 0 0 4px;
-}
-.studio .sg-value button {
+.studio .sg-edit .sg-enum-value button {
+  justify-self: stretch;
   padding: 4px 0;
   text-align: center;
 }
-.studio .sg-value input:read-only {
+.studio .sg-enum-value input:read-only {
   color: #a7afba;
-}
-.sg-enum ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.sg-enum li {
-  padding: 4px 0;
 }
 .sg-enum p a {
   display: inline;
@@ -719,3 +708,5 @@
 }
 /* Only its name, and what it's a kind of. */
 .sg-card.sg-bare { width: 208px; }
+/* An enum on its node: a line for each value, close enough for a long one. */
+.studio .sg-enum { gap: 2px; }

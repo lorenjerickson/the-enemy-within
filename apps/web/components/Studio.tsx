@@ -20,7 +20,7 @@ import "./studio.css";
 import { readView, restoreView, sectionKey, toggleSection, writeView, type StudioView } from "../lib/studio-view";
 import { updateMeasurements } from "../lib/node-measurements";
 import { kindLines, listWords, matchWords, removalProblem, typeLines, typeTargets } from "../lib/field-types";
-import { EnumEditor } from "./EnumEditor";
+import { EnumNote, EnumRows } from "./EnumEditor";
 import { StartValues, EntityRows, NameInput } from "./EntityEditor";
 import { CanvasControls } from "./CanvasControls";
 import { OnlyConnected, useOnlyConnected } from "./OnlyConnected";
@@ -96,6 +96,8 @@ import { portUnder, blocksOf, handledAbove, handleEvent, stopHandling, subscript
 } from "../lib/diagram";
 type Data = {
   collapsed: string[];
+  /** The system's list an enum draws, once it's saved. */
+  list?: SystemView["enums"][number];
   /** The parts of entities that don't show. */
   hidden: Facet[];
   toggle: (key: string) => void;
@@ -115,7 +117,7 @@ type Data = {
   /** To the canvas of the condition, filter or formula this is a use of. */
   open?: () => void;
 };
-function Block({ data: { card: c, doc, rules, focused, focus, publish, change, say, status, collapsed, hidden, toggle, open, rule, unhandle }, selected }: NodeProps<Node<Data>>) {
+function Block({ data: { card: c, doc, rules, focused, focus, publish, change, say, status, collapsed, hidden, toggle, open, rule, unhandle, list }, selected }: NodeProps<Node<Data>>) {
   const { title, detail, slots } = cardPresentation(c);
   const choices = c.operation === "Read property" ? propertyChoices(doc, c) : [];
   const update = useUpdateNodeInternals();
@@ -134,6 +136,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
   const handled = (r: Row) => { const of = doc.cards.find((o) => o.id === r.ref), e = of?.rows.find((x) => x.id === r.event); return e && <><b>ϟ {e.name}</b><div className="sg-muted">from {of!.name}</div>{e.type && <div className="sg-muted">{listWords(e.type)}</div>}</>; };
   // An entity is changed on its own node while it's chosen on the domain canvas.
   const editing = selected && !rules && c.kind === "entity";
+  const listing = selected && !rules && c.kind === "enum" && (!list || list.editable);
   /** The events some entity handles. */
   const heard = new Set(rules ? [] : subscriptions(doc).map((w) => w.sourceHandle));
   return (
@@ -142,7 +145,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
         {!rules && target("entity")}
         {!shows("Publishes") && shows("Handles") && c.rows.filter((r) => r.group === "Publishes" && heard.has(r.id)).map((r) => <Handle key={r.id} type="source" position={Position.Right} id={r.id} isConnectable={false} className="sg-event-port" />)}
         <span>{c.kind === "entity" ? "◇" : c.kind === "enum" ? "≡" : "↳"}</span>
-        {editing ? <NameInput label="Entity name" value={c.name} change={(name) => change(c.id, (x, d) => (d.cards.some((o) => o !== x && o.kind !== "step" && o.name.trim().toLowerCase() === name.toLowerCase()) ? say("There's already something called " + name + ".") : renameCard(d, x, name)))} /> : title}
+        {editing || (listing && (!list || list.mine)) ? <NameInput label={c.kind === "enum" ? "Enum name" : "Entity name"} value={c.name} change={(name) => change(c.id, (x, d) => (d.cards.some((o) => o !== x && o.kind !== "step" && o.name.trim().toLowerCase() === name.toLowerCase()) ? say("There's already something called " + name + ".") : renameCard(d, x, name)))} /> : title}
         {slots && <div className="sg-detail" title={detail}>{detail}</div>}
       </header>
       {!rules && c.kind === "entity" && (editing || c.kindOf) && (
@@ -237,7 +240,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
               </Fragment>
             ))}
             {!folded && editing && (g === "Fields" || g === "Publishes") ? <EntityRows card={c} group={g} doc={doc} edit={(fn) => change(c.id, fn)} say={say}
-              port={(r) => (g === "Publishes" ? eventPort(r) : typeTargets(r).length > 0 && <Handle type="source" position={Position.Right} id={r.id} isConnectable={false} className="sg-type-port" />)} /> : <>
+              port={(r) => (g === "Publishes" ? eventPort(r) : typeTargets(r).length > 0 && <Handle type="source" position={Position.Right} id={r.id} isConnectable={false} className="sg-type-port" />)} /> : !folded && listing ? <EnumRows card={c} doc={doc} list={list} say={say} edit={(fn) => change(c.id, fn)} /> : <>
             {!folded && rows.map((r) => {
               const owner = doc.cards.find((t) => t.id === r.ref);
               const origin = r.group === "Outputs" && choiceFor(r, choices)?.label;
@@ -933,7 +936,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
             ...only.place(c),
             selected: c.id === selected && !link,
             data: {
-              card: c, doc, rules: !!rules, focused: !!view?.focused, focus, publish, change, say, status: rules ? statusOf(c.id) : undefined, collapsed, hidden: rules ? NONE : hidden, open: openerOf(c), rule: ruleOf, unhandle: (id: string) => void unhandle(id),
+              card: c, doc, rules: !!rules, focused: !!view?.focused, focus, publish, change, say, status: rules ? statusOf(c.id) : undefined, collapsed, hidden: rules ? NONE : hidden, open: openerOf(c), rule: ruleOf, unhandle: (id: string) => void unhandle(id), list: c.kind === "enum" ? listOf(c) : undefined,
               toggle: (key: string) => setCollapsed((keys) => toggleSection(keys, key)),
             },
           }))}
@@ -1052,7 +1055,7 @@ function Inspector({
   const receiver = doc.cards.find((c) => c.rows.some((r) => r.id === card.rule));
   return (
     <>
-      {card.kind === "enum" && <EnumEditor card={card} list={list} base={base} edit={edit} />}
+      {card.kind === "enum" && <EnumNote list={list} base={base} />}
       {card.kind === "entity" && <p>Change its name, fields and events on the block.</p>}
       {card.kind !== "enum" && card.kind !== "entity" && !isPiece(card) && !card.conditionId && !card.effectId && !card.action && card.operation !== "Publish event" && <label>
         {card.rule ? "Rule name" : card.kind === "step" ? "Step detail" : "Name"}
