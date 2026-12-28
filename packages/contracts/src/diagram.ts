@@ -36,7 +36,8 @@ const row = z.object({
   // Where an event comes from, when a rule doesn't publish it: a player declares it, something on the map moved, or
   // this entity is an action, and it happens every second the action is active, for as long as its field `lasts` says.
   // Or this entity is an area on the map, and someone comes into it, leaves it, or is in it for another second.
-  comes: z.enum(["declared", "moved", "second", "enters", "leaves", "inside"]).optional(),
+  // Or it's something people have, and someone has it in use from now on, or not any more.
+  comes: z.enum(["declared", "moved", "second", "enters", "leaves", "inside", "used", "unused"]).optional(),
   lasts: key.optional(),
   fieldType: fieldType.optional(),
   // What this field holds is in use, so whoever has it has the actions it grants.
@@ -75,6 +76,9 @@ const mutation = z.discriminatedUnion("type", [
   z.object({ owner: key, field: key, type: z.literal("Boolean"), way: z.literal("becomes"), value: z.boolean() }),
   z.object({ owner: key, field: key, type: z.literal("Number"), way: z.enum(["becomes", "gain", "lose"]), value: z.number().finite() }),
 ]);
+// Any other field, which holds what's connected (a map, under a key that's connected too), or nothing any more; a list
+// has it added, or taken out.
+const held = z.object({ owner: key, field: key, type: label, held: z.literal(true), way: z.enum(["becomes", "nothing", "gain", "lose"]) });
 const card = z.object({
   id: key,
   name: label,
@@ -104,7 +108,7 @@ const card = z.object({
   each: z.literal(true).optional(),
   effectId: key.optional(),
   action: z.enum(["save", "apply", "write"]).optional(),
-  mutation: mutation.optional(),
+  mutation: z.union([mutation, held]).optional(),
   // A Constant's value, and what a Calculate does.
   number: z.number().finite().optional(),
   // What a Request Roll says it is, to whoever makes it.
@@ -205,6 +209,16 @@ export function gateProblem(doc: Diagram): string | undefined {
   }
 }
 
+/** What a Change Value on a field that isn't a plain number or yes or no takes, as "name:Type": the value, and a map's key. */
+export function writeInputs(doc: Pick<Diagram, "cards">, m: NonNullable<Diagram["cards"][number]["mutation"]>): string[] {
+  if (!("held" in m)) return ["value:" + m.type];
+  const t = doc.cards.find((c) => c.id === m.owner)?.rows.find((r) => r.id === m.field)?.fieldType, key = t?.kind === "map" ? doc.cards.find((c) => c.id === t.key)?.name : undefined;
+  const of = key !== undefined ? m.type.slice(`Map of ${key} to `.length) : m.type.replace(/^List of /, "");
+  return [...(m.way === "nothing" ? [] : ["value:" + of]), ...(key !== undefined ? ["for:" + key] : [])];
+}
+/** How a field like that can change; none, when nothing can change it. */
+export const heldWays = (r: Diagram["cards"][number]["rows"][number]): ("becomes" | "nothing" | "gain" | "lose")[] => (["Number", "Boolean"].includes(r.type) || r.fieldType?.kind === "condition" || !r.fieldType ? [] : r.fieldType.kind === "list" ? ["gain", "lose"] : ["becomes", "nothing"]);
+
 const actions = {
   save: ["Request save", "Inputs:creature:Creature", "Inputs:effect:Effect", "Outputs:pass:Signal", "Outputs:fail:Signal"],
   apply: ["Apply effect", "Inputs:when:Signal", "Inputs:target:Creature", "Inputs:effect:Effect", "Outputs:applied:Signal"],
@@ -242,7 +256,7 @@ export function actionProblem(doc: Diagram): string | undefined {
     if (c.conditionId || isPiece(c) || c.filterBy || c.each || (c.effectId && (c.action || !effects.has(c.effectId))))
       return "Invalid effect or action reference.";
     // A change can take its value, and whether it happens, from the canvas; older ones hold only their own.
-    const takes = c.action === "write" && c.rows.length === 5 ? ["Inputs:if:Boolean", ...["Any", "Number", "Boolean"].filter((t) => t === c.rows[3].type).map((t) => "Inputs:value:" + t)] : [];
+    const takes = c.action === "write" && c.mutation && "held" in c.mutation ? ["Inputs:if:Boolean", ...writeInputs(doc, c.mutation).map((x) => "Inputs:" + x)] : c.action === "write" && c.rows.length === 5 ? ["Inputs:if:Boolean", ...["Any", "Number", "Boolean"].filter((t) => t === c.rows[3].type).map((t) => "Inputs:value:" + t)] : [];
     const [title, ...own] = actions[kind], ports = [...own.slice(0, -1), ...takes, ...own.slice(-1)];
     if (c.operation !== title || c.kind !== "step" || ports.length !== c.rows.length ||
         new Set(c.rows.map((r) => r.id)).size !== ports.length ||
@@ -251,7 +265,10 @@ export function actionProblem(doc: Diagram): string | undefined {
       const m = c.mutation, owner = writeTarget(doc, c);
       if (!owner || !lineage(doc.cards, owner).some((o) => o.id === m.owner && o.rows.some((r) => r.id === m.field && isEntityField(r) && r.type === m.type)))
         return "Select a writable field on the connected target.";
-      if (m.way !== "becomes" && m.value < 0) return "Use a positive amount for gain or loss.";
+      if ("held" in m) {
+        const row = cards.get(m.owner)?.rows.find((r) => r.id === m.field);
+        if (!row || !heldWays(row).includes(m.way)) return "Choose how the field changes.";
+      } else if (m.way !== "becomes" && m.value < 0) return "Use a positive amount for gain or loss.";
     }
   }
   const occupied = new Set<string>();

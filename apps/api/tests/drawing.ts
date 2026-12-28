@@ -13,7 +13,7 @@ export const entity = (id: string, name: string, rows: Row[] = [], more: object 
 export const field = (id: string, name: string, type: string, fieldType: object): Row => ({ id, group: "Fields", name, type, fieldType });
 export const plain = (id: string, name: string, type = "Number") => field(id, name, type, { kind: "primitive", name: type });
 export const link = (id: string, name: string, ref: string, type: string): Row => ({ id, group: "Relationships", name, ref, type });
-export const event = (id: string, name: string, type: string, comes?: "declared" | "moved" | "second" | "enters" | "leaves" | "inside", lasts?: string): Row => ({ id, group: "Publishes", name, type, ...(comes ? { comes } : {}), ...(lasts ? { lasts } : {}) });
+export const event = (id: string, name: string, type: string, comes?: "declared" | "moved" | "second" | "enters" | "leaves" | "inside" | "used" | "unused", lasts?: string): Row => ({ id, group: "Publishes", name, type, ...(comes ? { comes } : {}), ...(lasts ? { lasts } : {}) });
 /** An action an entity grants. */
 export const grants = (id: string, ref: string, name: string): Row => ({ id, group: "Grants", name, ref, type: name });
 export const handles = (id: string, name: string, ref: string, of: string): Row => ({ id, group: "Handles", name, type: "", ref, event: of });
@@ -24,6 +24,8 @@ export const handler = (id: string, rule: string, carries: [string, string][]) =
 export const read = (id: string, from: string, ...props: [string, string, object][]) => step(id, "Read property", [inp(id + ".source", "source", from), ...props.map(([n, t, property]) => out(`${id}.${n}`, n, t, { property }))]);
 export const publish = (id: string, of: string, ev: string, carries: [string, string][]) => step(id, "Publish event", [inp(id + ".when", "when", "Signal"), inp(id + ".if", "if", "Boolean"), ...carries.map(([n, t]) => inp(`${id}.${n}`, n, t)), out(id + ".published", "published", "Signal")], { publish: { entity: of, event: ev } });
 export const change = (id: string, mutation: { type: string; [k: string]: unknown }) => step(id, "Change value", [inp(id + ".target", "target", "Any"), inp(id + ".when", "when", "Signal"), inp(id + ".if", "if", "Boolean"), inp(id + ".value", "value", mutation.type), out(id + ".changed", "changed", "Signal")], { action: "write", mutation });
+/** Changes a field that holds something, a map's entry (`key`) or a list. */
+export const holds = (id: string, m: { owner: string; field: string; type: string; way: "becomes" | "nothing" | "gain" | "lose" }, of: string, key?: string) => step(id, "Change value", [inp(id + ".target", "target", "Any"), inp(id + ".when", "when", "Signal"), inp(id + ".if", "if", "Boolean"), ...(m.way === "nothing" ? [] : [inp(id + ".value", "value", of)]), ...(key ? [inp(id + ".for", "for", key)] : []), out(id + ".changed", "changed", "Signal")], { action: "write", mutation: { ...m, held: true } });
 export const roll = (id: string) => step(id, "Roll dice", [inp(id + ".count", "count", "Number"), inp(id + ".sides", "sides", "Number"), out(id + ".total", "total", "Number")]);
 /** Several dice and a number, as one value. */
 /** One of the system's formulae, as it's placed on a rule. */

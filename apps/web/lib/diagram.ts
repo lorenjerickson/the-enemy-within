@@ -2,7 +2,7 @@ import { COMPARISONS, comparisonCalled, isIn } from "@wanderlust/engine/system/c
 import { stepTitle, YES } from "@wanderlust/engine/system/value-steps";
 import { isValueStep, typeValueStep, valueStepProblem } from "./value-steps";
 import { oneOfWords, partsIn } from "@wanderlust/engine/system/maps";
-import { everySecond, isPiece, goesAs, isEntityField, itemType, lineage, typeUses, writeTarget } from "@wanderlust/contracts/diagram";
+import { everySecond, isPiece, goesAs, isEntityField, itemType, lineage, typeUses, heldWays, writeInputs, writeTarget } from "@wanderlust/contracts/diagram";
 import { poisonDraft, type EffectDraft } from "./diagram-actions";
 import { conditionConnection, defineCondition, type Definition } from "./conditions";
 import { caseProblem, IF_ELSE, typeCases, typeEnums } from "./cases";
@@ -303,6 +303,11 @@ export function prune(doc: Diagram) {
   syncProperties(doc, (a, b) => compatible(a, b, doc.cards));
   for (const c of doc.cards.filter((c) => c.mutation)) {
     const root = writeTarget(doc, c), m = c.mutation!;
+    if ("held" in m) {
+      const r = root && lineage(doc.cards, root).find((o) => o.id === m.owner)?.rows.find((r) => r.id === m.field && isEntityField(r));
+      if (r && heldWays(r).includes(m.way)) m.type = r.type; else delete c.mutation;
+      continue;
+    }
     if (!root || !lineage(doc.cards, root).some((o) => o.id === m.owner && o.rows.some((r) => r.id === m.field && r.type === m.type && isEntityField(r))))
       delete c.mutation;
   }
@@ -353,7 +358,12 @@ export function prune(doc: Diagram) {
     }
   }
   doc.wires = doc.wires.filter((w) => exists(w.source, w.sourceHandle) && exists(w.target, w.targetHandle));
-  for (const c of doc.cards.filter((c) => c.action === "write" && c.rows.length === 5)) c.rows[3].type = c.mutation?.type ?? "Any";
+  // A change takes what its field holds, and the key it's under in a map.
+  for (const c of doc.cards.filter((c) => c.action === "write" && c.rows[2]?.name === "if")) {
+    const takes = c.mutation ? writeInputs(doc, c.mutation) : ["value:Any"];
+    c.rows.splice(3, c.rows.length - 4, ...takes.map((t) => { const at = t.indexOf(":"), name = t.slice(0, at), had = c.rows.find((r) => r.group === "Inputs" && r.name === name); return { ...(had ?? { id: uid(), group: "Inputs" as const, name }), type: t.slice(at + 1) }; }));
+  }
+  doc.wires = doc.wires.filter((w) => exists(w.source, w.sourceHandle) && exists(w.target, w.targetHandle));
   doc.wires = doc.wires.filter((w) => {
     const s = cards.get(w.source)!, t = cards.get(w.target)!;
     if (!isPiece(t) && !t.conditionId && !t.filterBy && !t.each) {
@@ -645,17 +655,18 @@ export function standAs(doc: Diagram, card: Card, stands: Stands | undefined) {
   if (stands) card.stands = stands; else delete card.stands;
 }
 /** When an event happens, other than when a rule publishes it. */
-export const COMES: Record<NonNullable<Row["comes"]>, string> = { declared: "A player declares it", moved: "Something on the map moved", second: "Every second of this action", enters: "Someone enters it", leaves: "Someone leaves it", inside: "Every second someone is in it" };
+export const COMES: Record<NonNullable<Row["comes"]>, string> = { declared: "A player declares it", moved: "Something on the map moved", second: "Every second of this action", enters: "Someone enters it", leaves: "Someone leaves it", inside: "Every second someone is in it", used: "Someone starts using it", unused: "Someone stops using it" };
+const USE = ["used", "unused"] as const;
 const AREA = ["enters", "leaves", "inside"] as const;
 /** What an event of an area still needs: its entity, or one it's a kind of for some area, has to be one on a map. */
 export const needsArea = (doc: Diagram, card: Card, event: Row) => AREA.some((x) => x === event.comes) && !doc.cards.some((c) => c.stands && !isToken(c) && lineage(doc.cards, c).includes(card));
 /** The fields that can say how long an action lasts, its own and those it gets. */
 export const lengths = (doc: Diagram, card: Card) => lineage(doc.cards, card).flatMap((c) => c.rows).filter((r) => isEntityField(r) && r.type === "Number");
-/** Says when an event happens. One that comes every second makes its entity an action, so it carries the action and who's doing it; one of an area carries that and whoever it is. */
+/** Says when an event happens. One that comes every second makes its entity an action, so it carries the action and who's doing it; one of an area, or of something people have, carries that and whoever it is. */
 export function setComes(doc: Diagram, card: Card, event: Row, comes: Row["comes"]) {
   delete event.lasts;
   if (comes) event.comes = comes; else delete event.comes;
-  const area = AREA.some((x) => x === comes);
+  const area = [...AREA, ...USE].some((x) => x === comes);
   if (comes !== "second" && !area) return;
   const most = area ? [] : lengths(doc, card), tokens = doc.cards.filter(isToken), parts = partsOf(event), is = (name: string, of: Card[]) => of.some((c) => c.name === name);
   if (most.length === 1) event.lasts = most[0]!.id;
@@ -672,7 +683,14 @@ export function startFields(doc: Diagram, card: Card): Start[] {
   const line = lineage(doc.cards, card), action = everySecond(doc.cards, card);
   return line.toReversed().flatMap((of) => of.rows.filter((r) => isEntityField(r) && r.name !== "name" && !r.grantor).flatMap((r) => {
     const t = r.fieldType, map = t?.kind === "map" ? t : undefined, is = map ? map.value : t, keys = map && doc.cards.find((c) => c.id === map.key)?.rows;
-    if (is?.kind === "list" || is?.kind === "condition" || (map && action)) return [];
+    // A list starts with things, one after another: there's always room for one more.
+    if (is?.kind === "list") {
+      if (is.of.kind !== "entity" || action) return [];
+      const of = is.of.id, fits = doc.cards.filter((c) => c.kind === "entity" && lineage(doc.cards, c).some((k) => k.id === of)).map((c) => ({ id: c.id, name: c.name })), words = (v: unknown) => fits.find((x) => x.id === v)?.name ?? "";
+      const last = Math.max(0, ...line.flatMap((c) => Object.keys(c.values ?? {})).filter((k) => k.startsWith(r.id + "/")).map((k) => Number(k.slice(r.id.length + 1)) || 0));
+      return Array.from({ length: last + 1 }, (_, i) => r.id + "/" + (i + 1)).map((key, i) => { const from = line.slice(1).find((c) => c.values && key in c.values); return { key, name: `${r.name} · ${i + 1}`, typed: "entity" as const, choices: fits, own: card.values?.[key], from: from && `${words(from.values![key])}, from ${from.name}`, words }; });
+    }
+    if (is?.kind === "condition" || (map && action)) return [];
     const list = is?.kind === "enum" ? doc.cards.find((c) => c.id === is.id)?.rows : undefined, holds = is?.kind === "entity" ? [is.id] : is?.kind === "oneOf" ? is.of : [];
     const choices = list ?? (holds.length && !action ? doc.cards.filter((c) => c.kind === "entity" && lineage(doc.cards, c).some((k) => holds.includes(k.id))) : undefined);
     const typed = list ? "enum" as const : holds.length ? (action ? undefined : "entity" as const) : (["Number", "Text", "Boolean", "Dice formula"] as const).find((x) => x === (is?.kind === "primitive" ? is.name : r.type));

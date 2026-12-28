@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Diagram } from "@wanderlust/contracts";
-import { grantProblem } from "@wanderlust/contracts/diagram";
+import { grantProblem, heldWays } from "@wanderlust/contracts/diagram";
 import { bind, COMES, entity, grant, inherited, lengths, needsArea, prune, renameCard, row, setComes, startFields, step, type Card } from "../lib/diagram";
 import { doingWords } from "../lib/declare";
 import { setFieldType } from "../lib/field-types";
@@ -128,4 +128,24 @@ test("saying an event comes when someone enters an area has it carry the area an
   setComes(doc, rock, hit, undefined); hit.type = "";
   setComes(doc, rock, hit, "inside");
   assert.deepEqual([hit.type, beast.stands], ["rock:Rock, who:Beast", "creatures"]);
+});
+
+test("a change of what a field holds takes that, and a map's key; a list starts with things and has one more or fewer", () => {
+  const { doc, beast, rock } = drawing(), color = step("Enum", 0, 0), pack = row("Fields", "pack"), hands = row("Fields", "hands");
+  Object.assign(color, { kind: "enum", name: "Color", operation: undefined, rows: [row("Values", "red")] }); doc.cards.push(color);
+  setFieldType(doc, pack, { kind: "list", of: { kind: "entity", id: rock.id } }); setFieldType(doc, hands, { kind: "map", key: color.id, value: { kind: "entity", id: rock.id } });
+  beast.rows.push(pack, hands); prune(doc);
+  assert.deepEqual([pack.type, hands.type, heldWays(pack), heldWays(hands)], ["List of Rock", "Map of Color to Rock", ["gain", "lose"], ["becomes", "nothing"]]);
+  beast.values = { [pack.id + "/1"]: rock.id }; prune(doc);
+  assert.deepEqual(startFields(doc, beast).filter((f) => f.key.startsWith(pack.id)).map((f) => [f.name, f.own]), [["pack · 1", rock.id], ["pack · 2", undefined]]);
+  const write = step("Change value", 0, 0), from = step("Read property", 0, 0); doc.cards.push(write, from);
+  const beastOut = { ...row("Outputs", "beast"), type: "Beast" }; from.rows.push(beastOut);
+  doc.wires.push({ id: "w", source: from.id, sourceHandle: beastOut.id, target: write.id, targetHandle: write.rows[0]!.id });
+  const ports = () => { prune(doc); return write.rows.map((r) => r.name + ":" + r.type).join(" "); };
+  write.mutation = { owner: beast.id, field: hands.id, type: hands.type, held: true, way: "becomes" };
+  assert.equal(ports(), "target:Any when:Signal if:Boolean value:Rock for:Color changed:Signal");
+  write.mutation = { ...write.mutation, way: "nothing" } as never;
+  assert.equal(ports(), "target:Any when:Signal if:Boolean for:Color changed:Signal");
+  write.mutation = { owner: beast.id, field: pack.id, type: pack.type, held: true, way: "gain" };
+  assert.equal(ports(), "target:Any when:Signal if:Boolean value:Rock changed:Signal");
 });

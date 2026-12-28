@@ -14,7 +14,7 @@ type Card = { id: string; name: string; kind: string; kindOf?: string; stands?: 
 type Field = { type: string; name?: string; row?: string; link?: true; many?: true; /** What it holds is in use: its actions are for whoever has it. */ inUse?: true; /** On an action: it's what granted it. */ grantor?: true; /** In a map of things: the thing's field that has to be the key it's under. */ match?: string };
 /** Which tokens on a map an entity is. */
 type Stands = "characters" | "creatures" | "all" | "hazards" | "triggers";
-type Comes = "declared" | "moved" | "second" | "enters" | "leaves" | "inside";
+type Comes = "declared" | "moved" | "second" | "enters" | "leaves" | "inside" | "used" | "unused";
 type Kind = { stands?: Stands; name?: string; /** The one this is a kind of. */ kindOf?: string; mine?: boolean; drawn?: true; fields?: Record<string, Field>; /** The actions it grants. */ grants?: string[]; /** As an action: what its fields are, unless they're asked for. */ values?: Record<string, unknown> };
 type Event = { mine?: boolean; drawn?: true; on?: string; comes?: Comes; /** The action's field that says how many seconds it lasts at most. */ lasts?: string; phrase?: string; roles: Record<string, { kind: string; count: string }>; fields: Record<string, string>; say?: string };
 type Domain = { kinds?: Record<string, Kind>; events?: Record<string, Event> };
@@ -83,12 +83,13 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
   for (const c of entities) if (kinds[c.id]?.drawn) {
     const fields = Object.entries(fieldsOf(kinds, c.id)), values: Record<string, unknown> = {};
     for (const [row, v] of Object.entries(c.values ?? {})) {
-      const [key, f] = fields.find(([, x]) => x.row === row || row.startsWith(x.row + "/")) ?? [], map = mapOf(f?.type ?? "");
-      if (!key || !f || (row !== f.row) !== !!map) continue;
-      const type = map ? map.value : f.type, list = cards.find((x) => x.list && x.list === type), choices = oneOf(type) ?? [type];
+      const [key, f] = fields.find(([, x]) => x.row === row || row.startsWith(x.row + "/")) ?? [], map = mapOf(f?.type ?? ""), each = eachOf(f?.type ?? "");
+      if (!key || !f || (row !== f.row) !== !!(map || each)) continue;
+      const type = map ? map.value : each ?? f.type, list = cards.find((x) => x.list && x.list === type), choices = oneOf(type) ?? [type];
       const is = list ? list.rows.find((x) => x.id === v)?.name : typeof v === "string" && kinds[v] && lineage((x) => kinds[x]?.kindOf, v).some((x) => choices.includes(x)) ? { $start: v }
         : typeof v === ({ int: "number", bool: "boolean", text: "string", diceFormula: "string" } as Record<string, string>)[type] ? v : undefined;
       if (is === undefined) continue;
+      if (each) { values[key] = { ...(values[key] as object | undefined), [row.slice(f.row!.length + 1)]: is }; continue; } // the first, the second…
       if (!map) { values[key] = is; continue; }
       const under = cards.find((x) => x.list === map.key)?.rows.find((x) => x.id === row.slice(f.row!.length + 1))?.name;
       if (under !== undefined) values[key] = { ...(values[key] as object | undefined), [under]: is };

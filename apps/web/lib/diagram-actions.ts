@@ -34,7 +34,8 @@ export function actionDetail(doc: Diagram, card: Card) {
   if (card.action === "write") {
     const m = card.mutation, target = writeTarget(doc, card);
     const field = target && lineage(doc.cards, target).flatMap((c) => c.rows).find((r) => r.id === m?.field);
-    return m && field && target ? target.name + "." + fieldLabel(target, field) + " " + m.way + " " + (doc.wires.some((w) => w.target === card.id && w.targetHandle === card.rows.find((r) => r.name === "value")?.id) ? "the connected value" : m.value) : "Choose a field and value";
+    if (m && "held" in m && field && target) return `${target.name}.${fieldLabel(target, field)} ${m.way === "nothing" ? "becomes nothing" : (m.way === "becomes" ? "becomes" : m.way + "s") + " the connected value"}`;
+    return m && !("held" in m) && field && target ? target.name + "." + fieldLabel(target, field) + " " + m.way + " " + (doc.wires.some((w) => w.target === card.id && w.targetHandle === card.rows.find((r) => r.name === "value")?.id) ? "the connected value" : m.value) : "Choose a field and value";
   }
   const def = effectFor(doc, card);
   if (!def) return "Connect an Effect";

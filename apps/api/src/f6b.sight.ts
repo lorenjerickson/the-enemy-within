@@ -4,7 +4,8 @@ import { z } from "zod";
 import { foldAll, type RunEvent, type RunToken } from "@wanderlust/engine/run";
 import { firstFeet, pathToward, shortestPath } from "@wanderlust/engine/movement";
 import { DEPTH_CAP } from "@wanderlust/engine/system/interpreter";
-import { actionEvent, longest, markHeld, setValue, whereHeld, type Thing } from "@wanderlust/engine/system/on-the-map";
+import { actionEvent, alike, changed, copyOf, fromCopy, hasAll, inWords, longest, markHeld, setValue, whereHeld, type Declarable, type Thing } from "@wanderlust/engine/system/on-the-map";
+import { nice } from "@wanderlust/engine/system/phrases";
 import { firstStop } from "@wanderlust/engine/walkStops";
 import { crossings, firedByStep, inTrap, firedWhereStanding, type TrapArea, type Zone } from "@wanderlust/engine/traps";
 import type { LevelLink } from "@wanderlust/engine/levelLinks";
@@ -236,11 +237,11 @@ export class SightController {
         gave.push(option.name);
       }
     }
-    const carried = carriedBy(what, given, things, others)!;
+    const carried = carriedBy(what, given, things, others, things.get(me.id))!;
     if (what.action) {
       const seconds = longest(what, carried);
       if (seconds === null) throw refused("not-given", `${what.words} has to last more than 0 seconds.`);
-      await recordInRun(this.repos, this.queue, this.gateway, scope, { type: "ActionStarted", action: newId(), token: me.id, name: me.name, kind: what.action.kind, words: what.words, ...(what.action.from.length ? { from: what.action.from } : {}), given: Object.fromEntries(what.asks.map((a) => [a.name, given[a.name]])), gave, seconds, by: scope.userId });
+      await recordInRun(this.repos, this.queue, this.gateway, scope, { type: "ActionStarted", action: newId(), token: me.id, name: me.name, kind: what.action.kind, words: what.words, ...(what.action.from.length ? { from: what.action.from } : {}), ...heldOf(what, given, carried), given: Object.fromEntries(what.asks.map((a) => [a.name, given[a.name]])), gave, seconds, by: scope.userId });
       return this.sightFor(scope, undefined, acting);
     }
     const events = await this.andThen(scope, [], { event: { type: event, ...(what.self ? { [what.self]: things.get(me.id) } : {}), ...carried }, by: me, given, gave, inSight });
@@ -290,7 +291,10 @@ export class SightController {
       return area && level ? [{ id: x.id, of, level, area, thing: system.area({ id: x.id, name: f.name ?? "", at: middleOf(area), of })! }] : [];
     }) : [])));
     const out = new Map(all.flat().map((a) => [a.id, a]));
-    for (const { event: e } of log) if (e.type === "ValueSet" && out.has(e.token)) setValue(out.get(e.token)!.thing, e.path, e.value, e.to);
+    for (const { event: e } of log) {
+      if (e.type === "ValueSet" && out.has(e.token)) setValue(out.get(e.token)!.thing, e.path, e.value, e.to);
+      if (e.type === "ThingSet" && out.has(e.token)) setValue(out.get(e.token)!.thing, e.path, e.value, fromCopy(e.to, (await this.things(repos, scope, out.get(e.token)!.level)).things));
+    }
     for (const a of out.values()) markHeld(a.thing);
     return [...out.values()];
   }
@@ -306,6 +310,11 @@ export class SightController {
     if (!area || !who) return [];
     return (await systemOf(repos, scope)).areaEvents(how, area.thing, { ...who, $at: at, ...("position" in who ? { position: { $is: "position", ...at } } : {}) });
   }
+  /** What the rules hear of something someone put in use, or stopped using: it's wherever they have it now, or as it was. */
+  private async heardUse(repos: Repos, scope: RunScope, by: RunToken, { how, thing }: Pick<Extract<Why, { of: "use" }>, "how" | "thing">) {
+    const { things } = await this.things(repos, scope, by.level), me = things.get(by.id)!, was = fromCopy(thing, things) as Thing;
+    return (await systemOf(repos, scope)).areaEvents(how, hasAll(me).find(([, x]) => alike(x, was))?.[1] ?? was, me);
+  }
   private async oneSecond(scope: RunScope, actions: Active[], inside: { area: string; token: RunToken }[]): Promise<RunEvent[]> {
     const out: RunEvent[] = [], heard: Heard[] = [], system = await systemOf(this.repos, scope), waiting = await this.waiting(scope, actions);
     for (const a of actions) {
@@ -319,7 +328,7 @@ export class SightController {
       }
       // Its own things for each, so that nothing one action's rules change is there for another's until it's carried out.
       const { things, others } = token ? await this.things(this.repos, scope, token.level) : { things: new Map<string, Thing>(), others: [] }, me = things.get(a.token);
-      const what = me && system.actionOf(a.kind, me, others, a.from), carried = what && carriedBy(what, a.given as Declare["given"], things, others);
+      const what = me && system.actionOf(a.kind, me, others, a.from), carried = what && carriedBy(what, a.given as Declare["given"], things, others, me, a.held);
       if (!token || !me || !carried) { out.push(ended(a, "interrupted")); continue; }
       out.push({ type: "ActionSecond", action: a.action, second: a.second + 1 });
       heard.push({ event: actionEvent(what, a.action, me, carried), about: { id: token.of.id, name: token.name }, action: a.action });
@@ -337,7 +346,10 @@ export class SightController {
     const things = new Map((await tokensOf(repos, scope)).filter((t) => t.level === level).map((t) => [t.id, system.thing(t)]));
     const others = this.values(things);
     // What has changed since, as the run's log has it.
-    for (const { event: e } of await repos.runs.read({ ...scope, as: "gm" } as RunScope)) if (e.type === "ValueSet" && things.has(e.token)) setValue(things.get(e.token)!, e.path, e.value, e.to);
+    for (const { event: e } of await repos.runs.read({ ...scope, as: "gm" } as RunScope)) {
+      if (e.type === "ValueSet" && things.has(e.token)) setValue(things.get(e.token)!, e.path, e.value, e.to);
+      if (e.type === "ThingSet" && things.has(e.token)) setValue(things.get(e.token)!, e.path, e.value, fromCopy(e.to, things));
+    }
     for (const thing of things.values()) markHeld(thing);
     return { things, others };
   }
@@ -392,12 +404,16 @@ export class SightController {
         const event = (await this.heardMove(then, scope, token.id, token.level, why.from, why.to))[why.nth];
         return event ? await this.andThen(scope, start, undefined, [{ event, about, action: why.action }], { wait, seen, decided: system.happen(event, came) }) : [...start, over];
       }
+      if (why.of === "use") {
+        const event = (await this.heardUse(then, scope, token, why))[why.nth];
+        return event ? await this.andThen(scope, start, undefined, [{ event, about }], { wait, seen, decided: system.happen(event, came) }) : [...start, over];
+      }
       if (why.of === "area") {
         const event = (await this.heardArea(then, scope, why))[why.nth];
         return event ? await this.andThen(scope, start, undefined, [{ event, about }], { wait, seen, decided: system.happen(event, came) }) : [...start, over];
       }
       const what = action ? system.actionOf(action.kind, me, others, action.from) : why.of === "declared" ? system.declarable(me, others).find((d) => d.event === why.event) : undefined;
-      const given = (action ? action.given : why.of === "declared" ? why.given : {}) as Given, carried = what && carriedBy(what, given, things, others);
+      const given = (action ? action.given : why.of === "declared" ? why.given : {}) as Given, carried = what && carriedBy(what, given, things, others, me, action?.held);
       if (!what || !carried) return [...start, over];
       if (action) { const event = actionEvent(what, action.action, me, carried); return await this.andThen(scope, start, undefined, [{ event, about, action: action.action }], { wait, seen, decided: system.happen(event, came) }); }
       const event = { type: what.event, ...(what.self ? { [what.self]: me } : {}), ...carried };
@@ -452,6 +468,7 @@ export class SightController {
         await interrupt(action);
         return;
       }
+      const use: Extract<Why, { of: "use" }>[] = [];
       for (const [i, e] of got.events.entries()) {
         if (e.type === "InterruptAsked") {
           const of = e.action as { $action?: string; $token?: string };
@@ -465,6 +482,15 @@ export class SightController {
           if (!whose || !token) continue;
           const now = whose.path.reduce<unknown>((x, k) => (x as Thing | undefined)?.[k], on ? (await this.things(ahead, scope, on.level)).things.get(on.id) : area!.thing) as Thing | undefined;
           if (!now) continue;
+          if (e.how) {
+            const field = e.value as string, had = now[field], at = e.at as string | undefined, has = changed(had, { how: String(e.how), what: e.what, at }), one = (v: unknown) => inWords(at === undefined ? v : (v as Record<string, unknown> | undefined)?.[at]);
+            if (alike(had, has)) continue;
+            const used = async () => (on && (system.hears("used") || system.hears("unused")) ? system.usedBy((await this.things(ahead, scope, on.level)).things.get(on.id)!) : []), before = await used();
+            out.push({ type: "ThingSet", token: token.id, name: token.name, path: whose.path, value: field, words: system.valueWords(now, field) + (at === undefined ? "" : " · " + nice(at)), was: one(had), now: one(has), to: copyOf(has) ?? null, by: String(e.by) });
+            const after = await used(), gone = (a: typeof before, b: typeof before) => a.filter(([p, x]) => !b.some(([q, y]) => p.join("/") === q.join("/") && alike(x, y)));
+            for (const [how, list] of [["unused", gone(before, after)], ["used", gone(after, before)]] as const) for (const [, x] of list) use.push({ of: "use", how, token: token.id, thing: copyOf(x), nth: 0 });
+            continue;
+          }
           const value = e.value as string, was = now[value], from = typeof was === "boolean" || typeof was === "number" ? was : null;
           const to = e.added === undefined ? e.to as number | boolean : Math.round((Number(from ?? 0) + Number(e.added)) * 1e9) / 1e9;
           if (to !== from) out.push({ type: "ValueSet", token: token.id, name: token.name, path: whose.path, value, words: system.valueWords(now, value), from, to, by: String(e.by) });
@@ -493,6 +519,12 @@ export class SightController {
         if (short && went.path === path) walk[0] = { ...went, short };
         out.push(...walk);
         moved.push(walk[0] as Moved);
+      }
+      // What's in use has changed: the rules hear of that once all of this has happened.
+      for (const u of use) for (let nth = 0; ; nth++) {
+        const seen = out.length, by = (await tokensOf(ahead, scope)).find((t) => t.id === u.token), e = by && (await this.heardUse(ahead, scope, by, u))[nth];
+        if (!e) break;
+        await handle(e, { id: by.of.id, name: by.name }, undefined, undefined, { ...u, nth }, undefined, seen);
       }
     };
     if (declared) {
@@ -895,6 +927,11 @@ export function rayFeet(mapFeet: { width: number; height: number } | null, on: P
   return Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
 }
 
+/** What was chosen from what they have, to know it by once it's somewhere else. */
+const heldOf = (what: Declarable, given: Given, carried: Record<string, unknown>) => {
+  const mine = what.asks.filter((a) => { const g = given[a.name]; return a.kind === "thing" && typeof g === "object" && "option" in g && g.option.startsWith("["); });
+  return mine.length ? { held: Object.fromEntries(mine.map((a) => [a.name, copyOf(carried[a.name])])) } : {};
+};
 const middleOf = (a: TrapArea): Point => (a.shape === "circle" ? { x: a.x, y: a.y } : a.shape === "rect" ? { x: a.x + a.w / 2, y: a.y + a.h / 2 } : { x: (a.x1 + a.x2) / 2, y: (a.y1 + a.y2) / 2 });
 /** A stored area as the engine's zones have it: both in feet, at the size drawn (G1); a thing at a spot has none. */
 function areaOf(shape: { kind: string; at?: Point; radius?: number; a?: Point; b?: Point } | undefined): TrapArea | null {

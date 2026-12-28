@@ -13,7 +13,7 @@
 import { freeNames, parse } from "./expr.ts";
 import { runningRules } from "./rule-graph.ts";
 
-type Step = { move?: string; interrupt?: string; request?: string; change?: string; of?: string; by?: string; reject?: string; say?: string; emit?: string; with?: Record<string, string>; throw?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
+type Step = { put?: string; add?: string; drop?: string; at?: string; move?: string; interrupt?: string; request?: string; change?: string; of?: string; by?: string; reject?: string; say?: string; emit?: string; with?: Record<string, string>; throw?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
   let?: Record<string, string>; save?: Record<string, string>; "save?"?: Record<string, string>; "check?"?: Record<string, string>; onPass?: Step[]; onFail?: Step[] };
 type Rule = { id: string; when: string | string[]; where?: string; inputs: Record<string, { kind: string }>; let?: Record<string, string>; if?: string; then?: Step[]; else?: Step[] };
 type BundleLike = {
@@ -121,8 +121,9 @@ export function validateBundle(b: BundleLike): string[] {
           if (s.of) at(`${p}.of`, s.of, names); // a drawn rule's: the field was chosen from the ones it has
           else if (i < 1 || !input) problems.push(`${r.id}: change ${s.change}: "${who}" isn't one of the rule's inputs`);
           else if (!attrs.includes(value) && kind?.fields?.[value]?.type !== "int") problems.push(`${r.id}: change ${s.change}: a ${input.kind} holds no number "${value}"`);
-          if (s.to === undefined && s.by === undefined) problems.push(`${r.id}: change ${s.change}: says neither by how much nor to what`);
-          at(`${p}.by`, s.by, names); at(`${p}.to`, s.to, names);
+          const held = [s.put, s.add, s.drop].filter((x) => x !== undefined);
+          if (s.to === undefined && s.by === undefined && !held.length) problems.push(`${r.id}: change ${s.change}: says neither by how much nor to what`);
+          at(`${p}.by`, s.by, names); at(`${p}.to`, s.to, names); at(`${p}.at`, s.at, names); for (const x of held) at(`${p}.put`, x, names);
           if (s.say) for (const m of s.say.matchAll(/\{([^{}]+)\}/g)) at(`${p}.say`, m[1], names);
         }
         if (s.move) { at(`${p}.move`, s.move, names); at(`${p}.to`, s.to, names); at(`${p}.by`, s.by, names); }

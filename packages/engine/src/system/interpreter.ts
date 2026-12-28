@@ -14,7 +14,7 @@ import { compared } from "./comparisons.ts";
 import { addDice, diceFrom, rollDice, rollEach, takeDice, throwDice } from "../dice.ts";
 import { compile, ExprError } from "./expr.ts";
 import { validateBundle } from "./validate.ts";
-import { badEntry, filled, isA } from "./maps.ts";
+import { badEntry, badField, filled, isA } from "./maps.ts";
 import { rounded, same, tidy } from "../numbers.ts";
 import { feetBetween, pointAway, pointToward, positionOf } from "./position.ts";
 import { runningRules } from "./rule-graph.ts";
@@ -30,7 +30,7 @@ export type Bundle = {
   events: Record<string, { roles: Record<string, { kind: string; count: string }>; fields: Record<string, unknown>; say?: unknown }>;
   rules: Rule[];
 };
-type Step = { /** Has someone make a roll, and waits for it. */ request?: string; /** Has the platform move this thing `to` a position, by at most so many feet. */ move?: string; /** Has the platform end this action, or the one this thing is doing. */ interrupt?: string; change?: string; /** Whose value, when it isn't one of the rule's inputs. */ of?: string; by?: string; reject?: string; say?: string; emit?: string; with?: Record<string, string>; throw?: string; variant?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
+type Step = { /** With `change`: what a field holds from now on (under the key `at`, in a map), what a list has added, or what's taken out of it. */ put?: string; add?: string; drop?: string; at?: string; /** Has someone make a roll, and waits for it. */ request?: string; /** Has the platform move this thing `to` a position, by at most so many feet. */ move?: string; /** Has the platform end this action, or the one this thing is doing. */ interrupt?: string; change?: string; /** Whose value, when it isn't one of the rule's inputs. */ of?: string; by?: string; reject?: string; say?: string; emit?: string; with?: Record<string, string>; throw?: string; variant?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
   let?: Record<string, string>; save?: { who: string; attribute: string; dc: string; purpose?: string }; onPass?: Step[]; onFail?: Step[];
   /** F6c1: a save or check asked of whoever plays `who`: a player's character waits for its player (SaveRequested,
    * CheckRequested); anyone else is rolled now by the server (SaveRolled, CheckRolled). `source` names what asked. */
@@ -136,7 +136,7 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
   /** Words with {expressions} in them, filled in. */
   const fill = (words: string, scope: Scope) => words.replace(/\{([^{}]+)\}/g, (_, x: string) => { const v = evaluate(x, scope); return v && typeof v === "object" && "name" in v ? String((v as { name: unknown }).name) : String(v ?? ""); });
   // Rules this interpreter can't run yet (an input "from" prose, or a step kind it doesn't know) are left out and listed.
-  const KNOWN = new Set(["reject", "say", "if", "let", "forEach", "as", "do", "set", "to", "throw", "variant", "save", "save?", "check?", "spend", "onPass", "onFail", "emit", "with", "note", "change", "of", "by", "move", "interrupt", "request"]);
+  const KNOWN = new Set(["reject", "say", "if", "let", "forEach", "as", "do", "set", "to", "throw", "variant", "save", "save?", "check?", "spend", "onPass", "onFail", "emit", "with", "note", "change", "of", "by", "put", "add", "drop", "at", "move", "interrupt", "request"]);
   const why = (r: Rule): string | null => {
     for (const [n, i] of Object.entries(r.inputs)) for (const f of typeof i.from === "object" ? Object.values(i.from) : [i.from]) if (f && !/^\w+$/.test(f)) return `input ${n} from prose`;
     const bad = (ss: Step[] = []): string | null => { for (const s of ss) { const k = Object.keys(s).find((k) => !KNOWN.has(k)); if (k) return `step "${k}"`; const d = bad(s.do) ?? bad(s.onPass) ?? bad(s.onFail); if (d) return d; } return null; };
@@ -282,7 +282,14 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
             if (s.spend && !waits) (platform.spend as ((c: unknown, what: string) => void) | undefined)?.(here.subject ?? here.holder, s.spend);
             // V2 (Loren, 2026-12-22: "Yes"): the platform's own step: a thing's value changed, as ValueChanged, which the
             // platform folds (it keeps a thing's values); the words players see ride on it.
-            if (s.change && !waits) {
+            const how = (["put", "add", "drop"] as const).find((k) => s[k] !== undefined);
+            if (s.change && how && !waits) {
+              const thing = evaluate(s.of!, here) as Record<string, unknown> | undefined, what = evaluate(s[how]!, here) ?? null, at = s.at === undefined ? undefined : String(evaluate(s.at, here));
+              // It has to be something the field can hold, where it's put: otherwise the whole of it is refused.
+              const bad = thing && what !== null && typeof thing.$is === "string" ? badField(bundle as never, thing.$is, s.change, how === "put" ? (at === undefined ? what : { [at]: what }) : [what]) : undefined;
+              if (bad) throw new Rejected({ rule: r.id, what: s.change, say: bad });
+              if (thing) visit({ type: "ValueChanged", thing, value: s.change, how, what, ...(at === undefined ? {} : { at }), by: r.id }, depth + 1, firing + spot);
+            } else if (s.change && !waits) {
               const [who, value] = s.of ? ["", s.change] : splitChange(s.change);
               const thing = (s.of ? evaluate(s.of, here) : here[who]) as { attributes?: Record<string, number> } & Record<string, unknown>;
               const was = thing?.attributes?.[value] ?? thing?.[value], set = s.to !== undefined ? evaluate(s.to, here) : undefined;

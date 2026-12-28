@@ -41,5 +41,6 @@ export function startsInside(kinds: Starting, id: string): boolean {
 /** The values an entity starts with, with a thing of its own for each entity among them. */
 export function starting(kinds: Starting, id: string, above: string[] = []): Record<string, unknown> {
   const made = (v: unknown) => { const of = entry(v)?.$start; return of === undefined ? v : above.includes(of) || !kinds[of] ? undefined : { $is: of, name: kinds[of]!.name ?? of, ...starting(kinds, of, [...above, id]) }; };
-  return Object.fromEntries(Object.entries(startingWith(kinds, id)).map(([f, v]) => [f, entry(v) && !entry(v)!.$start ? Object.fromEntries(Object.entries(v as object).map(([k, x]) => [k, made(x)])) : made(v)]));
+  const fields = fieldsOf(kinds as never, id) as Record<string, { type?: string }>;
+  return Object.fromEntries(Object.entries(startingWith(kinds, id)).map(([f, v]) => [f, fields[f]?.type?.endsWith("[]") && entry(v) ? Object.entries(v as object).sort(([a], [b]) => Number(a) - Number(b)).flatMap(([, x]) => { const is = made(x); return is === undefined ? [] : [is]; }) : entry(v) && !entry(v)!.$start ? Object.fromEntries(Object.entries(v as object).map(([k, x]) => [k, made(x)])) : made(v)]));
 }

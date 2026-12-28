@@ -382,8 +382,13 @@ export function drawnRules(b: object): DrawnRule[] {
         } else if (step.operation === "Change value") {
           const m = step.mutation, by = inputs.find((r) => r.name === "value");
           if (!m) throw new Draft(step, "Choose the field it changes.");
+          if ("held" in m) {
+            const key = inputs.find((r) => r.name === "for"), of = needed(step, inputs[0]!, needs), what = m.way === "nothing" ? "none" : needed(step, by!, needs), change = keyFor(m.field, step);
+            does = { change, of, ...(m.way === "gain" ? { add: what } : m.way === "lose" ? { drop: what } : { put: what }), ...(key ? { at: needed(step, key, needs) } : {}) };
+          } else {
           const of = needed(step, inputs[0]!, needs), to = (by && value(step, by, needs)) ?? String(m.value);
-          does = { change: keyFor(m.field, step), of, ...(m.way === "becomes" ? { to } : { by: m.way === "lose" ? `-(${to})` : to }) }; then = "changed";
+          does = { change: keyFor(m.field, step), of, ...(m.way === "becomes" ? { to } : { by: m.way === "lose" ? `-(${to})` : to }) }; }
+          then = "changed";
         } else if (step.operation === "Ask to move") {
           const [thing, to, most] = inputs.filter((r) => r !== test && r.type !== "Signal"), by = most && value(step, most, needs);
           does = { move: needed(step, thing!, needs), to: needed(step, to!, needs), ...(by === undefined ? {} : { by }) }; then = "moved";

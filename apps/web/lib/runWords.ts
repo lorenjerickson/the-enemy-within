@@ -89,6 +89,7 @@ export function logLine(e: LogEntry): string {
     case "discovery": return `${w.how === "made" ? "Made" : w.how === "changed" ? "Changed" : "Removed"} the discovery ${w.name} in this run`;
     case "reveal": return w.how === "revealed" ? `Revealed ${w.name} to ${w.count === 1 ? "a character" : `${w.count} characters`}` : `Took back ${w.name} from ${w.count === 1 ? "a character" : `${w.count} characters`}`;
     case "moved": return w.put ? `${w.name} was moved` : `${w.name} moved ${w.feet} ft${w.short === "limit" ? ", as far as they could go" : w.short === "near" ? ", as near as there’s a way to" : ""}`;
+    case "thing": return `${w.name}: ${w.what} ${w.from} → ${w.to}`;
     case "value": { const said = (v: number | boolean | null) => (v === null ? "not set" : typeof v === "boolean" ? (v ? "yes" : "no") : String(v)); return `${w.name}: ${w.what} ${said(w.from)} → ${said(w.to)}`; }
     // The GM sees what a player's roll came to, never its dice.
     case "rule-roll": return w.how === "asked" ? `${w.name} has a roll to make: ${w.label} (${w.formula})` : w.how === "rolled" ? `${w.name} rolled ${w.label}: ${w.total}` : `You dropped ${w.name}’s ${w.label}: nothing came of it`;

@@ -109,6 +109,7 @@ export const LogEntry = z.object({
     z.object({ type: z.literal("moved"), name: z.string(), feet: z.number().nonnegative(), put: z.boolean().default(false), short: z.enum(["limit", "near"]).optional() }),
     /** An action someone chose: what was chosen for it, and how it ended, after how many seconds and feet. */
     /** A value of something on the map, or of something it has, that a rule changed: what it was and what it is. */
+    z.object({ type: z.literal("thing"), name: z.string(), what: z.string(), from: z.string(), to: z.string() }),
     z.object({ type: z.literal("value"), name: z.string(), what: z.string(), from: z.union([z.number(), z.boolean()]).nullable(), to: z.union([z.number(), z.boolean()]) }),
     /** A roll one of the rules requested: asked, made, or dropped. The dice aren't the GM's to see. */
     z.object({ type: z.literal("rule-roll"), how: z.enum(["asked", "rolled", "dropped"]), name: z.string(), label: z.string(), formula: z.string(), total: z.number().nullable() }),

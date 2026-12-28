@@ -67,7 +67,7 @@ export type RunEvent =
    * An action chosen for a token: active from now, with everything chosen for it (`given`), for `seconds` at most. Each
    * second it's active the system's rules hear of it (ActionSecond), until its time is used up or a rule interrupts it.
    */
-  | { type: "ActionStarted"; action: string; token: string; name: string; kind: string; words: string; /** Where in whoever does it what granted it is, when it isn't them. */ from?: string[]; given: Record<string, unknown>; gave: string[]; seconds: number; by: string }
+  | { type: "ActionStarted"; action: string; token: string; name: string; kind: string; words: string; /** Where in whoever does it what granted it is, when it isn't them. */ from?: string[]; given: Record<string, unknown>; /** What was chosen from what they have, as it was. */ held?: Record<string, unknown>; gave: string[]; seconds: number; by: string }
   | { type: "ActionSecond"; action: string; second: number }
   /**
    * The rules' answer to something waits for rolls they requested: none of it has happened. Once they're all in, the rules
@@ -76,7 +76,8 @@ export type RunEvent =
    */
   | { type: "RuleWaits"; wait: string; behind: number; thrown: Record<string, RuleRoll>;
       why: { of: "action"; action: string } | { of: "declared"; token: string; event: string; given: Record<string, unknown>; gave: string[] } | { of: "moved"; token: string; from: { x: number; y: number }; to: { x: number; y: number }; nth: number; action?: string }
-        | { of: "area"; how: "enters" | "leaves" | "inside"; area: string; token: string; at: { x: number; y: number }; nth: number; action?: string } }
+        | { of: "area"; how: "enters" | "leaves" | "inside"; area: string; token: string; at: { x: number; y: number }; nth: number; action?: string }
+        | { of: "use"; how: "used" | "unused"; token: string; thing: unknown; nth: number } }
   /** One of those rolls: whoever has the token makes it, or the GM. `key`: where it is in what the event led to. */
   | { type: "RuleRollAsked"; request: string; wait: string; key: string; token: string | null; name: string; label: string; formula: string }
   /** It was made: every die and term, and what they come to. What that means is up to the rules. */
@@ -88,6 +89,11 @@ export type RunEvent =
    * map's keys, that lead there). What a thing's values are is what its entity starts with, and then each of these.
    */
   | { type: "ValueSet"; token: string; name: string; path: string[]; value: string; words: string; from: number | boolean | null; to: number | boolean; by: string }
+  /**
+   * The same for a field that holds something else: `to` is all it holds now, each thing in it with its own values, and
+   * someone on the map as `{ $ref }`. `was` and `now`: what that is in words.
+   */
+  | { type: "ThingSet"; token: string; name: string; path: string[]; value: string; words: string; was: string; now: string; to: unknown; by: string }
   /** seconds and feet: how long it was active, and how far its token went in that time. */
   | { type: "ActionEnded"; action: string; token: string; name: string; words: string; how: "completed" | "interrupted"; seconds: number; feet: number }
   /**
@@ -238,6 +244,7 @@ export function fold(s: RunState, e: RunEvent): RunState {
     case "ActionStarted":
     case "ActionSecond":
     case "ValueSet":
+    case "ThingSet":
     case "RuleWaits":
     case "RuleRollAsked":
     case "RuleRollAnswered":
@@ -275,7 +282,7 @@ export const foldAll = (events: Iterable<RunEvent>, from: RunState = EMPTY) => {
 };
 
 /** Whether an event can be seen by everyone in the run, or by the GM only (EV12). */
-export const gmOnly = (e: RunEvent) => e.type === "RunRebased" || e.type === "TokensPlaced" || e.type === "TokenMoved" || e.type === "ActionStarted" || e.type === "ActionSecond" || e.type === "ValueSet" || e.type === "RuleWaits" || e.type === "RuleRollAsked" || e.type === "RuleRollAnswered" || e.type === "RuleWaitOver" || e.type === "ActionEnded" || e.type === "WalkHeld" || e.type === "WentOff" || e.type === "HoldSettled" ||
+export const gmOnly = (e: RunEvent) => e.type === "RunRebased" || e.type === "TokensPlaced" || e.type === "TokenMoved" || e.type === "ActionStarted" || e.type === "ActionSecond" || e.type === "ValueSet" || e.type === "ThingSet" || e.type === "RuleWaits" || e.type === "RuleRollAsked" || e.type === "RuleRollAnswered" || e.type === "RuleWaitOver" || e.type === "ActionEnded" || e.type === "WalkHeld" || e.type === "WentOff" || e.type === "HoldSettled" ||
   e.type === "LevelLinkOffered" || e.type === "LevelLinkTaken" || e.type === "LevelLinkDeclined" || e.type === "Pinged" || e.type === "RunCharacterWritten" || e.type === "RunCharacterGivenBack" ||
   e.type === "RunDiscoveryWritten" || e.type === "RunDiscoveryRemoved" || e.type === "RunObjectiveWritten" || e.type === "RunObjectiveRemoved" ||
   e.type === "DiscoveryRevealed" || e.type === "RevealRetracted" || e.type === "ObjectiveAssigned" || e.type === "ObjectiveSettled" || e.type === "CheckRolled" || e.type === "RollAsked" || e.type === "RollAnswered" || e.type === "RollClosed" || e.type === "HazardLanded" ||
