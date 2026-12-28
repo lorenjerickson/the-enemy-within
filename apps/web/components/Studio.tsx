@@ -17,6 +17,8 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import "./studio.css";
+import { forget, forgetOwn, keep, open, type Found } from "../lib/unsaved";
+import { KeptChanges } from "./KeptChanges";
 import { readView, restoreView, sectionKey, toggleSection, writeView, type StudioView } from "../lib/studio-view";
 import { updateMeasurements } from "../lib/node-measurements";
 import { kindLines, listWords, matchWords, removalProblem, typeLines, typeTargets } from "../lib/field-types";
@@ -332,26 +334,31 @@ function Cases({ card, edit, target, source }: { card: Card; edit: (fn: (c: Card
 const nodeTypes = { block: Block };
 const NONE: Facet[] = [];
 const ruleMime = "application/x-wanderlust-rule-node";
+/** What the canvas starts from. `doc` isn't what's `saved` when unsaved edits were brought back. */
+function starting(system: SystemView): { doc: Diagram; saved: Diagram; tab: string; found?: Found; view: StudioView } {
+  const saved = system.diagram ? unifyFields(system.diagram) : fromSystem(system), kept = open(system.id, system.revision, saved);
+  return { ...kept, saved, view: restoreView(readView(system.id), kept.doc, system.revision) };
+}
 export default function Studio({ system }: { system: SystemView }) {
   // Resolve tab-local state after hydration, before React Flow fits its first set of nodes.
-  const [initial, setInitial] = useState<{ doc: Diagram; view: StudioView }>();
+  const [ready, setReady] = useState(false);
   useLayoutEffect(() => {
-    if (initial) return;
-    const doc = system.diagram ? unifyFields(system.diagram) : fromSystem(system);
-    const view = restoreView(readView(system.id), doc, system.revision);
-    setInitial({ doc, view });
-  }, [system, initial]);
-  if (!initial) return null;
+    setReady(true);
+  }, []);
+  if (!ready) return null;
   return (
     <ReactFlowProvider>
-      <Editor system={system} initial={initial} />
+      <Editor system={system} />
     </ReactFlowProvider>
   );
 }
-function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagram; view: StudioView } }) {
+function Editor({ system }: { system: SystemView }) {
+  // Read here, not above: a code change can start this afresh and leave what's around it as it was.
+  const [initial] = useState(() => starting(system));
   const [doc, setDoc] = useState(initial.doc);
   const [revision, setRevision] = useState(system.revision);
-  const [saved, setSaved] = useState(doc);
+  const [saved, setSaved] = useState(initial.saved);
+  const [found, setFound] = useState(initial.found);
   const [busy, setBusy] = useState(false);
   const [drawn, setDrawn] = useState(system.drawn);
   const [rules, setRules] = useState(initial.view.rules);
@@ -436,6 +443,21 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
   const drag = useRef<Diagram | null>(null);
   const current = doc.cards.find((c) => c.id === selected);
   const dirty = doc !== saved;
+  // The copy the edits came back from: this tab's own takes its place.
+  const from = useRef(initial.found?.back ? initial.found.kept.key : undefined);
+  const settled = () => setFound((f) => (f?.back ? undefined : f));
+  const unkept = useRef(false);
+  useEffect(() => {
+    if (!dirty) return forgetOwn(system.id, initial.tab);
+    if (keep(system.id, initial.tab, revision, doc)) {
+      if (from.current) forget(from.current, initial.tab);
+      from.current = undefined;
+      return;
+    }
+    if (unkept.current) return;
+    unkept.current = true;
+    say("This browser can’t keep unsaved changes, so they’re lost if this page closes. Save often.");
+  }, [dirty, doc, revision, system.id, initial.tab]);
   const right = Math.max(0, ...doc.cards.map((c) => c.position.x + 385));
   const base = "/systems/" + system.id;
   useEffect(() => {
@@ -592,6 +614,7 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
         // Older inside/outside tests came back as the system's conditions: show those, unless there are newer edits.
         const next = doc.conditions?.length && result.diagram ? result.diagram : doc;
         setSaved(next);
+        settled();
         setDoc((now) => (now === doc ? next : now));
         setDrawn(result.drawn ?? []);
         say("Diagram saved.");
@@ -993,6 +1016,13 @@ function Editor({ system, initial }: { system: SystemView; initial: { doc: Diagr
           <Background color="#364251" gap={20} />
           <CanvasControls cleanUp={cleanUp} disabled={!cards.length || only.active} />
         </ReactFlow>
+        {found && <KeptChanges found={found} close={() => setFound(undefined)}
+          bring={() => { replace(found.kept.doc); from.current = found.kept.key; setFound({ ...found, back: true }); }}
+          discard={async () => {
+            if (found.back) { replace(saved); settled(); return say("Your unsaved changes are discarded. Undo brings them back."); }
+            if (!(await sure({ title: "Discard these unsaved changes?", message: "They were never saved, so they can’t be brought back.", confirm: "Discard them" }))) return;
+            forget(found.kept.key); setFound(undefined);
+          }} />}
         {message && (
           <button className="sg-notice" role="status" onClick={() => say("")}>
             {message} ×
