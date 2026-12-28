@@ -22,7 +22,7 @@ export async function activeOf(repos: Repos, scope: RunScope): Promise<Active[]>
   }
   return [...on.values()];
 }
-export const ended = (a: Active, how: "completed" | "interrupted"): RunEvent => ({ type: "ActionEnded", action: a.action, token: a.token, name: a.name, words: a.words, how, seconds: a.second, feet: a.feet });
+export const ended = (a: Active, how: "completed" | "interrupted" | "abandoned"): RunEvent => ({ type: "ActionEnded", action: a.action, token: a.token, name: a.name, words: a.words, how, seconds: a.second, feet: a.feet });
 
 /** What was chosen, as the rules get it now: each token as the thing it is at this moment. Nothing when one is gone. */
 export function carriedBy(what: Declarable, given: Declare["given"], things: Map<string, Thing>, others: Thing[], me: Thing | undefined, held: Record<string, unknown> = {}): Record<string, unknown> | null {

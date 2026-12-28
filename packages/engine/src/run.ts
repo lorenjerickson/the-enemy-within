@@ -23,6 +23,8 @@ export type Lobby = { session: number; open: boolean; who: Record<string, { name
 /** One die in a roll, in the order the expression names them, with its sign. */
 export type RolledDie = { sides: number; rolled: number; sign: 1 | -1 };
 
+/** An action as it was planned: everything it starts with, but when. */
+export type PlannedAction = { plan: string; kind: string; words: string; from?: string[]; held?: Record<string, unknown>; given: Record<string, unknown>; gave: string[]; seconds: number };
 /** G4's events (G0c 13.1, 13.2, 13.6, 13.9 and section 8's corrections), past tense, in the model's terms. */
 export type RunEvent =
   | { type: "RunCreated"; name: string; startsAt: number }
@@ -67,7 +69,7 @@ export type RunEvent =
    * An action chosen for a token: active from now, with everything chosen for it (`given`), for `seconds` at most. Each
    * second it's active the system's rules hear of it (ActionSecond), until its time is used up or a rule interrupts it.
    */
-  | { type: "ActionStarted"; action: string; token: string; name: string; kind: string; words: string; /** Where in whoever does it what granted it is, when it isn't them. */ from?: string[]; given: Record<string, unknown>; /** What was chosen from what they have, as it was. */ held?: Record<string, unknown>; gave: string[]; seconds: number; by: string }
+  | { type: "ActionStarted"; action: string; token: string; name: string; kind: string; /** The planned one this is, in an encounter. */ plan?: string; words: string; /** Where in whoever does it what granted it is, when it isn't them. */ from?: string[]; given: Record<string, unknown>; /** What was chosen from what they have, as it was. */ held?: Record<string, unknown>; gave: string[]; seconds: number; by: string }
   | { type: "ActionSecond"; action: string; second: number; /** It has had all its seconds, and the rules hear that it completes. */ completes?: true }
   /**
    * The rules' answer to something waits for rolls they requested: none of it has happened. Once they're all in, the rules
@@ -77,7 +79,8 @@ export type RunEvent =
   | { type: "RuleWaits"; wait: string; behind: number; thrown: Record<string, RuleRoll>;
       why: { of: "action" | "completes"; action: string } | { of: "declared"; token: string; event: string; given: Record<string, unknown>; gave: string[] } | { of: "moved"; token: string; from: { x: number; y: number }; to: { x: number; y: number }; nth: number; action?: string }
         | { of: "area"; how: "enters" | "leaves" | "inside"; area: string; token: string; at: { x: number; y: number }; nth: number; action?: string }
-        | { of: "use"; how: "used" | "unused"; token: string; thing: unknown; nth: number } }
+        | { of: "use"; how: "used" | "unused"; token: string; thing: unknown; nth: number }
+        | { of: "encounter"; token: string; nth: number } }
   /** One of those rolls: whoever has the token makes it, or the GM. `key`: where it is in what the event led to. */
   | { type: "RuleRollAsked"; request: string; wait: string; key: string; token: string | null; name: string; label: string; formula: string }
   /** It was made: every die and term, and what they come to. What that means is up to the rules. */
@@ -95,7 +98,20 @@ export type RunEvent =
    */
   | { type: "ThingSet"; token: string; name: string; path: string[]; value: string; words: string; was: string; now: string; to: unknown; by: string }
   /** seconds and feet: how long it was active, and how far its token went in that time. */
-  | { type: "ActionEnded"; action: string; token: string; name: string; words: string; how: "completed" | "interrupted"; seconds: number; feet: number }
+  | { type: "ActionEnded"; action: string; token: string; name: string; words: string; how: "completed" | "interrupted" | "abandoned"; seconds: number; feet: number }
+  /**
+   * An encounter: everyone in it plans at once, then a round's seconds pass and everything planned happens in them. What
+   * isn't finished when they're over is abandoned, and the next round is planned afresh. `order`: whose comes first when
+   * two want the same thing in the same second, the highest; what it's made of is the system's.
+   */
+  | { type: "EncounterStarted"; encounter: string; by: string }
+  | { type: "OrderSet"; token: string; name: string; order: number; by: string }
+  | { type: "PlanSet"; token: string; name: string; plan: PlannedAction[]; by: string }
+  | { type: "PlanReady"; token: string; name: string; ready: boolean; by: string }
+  | { type: "RoundStarted"; round: number; seconds: number; /** Who hadn't said they were ready. */ without: string[]; by: string }
+  | { type: "RoundSecond"; second: number }
+  | { type: "RoundEnded"; round: number; /** What was planned and never began. */ dropped: { name: string; words: string }[] }
+  | { type: "EncounterEnded"; by: string }
   /**
    * F6b3: a walk cut short (by a trigger or hazard it entered, a level link it reached, or someone coming into view) is
    * held for the GM where it stopped; `to` is where it was going. The GM's only (a hidden trap's name is in it).
@@ -250,6 +266,14 @@ export function fold(s: RunState, e: RunEvent): RunState {
     case "RuleRollAnswered":
     case "RuleWaitOver":
     case "ActionEnded":
+    case "EncounterStarted":
+    case "OrderSet":
+    case "PlanSet":
+    case "PlanReady":
+    case "RoundStarted":
+    case "RoundSecond":
+    case "RoundEnded":
+    case "EncounterEnded":
     case "WalkHeld":
     case "WentOff":
     case "HoldSettled":
@@ -282,7 +306,8 @@ export const foldAll = (events: Iterable<RunEvent>, from: RunState = EMPTY) => {
 };
 
 /** Whether an event can be seen by everyone in the run, or by the GM only (EV12). */
-export const gmOnly = (e: RunEvent) => e.type === "RunRebased" || e.type === "TokensPlaced" || e.type === "TokenMoved" || e.type === "ActionStarted" || e.type === "ActionSecond" || e.type === "ValueSet" || e.type === "ThingSet" || e.type === "RuleWaits" || e.type === "RuleRollAsked" || e.type === "RuleRollAnswered" || e.type === "RuleWaitOver" || e.type === "ActionEnded" || e.type === "WalkHeld" || e.type === "WentOff" || e.type === "HoldSettled" ||
+const OF_ENCOUNTERS = new Set(["EncounterStarted", "OrderSet", "PlanSet", "PlanReady", "RoundStarted", "RoundSecond", "RoundEnded", "EncounterEnded"]);
+export const gmOnly = (e: RunEvent) => OF_ENCOUNTERS.has(e.type) || e.type === "RunRebased" || e.type === "TokensPlaced" || e.type === "TokenMoved" || e.type === "ActionStarted" || e.type === "ActionSecond" || e.type === "ValueSet" || e.type === "ThingSet" || e.type === "RuleWaits" || e.type === "RuleRollAsked" || e.type === "RuleRollAnswered" || e.type === "RuleWaitOver" || e.type === "ActionEnded" || e.type === "WalkHeld" || e.type === "WentOff" || e.type === "HoldSettled" ||
   e.type === "LevelLinkOffered" || e.type === "LevelLinkTaken" || e.type === "LevelLinkDeclined" || e.type === "Pinged" || e.type === "RunCharacterWritten" || e.type === "RunCharacterGivenBack" ||
   e.type === "RunDiscoveryWritten" || e.type === "RunDiscoveryRemoved" || e.type === "RunObjectiveWritten" || e.type === "RunObjectiveRemoved" ||
   e.type === "DiscoveryRevealed" || e.type === "RevealRetracted" || e.type === "ObjectiveAssigned" || e.type === "ObjectiveSettled" || e.type === "CheckRolled" || e.type === "RollAsked" || e.type === "RollAnswered" || e.type === "RollClosed" || e.type === "HazardLanded" ||

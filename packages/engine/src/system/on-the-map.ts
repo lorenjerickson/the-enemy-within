@@ -15,9 +15,11 @@ type Kind = { name?: string; kindOf?: string; stands?: "characters" | "creatures
 export type InArea = "enters" | "leaves" | "inside";
 /** What someone does with something they have that its entity has an event for: it's in use from now on, or not any more. */
 export type InUse = "used" | "unused";
+/** An encounter it's in begins. */
+export type Begins = "encounter";
 /** When an action's event happens: every second it's active, or once, when it has had them all. */
 export type OfAction = "second" | "completes";
-type Event = { on?: string; comes?: "declared" | "moved" | OfAction | InArea | InUse; lasts?: string; phrase?: string; roles: Record<string, { kind: string }>; fields: Record<string, string> };
+type Event = { on?: string; comes?: "declared" | "moved" | OfAction | InArea | InUse | Begins; lasts?: string; phrase?: string; roles: Record<string, { kind: string }>; fields: Record<string, string> };
 type System = { kinds?: Record<string, Kind>; events?: Record<string, Event>; lists?: Record<string, { values?: unknown }> };
 
 /** One thing an event carries that whoever declares it has to give: a token, a spot, one of a list, or a value they type. */
@@ -40,9 +42,9 @@ export function entityOf(b: object, token: "character" | "creature"): string | u
 /** The entity the hazards or the triggers on a map are, when the system says one is: its rules decide what they do, not the platform. */
 export const areaEntity = (b: object, area: "hazard" | "trigger"): string | undefined => Object.entries((b as System).kinds ?? {}).find(([, k]) => k.stands === `${area}s`)?.[0];
 /** Whether any of its events comes this way. */
-export const hears = (b: object, how: InArea | InUse): boolean => comes(b as System, how).length > 0;
+export const hears = (b: object, how: InArea | InUse | Begins): boolean => comes(b as System, how).length > 0;
 /** The events an area, or something someone has, has when they do this with it: each carries it, and them when it says who. */
-export function areaEvents(b: object, how: InArea | InUse, area: Thing, who: Thing): { type: string; [k: string]: unknown }[] {
+export function areaEvents(b: object, how: InArea | InUse | Begins, area: Thing, who: Thing): { type: string; [k: string]: unknown }[] {
   const sys = b as System;
   return comes(sys, how).flatMap(([type, e]) => {
     if (!e.on || !is(sys, area.$is, e.on)) return [];

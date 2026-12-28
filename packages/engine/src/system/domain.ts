@@ -14,7 +14,7 @@ type Card = { id: string; name: string; kind: string; kindOf?: string; stands?: 
 type Field = { type: string; name?: string; row?: string; link?: true; many?: true; /** What it holds is in use: its actions are for whoever has it. */ inUse?: true; /** On an action: it's what granted it. */ grantor?: true; /** In a map of things: the thing's field that has to be the key it's under. */ match?: string };
 /** Which tokens on a map an entity is. */
 type Stands = "characters" | "creatures" | "all" | "hazards" | "triggers";
-type Comes = "declared" | "moved" | "second" | "completes" | "enters" | "leaves" | "inside" | "used" | "unused";
+type Comes = "declared" | "moved" | "second" | "completes" | "enters" | "leaves" | "inside" | "used" | "unused" | "encounter";
 type Kind = { stands?: Stands; name?: string; /** The one this is a kind of. */ kindOf?: string; mine?: boolean; drawn?: true; fields?: Record<string, Field>; /** The actions it grants. */ grants?: string[]; /** As an action: what its fields are, unless they're asked for. */ values?: Record<string, unknown> };
 type Event = { mine?: boolean; drawn?: true; on?: string; comes?: Comes; /** The action's field that says how many seconds it lasts at most. */ lasts?: string; phrase?: string; roles: Record<string, { kind: string; count: string }>; fields: Record<string, string>; say?: string };
 type Domain = { kinds?: Record<string, Kind>; events?: Record<string, Event> };

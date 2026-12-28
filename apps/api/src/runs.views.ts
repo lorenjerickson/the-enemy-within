@@ -40,6 +40,14 @@ const what = (e: RunEvent): LogEntry["what"] => {
     case "RuleWaitOver": return { type: "rule-roll", how: "dropped", name: ("dropped" in e && e.dropped?.name) || "", label: ("dropped" in e && e.dropped?.label) || "", formula: "", total: null };
     case "ActionStarted": return { type: "action", name: e.name, what: e.words, how: "started", gave: e.gave, seconds: e.seconds, feet: 0 };
     case "ActionEnded": return { type: "action", name: e.name, what: e.words, how: e.how, gave: [], seconds: e.seconds, feet: Math.round(e.feet) };
+    case "EncounterStarted": return { type: "encounter", how: "started", round: 1, name: "", words: [], order: null };
+    case "EncounterEnded": return { type: "encounter", how: "ended", round: 0, name: "", words: [], order: null };
+    case "OrderSet": return { type: "encounter", how: "order", round: 0, name: e.name, words: [], order: e.order };
+    case "PlanSet": return { type: "encounter", how: "planned", round: 0, name: e.name, words: e.plan.map((p) => p.words), order: null };
+    case "PlanReady": return { type: "encounter", how: e.ready ? "ready" : "unready", round: 0, name: e.name, words: [], order: null };
+    case "RoundStarted": return { type: "encounter", how: "round", round: e.round, name: "", words: e.without, order: null };
+    case "RoundSecond": return { type: "encounter", how: "second", round: e.second, name: "", words: [], order: null };
+    case "RoundEnded": return { type: "encounter", how: "over", round: e.round, name: "", words: e.dropped.map((d) => `${d.name}'s ${d.words}`), order: null };
     case "ActionSecond": return { type: "action", name: "", what: "", how: "second", gave: [], seconds: e.second, feet: 0 };
     case "TokenMoved": return { type: "moved", name: e.name, put: !!e.put, ...(e.short ? { short: e.short } : {}), feet: Math.round(e.path.slice(1).reduce((n, p, i) => n + Math.hypot(p.x - e.path[i]!.x, p.y - e.path[i]!.y), 0)) };
     case "RunDiscoveryWritten": return { type: "discovery", how: e.made ? "made" : "changed", name: String(e.fields.name ?? "") };
@@ -87,7 +95,7 @@ export const entry = (r: Recorded, names: Map<string, string>): LogEntry => ({
 /** Who may see a recorded event: the GM everything, anyone else what's open (EV12; per character from F3/F6). */
 export const visibleTo = (scope: RunScope, r: Recorded) => scope.as === "gm" || !r.gmOnly;
 /** What an active action does each second isn't a line of the log: that it began and how it ended are. */
-const logged = (r: Recorded) => !(r.event.type === "ActionSecond" || r.event.type === "RuleWaits" || (r.event.type === "RuleWaitOver" && !r.event.dropped) || (r.event.type === "TokenMoved" && r.event.action));
+const logged = (r: Recorded) => !(["ActionSecond", "RoundSecond", "PlanSet", "PlanReady", "RuleWaits"].includes(r.event.type) || (r.event.type === "RuleWaitOver" && !r.event.dropped) || (r.event.type === "TokenMoved" && r.event.action));
 
 export async function runView(repos: Repos, scope: RunScope): Promise<RunView> {
   const [{ state, position }, events] = await Promise.all([repos.runs.current(scope), repos.runs.read(scope)]);

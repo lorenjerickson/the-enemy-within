@@ -64,6 +64,7 @@ export const shapes: Record<string, [string, string]> = {
   "Ask to move": ["when:Signal,if:Boolean,mover:Any,to:Position,at most:Number", "moved:Signal"],
   "Request Roll": ["when:Signal,if:Boolean,roll:Dice formula,who:Any", "rolled:Signal,total:Number"],
   "Interrupt Action": ["when:Signal,if:Boolean,action:Any", "interrupted:Signal"],
+  "Set Order": ["when:Signal,if:Boolean,who:Any,order:Number", "set:Signal"],
   End: ["when:Signal", ""],
 };
 /** The system's own words for a type, as the canvas names it. An event is about a creature, whatever kind of one it is. */
@@ -655,7 +656,7 @@ export function standAs(doc: Diagram, card: Card, stands: Stands | undefined) {
   if (stands) card.stands = stands; else delete card.stands;
 }
 /** When an event happens, other than when a rule publishes it. */
-export const COMES: Record<NonNullable<Row["comes"]>, string> = { declared: "A player declares it", moved: "Something on the map moved", second: "Every second of this action", completes: "This action completes", enters: "Someone enters it", leaves: "Someone leaves it", inside: "Every second someone is in it", used: "Someone starts using it", unused: "Someone stops using it" };
+export const COMES: Record<NonNullable<Row["comes"]>, string> = { declared: "A player declares it", moved: "Something on the map moved", second: "Every second of this action", completes: "This action completes", enters: "Someone enters it", leaves: "Someone leaves it", inside: "Every second someone is in it", used: "Someone starts using it", unused: "Someone stops using it", encounter: "An encounter begins" };
 const USE = ["used", "unused"] as const;
 const AREA = ["enters", "leaves", "inside"] as const;
 /** What an event of an area still needs: its entity, or one it's a kind of for some area, has to be one on a map. */
@@ -666,6 +667,8 @@ export const lengths = (doc: Diagram, card: Card) => lineage(doc.cards, card).fl
 export function setComes(doc: Diagram, card: Card, event: Row, comes: Row["comes"]) {
   delete event.lasts;
   if (comes) event.comes = comes; else delete event.comes;
+  // It happens to each of those in it, so it carries whoever it is.
+  if (comes === "encounter" && !partsOf(event).some((p) => lineage(doc.cards, card).some((c) => c.name === p.type))) setParts(doc, event, [{ name: "who", type: card.name }, ...partsOf(event)]);
   const area = [...AREA, ...USE].some((x) => x === comes);
   if (!ofAction(comes) && !area) return;
   const most = area ? [] : lengths(doc, card), tokens = doc.cards.filter(isToken), parts = partsOf(event), is = (name: string, of: Card[]) => of.some((c) => c.name === name);

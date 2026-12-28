@@ -73,7 +73,7 @@ test("a rule reads where a token is, from the entity itself, unless it has a pos
 
 test("commands are named as commands, and a move drawn before keeps its connections", () => {
   const commands = ruleOffers({ conditions: [], filters: [], formulas: [] }, []).find(([g]) => g === "Commands")![1];
-  assert.deepEqual(commands.map((o) => o.label), ["Move Token", "Change Value", "Publish Event", "Request Roll", "Interrupt Action"]);
+  assert.deepEqual(commands.map((o) => o.label), ["Move Token", "Change Value", "Publish Event", "Request Roll", "Interrupt Action", "Set Order"]);
   const old = step("Ask to move", 0, 0), ids = old.rows.map((r) => r.id);
   old.rows[2]!.name = "thing"; old.rows.at(-1)!.name = "asked";
   const [now] = editableDiagram({ version: 1, cards: [old as Card], wires: [] }).cards;

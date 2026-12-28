@@ -4,7 +4,7 @@ import type { SystemSummary } from "@wanderlust/contracts";
 import type { HealthChange } from "@wanderlust/engine/run";
 import { turnOfTheCentury } from "@wanderlust/engine/system/bundles";
 import { loadSystem, TooDeep, type Awaited, type Bundle, type Came, type Event, type Platform } from "@wanderlust/engine/system/interpreter";
-import { actionOf, areaEntity, areaEvents, asksToMove, declarable, entityOf, hears, usedBy, movedEvents, startsAs, valueWords, type Declarable, type InArea, type InUse, type Thing } from "@wanderlust/engine/system/on-the-map";
+import { actionOf, areaEntity, areaEvents, asksToMove, declarable, entityOf, hears, usedBy, movedEvents, startsAs, valueWords, type Declarable, type Begins, type InArea, type InUse, type Thing } from "@wanderlust/engine/system/on-the-map";
 import { onMap, POSITION } from "@wanderlust/engine/system/kinds";
 import { possession, type GearRules } from "@wanderlust/engine/gear";
 import { equipmentRules } from "@wanderlust/engine/system/equipment";
@@ -170,10 +170,10 @@ export function systemFrom(bundle: Bundle) {
       const entity = areaEntity(bundle, t.of), kinds = (bundle as { kinds?: Parameters<typeof onMap>[0] }).kinds ?? {};
       return entity ? { ...startsAs(bundle, entity), $is: entity, $token: t.id, $at: t.at, ...(onMap(kinds, entity) ? { [POSITION]: { $is: "position", ...t.at } } : {}), name: t.name || (kinds[entity] as { name?: string }).name || "" } : null;
     },
-    hears: (how: InArea | InUse) => hears(bundle, how),
+    hears: (how: InArea | InUse | Begins) => hears(bundle, how),
     usedBy: (thing: Thing) => usedBy(bundle, thing),
     /** What happens in the system when someone does this with an area, or with something they have. */
-    areaEvents: (how: InArea | InUse, area: Thing, who: Thing) => areaEvents(bundle, how, area, who),
+    areaEvents: (how: InArea | InUse | Begins, area: Thing, who: Thing) => areaEvents(bundle, how, area, who),
     /** What this thing's player can declare, given what isn't on the map. */
     declarable: (thing: Thing, others: Thing[]) => declarable(bundle, thing, others),
     /** An action that's active for this thing. */

@@ -13,7 +13,7 @@ export const entity = (id: string, name: string, rows: Row[] = [], more: object 
 export const field = (id: string, name: string, type: string, fieldType: object): Row => ({ id, group: "Fields", name, type, fieldType });
 export const plain = (id: string, name: string, type = "Number") => field(id, name, type, { kind: "primitive", name: type });
 export const link = (id: string, name: string, ref: string, type: string): Row => ({ id, group: "Relationships", name, ref, type });
-export const event = (id: string, name: string, type: string, comes?: "declared" | "moved" | "second" | "completes" | "enters" | "leaves" | "inside" | "used" | "unused", lasts?: string): Row => ({ id, group: "Publishes", name, type, ...(comes ? { comes } : {}), ...(lasts ? { lasts } : {}) });
+export const event = (id: string, name: string, type: string, comes?: "declared" | "moved" | "second" | "completes" | "enters" | "leaves" | "inside" | "used" | "unused" | "encounter", lasts?: string): Row => ({ id, group: "Publishes", name, type, ...(comes ? { comes } : {}), ...(lasts ? { lasts } : {}) });
 /** An action an entity grants. */
 export const grants = (id: string, ref: string, name: string): Row => ({ id, group: "Grants", name, ref, type: name });
 export const handles = (id: string, name: string, ref: string, of: string): Row => ({ id, group: "Handles", name, type: "", ref, event: of });
@@ -78,6 +78,7 @@ export const apart = (id: string) => step(id, "Feet between", [inp(id + ".from",
 export const pointing = (id: string, way: "toward" | "away from") => step(id, way === "toward" ? "Point toward" : "Point away", [inp(id + ".from", "from", "Position"), inp(id + ".other", way, "Position"), inp(id + ".feet", "feet", "Number"), out(id + ".position", "position", "Position")]);
 export const askMove = (id: string) => step(id, "Ask to move", [inp(id + ".when", "when", "Signal"), inp(id + ".if", "if", "Boolean"), inp(id + ".thing", "thing", "Any"), inp(id + ".to", "to", "Position"), inp(id + ".most", "at most", "Number"), out(id + ".asked", "asked", "Signal")]);
 /** Ends the action it's given, or the one whoever it's given is doing. */
+export const placed = (id: string) => step(id, "Set Order", [inp(id + ".when", "when", "Signal"), inp(id + ".if", "if", "Boolean"), inp(id + ".who", "who", "Any"), inp(id + ".order", "order", "Number"), out(id + ".set", "set", "Signal")]);
 export const interrupts = (id: string) => step(id, "Interrupt Action", [inp(id + ".when", "when", "Signal"), inp(id + ".if", "if", "Boolean"), inp(id + ".action", "action", "Any"), out(id + ".interrupted", "interrupted", "Signal")]);
 /** A value and its cases, each with its own yes or no, and one for none of them. */
 export const ifElse = (id: string, type: string, cases: number) => { const all = Array.from({ length: cases }, (_, i) => i + 1); return step(id, "If / else", [inp(id + ".value", "value", type), ...all.map((i) => inp(`${id}.case${i}`, "case " + i, type)), ...all.map((i) => out(`${id}.then${i}`, "then " + i, "Boolean")), out(id + ".else", "else", "Boolean")]); };

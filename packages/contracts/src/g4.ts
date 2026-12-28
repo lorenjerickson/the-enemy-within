@@ -113,7 +113,8 @@ export const LogEntry = z.object({
     z.object({ type: z.literal("value"), name: z.string(), what: z.string(), from: z.union([z.number(), z.boolean()]).nullable(), to: z.union([z.number(), z.boolean()]) }),
     /** A roll one of the rules requested: asked, made, or dropped. The dice aren't the GM's to see. */
     z.object({ type: z.literal("rule-roll"), how: z.enum(["asked", "rolled", "dropped"]), name: z.string(), label: z.string(), formula: z.string(), total: z.number().nullable() }),
-    z.object({ type: z.literal("action"), name: z.string(), what: z.string(), how: z.enum(["started", "second", "completed", "interrupted"]), gave: z.array(z.string()), seconds: z.number().nonnegative(), feet: z.number().nonnegative() }),
+    z.object({ type: z.literal("encounter"), how: z.enum(["started", "ended", "order", "planned", "ready", "unready", "round", "second", "over"]), round: z.number(), name: z.string(), words: z.array(z.string()), order: z.number().nullable() }),
+    z.object({ type: z.literal("action"), name: z.string(), what: z.string(), how: z.enum(["started", "second", "completed", "interrupted", "abandoned"]), gave: z.array(z.string()), seconds: z.number().nonnegative(), feet: z.number().nonnegative() }),
     /** F6b3: a walk held for the GM (why), and how the GM settled it. */
     z.object({ type: z.literal("held"), name: z.string(), cause: z.object({ kind: z.enum(["trigger", "hazard", "link", "seen"]), name: z.string() }) }),
     /** F6P6: a trigger or hazard went off as someone walked (the GM's log). */
@@ -300,6 +301,12 @@ export const Sight = z.object({
   /** The actions active now, by who's doing them: how many seconds each has had, of the most it lasts. */
   /** The rolls the rules wait for that are this person's to make; the GM has everyone's (`yours` false: someone else's). */
   rolls: z.array(z.object({ id: z.string(), name: z.string(), label: z.string(), formula: z.string(), yours: z.boolean() })).default([]),
+  /** The encounter everyone is in: its round, who's ready, and what whoever this is plans for it. */
+  encounter: z.object({
+    round: z.number(), seconds: z.number(), /** The second being played, or nothing while everyone plans. */ second: z.number().nullable(), waits: z.boolean(),
+    who: z.array(z.object({ token: z.string(), name: z.string(), ready: z.boolean(), planned: z.number(), mine: z.boolean(), order: z.number().nullable() })),
+    plan: z.array(z.object({ id: z.string(), words: z.string(), gave: z.array(z.string()), from: z.number(), seconds: z.number(), fits: z.boolean() })),
+  }).nullable().default(null),
   doing: z.array(z.object({ token: z.string(), words: z.string(), second: z.number(), seconds: z.number() })).default([]),
   /** F6b2: the GM watching as a character: its name. */
   watching: z.string().nullable(),

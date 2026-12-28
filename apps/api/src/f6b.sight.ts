@@ -19,6 +19,7 @@ import { VIEW_SECONDS, mediaKey, newId, refused, type ObjectStore, type RunScope
 import { RUN_QUEUE, RunQueue } from "./runs.queue.ts";
 import { ActionClock } from "./runs.clock.ts";
 import { activeOf, carriedBy, ended, type Active } from "./f6b.actions.ts";
+import { encounterOf, ENCOUNTER_WORDS, inOrder, membersOf, ROUND_SECONDS, type Encounter } from "./f6e.encounter.ts";
 import { asOf, doneView, waitsOf, type Given, type RollView, type Wait, type Why } from "./f6b.waits.ts";
 import { RunsGateway } from "./runs.gateway.ts";
 import { signed } from "./auth/guard.ts";
@@ -45,6 +46,10 @@ export const ACTING_WORDS = { watching: "They're playing: look, don't touch." } 
 
 /** F6b1: what a viewer sees of the run's map: the tokens, and for a player their character's sight. */
 export type Sight = {
+  /** The encounter everyone is in: its round, the second being played (nothing while everyone plans), who's ready, and what whoever this is plans. */
+  encounter?: { round: number; seconds: number; second: number | null; waits: boolean;
+    who: { token: string; name: string; ready: boolean; planned: number; mine: boolean; order: number | null }[];
+    plan: { id: string; words: string; gave: string[]; from: number; seconds: number; fits: boolean }[] } | null;
   tokens: SeenToken[];
   /** A player's: where their character is and what it sees (a polygon, in feet); null for the GM and spectators. */
   sight: { token: string; level: string; at: Point; polygon: Point[]; walk: { at: Point; polygon: Point[] }[] | null; speeds: { walking: number; running: number } | null } | null;
@@ -169,6 +174,7 @@ export class SightController {
       inSight = (p) => insidePolygon(p, seen.polygon);
     }
     if (!token) throw refused("no-token", "That token isn't on the map.");
+    if (await encounterOf(this.repos, scope)) throw refused("encounter", ENCOUNTER_WORDS.walk);
     if ((await holdsOf(this.repos, scope)).some((h) => h.token === token.id)) {
       throw refused("held", scope.as === "gm" ? "This walk is waiting for you: settle it first." : "Waiting for the GM.");
     }
@@ -213,7 +219,9 @@ export class SightController {
     if (what.problem) throw refused("no-event", what.problem);
     if (what.action && scope.as === "gm" && foldAll((await this.repos.runs.read(scope)).map((r) => r.event)).status !== "in-session") throw refused("no-session", WALK_WORDS.noSession);
     // What was chosen runs to its end, or until a rule interrupts it: nothing takes its place.
-    const busy = (await activeOf(this.repos, scope)).find((a) => a.token === me.id);
+    const busy = (await activeOf(this.repos, scope)).find((a) => a.token === me.id), encounter = await encounterOf(this.repos, scope);
+    if (encounter && !what.action) throw refused("encounter", ENCOUNTER_WORDS.notAction);
+    if (encounter && encounter.second !== null) throw refused("playing", ENCOUNTER_WORDS.playing);
     if (busy) throw refused("active", DECLARE_WORDS.active(busy.name, busy.words));
     const polygon = seen.sight.polygon, inSight = (p: Point) => insidePolygon(p, polygon);
     // Who declares it is always whoever is asking: nothing they send can put someone else there.
@@ -241,7 +249,10 @@ export class SightController {
     if (what.action) {
       const seconds = longest(what, carried);
       if (seconds === null) throw refused("not-given", `${what.words} has to last more than 0 seconds.`);
-      await recordInRun(this.repos, this.queue, this.gateway, scope, { type: "ActionStarted", action: newId(), token: me.id, name: me.name, kind: what.action.kind, words: what.words, ...(what.action.from.length ? { from: what.action.from } : {}), ...heldOf(what, given, carried), given: Object.fromEntries(what.asks.map((a) => [a.name, given[a.name]])), gave, seconds, by: scope.userId });
+      const chosen = { kind: what.action.kind, words: what.words, ...(what.action.from.length ? { from: what.action.from } : {}), ...heldOf(what, given, carried), given: Object.fromEntries(what.asks.map((a) => [a.name, given[a.name]])), gave, seconds };
+      await recordInRun(this.repos, this.queue, this.gateway, scope, encounter
+        ? { type: "PlanSet", token: me.id, name: me.name, plan: [...(encounter.plans.get(me.id) ?? []), { plan: newId(), ...chosen }], by: scope.userId }
+        : { type: "ActionStarted", action: newId(), token: me.id, name: me.name, ...chosen, by: scope.userId });
       return this.sightFor(scope, undefined, acting);
     }
     const events = await this.andThen(scope, [], { event: { type: event, ...(what.self ? { [what.self]: things.get(me.id) } : {}), ...carried }, by: me, given, gave, inSight });
@@ -257,7 +268,9 @@ export class SightController {
   async second(of: RunScope): Promise<boolean> {
     const scope = await this.asGm(of);
     return this.queue.run(scope.runId, "clock", "a second of actions", async () => {
-      const { state, position } = await this.repos.runs.current(scope), actions = state.status === "in-session" ? await activeOf(this.repos, scope) : [];
+      const { state, position } = await this.repos.runs.current(scope), encounter = await encounterOf(this.repos, scope);
+      if (encounter) return state.status === "in-session" && this.roundSecond(scope, encounter);
+      const actions = state.status === "in-session" ? await activeOf(this.repos, scope) : [];
       const inside = state.status === "in-session" ? await this.inside(scope) : [];
       if (!actions.length && !inside.length) return false;
       let events: RunEvent[];
@@ -272,6 +285,126 @@ export class SightController {
       await this.gateway.published(scope, await this.repos.runs.append(scope, { idempotencyKey: newId(), expectedPosition: position, decide: () => ({ ok: true, events }) }));
       return true;
     });
+  }
+  /** Whether anyone in the run has something to answer: in an encounter, everyone waits for them. */
+  private async held(scope: RunScope) {
+    return !!((await waitsOf(this.repos, scope)).length || (await holdsOf(this.repos, scope)).length || (await offersOf(this.repos, scope)).length);
+  }
+  /**
+   * One second of a round: whoever is doing nothing begins the next thing they planned, and then it's a second as any
+   * other. Once the round has had all of its seconds, what isn't finished is abandoned and everyone plans again.
+   */
+  private async roundSecond(scope: RunScope, encounter: Encounter): Promise<boolean> {
+    if (encounter.second === null || (await this.held(scope))) return false;
+    const record = async (events: RunEvent[]) => {
+      if (!events.length) return;
+      const { position } = await this.repos.runs.current(scope);
+      await this.gateway.published(scope, await this.repos.runs.append(scope, { idempotencyKey: newId(), expectedPosition: position, decide: () => ({ ok: true, events }) }));
+    };
+    const over = encounter.second >= ROUND_SECONDS, first: RunEvent[] = [], busy = new Set<string>(), tokens = await tokensOf(this.repos, scope), by = inOrder(encounter);
+    for (const a of await activeOf(this.repos, scope)) {
+      const token = tokens.find((t) => t.id === a.token);
+      if (token && a.second < a.seconds) { if (over) first.push(ended(a, "abandoned")); else busy.add(a.token); continue; }
+      if (token && !a.completes && (await this.heardOf(this.repos, scope, a, token, "completes"))) { busy.add(a.token); continue; }
+      first.push(ended(a, token ? "completed" : "interrupted"));
+      if (token && a.feet) first.push(...(await this.walk(scope, token, [token.at, token.at], token.at, undefined, this.repos, "end")).slice(1));
+    }
+    if (over && !busy.size) {
+      const dropped = [...encounter.plans].flatMap(([id, plan]) => plan.map((p) => ({ name: tokens.find((t) => t.id === id)?.name ?? "", words: p.words })));
+      await record([...first, { type: "RoundEnded", round: encounter.round, dropped }]);
+      return false;
+    }
+    if (!over) for (const t of [...tokens].sort((a, b) => by(a.id, b.id))) {
+      const next = busy.has(t.id) ? undefined : encounter.plans.get(t.id)?.[0];
+      if (next) first.push({ type: "ActionStarted", action: newId(), token: t.id, name: t.name, ...next, by: scope.userId });
+    }
+    // Begun before the second is: what the rules are told of it, they can be told again.
+    await record(first);
+    // Where someone's walk ended can be the GM's to settle first.
+    if (await this.held(scope)) return false;
+    const actions = (await activeOf(this.repos, scope)).sort((a, b) => by(a.token, b.token)), inside = over ? [] : (await this.inside(scope)).sort((a, b) => by(a.token.id, b.token.id));
+    const beat: RunEvent[] = over ? [] : [{ type: "RoundSecond", second: encounter.second + 1 }];
+    try { await record(await this.oneSecond(scope, actions, inside, beat)); }
+    catch (e) {
+      if ((e as { reason?: string }).reason !== "endless") throw e;
+      await record([...beat, ...actions.flatMap((a): RunEvent[] => [{ type: "RuleSaid", id: a.token, what: a.words, words: `${a.name}'s ${a.words}: ${DECLARE_WORDS.endless}` }, ended(a, "interrupted")])]);
+    }
+    return true;
+  }
+
+  /** The GM begins and ends an encounter, and plays its rounds once everyone is ready, or without whoever isn't. */
+  @Post("encounter/:how")
+  @HttpCode(200)
+  @Needs({ as: "viewer" })
+  async encounter(@Req() req: unknown, @Param("how") how: string, @Query("playing") playing?: string, @Query("acting") acting?: string): Promise<Sight> {
+    const scope = await this.acting(req, playing);
+    if (how === "ready" || how === "unready") {
+      const me = await this.planner(scope, acting), { encounter } = me;
+      if (encounter.second !== null) throw refused("playing", ENCOUNTER_WORDS.playing);
+      if (encounter.ready.has(me.id) !== (how === "ready")) await recordInRun(this.repos, this.queue, this.gateway, scope, { type: "PlanReady", token: me.id, name: me.name, ready: how === "ready", by: scope.userId });
+      return this.sightFor(scope, undefined, acting);
+    }
+    if (scope.as !== "gm") throw refused("not-gm", ENCOUNTER_WORDS.notGm);
+    if (foldAll((await this.repos.runs.read(scope)).map((r) => r.event)).status !== "in-session") throw refused("no-session", "An encounter begins once the session has.");
+    const encounter = await encounterOf(this.repos, scope), members = await membersOf(this.repos, scope), by = scope.userId;
+    if (how === "start") {
+      if (encounter) throw refused("encounter", ENCOUNTER_WORDS.already);
+      await this.queue.run(scope.runId, scope.userId, "an encounter", async () => {
+        const { position } = await this.repos.runs.current(scope), system = await systemOf(this.repos, scope), start: RunEvent[] = [{ type: "EncounterStarted", encounter: newId(), by }, ...(await activeOf(this.repos, scope)).map((a) => ended(a, "interrupted"))], heard: Heard[] = [];
+        if (system.hears("encounter")) for (const t of members) for (const [nth, event] of (await this.heardBegin(this.repos, scope, t)).entries()) heard.push({ event, about: { id: t.of.id, name: t.name }, why: { of: "encounter", token: t.id, nth } });
+        const events = await this.andThen(scope, start, undefined, heard);
+        await this.gateway.published(scope, await this.repos.runs.append(scope, { idempotencyKey: newId(), expectedPosition: position, decide: () => ({ ok: true, events }) }));
+      });
+      return this.sightFor(scope, undefined, acting);
+    }
+    if (!encounter) throw refused("no-encounter", ENCOUNTER_WORDS.none);
+    if (how === "end") {
+      await recordInRun(this.repos, this.queue, this.gateway, scope, [...(await activeOf(this.repos, scope)).map((a) => ended(a, "abandoned")), { type: "EncounterEnded", by }]);
+      return this.sightFor(scope, undefined, acting);
+    }
+    if (how !== "play" && how !== "play-anyway") throw refused("no-encounter", ENCOUNTER_WORDS.none);
+    if (encounter.second !== null) throw refused("playing", ENCOUNTER_WORDS.playing);
+    if (await this.held(scope)) throw refused("rolls", ENCOUNTER_WORDS.rolls);
+    const without = members.filter((t) => !encounter.ready.has(t.id)).map((t) => t.name);
+    if (without.length && how === "play") throw refused("not-ready", ENCOUNTER_WORDS.notReady);
+    await recordInRun(this.repos, this.queue, this.gateway, scope, { type: "RoundStarted", round: encounter.round, seconds: ROUND_SECONDS, without, by });
+    return this.sightFor(scope, undefined, acting);
+  }
+  /** Takes one thing back out of a plan. */
+  @Post("plan/:plan/remove")
+  @HttpCode(200)
+  @Needs({ as: "viewer" })
+  async unplan(@Req() req: unknown, @Param("plan") id: string, @Query("playing") playing?: string, @Query("acting") acting?: string): Promise<Sight> {
+    const scope = await this.acting(req, playing), me = await this.planner(scope, acting), plan = me.encounter.plans.get(me.id) ?? [];
+    if (me.encounter.second !== null) throw refused("playing", ENCOUNTER_WORDS.playing);
+    if (!plan.some((p) => p.plan === id)) throw refused("no-plan", ENCOUNTER_WORDS.gone);
+    await recordInRun(this.repos, this.queue, this.gateway, scope, { type: "PlanSet", token: me.id, name: me.name, plan: plan.filter((p) => p.plan !== id), by: scope.userId });
+    return this.sightFor(scope, undefined, acting);
+  }
+  /** Whose plan is being made: the player's own character, or the token the GM acts as. */
+  private async planner(scope: RunScope, acting?: string) {
+    const actor = await this.actor(scope, acting), encounter = await encounterOf(this.repos, scope);
+    if (!encounter) throw refused("no-encounter", ENCOUNTER_WORDS.none);
+    if (actor?.how === "watching" || (scope.as !== "gm" && scope.as !== "player")) throw refused("watching", ACTING_WORDS.watching);
+    if (scope.as === "gm" && !actor) throw refused("act-as", DECLARE_WORDS.actAs);
+    if (scope.as === "player" && (await keptOut(this.repos, scope))) throw refused("kept-out", LEFT_OUT);
+    const mine = actor?.token ?? (await partyOf(this.repos, scope)).members.filter((m) => m.userId === scope.userId).map((m) => `party:${m.character.id}`)[0], token = (await tokensOf(this.repos, scope)).find((t) => t.id === mine);
+    if (!token) throw refused("not-on-map", WALK_WORDS.notOnMap);
+    return { id: token.id, name: token.name, encounter };
+  }
+  private async heardBegin(repos: Repos, scope: RunScope, token: RunToken) {
+    const me = (await this.things(repos, scope, token.level)).things.get(token.id);
+    return me ? (await systemOf(repos, scope)).areaEvents("encounter", me, me) : [];
+  }
+  /** The encounter as whoever looks sees it: others' plans are theirs until they're played. */
+  private async encounterFor(scope: RunScope, me: string | undefined, seen: { id: string }[]): Promise<NonNullable<Sight["encounter"]> | null> {
+    const e = await encounterOf(this.repos, scope);
+    if (!e) return null;
+    const by = inOrder(e), members = (await membersOf(this.repos, scope)).filter((t) => scope.as === "gm" || t.id.startsWith("party:") || seen.some((s) => s.id === t.id)).sort((a, b) => by(a.id, b.id)), long = (id: string) => (e.plans.get(id) ?? []).reduce((n, p) => n + p.seconds, 0);
+    let from = 0;
+    return { round: e.round, seconds: ROUND_SECONDS, second: e.second, waits: await this.held(await this.asGm(scope)),
+      who: members.map((t) => ({ token: t.id, name: t.name, ready: e.ready.has(t.id), planned: scope.as === "gm" || t.id === me ? long(t.id) : 0, mine: t.id === me, order: e.order.get(t.id) ?? null })),
+      plan: (me ? e.plans.get(me) ?? [] : []).map((p) => { const at = from; from += p.seconds; return { id: p.plan, words: p.words, gave: p.gave, from: at, seconds: p.seconds, fits: from <= ROUND_SECONDS }; }) };
   }
   /** The tokens whose actions have no second now: whoever waits for an answer, or has a roll to make, or whose last second isn't over. */
   private async waiting(repos: Repos, scope: RunScope, actions: Active[]): Promise<Set<string>> {
@@ -315,8 +448,8 @@ export class SightController {
     const { things } = await this.things(repos, scope, by.level), me = things.get(by.id)!, was = fromCopy(thing, things) as Thing;
     return (await systemOf(repos, scope)).areaEvents(how, hasAll(me).find(([, x]) => alike(x, was))?.[1] ?? was, me);
   }
-  private async oneSecond(scope: RunScope, actions: Active[], inside: { area: string; token: RunToken }[]): Promise<RunEvent[]> {
-    const out: RunEvent[] = [], heard: Heard[] = [], system = await systemOf(this.repos, scope), waiting = await this.waiting(this.repos, scope, actions), completing: string[] = [];
+  private async oneSecond(scope: RunScope, actions: Active[], inside: { area: string; token: RunToken }[], start: RunEvent[] = []): Promise<RunEvent[]> {
+    const out: RunEvent[] = [...start], heard: Heard[] = [], system = await systemOf(this.repos, scope), waiting = await this.waiting(this.repos, scope, actions), completing: string[] = [];
     for (const a of actions) {
       if (waiting.has(a.token)) continue;
       const token = (await tokensOf(this.repos, scope)).find((t) => t.id === a.token);
@@ -421,6 +554,10 @@ export class SightController {
         const event = (await this.heardUse(then, scope, token, why))[why.nth];
         return event ? await this.andThen(scope, start, undefined, [{ event, about }], { wait, seen, decided: system.happen(event, came) }) : [...start, over];
       }
+      if (why.of === "encounter") {
+        const event = (await this.heardBegin(then, scope, token))[why.nth];
+        return event ? await this.andThen(scope, start, undefined, [{ event, about }], { wait, seen, decided: system.happen(event, came) }) : [...start, over];
+      }
       if (why.of === "area") {
         const event = (await this.heardArea(then, scope, why))[why.nth];
         return event ? await this.andThen(scope, start, undefined, [{ event, about }], { wait, seen, decided: system.happen(event, came) }) : [...start, over];
@@ -458,6 +595,21 @@ export class SightController {
     const out = [...start], system = await systemOf(this.repos, scope), ahead = withAhead(this.repos, out);
     const moved = start.filter((e): e is Moved => e.type === "TokenMoved");
     let asked = 0, stuck = 0, turns = 0;
+    const round = await encounterOf(this.repos, scope), playing = !!round && round.second !== null;
+    const first = new Map<string, { id: string; name: string; to: unknown }>(); // who a value was changed for already in this second of a round
+    /** In a round, two who want the same thing in the same second: whoever comes first in the order has it, and none of the other's happens. */
+    const beaten = async (events: { type: string; [k: string]: unknown }[], about: { id: string; name: string }) => {
+      const mine: [string, unknown][] = [];
+      for (const e of events) {
+        const whose = e.type === "ValueChanged" && e.added === undefined ? whereHeld(e.thing as Thing) : undefined;
+        if (!whose || e.how === "add") continue;
+        const key = JSON.stringify([whose, e.value, e.at ?? null, e.how === "drop" ? inWords(e.what) : null]), to = JSON.stringify(e.how === "drop" ? "gone" : copyOf(e.how ? e.what : e.to) ?? null), had = first.get(key);
+        if (had && had.id !== about.id && (e.how === "drop" || had.to !== to)) return had;
+        mine.push([key, to]);
+      }
+      for (const [key, to] of mine) first.set(key, { ...about, to });
+      return undefined;
+    };
     const long = new Map<Moved, number>(); // how many entries a second's walk is
     const interrupt = async (id?: string) => { const a = (await activeOf(ahead, scope)).find((x) => x.action === id); if (a) out.push(ended(a, "interrupted")); };
     const handle = async (event: { type: string; [k: string]: unknown }, about: { id: string; name: string }, own: typeof declared, action: string | undefined, why: Why, decided?: Happened, seen = 0) => {
@@ -481,11 +633,18 @@ export class SightController {
         say(event.type, got.refused);
         return;
       }
+      const ahead1 = playing && action ? await beaten(got.events, about) : undefined;
+      if (ahead1) { say(event.type, `${about.name} is too late: ${ahead1.name} came first.`); return; }
       const use: Extract<Why, { of: "use" }>[] = [];
       for (const [i, e] of got.events.entries()) {
         if (e.type === "InterruptAsked") {
           const of = e.action as { $action?: string; $token?: string };
           await interrupt((await activeOf(ahead, scope)).find((a) => a.action === of.$action || a.token === of.$token)?.action);
+          continue;
+        }
+        if (e.type === "OrderAsked") {
+          const token = (await tokensOf(ahead, scope)).find((t) => t.id === (e.thing as Thing).$token);
+          if (token && (await encounterOf(ahead, scope))) out.push({ type: "OrderSet", token: token.id, name: token.name, order: Number(e.order), by: String(e.by) });
           continue;
         }
         if (e.type === "ValueChanged") {
@@ -521,7 +680,7 @@ export class SightController {
         const walls = await walkBlockersOn(ahead, scope, token.level, await speedsOf(ahead, scope, token));
         // To a spot the player sees, by what they see, as every walk; one the rule worked out can be out of sight.
         const whole = pathToward(token.at, to, walls, own?.inSight && token.id === own.by.id && own.inSight(to) ? own.inSight : undefined, system.tokenReach());
-        const most = e.atMost ?? (action ? await walkingPace(ahead, scope, token) : null), path = most == null ? whole : firstFeet(whole, Math.max(0, Number(most)));
+        const most = e.atMost ?? (action ? await walkingPace(ahead, scope, token) : null), path = await this.clear(ahead, scope, token, most == null ? whole : firstFeet(whole, Math.max(0, Number(most))), playing && !!action, system.tokenReach() * 2, (who) => { if (moved.some((m) => m.token === who.id)) say(e.type, `${token.name} stops short of ${who.name}, who came first.`); });
         const end = path.at(-1)!, far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y) >= 0.1;
         if (path.length < 2 || !far(end, token.at)) { if (far(to, token.at)) stuck++; continue; }
         // A second's walk is walked in that second, however far it is, and isn't where a move ends.
@@ -583,7 +742,7 @@ export class SightController {
     await follow();
     // Actions that have had all their seconds, and are still going, complete: all are decided before any is carried out.
     // One that waits for a roll of its last second completes once that's over.
-    const last = (await activeOf(ahead, scope)).filter((a) => completing.includes(a.action)), busy = last.length ? await this.waiting(ahead, scope, last) : new Set(), done: { a: Active; event: Heard["event"]; about: Heard["about"] }[] = [];
+    const by = inOrder(round), last = (await activeOf(ahead, scope)).filter((a) => completing.includes(a.action)).sort((a, b) => by(a.token, b.token)), busy = last.length ? await this.waiting(ahead, scope, last) : new Set(), done: { a: Active; event: Heard["event"]; about: Heard["about"] }[] = [];
     for (const a of last) {
       const token = busy.has(a.token) ? undefined : (await tokensOf(ahead, scope)).find((t) => t.id === a.token), got = token && (await this.heardOf(ahead, scope, a, token, "completes"));
       if (got?.event) done.push({ a, event: got.event, about: got.about });
@@ -593,6 +752,17 @@ export class SightController {
     for (const [i, { a, event, about }] of done.entries()) await handle(event, about, undefined, a.action, { of: "completes", action: a.action }, came[i], seen);
     if (done.length) await follow();
     return out;
+  }
+
+  /** In a round, nobody ends a second where someone is: a walk stops as near as there's room. */
+  private async clear(repos: Repos, scope: RunScope, token: RunToken, path: Point[], on: boolean, room: number, short: (who: RunToken) => void): Promise<Point[]> {
+    const end = path.at(-1);
+    if (!on || !end || path.length < 2) return path;
+    const others = (await tokensOf(repos, scope)).filter((t) => t.id !== token.id && t.level === token.level), near = (p: Point) => others.find((t) => Math.hypot(t.at.x - p.x, t.at.y - p.y) < room - 0.1), who = near(end);
+    if (!who) return path;
+    short(who);
+    for (let left = path.slice(1).reduce((n, p, i) => n + Math.hypot(p.x - path[i]!.x, p.y - path[i]!.y), 0) - 0.25; left > 0; left -= 0.25) { const some = firstFeet(path, left); if (!near(some.at(-1)!)) return some; }
+    return [path[0]!];
   }
 
   /** F6P8 (the old app's hold and drag): the GM puts a token down at once: no route, no traps, no walk to play. */
@@ -794,7 +964,8 @@ export class SightController {
     // Whoever looks finds the actions' seconds passing, as after a restart or once a walk's been settled.
     const active = await activeOf(this.repos, scope), stand = active.length ? await this.waiting(this.repos, scope, active) : new Set();
     const doing = active.map((a) => ({ token: a.token, words: a.words, second: a.second, seconds: a.seconds }));
-    if (active.some((a) => !stand.has(a.token)) || (await this.inside(await this.asGm(scope))).length) this.clock.keep(scope.runId, () => this.second(scope));
+    const round = await encounterOf(this.repos, scope);
+    if (round ? round.second !== null : active.some((a) => !stand.has(a.token)) || (await this.inside(await this.asGm(scope))).length) this.clock.keep(scope.runId, () => this.second(scope));
     // F6b2 (map parity J): the GM can watch the map as one character sees it.
     const watching = scope.as === "gm" && watch && !acting ? watch : null;
     const seen0 = await this.seen(scope, watching, await this.actor(scope, acting));
@@ -803,7 +974,7 @@ export class SightController {
       const player = await this.playerOf(gm, x.token), yours = scope.as === "gm" ? !player : scope.as === "player" && player === scope.userId;
       if (yours || scope.as === "gm") rolls.push({ id: x.request, name: x.name, label: x.label, formula: x.formula, yours });
     }
-    const seen = { ...seen0, rolls, place: await this.place(scope), doing: doing.filter((d) => seen0.tokens.some((t) => t.id === d.token)) };
+    const seen = { ...seen0, encounter: round && (await this.encounterFor(scope, seen0.sight?.token, seen0.tokens)), rolls, place: await this.place(scope), doing: doing.filter((d) => seen0.tokens.some((t) => t.id === d.token)) };
     const id = seen.sight?.level ?? (seen.place && !seen0.acting && !watching ? seen.place.level : seen.tokens[0]?.level);
     if (!id) return { ...seen, level: null, holds: await this.holds(scope), offers: await this.offers(scope), pings: [] };
     const [level, structures] = await Promise.all([this.repos.authoring.get(scope, "level", id as never), this.repos.authoring.list(scope, "structure")]);

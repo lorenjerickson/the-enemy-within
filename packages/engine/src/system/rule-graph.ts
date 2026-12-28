@@ -20,7 +20,7 @@ type Card = { id: string; name: string; kind: string; kindOf?: string; operation
   mutation?: { owner: string; field: string; way: string; value: number | boolean }; enum?: string; pick?: string; publish?: { entity: string; event: string }; rows: Port[] };
 type Wire = { source: string; sourceHandle: string; target: string; targetHandle: string };
 type Event = { roles: Record<string, { kind: string; count: string }>; fields: Record<string, unknown> };
-type Step = { request?: string; interrupt?: string; if?: string; do?: Step[]; forEach?: string; as?: string; emit?: string; with?: Record<string, string>; change?: string; of?: string; by?: string; to?: string; move?: string };
+type Step = { request?: string; interrupt?: string; order?: string; if?: string; do?: Step[]; forEach?: string; as?: string; emit?: string; with?: Record<string, string>; change?: string; of?: string; by?: string; to?: string; move?: string };
 const DICE = "Dice formula";
 /** What a value or a step needs around it: the For eachs whose item it uses, outermost first, and what has to be true. */
 type Needs = { loops: Card[]; guards: string[] };
@@ -394,6 +394,9 @@ export function drawnRules(b: object): DrawnRule[] {
           does = { move: needed(step, thing!, needs), to: needed(step, to!, needs), ...(by === undefined ? {} : { by }) }; then = "moved";
         } else if (step.operation === "Interrupt Action") {
           does = { interrupt: needed(step, inputs.find((r) => r !== test && r.type !== "Signal")!, needs) }; then = "interrupted";
+        } else if (step.operation === "Set Order") {
+          const [who, order] = inputs.filter((r) => r !== test && r.type !== "Signal");
+          does = { order: needed(step, order!, needs), of: needed(step, who!, needs) }; then = "set";
         } else if (step.operation === "Request Roll") {
           does = { request: requested(step, needs) }; then = "rolled";
         } else throw new Draft(step, `${step.operation ?? title(step)} can't run in a rule yet.`);

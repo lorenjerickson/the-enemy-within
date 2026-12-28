@@ -93,9 +93,20 @@ export function logLine(e: LogEntry): string {
     case "value": { const said = (v: number | boolean | null) => (v === null ? "not set" : typeof v === "boolean" ? (v ? "yes" : "no") : String(v)); return `${w.name}: ${w.what} ${said(w.from)} → ${said(w.to)}`; }
     // The GM sees what a player's roll came to, never its dice.
     case "rule-roll": return w.how === "asked" ? `${w.name} has a roll to make: ${w.label} (${w.formula})` : w.how === "rolled" ? `${w.name} rolled ${w.label}: ${w.total}` : `You dropped ${w.name}’s ${w.label}: nothing came of it`;
+    case "encounter": {
+      const who = w.words.join(", ");
+      if (w.how === "started") return "An encounter began";
+      if (w.how === "ended") return "The encounter is over";
+      if (w.how === "order") return `${w.name} comes at ${w.order} in the order`;
+      if (w.how === "planned") return `${w.name} plans ${who || "nothing"}`;
+      if (w.how === "ready" || w.how === "unready") return `${w.name} is ${w.how === "ready" ? "ready" : "still planning"}`;
+      if (w.how === "round") return `Round ${w.round} begins${who ? `, without waiting for ${who}` : ""}`;
+      if (w.how === "over") return `Round ${w.round} is over${who ? `. Never begun: ${who}` : ""}`;
+      return "";
+    }
     case "action": {
       if (w.how === "started") return `${w.name}: ${w.what}${w.gave.length ? ` (${w.gave.join(", ")})` : ""}`;
-      return `${w.name}: ${w.what} ${w.how === "completed" ? "is done" : "was interrupted"} after ${w.seconds} ${w.seconds === 1 ? "second" : "seconds"}${w.feet ? `, ${w.feet} ft` : ""}`;
+      return `${w.name}: ${w.what} ${w.how === "completed" ? "is done" : w.how === "abandoned" ? "was abandoned, unfinished," : "was interrupted"} after ${w.seconds} ${w.seconds === 1 ? "second" : "seconds"}${w.feet ? `, ${w.feet} ft` : ""}`;
     }
     case "held": return `${w.name} was held for you: ${holdReason(w.cause)}`;
     // F6P6: the old GM log lines (mapTriggers.ts, hazards.ts); what it did comes with F6d.

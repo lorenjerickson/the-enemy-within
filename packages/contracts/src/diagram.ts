@@ -38,7 +38,7 @@ const row = z.object({
   // Or it happens once, when the action has had all of those seconds.
   // Or this entity is an area on the map, and someone comes into it, leaves it, or is in it for another second.
   // Or it's something people have, and someone has it in use from now on, or not any more.
-  comes: z.enum(["declared", "moved", "second", "completes", "enters", "leaves", "inside", "used", "unused"]).optional(),
+  comes: z.enum(["declared", "moved", "second", "completes", "enters", "leaves", "inside", "used", "unused", "encounter"]).optional(),
   lasts: key.optional(),
   fieldType: fieldType.optional(),
   // What this field holds is in use, so whoever has it has the actions it grants.

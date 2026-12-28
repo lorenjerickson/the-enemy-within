@@ -406,6 +406,7 @@ export function eventWords(b: Bundle, e: { type: string; [k: string]: unknown },
     const feet = (n: number) => Math.round(n * 10) / 10, { x, y } = e.to as { x: number; y: number };
     return `${(e.thing as Thing).name ?? "It"} is to move to ${feet(x)}, ${feet(y)}${e.atMost == null ? "" : `, at most ${e.atMost} feet`}.`;
   }
+  if (e.type === "OrderAsked") return `${(e.thing as Thing).name ?? "It"} comes at ${e.order} in the order.`;
   if (e.type === "InterruptAsked") return `${(e.action as Thing).name ?? "What it's doing"} is interrupted.`;
   if (e.type === "DiceRolled") {
     const parts = (e.terms as { term: string; faces?: number[]; value: number }[]).flatMap((t) => (t.faces ? t.faces.map((n) => (t.term.startsWith("-") ? -n : n)) : [t.value]));

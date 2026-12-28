@@ -30,7 +30,7 @@ export type Bundle = {
   events: Record<string, { roles: Record<string, { kind: string; count: string }>; fields: Record<string, unknown>; say?: unknown }>;
   rules: Rule[];
 };
-type Step = { /** With `change`: what a field holds from now on (under the key `at`, in a map), what a list has added, or what's taken out of it. */ put?: string; add?: string; drop?: string; at?: string; /** Has someone make a roll, and waits for it. */ request?: string; /** Has the platform move this thing `to` a position, by at most so many feet. */ move?: string; /** Has the platform end this action, or the one this thing is doing. */ interrupt?: string; change?: string; /** Whose value, when it isn't one of the rule's inputs. */ of?: string; by?: string; reject?: string; say?: string; emit?: string; with?: Record<string, string>; throw?: string; variant?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
+type Step = { /** Someone's (`of`) place in the order of the encounter they're in: the highest is first. */ order?: string; /** With `change`: what a field holds from now on (under the key `at`, in a map), what a list has added, or what's taken out of it. */ put?: string; add?: string; drop?: string; at?: string; /** Has someone make a roll, and waits for it. */ request?: string; /** Has the platform move this thing `to` a position, by at most so many feet. */ move?: string; /** Has the platform end this action, or the one this thing is doing. */ interrupt?: string; change?: string; /** Whose value, when it isn't one of the rule's inputs. */ of?: string; by?: string; reject?: string; say?: string; emit?: string; with?: Record<string, string>; throw?: string; variant?: string; set?: string; to?: string; if?: string; forEach?: string; as?: string; do?: Step[];
   let?: Record<string, string>; save?: { who: string; attribute: string; dc: string; purpose?: string }; onPass?: Step[]; onFail?: Step[];
   /** F6c1: a save or check asked of whoever plays `who`: a player's character waits for its player (SaveRequested,
    * CheckRequested); anyone else is rolled now by the server (SaveRolled, CheckRolled). `source` names what asked. */
@@ -136,7 +136,7 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
   /** Words with {expressions} in them, filled in. */
   const fill = (words: string, scope: Scope) => words.replace(/\{([^{}]+)\}/g, (_, x: string) => { const v = evaluate(x, scope); return v && typeof v === "object" && "name" in v ? String((v as { name: unknown }).name) : String(v ?? ""); });
   // Rules this interpreter can't run yet (an input "from" prose, or a step kind it doesn't know) are left out and listed.
-  const KNOWN = new Set(["reject", "say", "if", "let", "forEach", "as", "do", "set", "to", "throw", "variant", "save", "save?", "check?", "spend", "onPass", "onFail", "emit", "with", "note", "change", "of", "by", "put", "add", "drop", "at", "move", "interrupt", "request"]);
+  const KNOWN = new Set(["reject", "say", "if", "let", "forEach", "as", "do", "set", "to", "throw", "variant", "save", "save?", "check?", "spend", "onPass", "onFail", "emit", "with", "note", "change", "of", "by", "put", "add", "drop", "at", "move", "interrupt", "request", "order"]);
   const why = (r: Rule): string | null => {
     for (const [n, i] of Object.entries(r.inputs)) for (const f of typeof i.from === "object" ? Object.values(i.from) : [i.from]) if (f && !/^\w+$/.test(f)) return `input ${n} from prose`;
     const bad = (ss: Step[] = []): string | null => { for (const s of ss) { const k = Object.keys(s).find((k) => !KNOWN.has(k)); if (k) return `step "${k}"`; const d = bad(s.do) ?? bad(s.onPass) ?? bad(s.onFail); if (d) return d; } return null; };
@@ -306,6 +306,10 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { depthCap?
             if (s.interrupt) {
               const action = evaluate(s.interrupt, here);
               if (action) visit({ type: "InterruptAsked", action, by: r.id }, depth + 1, firing + spot);
+            }
+            if (s.order) {
+              const thing = evaluate(s.of!, here), order = clean(evaluate(s.order, here));
+              if (thing && typeof order === "number") visit({ type: "OrderAsked", thing, order, by: r.id }, depth + 1, firing + spot);
             }
             if (s.emit && !waits) emit(s.emit, Object.fromEntries(Object.entries(s.with ?? {}).map(([k, x]) => [k, clean(evaluate(x, here))])), depth, r.id, firing + spot);
           }
