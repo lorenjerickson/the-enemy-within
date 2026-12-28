@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode, useEffect, useState } from "react";
 import type { Diagram } from "@wanderlust/contracts";
-import { canBeGrantor, canBeInUse, type Card, eventUsers, inherited, partsOf, type Part, type Row, renameEvent, row, setParts, startFields } from "../lib/diagram";
+import { canBeGrantor, canBeInUse, type Card, eventUsers, commandUsers, ruleFor, inherited, partsOf, type Part, type Row, renameEvent, row, setParts, startFields } from "../lib/diagram";
 import { matchUsers, ONE_OF_POSITION, PRIMITIVES } from "../lib/field-types";
 import { actionEventOf } from "@wanderlust/contracts/diagram";
 import { oneOfWords } from "@wanderlust/engine/system/maps";
@@ -71,12 +71,13 @@ function ValueInput({ value, label, open, change }: { value: string; label: stri
 }
 
 /** An entity's fields, or its events and what each carries, changed on its own node. */
-export function EntityRows({ card, group, doc, edit, say, port }: { card: Card; group: "Fields" | "Publishes"; doc: Diagram; edit: Edit; say: (words: string) => void; port: (r: Row) => ReactNode }) {
+export function EntityRows({ card, group, doc, edit, say, port, draw, drop }: { card: Card; group: "Fields" | "Publishes" | "Commands"; doc: Diagram; edit: Edit; say: (words: string) => void; port: (r: Row) => ReactNode; /** Opens what a command does, or takes it away with that. */ draw?: (id: string) => void; drop?: (id: string) => void }) {
   const at = (c: Card, id: string) => c.rows.find((r) => r.id === id)!;
   const rows = card.rows.filter((r) => r.group === group);
   const remove = (r: Row) => {
-    const users = group === "Publishes" ? eventUsers(doc, r.id) : matchUsers(doc, r.id);
+    const users = group === "Commands" ? commandUsers(doc, r.id) : group === "Publishes" ? eventUsers(doc, r.id) : matchUsers(doc, r.id);
     if (users.length) return say(`${r.name} is used by ${users.join(" and ")}, so it can't be removed.`);
+    if (group === "Commands" && ruleFor(doc, r.id)) return drop?.(r.id);
     edit((c) => { c.rows = c.rows.filter((x) => x.id !== r.id); });
   };
   const parts = (r: Row, next: Part[]) => edit((c, d) => setParts(d, at(c, r.id), next));
@@ -86,7 +87,7 @@ export function EntityRows({ card, group, doc, edit, say, port }: { card: Card; 
       {rows.map((r) => r.app ? <div key={r.id} className="sg-edit-row sg-app-row" title="The app fills this in"><b>{r.name}</b><small>{r.type}</small>{port(r)}</div> : (
         <Fragment key={r.id}>
           <div className={"sg-edit-row" + (group === "Fields" && (r.name.length > SHORT_NAME || (!["map", "oneOf", "list"].includes(r.fieldType?.kind ?? "") && r.type.length > SHORT)) ? " sg-long" : "")}>
-            <NameInput label={(group === "Fields" ? "Field name · " : "Event name · ") + r.name} value={r.name} change={(name) => edit((c, d) => (group === "Fields" ? void (at(c, r.id).name = name) : renameEvent(d, at(c, r.id), name)))} />
+            <NameInput label={(group === "Fields" ? "Field name · " : group === "Commands" ? "Command name · " : "Event name · ") + r.name} value={r.name} change={(name) => edit((c, d) => (group === "Fields" ? void (at(c, r.id).name = name) : renameEvent(d, at(c, r.id), name)))} />
             {group === "Fields" && <FieldTypePicker doc={doc} row={r} label={"Field type · " + r.name} change={(fn) => {
               const users = matchUsers(doc, r.id);
               if (users.length) return say(`${users.join(" and ")} matches its key to ${r.name}, so its type can't change. Choose another match there first.`);
@@ -102,7 +103,7 @@ export function EntityRows({ card, group, doc, edit, say, port }: { card: Card; 
             onChange={(e) => { const on = e.target.checked; edit((c) => { const x = at(c, r.id); if (on) x.inUse = true; else delete x.inUse; }); }} /> equipped: grants its actions</label>}
           {canBeGrantor(doc, card, r) && <label className="sg-check sg-part sg-in-use"><input type="checkbox" className="nodrag nopan" aria-label={"What grants it · " + r.name} checked={!!r.grantor}
             onChange={(e) => { const on = e.target.checked; edit((c) => { const x = at(c, r.id); if (on) x.grantor = true; else delete x.grantor; }); }} /> what grants it: nobody is asked</label>}
-          {group === "Publishes" && <>
+          {group !== "Fields" && <>
             {partsOf(r).map((p, i, all) => (
               <Fragment key={i}><div className={"sg-edit-row sg-part" + (p.name.length > SHORT_NAME || (!isList(p.type) && !oneOfWords(p.type) && p.type.length > SHORT) ? " sg-long" : "")}>
                 <NameInput label={r.name + " carries · " + p.name} value={p.name} clean={(s) => s.replace(/[:,]/g, "")} change={(name) => parts(r, all.map((x, n) => (n === i ? { ...x, name } : x)))} />
@@ -116,11 +117,12 @@ export function EntityRows({ card, group, doc, edit, say, port }: { card: Card; 
               </Fragment>
             ))}
             <button type="button" className="nodrag sg-part" onClick={() => parts(r, [...partsOf(r), { name: free("value", partsOf(r).map((p) => p.name)), type: "Number" }])}>＋ Carries</button>
+            {group === "Commands" && <button type="button" className="nodrag sg-part" onClick={() => draw?.(r.id)}>{ruleFor(doc, r.id) ? "Open what it does ↗" : "Draw what it does ↗"}</button>}
           </>}
         </Fragment>
       ))}
-      <button type="button" className="nodrag" onClick={() => edit((c) => c.rows.push(row(group, free(group === "Fields" ? "field" : "Something happened", [...rows, ...inherited(doc, card).map((x) => x.r)].map((r) => r.name)), group === "Fields" ? "Number" : "")))}>
-        ＋ {group === "Fields" ? "Add field" : "Add event"}
+      <button type="button" className="nodrag" onClick={() => edit((c) => c.rows.push(row(group, free(group === "Fields" ? "field" : group === "Commands" ? "New command" : "Something happened", [...rows, ...inherited(doc, card).map((x) => x.r)].map((r) => r.name)), group === "Fields" ? "Number" : "")))}>
+        ＋ {group === "Fields" ? "Add field" : group === "Commands" ? "Add command" : "Add event"}
       </button>
     </div>
   );

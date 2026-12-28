@@ -13,7 +13,7 @@ export type Card = Diagram["cards"][number];
 export type Row = Card["rows"][number];
 export type Wire = Diagram["wires"][number];
 export const uid = () => crypto.randomUUID();
-export const groups = ["Fields", "Relationships", "Grants", "Publishes", "Handles"] as const;
+export const groups = ["Fields", "Relationships", "Grants", "Publishes", "Handles", "Commands"] as const;
 export function row(group: Row["group"], name: string, type = ""): Row {
   return { id: uid(), group, name, type };
 }
@@ -31,7 +31,10 @@ export const shapes: Record<string, [string, string]> = {
   "Change value": ["target:Any,when:Signal,if:Boolean,value:Any", "changed:Signal"],
   "Apply effect": ["when:Signal,target:Creature,effect:Effect", "applied:Signal"],
   "Ask player": ["player:Player", "yes:Signal,no:Signal"],
-  "Publish event": ["when:Signal,if:Boolean", "published:Signal"],
+  "Publish event": ["when:Signal,if:Boolean", "published:Signal,when handled:Signal"],
+  Create: ["", "created:Any"],
+  "Give command": ["when:Signal,if:Boolean,to:Any", "done:Signal"],
+  Refuse: ["when:Signal,if:Boolean", ""],
   Round: ["value:Number", "result:Number"],
   Calculate: ["first:Number,second:Number", "value:Number"],
   "Roll dice": ["formula:Dice formula", "total:Number"],
@@ -211,6 +214,31 @@ export function setPublish(doc: Diagram, card: Card, owner: Card, event: Row) {
   card.rows = [...kept, ...carried, ...card.rows.filter((r) => r.group === "Outputs")];
   prune(doc);
 }
+/** Chooses the command a Give command gives: whose it is goes to "to", and the rest is what it carries. */
+export function setCommand(doc: Diagram, card: Card, owner: Card, command: Row) {
+  card.command = { entity: owner.id, command: command.id };
+  card.name = command.name;
+  const kept = ports("Inputs", shapes["Give command"][0]).map((p) => card.rows.find((r) => r.group === "Inputs" && r.name === p.name && r.type !== "Any" && p.name !== "to") ?? card.rows.find((r) => r.group === "Inputs" && r.name === p.name) ?? p);
+  kept[2].type = owner.name;
+  card.rows = [...kept, ...ports("Inputs", command.type).map((p) => card.rows.find((r) => r.group === "Inputs" && !kept.includes(r) && r.name === p.name && r.type === p.type) ?? p), ...card.rows.filter((r) => r.group === "Outputs")];
+  prune(doc);
+}
+/** What a command does, drawn: it starts with who gives it, what it's given to and what it carries. The one it has, or a new one. */
+export function implement(doc: Diagram, owner: Card, command: Row): Card {
+  const had = ruleFor(doc, command.id);
+  if (had) return had;
+  const player = doc.cards.find((c) => c.app === "player")?.name ?? "Player";
+  const card: Card = { ...entity(command.name, owner.position.x + 405, owner.position.y, [row("Inputs", "command", "Command"), row("Inputs", "available when", "Boolean"), row("Outputs", "player", player), row("Outputs", "self", owner.name), ...ports("Outputs", command.type), row("Outputs", "triggered", "Signal")]), kind: "step", operation: "Implementation", rule: command.id };
+  doc.cards.push(card);
+  return card;
+}
+/** The rules that give a command. */
+export const commandUsers = (doc: Diagram, id: string) => [...new Set(doc.cards.filter((c) => c.command?.command === id).flatMap((c) => rulesAbove(doc, c.id)))];
+/** A Publish event drawn before it could say when it was handled gets that output. */
+export function withHandled(doc: Diagram): Diagram {
+  const old = (c: Card) => c.operation === "Publish event" && !c.rows.some((r) => r.group === "Outputs" && r.name === "when handled");
+  return doc.cards.some(old) ? { ...doc, cards: doc.cards.map((c) => (old(c) ? { ...c, rows: [...c.rows, { ...row("Outputs", "when handled", "Signal"), id: c.id + "-handled" }] } : c)) } : doc;
+}
 /** One thing an event carries: its name, and its type as the canvas names it. */
 export type Part = { name: string; type: string };
 export const partsOf = (event: Row): Part[] => partsIn(event.type);
@@ -279,21 +307,24 @@ export function setParts(doc: Diagram, event: Row, parts: Part[]) {
     const triggered = handler.rows.find((r) => r.name === "triggered" && r.type === "Signal"), first = handler.rows.slice(0, 3);
     handler.rows = [...first, ...carried(handler, "Outputs", [...first, ...(triggered ? [triggered] : [])]), ...(triggered ? [triggered] : [])];
   }
-  for (const c of doc.cards.filter((x) => x.publish?.event === event.id)) {
-    const own = c.rows.filter((r) => r.group === "Inputs" && ((r.name === "when" && r.type === "Signal") || (r.name === "if" && r.type === "Boolean")));
+  // A command's own implementation starts with four of its own.
+  const does = event.group === "Commands" && ruleFor(doc, event.id);
+  if (does) { const end = does.rows.at(-1)!, first = does.rows.slice(0, 4); does.rows = [...first, ...carried(does, "Outputs", [...first, end]), end]; }
+  for (const c of doc.cards.filter((x) => x.publish?.event === event.id || x.command?.command === event.id)) {
+    const own = c.command ? c.rows.slice(0, 3) : c.rows.filter((r) => r.group === "Inputs" && ((r.name === "when" && r.type === "Signal") || (r.name === "if" && r.type === "Boolean")));
     c.rows = [...own, ...carried(c, "Inputs", own), ...c.rows.filter((r) => r.group === "Outputs")];
   }
 }
 export function renameEvent(doc: Diagram, event: Row, name: string) {
   event.name = name;
-  for (const c of doc.cards) if (c.publish?.event === event.id) c.name = name;
+  for (const c of doc.cards) if (c.publish?.event === event.id || c.command?.command === event.id || (event.group === "Commands" && c.rule === event.id)) c.name = name;
 }
 /** Renames an entity or enum, and the word for it everywhere on the canvas. */
 export function renameCard(doc: Diagram, card: Card, name: string) {
   const old = card.name, now = (type: string) => (type === old ? name : type === old + "[]" ? name + "[]" : oneOfWords(type)?.includes(old) ? "One of " + oneOfWords(type)!.map((t) => (t === old ? name : t)).join(", ") : type);
   card.name = name;
   for (const c of doc.cards) for (const r of c.rows) if (r.group === "Grants" && r.ref === card.id) r.name = name;
-  for (const c of doc.cards) for (const r of c.rows) r.type = r.group === "Publishes" ? partsOf(r).map((p) => p.name + ":" + now(p.type)).join(", ") : now(r.type);
+  for (const c of doc.cards) for (const r of c.rows) r.type = r.group === "Publishes" || r.group === "Commands" ? partsOf(r).map((p) => p.name + ":" + now(p.type)).join(", ") : now(r.type);
 }
 export function subscriptions(doc: Diagram): Wire[] {
   return doc.cards.flatMap((c) =>
@@ -344,7 +375,7 @@ export function stopHandling(doc: Diagram, handler: string) {
 export function prune(doc: Diagram) {
   for (const c of doc.cards)
     c.rows = c.rows.filter(
-      (r) => !r.ref || doc.cards.some((s) => s.id === r.ref && (!r.event || s.rows.some((v) => v.id === r.event))),
+      (r) => !r.ref || c.kind === "step" || doc.cards.some((s) => s.id === r.ref && (!r.event || s.rows.some((v) => v.id === r.event))),
     );
   doc.cards = doc.cards.filter((c) => !c.rule || doc.cards.some((t) => t.rows.some((r) => r.id === c.rule)));
   const exists = (id: string, port: string) => doc.cards.some((c) => c.id === id && c.rows.some((r) => r.id === port));
@@ -386,6 +417,14 @@ export function prune(doc: Diagram) {
   for (const gate of doc.cards.filter((c) => c.filterBy === "item")) {
     const w = doc.wires.find((w) => w.target === gate.id && w.targetHandle === gate.rows[0].id);
     if (!w || gate.rows[0].type === "Any") gate.rows[0].type = gate.rows[2].type = (w && cards.get(w.source)?.rows.find((r) => r.id === w.sourceHandle)?.type) ?? "Any";
+  }
+  // A Create takes what its entity's fields hold now.
+  for (const c of doc.cards.filter((c) => c.operation === "Create")) {
+    const of = cards.get(c.isa ?? "");
+    if (!of) { delete c.isa; c.rows = c.rows.filter((r) => r.group === "Outputs"); c.rows[0].type = "Any"; continue; }
+    const fields = lineage(doc.cards, of).reverse().flatMap((k) => k.rows.filter((r) => r.group === "Fields" && (r.fieldType?.kind === "list" ? r.fieldType.of : r.fieldType)?.kind !== "condition"));
+    c.rows = [...fields.map((f) => ({ ...(c.rows.find((r) => r.group === "Inputs" && r.ref === f.id) ?? { id: uid(), group: "Inputs" as const, ref: f.id }), name: f.name, type: f.fieldType?.kind === "list" ? f.type.replace(/^List of /, "") + "[]" : f.type })), ...c.rows.filter((r) => r.group === "Outputs")];
+    c.rows.at(-1)!.type = of.name;
   }
   const given = (c: Card, i: number) => { const w = doc.wires.find((w) => w.target === c.id && w.targetHandle === c.rows[i].id); return w && cards.get(w.source)?.rows.find((r) => r.id === w.sourceHandle); };
   typeEnums(doc);
@@ -592,7 +631,8 @@ export function example(library: Definition[] = [], effects: EffectDraft[] = [])
 
 // Traverse steps only. A shared receiver or publisher does not join sibling rules.
 export function rulesView(doc: Diagram, selected: string, showAll = false) {
-  const every = subscriptions(doc), bindings = every.filter((w) => ruleFor(doc, w.id));
+  // A command and its implementation belong together as an event's handler and its rule do.
+  const every = subscriptions(doc), bindings = [...every.filter((w) => ruleFor(doc, w.id)), ...doc.cards.flatMap((c) => c.rows.filter((r) => r.group === "Commands" && ruleFor(doc, r.id)).map((r) => ({ id: r.id, source: c.id, sourceHandle: r.id, target: c.id, targetHandle: r.id })))];
   const all = { cards: doc.cards.filter((c) => c.kind !== "enum"), wires: [...every, ...doc.wires], focused: false };
   if (showAll || !bindings.length) return all;
 
@@ -622,8 +662,8 @@ export function rulesView(doc: Diagram, selected: string, showAll = false) {
     visible.add(w.source);
     visible.add(w.target);
   }
-  const wires = [...events, ...doc.wires.filter((w) => visible.has(w.source) && visible.has(w.target))];
-  const ports = new Set(wires.flatMap((w) => [w.sourceHandle, w.targetHandle]));
+  const wires = [...events.filter((w) => w.source !== w.target || w.sourceHandle !== w.targetHandle), ...doc.wires.filter((w) => visible.has(w.source) && visible.has(w.target))];
+  const ports = new Set([...events, ...wires].flatMap((w) => [w.sourceHandle, w.targetHandle]));
   const cards = doc.cards.filter((c) => visible.has(c.id)).map((c) => ({
     ...c,
     rows: c.rows.filter((r) => c.kind === "step" || ports.has(r.id) || (c.id === selected && r.property)),

@@ -29,7 +29,7 @@ type Kinds = Record<string, { kindOf?: string; stands?: string; name?: string; f
 type Drawn = { kinds?: Kinds; events: Record<string, Event>; commands?: Record<string, Event & { on: string; name: string }>; diagram?: { cards?: Card[]; wires?: Wire[] } };
 
 /** A drawn rule: what it runs as, or the block that keeps it a draft and why. */
-export type DrawnRule = { card: string; name: string } & ({ rule: Compiled } | { problem: { card: string; words: string } });
+export type DrawnRule = { card: string; name: string } & ({ rule: Compiled; /** It runs, but not the way it may look. */ note?: string } | { problem: { card: string; words: string } });
 
 /** The input of a command's implementation that says who can give it, and when. */
 export const AVAILABLE = "available when";
@@ -481,7 +481,7 @@ export function drawnRules(b: object): DrawnRule[] {
       if (idle) throw new Draft(cards.get(idle)!, `Nothing in the rule uses ${title(cards.get(idle)!)}.`);
 
       const inputs = Object.fromEntries(Object.entries(heard.roles).map(([r, x]) => [r, { kind: x.kind, ...(x.count === "optional" ? { optional: true } : {}) }]));
-      return { card: handler.id, name, rule: { id: "drawn:" + handler.id, name, when: when.name, ...(command ? { command: true as const } : {}), ...(available ? { available } : {}), ...(each ? { each } : {}), inputs, then } };
+      return { card: handler.id, name, rule: { id: "drawn:" + handler.id, name, when: when.name, ...(command ? { command: true as const } : {}), ...(available ? { available } : {}), ...(each ? { each } : {}), inputs, then }, ...(each && !(b as { events?: Record<string, { comes?: string }> }).events?.[when.name]?.comes ? { note: `${when.words} doesn't carry ${/^[aeiou]/i.test(kinds[each]?.name ?? "") ? "an" : "a"} ${kinds[each]?.name ?? each}, so self is empty here when a command leads to it, and nothing runs.` } : {}) };
     } catch (e) {
       if (e instanceof Draft) return { card: handler.id, name, problem: { card: e.card.id, words: e.words } };
       throw e;

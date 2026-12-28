@@ -46,7 +46,7 @@ const view = (s: StoredSystem): SystemView => {
     id: s.id, name: s.name, revision: s.revision, startedFrom: s.startedFrom,
     attributes: attributesOf(b).map((name) => ({ name, usedBy: attributeUsers(b, name) })),
     kinds: d.kinds, platformEvents: d.platformEvents, counts: d.counts, sample: sampleCharacter(b), lists: listsOf(b), enums: enumsOf(b), conditions: conditionsOf(b), filters: filtersOf(b), formulas: drawnFormulasOf(b), vocabulary: vocabularyOf(b), measurement: measurementOf(b),
-    rules: rulesListed(b), drawn: drawnRules(b).map((d) => ({ card: d.card, problem: "problem" in d ? d.problem : null })),
+    rules: rulesListed(b), drawn: drawnRules(b).map((d) => ({ card: d.card, problem: "problem" in d ? d.problem : null, ...("note" in d && d.note ? { note: d.note } : {}) })),
     written: writtenRules(b).map((r) => { const ex = examplesOf(b, r.id); return { id: r.id, name: r.name ?? r.id, when: String(r.when), examples: ex.length, passing: ex.filter((e) => runExample(b, e).passes).length }; }),
   };
 };

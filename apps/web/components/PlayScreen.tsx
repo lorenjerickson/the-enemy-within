@@ -17,6 +17,7 @@ import { GM_NO_MAP, PLAYER_NO_MAP, clampZoom, panHint, zoomLabel } from "../lib/
 import { along, goingOn, lengthOf, type Walking } from "../lib/walkView";
 import { pressTile, tileLabel, tileNote, tileTitle, type WalkMode } from "../lib/actionWords";
 import { doingWords, nextAsk, type Declaring } from "../lib/declare";
+import { LiveCommands } from "./LiveCommands";
 import { DeclareActions } from "./DeclareActions";
 import { imHere } from "../app/players-actions";
 import { actingLine, holdReason, linkWords, pingWords, placeLine } from "../lib/runWords";
@@ -617,6 +618,7 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
         ) : <p className="muted">Choose a token on the map to see it here.</p>}
         {sight.encounter ? <EncounterPanel of={sight.encounter} gm={gm && !playing} busy={sending} go={(what) => void encounter(what)} act={(token) => void actAs(token)} />
           : gm && !playing && status === "in-session" && <p className="play-actions"><button type="button" className="secondary" disabled={sending} onClick={() => void encounter("encounter/start")}>Start an encounter</button></p>}
+        {!watchingOnly && status === "in-session" && <LiveCommands run={run} playing={playing?.userId} token={chosen ?? mineId ?? null} changed={sight} />}
         {!acts && !watchingOnly && mineId && status === "in-session" && (
           <section className="play-actions" aria-label="Actions">
             <h2>Actions</h2>

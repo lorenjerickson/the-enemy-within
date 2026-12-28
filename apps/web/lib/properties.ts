@@ -21,7 +21,8 @@ export function propertySource(doc: Diagram, read: Card) {
   const port = source?.rows.find((r) => r.id === wire?.sourceHandle && r.group === "Outputs");
   if (!source || !port) return {};
   const entities = doc.cards.filter((c) => c.kind === "entity");
-  if (source.rule && (port === source.rows[1] || port === source.rows[2])) {
+  if (source.operation === "Implementation" && port === source.rows[3]) return { root: entities.find((c) => c.rows.some((r) => r.id === source.rule)), port, source };
+  if (source.rule && source.operation !== "Implementation" && (port === source.rows[1] || port === source.rows[2])) {
     const receiver = entities.find((c) => c.rows.some((r) => r.id === source.rule));
     const handler = receiver?.rows.find((r) => r.id === source.rule);
     const root = port === source.rows[2] ? receiver : entities.find((c) => c.id === handler?.ref);

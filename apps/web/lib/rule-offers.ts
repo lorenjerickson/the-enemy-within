@@ -18,7 +18,7 @@ export function ruleOffers(system: Pick<SystemView, "conditions" | "filters" | "
   const all: RuleOffer[] = [
     ...cards.filter((c) => c.kind === "enum").map((c) => ({ key: "enum:" + c.id, group: "Enums", label: c.name || "Untitled", hint: c.rows.map((r) => r.name).join(", "), enum: c })),
     ...KINDS.flatMap(pieces),
-    ...[...Object.keys(COMMANDS), ...Object.keys(RULE_ONLY).filter((op) => !(op in COMMANDS))].map((op) => ({ key: "step:" + op, group: op in COMMANDS ? "Commands" : "Steps", label: stepTitle(op), hint: flow(names(shapes[op][0]), names(shapes[op][1])), also: op + (op === "Change value" ? " mutation" : ""), step: op })),
+    ...[...Object.keys(COMMANDS), ...Object.keys(RULE_ONLY).filter((op) => !(op in COMMANDS))].map((op) => ({ key: "step:" + op, group: op in COMMANDS ? "Commands" : "Steps", label: stepTitle(op), hint: flow(names(shapes[op][0]), names(shapes[op][1])), also: op + (op === "Create" ? " new make" : op === "Change value" ? " mutation" : ""), step: op })),
     ...VALUE_NODES.flatMap(({ title, group, hint, also, rule }) => (rule ? [{ key: "step:" + title, group, label: title, hint: rule.hint ?? hint, ...(also ? { also } : {}), step: rule.step, ...(rule.math ? { math: rule.math } : {}) }] : [])),
   ];
   const out = new Map<string, RuleOffer[]>();

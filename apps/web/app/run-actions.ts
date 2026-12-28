@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import type { Accepted, AskedRoll, Command, Declare, MyRolls, RunAddress, RollAnswer, Sight, Party } from "@wanderlust/contracts";
+import type { Accepted, AskedRoll, Command, Declare, GiveCommand, LiveView, MyRolls, RunAddress, RollAnswer, Sight, Party } from "@wanderlust/contracts";
 import { api } from "../lib/api";
 import type { Outcome } from "./actions";
 
@@ -65,6 +65,16 @@ export async function moveToken(run: RunAddress, token: string, to: { x: number;
 /** One of the system's own events, declared for the viewer's character. */
 export async function declareEvent(run: RunAddress, what: Declare, playing?: string, acting?: string): Promise<{ ok: true; value: Sight } | { ok: false; message: string }> {
   const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).declare(what, playing, acting);
+  return r.ok ? { ok: true, value: r.value } : { ok: false, message: r.error.message };
+}
+
+/** The run's own things and the commands on them; and giving one. */
+export async function liveOf(run: RunAddress, playing?: string): Promise<LiveView | null> {
+  const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).live(playing);
+  return r.ok ? r.value : null;
+}
+export async function giveCommand(run: RunAddress, what: GiveCommand, playing?: string): Promise<{ ok: true; value: LiveView } | { ok: false; message: string }> {
+  const r = await (await api()).world(run.worldId).campaign(run.campaignId!).run(run.runId).command(what, playing);
   return r.ok ? { ok: true, value: r.value } : { ok: false, message: r.error.message };
 }
 

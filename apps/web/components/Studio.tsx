@@ -76,6 +76,9 @@ import { portUnder, blocksOf, handledAbove, handleEvent, stopHandling, subscript
   filterCard,
   formulaCard,
   setPublish,
+  setCommand,
+  implement,
+  withHandled,
   canUpgradeFilter,
   upgradeFilter,
   uid,
@@ -183,6 +186,16 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
           })}
         </select>
       )}
+      {c.operation === "Create" && <select className="nodrag nopan sg-choose" aria-label="What it creates" value={c.isa ?? ""} onChange={(e) => { const isa = e.target.value; change(c.id, (x) => { x.isa = isa; }); }}>
+        <option value="" disabled>Choose an entity…</option>
+        {doc.cards.filter((o) => o.kind === "entity" && !o.app).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+      </select>}
+      {c.operation === "Give command" && <select className="nodrag nopan sg-choose" aria-label="Command to give" value={c.command ? c.command.entity + "|" + c.command.command : ""}
+        onChange={(e) => { const [owner, id] = e.target.value.split("|"); change(c.id, (x, d) => { const o = d.cards.find((k) => k.id === owner)!; setCommand(d, x, o, o.rows.find((r) => r.id === id)!); }); }}>
+        <option value="" disabled>Choose a command…</option>
+        {doc.cards.filter((o) => o.kind === "entity" && o.rows.some((r) => r.group === "Commands")).map((o) => <optgroup key={o.id} label={o.name}>{o.rows.filter((r) => r.group === "Commands").map((r) => <option key={r.id} value={o.id + "|" + r.id}>{o.name} · {r.name}</option>)}</optgroup>)}
+      </select>}
+      {c.operation === "Refuse" && <input className="nodrag nopan sg-choose" aria-label="Why it's refused" placeholder="Why, in words…" maxLength={100} value={typeof c.said === "string" ? c.said : ""} onChange={(e) => { const said = e.target.value; change(c.id, (x) => { if (said) x.said = said; else delete x.said; }); }} />}
       {c.inclusive && <div className="sg-status sg-inclusive">or equal to</div>}
       {c.operation === "Constant" && <ConstantValue kind={typeof c.said === "string" ? "text" : c.said !== undefined ? "yesno" : "amount"} value={c.said ?? c.dice ?? c.number} change={(kind, v) => change(c.id, (x) => { delete x.number; delete x.dice; delete x.said; if (typeof v === "number") x.number = v; else if (kind === "amount") x.dice = v as string; else x.said = v; })} />}
       {c.operation === "Request Roll" && <input className="nodrag nopan sg-choose" aria-label="What the roll is called" placeholder="What it’s for…" maxLength={120} value={c.rollLabel ?? ""} onChange={(e) => { const said = e.target.value; change(c.id, (x) => { if (said) x.rollLabel = said; else delete x.rollLabel; }); }} />}
@@ -238,13 +251,13 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
               <Fragment key={r.id}>
                 {from !== got[i - 1]?.from && <div className="sg-from">from {from.name}</div>}
                 <div className="sg-row sg-got">
-                  <div>{g === "Handles" ? handled(r) : <b>{g === "Publishes" ? "ϟ " : ""}{r.name}</b>}{g === "Publishes" && r.type && <div className="sg-muted">{listWords(r.type)}</div>}</div>
-                  {g !== "Publishes" && g !== "Grants" && g !== "Handles" && <span>{g === "Relationships" ? toOwner(r) : r.type}</span>}
+                  <div>{g === "Handles" ? handled(r) : <b>{g === "Publishes" ? "ϟ " : g === "Commands" ? "▷ " : ""}{r.name}</b>}{(g === "Publishes" || g === "Commands") && r.type && <div className="sg-muted">{listWords(r.type)}</div>}</div>
+                  {g !== "Publishes" && g !== "Commands" && g !== "Grants" && g !== "Handles" && <span>{g === "Relationships" ? toOwner(r) : r.type}</span>}
                 </div>
               </Fragment>
             ))}
-            {!folded && editing && (g === "Fields" || g === "Publishes") ? <EntityRows card={c} group={g} doc={doc} edit={(fn) => change(c.id, fn)} say={say}
-              port={(r) => (g === "Publishes" ? eventPort(r) : typeTargets(r).length > 0 && <Handle type="source" position={Position.Right} id={r.id} isConnectable={false} className="sg-type-port" />)} /> : !folded && listing ? <EnumRows card={c} doc={doc} list={list} say={say} edit={(fn) => change(c.id, fn)} /> : <>
+            {!folded && editing && (g === "Fields" || g === "Publishes" || g === "Commands") ? <EntityRows card={c} group={g} doc={doc} draw={rule} drop={unhandle} edit={(fn) => change(c.id, fn)} say={say}
+              port={(r) => (g === "Commands" ? null : g === "Publishes" ? eventPort(r) : typeTargets(r).length > 0 && <Handle type="source" position={Position.Right} id={r.id} isConnectable={false} className="sg-type-port" />)} /> : !folded && listing ? <EnumRows card={c} doc={doc} list={list} say={say} edit={(fn) => change(c.id, fn)} /> : <>
             {!folded && rows.map((r) => {
               const owner = doc.cards.find((t) => t.id === r.ref);
               const origin = r.group === "Outputs" && choiceFor(r, choices)?.label;
@@ -254,14 +267,14 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                   {(g === "Inputs" || (g === "Handles" && rules)) && target(r.id)}
                   <div>
                     {event ? handled(r) : <b>
-                      {g === "Publishes" ? "ϟ " : ""}
+                      {g === "Publishes" ? "ϟ " : g === "Commands" ? "▷ " : ""}
                       {g === "Fields" ? fieldLabel(c, r) : r.name}
                     </b>}
                     {origin && <div className="sg-muted">{origin}</div>}
                     {g === "Fields" && matchWords(doc, r) && <div className="sg-muted">{matchWords(doc, r)}</div>}
                     {g === "Fields" && r.inUse && <div className="sg-muted">equipped: grants its actions</div>}
                     {g === "Fields" && r.grantor && <div className="sg-muted">what grants it</div>}
-                    {g === "Publishes" && r.type && <div className="sg-muted">{listWords(r.type)}</div>}
+                    {(g === "Publishes" || g === "Commands") && r.type && <div className="sg-muted">{listWords(r.type)}</div>}
                     {event && (
                       <button
                         className="nodrag"
@@ -277,7 +290,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                   {ownCases(c).length > 1 && ownCases(c).includes(r.id) && <button type="button" className="nodrag nopan" aria-label={"Remove " + r.name} onClick={(e) => { e.stopPropagation(); change(c.id, (x) => removePick(x, r.id)); }}>×</button>}
                   {event && editing && <button type="button" className="nodrag nopan" aria-label={"Stop handling " + event.name} onClick={(e) => { e.stopPropagation(); unhandle(r.id); }}>×</button>}
                   {g === "Grants" && editing && <button type="button" className="nodrag nopan" aria-label={"Stop granting " + r.name} onClick={(e) => { e.stopPropagation(); change(c.id, (x) => { x.rows = x.rows.filter((o) => o.id !== r.id); }); }}>×</button>}
-                  {g !== "Publishes" && g !== "Grants" && !event && (
+                  {g !== "Publishes" && g !== "Commands" && g !== "Grants" && !event && (
                     <span>{g === "Relationships" ? toOwner(r) : (c.operation === "Select" || isValueStep(c) || comparisonCalled(c.operation)) && r.type === "Any" ? "" : listWords(connected(r) ?? r.type)}</span>
                   )}
                   {(g === "Outputs" ||
@@ -338,8 +351,8 @@ const NONE: Facet[] = [];
 const ruleMime = "application/x-wanderlust-rule-node";
 /** What the canvas starts from. `doc` isn't what's `saved` when unsaved edits were brought back. */
 function starting(system: SystemView): { doc: Diagram; saved: Diagram; tab: string; found?: Found; view: StudioView } {
-  const saved = withAppEntities(system.diagram ? unifyFields(system.diagram) : fromSystem(system)), kept = open(system.id, system.revision, saved);
-  kept.doc = withAppEntities(kept.doc);
+  const saved = withHandled(withAppEntities(system.diagram ? unifyFields(system.diagram) : fromSystem(system))), kept = open(system.id, system.revision, saved);
+  kept.doc = withHandled(withAppEntities(kept.doc));
   return { ...kept, saved, view: restoreView(readView(system.id), kept.doc, system.revision) };
 }
 export default function Studio({ system }: { system: SystemView }) {
@@ -748,7 +761,8 @@ function Editor({ system }: { system: SystemView }) {
   function ruleOf(handler: string) {
     const has = ruleFor(doc, handler);
     if (has) return focus(has.id);
-    const d = editableDiagram(doc), made = addRule(d, handler);
+    const d = editableDiagram(doc), owner = d.cards.find((c) => c.rows.some((r) => r.id === handler && r.group === "Commands"));
+    const made = owner ? implement(d, owner, owner.rows.find((r) => r.id === handler)!) : addRule(d, handler);
     if (!made || !applyEdit(d)) return;
     setRules(true);
     setListing(false);
@@ -768,7 +782,7 @@ function Editor({ system }: { system: SystemView }) {
   /** Stops an entity handling an event; a rule with anything in it is asked about first, and Undo brings it back. */
   async function unhandle(id: string) {
     const rule = doc.cards.find((c) => c.rule === id), more = blocksOf(doc, id).length;
-    if (more && !(await sure({ title: `Remove the rule “${rule?.name}”?`, message: `${doc.cards.find((c) => c.rows.some((r) => r.id === id))?.name} stops handling this event, and the rule’s ${more === 1 ? "one block goes" : `${more} blocks go`} with it. Undo brings it all back.`, confirm: "Remove rule" }))) return;
+    if (more && !(await sure({ title: `Remove the rule “${rule?.name}”?`, message: `${doc.cards.find((c) => c.rows.some((r) => r.id === id))?.name} ${doc.cards.some((c) => c.rows.some((r) => r.id === id && r.group === "Commands")) ? "has this command no longer, and what it does goes too:" : "stops handling this event, and"} the rule’s ${more === 1 ? "one block goes" : `${more} blocks go`} with it. Undo brings it all back.`, confirm: "Remove rule" }))) return;
     const d = editableDiagram(doc);
     stopHandling(d, id);
     applyEdit(d);
@@ -805,7 +819,8 @@ function Editor({ system }: { system: SystemView }) {
     if (dirty) return undefined;
     const stuck = drawn.find((r) => r.problem?.card === id)?.problem;
     if (stuck) return { runs: false, words: "Draft: " + stuck.words };
-    return drawn.some((r) => r.card === id && !r.problem) ? { runs: true, words: "Runs in play" } : undefined;
+    const note = drawn.find((r) => r.card === id)?.note;
+    return note ? { runs: false, words: note } : drawn.some((r) => r.card === id && !r.problem) ? { runs: true, words: "Runs in play" } : undefined;
   }
   function load() {
     const d = example(doc.conditions, doc.effects);
@@ -1149,6 +1164,10 @@ function Inspector({
         card.each ? <p>Connect a list or a map. A map’s empty places are skipped. For each sends one current item at a time. A false Filter advances to the next item.</p> :
         isPiece(card) || card.conditionId || card.filterBy ? <ConditionInfo card={card} doc={doc} condition={piece} open={openPiece} /> :
         card.operation === "Publish event" ? <p>Choose the event on the block. What it carries becomes the block’s inputs. Connect a condition to “if” to publish only when it’s yes.</p> :
+        card.operation === "Create" ? <p>Choose an entity on the block. Its fields become the inputs; one that isn’t connected starts as the entity says. It’s there for as long as something holds it.</p> :
+        card.operation === "Give command" ? <p>Choose the command on the block. Connect what it’s given to and what it carries. If it’s refused, all of this is.</p> :
+        card.operation === "Refuse" ? <p>Say why on the block. Nothing the command led to happens, and whoever gave it is told.</p> :
+        card.operation === "Implementation" ? <p>What this command does. Connect a yes or no to “available when” to say who can give it and when, from “player” and “self”; what it carries isn’t chosen by then.</p> :
         card.operation === "Calculate" ? <p>Choose what it does on the block. Connect two numbers, or a Dice formula and what to add to it or take from it.</p> :
         card.operation === "Round" ? <p>Connect a number. Choose on the block whether it goes down, up or to the nearest whole number; halfway goes up.</p> :
         card.operation === "Roll dice" ? <p>Connect a Dice formula. It’s thrown once, when something first needs the total, and every die is recorded.</p> :

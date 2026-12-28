@@ -242,7 +242,8 @@ export function writeTarget(doc: Diagram, step: Diagram["cards"][number]) {
   const port = source?.rows.find((r) => r.id === wire?.sourceHandle && r.group === "Outputs");
   if (!source || !port) return;
   const entities = doc.cards.filter((c) => c.kind === "entity");
-  if (source.rule && (source.rows[1] === port || source.rows[2] === port)) {
+  if (source.operation === "Implementation" && source.rows[3] === port) return entities.find((c) => c.rows.some((r) => r.id === source.rule));
+  if (source.rule && source.operation !== "Implementation" && (source.rows[1] === port || source.rows[2] === port)) {
     const receiver = entities.find((c) => c.rows.some((r) => r.id === source.rule));
     const handler = receiver?.rows.find((r) => r.id === source.rule);
     return source.rows[2] === port ? receiver : entities.find((c) => c.id === handler?.ref);

@@ -61,6 +61,6 @@ export const VALUE_NODES: ValueNode[] = [
 
 /** What only a rule has: it says when something happens, or makes it happen. */
 export const RULE_ONLY: Record<string, string> = {
-  "Request save": "It asks for a roll.", "Change value": "It changes something.", "Apply effect": "It changes something.", "Ask player": "It asks someone.", "Publish event": "It publishes something.",
+  "Request save": "It asks for a roll.", "Change value": "It changes something.", "Apply effect": "It changes something.", "Ask player": "It asks someone.", "Publish event": "It publishes something.", Create: "It makes something new.", "Give command": "It gives a command.", Refuse: "It refuses a command.",
   "Roll dice": "It rolls.", "Only if": "It says when steps run.", "Ask to move": "It moves something.", "Request Roll": "It has someone roll.", "Interrupt Action": "It ends an action.", "Set Order": "It says who comes first.", End: "It ends steps.",
 };
