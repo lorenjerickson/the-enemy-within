@@ -1,3 +1,4 @@
+import { canBeOnMap } from "@wanderlust/engine/system/kinds";
 import { isEntityField, lineage } from "@wanderlust/contracts/diagram";
 import { fieldLabel } from "./field-labels";
 import { typeWords } from "./field-types";
@@ -58,7 +59,7 @@ export function propertyChoices(doc: Diagram, read: Card): Choice[] {
   // Where something on a map is: the platform says, so no entity has a field for it.
   const here = (of: Card, prefix: string, via?: string) => {
     const all = lineage(doc.cards, of);
-    if (all.some((c) => c.stands) && !all.some((c) => c.rows.some((r) => isEntityField(r) && r.name.trim().toLowerCase() === "position")))
+    if (all.some(canBeOnMap) && !all.some((c) => c.rows.some((r) => isEntityField(r) && r.name.trim().toLowerCase() === "position")))
       choices.push({ path: { root: rootId, ...(via ? { via } : {}), owner: of.id, field: PLACE }, label: prefix + ".position", name: "position", type: "Position" });
   };
   here(root, root.name);

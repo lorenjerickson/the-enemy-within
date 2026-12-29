@@ -18,14 +18,22 @@ export const fieldsOf = <F>(kinds: Kinds<F>, id: string): Record<string, F> =>
 export const POSITION = "position";
 /** What a Read property on a rule has as its field when that's what it reads, which no row of an entity's says. */
 export const PLACE = "$position";
-/** Whether an entity, or one it's a kind of, is a token, so that the platform says where it is. A field of that name is its own. */
-export const onMap = (kinds: Record<string, { kindOf?: string; stands?: string; fields?: Record<string, unknown> } | undefined>, id: string): boolean =>
-  lineage((k) => kinds[k]?.kindOf, id).some((k) => kinds[k]?.stands) && !(POSITION in fieldsOf(kinds, id));
+/** Whether an entity itself is said to be able to be on a map; one drawn before that was asked is when it `stands` for something there. */
+export const canBeOnMap = (k: { onMap?: boolean; stands?: string } | undefined): boolean => k?.onMap ?? !!k?.stands;
+/** Whether an entity, or one it's a kind of, can be on a map, so that the platform says where it is. A field of that name is its own. */
+export const onMap = (kinds: Record<string, { kindOf?: string; onMap?: boolean; stands?: string; fields?: Record<string, unknown> } | undefined>, id: string): boolean =>
+  lineage((k) => kinds[k]?.kindOf, id).some((k) => canBeOnMap(kinds[k])) && !(POSITION in fieldsOf(kinds, id));
 
 /** Whether an entity is on a map as a token or an area: it's said to be one, or something it's a kind of is, or a kind of it. */
-export const onAMap = (kinds: Record<string, { kindOf?: string; stands?: string } | undefined>, id: string): boolean => {
+export const onAMap = (kinds: Record<string, { kindOf?: string; onMap?: boolean; stands?: string } | undefined>, id: string): boolean => {
   const up = (k: string) => lineage((x) => kinds[x]?.kindOf, k);
-  return Object.keys(kinds).some((k) => kinds[k]?.stands && (up(k).includes(id) || up(id).includes(k)));
+  return Object.keys(kinds).some((k) => canBeOnMap(kinds[k]) && (up(k).includes(id) || up(id).includes(k)));
+};
+
+/** The one entity that can be on a map, what's a kind of it aside, in a system that never said which of a run's tokens its entities are. */
+export const onlyOnMap = (kinds: Record<string, { kindOf?: string; onMap?: boolean; stands?: string } | undefined>): string | undefined => {
+  const can = Object.keys(kinds).filter((k) => canBeOnMap(kinds[k])), top = can.filter((id) => lineage((k) => kinds[k]?.kindOf, id).slice(1).every((k) => !can.includes(k)));
+  return top.length === 1 && !Object.values(kinds).some((k) => k?.stands) ? top[0] : undefined;
 };
 
 type Starting = Record<string, { name?: string; kindOf?: string; values?: Record<string, unknown> } | undefined>;

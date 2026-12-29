@@ -12,7 +12,7 @@ import { isDice } from "../dice.ts";
 import { fieldsOf, lineage } from "./kinds.ts";
 import { callIt, named } from "./live.ts";
 import { badField, eachOf, mapOf, oneOf } from "./maps.ts";
-import { isToken, startsAs, type Thing } from "./on-the-map.ts";
+import { placeable, startsAs, type Thing } from "./on-the-map.ts";
 import { asWords, nice } from "./phrases.ts";
 import { builtIn, isBuiltIn } from "./platform.ts";
 
@@ -29,7 +29,7 @@ export type Blank = {
   of: string[]; from: { key: string; label: string }[]; noList: boolean;
 };
 /** One of World's lists, and the entities that can go in it. */
-export type WorldList = { key: string; label: string; can: { id: string; name: string; /** It's a token, so it can be put on a map. */ onMap: boolean }[] };
+export type WorldList = { key: string; label: string; can: { id: string; name: string; /** It can be put on a map. */ onMap: boolean }[] };
 /** One of the things in it, as it's kept. */
 export type Held = { id: string; in: string; is: string; values: Record<string, unknown> };
 
@@ -58,7 +58,7 @@ export function worldLists(bundle: object): WorldList[] {
   return Object.entries(fieldsOf(kinds, world)).flatMap(([key, f]) => {
     const each = eachOf(f.type), of = each === undefined ? [] : (oneOf(each) ?? [each]).filter((id) => kinds[id] && !app.has(id));
     const can = [...new Set([...of, ...Object.keys(kinds).filter((k) => of.some((o) => isKindOf(b, k, o)))])];
-    return can.length ? [{ key, label: called(f, key), can: can.map((id) => ({ id, name: kinds[id]!.name ?? id, onMap: isToken(bundle, id) })) }] : [];
+    return can.length ? [{ key, label: called(f, key), can: can.map((id) => ({ id, name: kinds[id]!.name ?? id, onMap: placeable(bundle, id) })) }] : [];
   });
 }
 

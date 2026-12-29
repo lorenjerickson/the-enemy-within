@@ -132,7 +132,7 @@ test("a Media field has something from the world's media, which can't be removed
 const furnished = async (objects = memoryObjects()) => {
   const s = await start(undefined, undefined, undefined, objects), drawn = model(false, true), card = (id: string) => drawn.cards.find((c: any) => c.id === id);
   card("world").rows.push(text("w-tale", "tale"), field("w-cover", "cover", "Media", { kind: "primitive", name: "Media" }), field("w-chief", "chief", "Character", { kind: "entity", id: "pc" }));
-  card("pc").stands = "characters";
+  card("pc").onMap = true;
   await s.draw(drawn);
   assert.deepEqual(s.problems().filter(Boolean), []);
   const w = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id;

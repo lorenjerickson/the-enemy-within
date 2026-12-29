@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { blanksOf, cantFill, cantPick, filledIn, fillWorld, inLibrary, inLists, worldLists, worldsOwn, WORLDS_OWN } from "../src/system/held-by-world.ts";
+import { entityOf } from "../src/system/on-the-map.ts";
 
 const kinds = {
   world: { name: "World", drawn: true, fields: { system: { type: "sys", name: "system" }, characters: { type: "pc[]", name: "characters" }, foes: { type: "oneOf<pc,beast>[]", name: "foes" }, users: { type: "user[]", name: "users" }, days: { type: "int[]", name: "days" }, chief: { type: "pc", name: "chief" } } },
@@ -113,8 +114,16 @@ test("World's own fields are filled in for the world itself: not what the app fi
   assert.equal(worldsOwn({ kinds }), undefined);
 });
 
-test("what's a token on a map is said for each thing that can go in a list, by what it's a kind of too", () => {
-  const m = structuredClone(b) as any;
-  m.kinds.pc.stands = "characters"; m.kinds.beast.stands = "hazards";
-  assert.deepEqual(worldLists(m).find((l) => l.key === "foes")!.can.map((c) => [c.name, c.onMap]), [["Character", true], ["Beast", false], ["Rogue", true]]);
+test("what can be on a map is said for each thing that can go in a list, by what it's a kind of too, and as a drawing from before said it", () => {
+  const can = (said: Record<string, object>) => { const m = structuredClone(b) as any; for (const [k, x] of Object.entries(said)) Object.assign(m.kinds[k], x); return worldLists(m).find((l) => l.key === "foes")!.can.map((c) => [c.name, c.onMap]); };
+  assert.deepEqual(can({}), [["Character", false], ["Beast", false], ["Rogue", false]]);
+  assert.deepEqual(can({ pc: { onMap: true } }), [["Character", true], ["Beast", false], ["Rogue", true]]);
+  assert.deepEqual(can({ pc: { stands: "characters" }, beast: { stands: "hazards", onMap: false } }), [["Character", true], ["Beast", false], ["Rogue", true]]);
+});
+
+test("a run's tokens are the entity that was said to be them, else the only one that can be on a map", () => {
+  const of = (kinds: object) => [entityOf({ kinds }, "character"), entityOf({ kinds }, "creature")];
+  assert.deepEqual(of({ hero: { onMap: true, stands: "characters" }, item: { onMap: true } }), ["hero", undefined]);
+  assert.deepEqual(of({ hero: { onMap: true }, rogue: { onMap: true, kindOf: "hero" }, skill: {} }), ["hero", "hero"]);
+  assert.deepEqual(of({ hero: { onMap: true }, item: { onMap: true } }), [undefined, undefined], "nothing says which");
 });

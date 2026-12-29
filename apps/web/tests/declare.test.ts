@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { Declarable, Diagram } from "@wanderlust/contracts";
 import { askWords, nextAsk, typedValue } from "../lib/declare";
-import { standAs } from "../lib/diagram";
+import { onMapFrom, putOnMap } from "../lib/diagram";
 
 const ask = (name: string, more: Partial<Declarable["asks"][number]> = {}) => ({ name, label: name, token: false, spot: false, options: [], type: null, ...more });
 
@@ -17,11 +17,15 @@ test("what's asked for next, and how it's given", () => {
   assert.deepEqual(["Home ", " "].map((t) => typedValue(ask("title", { type: "text" }), t)), ["Home", undefined]);
 });
 
-test("a token is one entity: choosing it for another takes it from the first", () => {
-  const card = (id: string, stands?: "characters" | "all") => ({ id, name: id, kind: "entity" as const, position: { x: 0, y: 0 }, rows: [], ...(stands ? { stands } : {}) });
-  const doc: Diagram = { version: 1, cards: [card("a", "characters"), card("b", "all"), card("c")], wires: [] };
-  standAs(doc, doc.cards[2]!, "characters");
-  assert.deepEqual(doc.cards.map((c) => c.stands), [undefined, "all", "characters"]);
-  standAs(doc, doc.cards[2]!, undefined);
-  assert.deepEqual(doc.cards.map((c) => c.stands), [undefined, "all", undefined]);
+test("any entity can be said to be able to be on a map, which its kinds get; what one was in a run before comes back with it", () => {
+  const card = (id: string, more: object = {}) => ({ id, name: id, kind: "entity" as const, position: { x: 0, y: 0 }, rows: [], ...more });
+  const doc: Diagram = { version: 1, cards: [card("item"), card("armor", { kindOf: "item" }), card("hero", { stands: "characters" })], wires: [] }, [item, armor, hero] = doc.cards as [typeof doc.cards[number], typeof doc.cards[number], typeof doc.cards[number]];
+  putOnMap(item, true);
+  assert.deepEqual([item.onMap, onMapFrom(doc, armor)?.name, onMapFrom(doc, item)], [true, "item", undefined]);
+  putOnMap(item, false);
+  assert.deepEqual(["onMap" in item, onMapFrom(doc, armor)], [false, undefined]);
+  putOnMap(hero, false);
+  assert.deepEqual([hero.onMap, hero.stands], [false, "characters"]);
+  putOnMap(hero, true);
+  assert.deepEqual(["onMap" in hero, hero.stands], [false, "characters"]);
 });

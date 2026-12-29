@@ -1,4 +1,5 @@
 "use client";
+import { canBeOnMap } from "@wanderlust/engine/system/kinds";
 import { alphabetical, byName } from "@wanderlust/contracts";
 import { fieldLabel } from "../lib/field-labels";
 import { Fragment, useState, useEffect, useMemo, useRef, useLayoutEffect, type ReactNode } from "react";
@@ -65,7 +66,7 @@ import { choiceFor, editableDiagram, propertyChoices, propertySource } from "../
 import { isMany, relationshipLabel, setRelationshipTarget } from "../lib/relationships";
 import { saveDiagram } from "../app/diagram-actions";
 import { autoSaver, PAUSE } from "../lib/auto-save";
-import { portUnder, blocksOf, handledAbove, handleEvent, stopHandling, subscriptions, grant, addRule, ruleFor, STANDS, standAs, type Stands,
+import { portUnder, blocksOf, handledAbove, handleEvent, stopHandling, subscriptions, grant, addRule, ruleFor, putOnMap, onMapFrom,
   type Card,
   type Row,
   ruleShown,
@@ -157,6 +158,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
   const listing = selected && !rules && c.kind === "enum" && (!list || list.editable);
   /** The events some entity handles. */
   const said = rules ? [] : subscriptions(doc), heard = new Set(said.map((w) => w.sourceHandle)), toChosen = new Set(said.filter((w) => w.target === chosen).map((w) => w.sourceHandle));
+  const mapped = c.kind === "entity" ? onMapFrom(doc, c) : undefined;
   const parts = [...groups, "Starts"].every((g) => collapsed.includes(sectionKey(c.id, g)));
   return (
     <div className={"sg-card" + (selected ? " chosen" : "") + (everyFacet.every((f) => !shows(f)) ? " sg-bare" : "")}>
@@ -179,13 +181,9 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
           {c.kindOf && <Handle type="source" position={Position.Right} id="kind" isConnectable={false} className="sg-kind-port" />}
         </div>
       )}
-      {!rules && c.kind === "entity" && shows("Map") && ((editing && !isBuiltIn(c)) || c.stands) && (
+      {!rules && c.kind === "entity" && shows("Map") && ((editing && !isBuiltIn(c)) || canBeOnMap(c)) && (
         <div className="sg-kind">
-          <span>on a map</span>
-          {editing ? <select className="nodrag nopan" aria-label={"What " + c.name + " is on a map"} value={c.stands ?? ""} onChange={(e) => { const is = e.target.value as Stands | ""; change(c.id, (x, d) => standAs(d, x, is || undefined)); }}>
-            <option value="">Nothing on it</option>
-            {alphabetical(Object.keys(STANDS) as Stands[], (k) => STANDS[k]).map((k) => <option key={k} value={k}>{STANDS[k]}</option>)}
-          </select> : <b>{STANDS[c.stands!]}</b>}
+          {editing ? <label className="nodrag nopan"><input type="checkbox" checked={!!mapped || canBeOnMap(c)} disabled={!!mapped} onChange={(e) => { const can = e.target.checked; change(c.id, (x) => putOnMap(x, can)); }} /><span>Can be on a map{mapped && `, because ${mapped.name} can`}</span></label> : <span>Can be on a map</span>}
         </div>
       )}
       {c.operation === "Publish event" && (

@@ -746,7 +746,7 @@ export function PlacementsPanel({ can, tool, onTool, cast, ownSystem, parts, cho
             <button type="button" className={tool?.kind === "party" ? "" : "secondary"} disabled={parts.partyStart.length > 0} onClick={() => onTool({ kind: "party" })}>The party&apos;s start</button>
             {(tool?.kind === "placement" || tool?.kind === "party") && <button type="button" className="secondary" onClick={() => onTool(null)}>Stop placing</button>}
           </p>
-          {ownSystem && !cast.length && <p className="muted">{campaign ? "What’s in World’s lists is placed on the world’s own map." : "Nothing in World’s lists can be on a map yet. In the system, choose what an entity is on a map, then add one in this world."}</p>}
+          {ownSystem && !cast.length && <p className="muted">{campaign ? "What’s in World’s lists is placed on the world’s own map." : "Nothing in World’s lists can be on a map yet. In the system, tick “Can be on a map” for an entity, then add one in this world."}</p>}
           {tool?.kind === "placement" && <p className="muted">Click where {picked?.name ?? "it"} starts. Click again to place another. Choose one to drag it somewhere else.</p>}
           {tool?.kind === "party" && <p className="muted">Drag out where the party starts.</p>}
           {tool?.kind !== "placement" && tool?.kind !== "party" && (

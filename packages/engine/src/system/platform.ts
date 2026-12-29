@@ -4,9 +4,10 @@
  * run its campaign. The designer adds what they like to them, and can't rename them or take them off. Opening a world tells
  * it it's ready, and a run is told of each character that joins it. What anything in the game is stays the designer's.
  */
+import { canBeOnMap, onlyOnMap } from "./kinds.ts";
 type Type = { kind: string; id?: string; of?: { kind: string; id?: string } | string[] };
 type Row = { id: string; group: string; name: string; type: string; fieldType?: Type; event?: string; app?: true; ref?: string; comes?: string };
-type Card = { id: string; name: string; kind: string; app?: string; kindOf?: string; stands?: string; position: { x: number; y: number }; rows: Row[]; publish?: { event: string }; mutation?: { field?: string } };
+type Card = { id: string; name: string; kind: string; app?: string; kindOf?: string; onMap?: boolean; stands?: string; position: { x: number; y: number }; rows: Row[]; publish?: { event: string }; mutation?: { field?: string } };
 type Drawing = { cards: object[] } | undefined;
 
 export const PLATFORM = "platform", WORLD_READY = "platform-worldReady";
@@ -39,7 +40,7 @@ export function joinedEvent(diagram: Drawing): string | undefined {
 }
 /** What the app's two events carry, by what each entity is called now. */
 export function carried(diagram: Drawing): { id: string; parts: { name: string; type: string }[] }[] {
-  const cards = (diagram?.cards ?? []) as Card[], called = (is: BuiltIn) => cards.find((c) => c.app === is)?.name ?? BUILT_NAMES[is], who = cards.find((c) => c.stands === "characters") ?? cards.find((c) => c.stands === "all"), joined = joinedEvent(diagram);
+  const cards = (diagram?.cards ?? []) as Card[], called = (is: BuiltIn) => cards.find((c) => c.app === is)?.name ?? BUILT_NAMES[is], who = cards.find((c) => c.stands === "characters") ?? cards.find((c) => c.stands === "all") ?? cards.find((c) => c.id === onlyOnMap(Object.fromEntries(cards.map((x) => [x.id, x])))), joined = joinedEvent(diagram);
   return [{ id: WORLD_READY, parts: [{ name: "world", type: called("world") }, { name: "gmUser", type: called("user") }] },
     ...(joined ? [{ id: joined, parts: [{ name: "run", type: called("run") }, ...(who ? [{ name: "character", type: who.name }] : [])] }] : [])];
 }
@@ -52,7 +53,7 @@ const words = (parts: { name: string; type: string }[]) => parts.map((p) => p.na
  */
 export function withBuiltIns<D extends { cards: object[] }>(diagram: D): D {
   const before = JSON.stringify(diagram.cards), cards = structuredClone(diagram.cards) as Card[];
-  const granted = new Set(cards.flatMap((c) => c.rows.filter((r) => r.group === "Grants").map((r) => r.ref))), inPlay = (c: Card) => !!c.stands || granted.has(c.id) || c.rows.some((r) => r.comes);
+  const granted = new Set(cards.flatMap((c) => c.rows.filter((r) => r.group === "Grants").map((r) => r.ref))), inPlay = (c: Card) => canBeOnMap(c) || granted.has(c.id) || c.rows.some((r) => r.comes);
   const taken = (name: string, by?: Card) => cards.some((c) => c !== by && c.kind !== "step" && plain(c.name) === plain(name)), free = (name: string) => { let n = name; for (let i = 2; taken(n); i++) n = name + " " + i; return n; };
   const at = cards.filter((c) => c.kind !== "step").map((c) => c.position), left = Math.min(0, ...at.map((p) => p.x)), top = at.length ? Math.min(...at.map((p) => p.y)) - 620 : 0;
   const joined = joinedEvent(diagram);

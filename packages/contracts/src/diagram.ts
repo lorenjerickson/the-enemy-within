@@ -91,8 +91,10 @@ const card = z.object({
   // Platform is in every system: where the app and the system meet. The others are which of the app's own things an entity
   // is, in systems from before Platform.
   app: z.enum(["platform", "user", "system", "world", "campaign", "run", "instance", "player"]).optional(),
-  // What this entity is on a map: a token of a player's character, of any other creature, or both; or the hazards or the
-  // triggers the GM puts there.
+  // Whether something of this entity, or of a kind of it, can be on a map. In a drawing from before this, one that `stands`
+  // for something there can, until it's said not to.
+  onMap: z.boolean().optional(),
+  // From before World's lists: which of a run's tokens or areas are this entity. Nothing sets it any more; runs still read it.
   stands: z.enum(["characters", "creatures", "all", "hazards", "triggers"]).optional(),
   // What an entity's fields start as, by the field, its own or what it gets from what it's a kind of; a map's by the field
   // and one of its keys (`field/key`). An enum's value is its row; an entity it starts with is that entity. An action's

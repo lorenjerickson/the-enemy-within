@@ -4,13 +4,13 @@
  * type. Neither names the other's.
  */
 import { drawnRules } from "./rule-graph.ts";
-import { fieldsOf, lineage, onAMap, starting } from "./kinds.ts";
+import { canBeOnMap, fieldsOf, lineage, onAMap, onlyOnMap, starting } from "./kinds.ts";
 import { oneOf } from "./maps.ts";
 import { asWords, nice } from "./phrases.ts";
 
 /** One of the system's things, as its rules get it. `$token` is the token it is on the map, `$at` where that stands. */
 export type Thing = { $is?: string; $token?: string; $at?: { x: number; y: number }; name?: string; [k: string]: unknown };
-type Kind = { name?: string; kindOf?: string; stands?: "characters" | "creatures" | "all" | "hazards" | "triggers"; fields?: Record<string, { type: string; name?: string; link?: true; inUse?: true; grantor?: true }>; grants?: string[]; values?: Record<string, unknown> };
+type Kind = { name?: string; kindOf?: string; onMap?: boolean; stands?: "characters" | "creatures" | "all" | "hazards" | "triggers"; fields?: Record<string, { type: string; name?: string; link?: true; inUse?: true; grantor?: true }>; grants?: string[]; values?: Record<string, unknown> };
 /** What someone does with an area on the map that its entity has an event for. */
 export type InArea = "enters" | "leaves" | "inside";
 /** What someone does with something they have that its entity has an event for: it's in use from now on, or not any more. */
@@ -33,14 +33,14 @@ type Action = { kind: string; name: string; /** Where in whoever does it what gr
 const is = (b: System, entity: string | undefined, of: string) => !!entity && lineage((k) => b.kinds?.[k]?.kindOf, entity).includes(of);
 const comes = (b: System, how: Event["comes"]) => Object.entries(b.events ?? {}).filter(([, e]) => e.comes === how);
 
-/** The entity a token is: one said to be exactly these, else one said to be every token. */
+/** The entity a token is: one said to be exactly these, else one said to be every token, else the only one that can be on a map (what's a kind of it aside). */
 export function entityOf(b: object, token: "character" | "creature"): string | undefined {
   const kinds = Object.entries((b as System).kinds ?? {});
-  return (kinds.find(([, k]) => k.stands === `${token}s`) ?? kinds.find(([, k]) => k.stands === "all"))?.[0];
+  return (kinds.find(([, k]) => k.stands === `${token}s`) ?? kinds.find(([, k]) => k.stands === "all"))?.[0] ?? onlyOnMap((b as System).kinds ?? {});
 }
 
-/** Whether something of this entity is a token when it's on a map: it's said to be one, or what it's a kind of is. */
-export const isToken = (b: object, entity: string): boolean => lineage((k) => (b as System).kinds?.[k]?.kindOf, entity).some((k) => ["characters", "creatures", "all"].includes((b as System).kinds?.[k]?.stands ?? ""));
+/** Whether something of this entity can be put on a map: it's said it can, or what it's a kind of is. */
+export const placeable = (b: object, entity: string): boolean => lineage((k) => (b as System).kinds?.[k]?.kindOf, entity).some((k) => canBeOnMap((b as System).kinds?.[k]));
 
 /** The entity the hazards or the triggers on a map are, when the system says one is: its rules decide what they do, not the platform. */
 export const areaEntity = (b: object, area: "hazard" | "trigger"): string | undefined => Object.entries((b as System).kinds ?? {}).find(([, k]) => k.stands === `${area}s`)?.[0];
@@ -80,7 +80,7 @@ function ofAction(b: object, entity: string, when: OfAction): string | undefined
 /** What a field holds: the thing, or each in its list or map, with where in it that is. */
 const heldIn = (v: unknown): [string[], Thing][] => (v && typeof v === "object" ? ("$is" in v ? [[[], v as Thing]] : Object.entries(v).flatMap(([k, x]): [string[], Thing][] => (x && typeof x === "object" && "$is" in x ? [[[k], x as Thing]] : []))) : []);
 /** Whether something acts for itself, as whoever's on a map does: what holds it doesn't get its actions. */
-const actsItself = (b: object, x: Thing) => !!x.$token || lineage((k) => (b as System).kinds?.[k]?.kindOf, x.$is!).some((k) => ["characters", "creatures", "all"].includes((b as System).kinds?.[k]?.stands ?? ""));
+const actsItself = (b: object, x: Thing) => !!x.$token || lineage((k) => (b as System).kinds?.[k]?.kindOf, x.$is!).some((k) => { const e = (b as System).kinds?.[k]; return e?.stands ? ["characters", "creatures", "all"].includes(e.stands) : canBeOnMap(e); });
 /** An action a thing has, and what it has it from: itself (no path), or something it holds, at the end of the path. */
 type Granted = { kind: string; from: string[]; by: Thing };
 /** The actions a thing has: those its entity grants, its own and what it gets from what it's a kind of, and those of each thing its own fields hold, not of what's inside those. A field marked before as in use goes on, however deep. */

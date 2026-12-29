@@ -1,3 +1,4 @@
+import { canBeOnMap } from "@wanderlust/engine/system/kinds";
 import { byName } from "@wanderlust/contracts";
 import { BUILT_NAMES, type BuiltIn, carried, isBuiltIn, PLATFORM, withBuiltIns } from "@wanderlust/engine/system/platform";
 import { COMPARISONS, comparisonCalled, isIn } from "@wanderlust/engine/system/comparisons";
@@ -787,24 +788,23 @@ function finishApplication(doc: Diagram, apply: Card) {
   doc.wires.push({ id: uid(), source: apply.id, sourceHandle: port.id, target: end.id, targetHandle: end.rows[0].id });
 }
 
-/** Which tokens on a map an entity is. */
-export type Stands = NonNullable<Card["stands"]>;
-export const STANDS: Record<Stands, string> = { characters: "Players’ characters", creatures: "Other creatures", all: "Every token", hazards: "Hazards", triggers: "Triggers" };
-/** Whether it's a token on a map, and not an area the GM puts there. */
-export const isToken = (c: Card) => !!c.stands && c.stands !== "hazards" && c.stands !== "triggers";
-/** A token is one entity, so choosing it here takes it from whichever had it. */
-export function standAs(doc: Diagram, card: Card, stands: Stands | undefined) {
-  if (stands) for (const c of doc.cards) if (c.stands === stands) delete c.stands;
-  if (stands) card.stands = stands; else delete card.stands;
+/** Whether it can be on a map, and isn't one of the areas the GM draws there. */
+export const isToken = (c: Card) => canBeOnMap(c) && c.stands !== "hazards" && c.stands !== "triggers";
+/** What makes an entity able to be on a map, when it's something it's a kind of and not itself. */
+export const onMapFrom = (doc: Diagram, card: Card) => lineage(doc.cards, card).slice(1).find(canBeOnMap);
+/** Says whether an entity can be on a map. What it was in a run before is kept, and holds again once it can. */
+export function putOnMap(card: Card, can: boolean) {
+  delete card.onMap;
+  if (canBeOnMap(card) !== can) card.onMap = can;
 }
 /** When an event happens, other than when a rule publishes it. */
 export const COMES: Record<NonNullable<Row["comes"]>, string> = { declared: "A player declares it", moved: "Something on the map moved", second: "Every second of this action", completes: "This action completes", enters: "Someone enters it", leaves: "Someone leaves it", inside: "Every second someone is in it", used: "Someone starts using it", unused: "Someone stops using it", encounter: "An encounter begins" };
-/** Whether an entity is on a map: said to be one of its tokens or areas, or a kind of one that is, or what one is a kind of. An encounter isn't. */
-export const onAMap = (doc: Diagram, card: Card) => doc.cards.some((c) => c.stands && (lineage(doc.cards, c).includes(card) || lineage(doc.cards, card).includes(c)));
+/** Whether an entity can be on a map: it's said to, or a kind of one that is, or what one is a kind of. An encounter isn't. */
+export const onAMap = (doc: Diagram, card: Card) => doc.cards.some((c) => canBeOnMap(c) && (lineage(doc.cards, c).includes(card) || lineage(doc.cards, card).includes(c)));
 const USE = ["used", "unused"] as const;
 const AREA = ["enters", "leaves", "inside"] as const;
 /** What an event of an area still needs: its entity, or one it's a kind of for some area, has to be one on a map. */
-export const needsArea = (doc: Diagram, card: Card, event: Row) => AREA.some((x) => x === event.comes) && !doc.cards.some((c) => c.stands && !isToken(c) && lineage(doc.cards, c).includes(card));
+export const needsArea = (doc: Diagram, card: Card, event: Row) => AREA.some((x) => x === event.comes) && !doc.cards.some((c) => canBeOnMap(c) && lineage(doc.cards, c).includes(card)) && !onMapFrom(doc, card);
 /** The fields that can say how long an action lasts, its own and those it gets. */
 export const lengths = (doc: Diagram, card: Card) => lineage(doc.cards, card).flatMap((c) => c.rows).filter((r) => isEntityField(r) && r.type === "Number");
 /** Says when an event happens. One that comes every second, or when it completes, makes its entity an action, so it carries the action and who's doing it; one of an area, or of something people have, carries that and whoever it is. */
