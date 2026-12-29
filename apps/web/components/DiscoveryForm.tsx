@@ -1,5 +1,5 @@
 "use client";
-import { useState, useTransition } from "react";
+import { createContext, useContext, useState, useTransition } from "react";
 import { Button, Chip, Field, Input, Section, Select, TabbedEditor, Textarea } from "@wanderlust/ui";
 import { useRouter } from "next/navigation";
 import {
@@ -36,13 +36,21 @@ const ROW_ITEM = "flex flex-wrap items-center justify-between gap-2 rounded-[8px
 
 const named = (o: { name: string; where: string | null }) => (o.where ? `${o.name} (${o.where})` : o.name);
 
-export function DiscoveryForm({ scope, base, initial, preset, inherited, choices }: {
+/** What there is here for a discovery to be about: Turn of the Century's own kinds aren't in a world on a system of the designer's own, and only that has things in World's lists. */
+const CENTURY: Attachable[] = ["item", "creature", "character"];
+const kindsHere = (ownSystem: boolean) => ATTACHABLE.filter((k) => (ownSystem ? !CENTURY.includes(k) : k !== "thing"));
+const Kinds = createContext<readonly Attachable[]>(ATTACHABLE);
+
+export function DiscoveryForm({ ownSystem = false, ...props }: Parameters<typeof Discovering>[0] & { ownSystem?: boolean }) {
+  return <Kinds.Provider value={kindsHere(ownSystem)}><Discovering {...props} /></Kinds.Provider>;
+}
+function Discovering({ scope, base, initial, preset, inherited, choices }: {
   scope: ScopeRef; base: string; initial: Discovery | null;
   /** For "New discovery here": the thing it starts attached to. */ preset: AttachedName | null;
   /** Made below this scope: whose it is, so it's read only here. */ inherited: string | null;
   choices: GrantChoices;
 }) {
-  const router = useRouter();
+  const router = useRouter(), here = useContext(Kinds);
   const [loaded, setLoaded] = useState<Discovery | null>(initial);
   const [form, setForm] = useState<Form>(formOf(initial, preset));
   const [kind, setKind] = useState<Attachable | "">("");
@@ -147,11 +155,11 @@ export function DiscoveryForm({ scope, base, initial, preset, inherited, choices
                           </li>
                         ))}
                       </ul>
-                    ) : <span className={MUTED}>Nothing yet. A discovery can be attached to anything here: an item, a creature, a character, a place, a door, a trigger, another discovery.</span>}
+                    ) : <span className={MUTED}>Nothing yet. A discovery can be attached to anything here: {here.includes("thing") ? "something in World’s lists" : "an item, a creature, a character"}, a place, a door, a trigger, another discovery.</span>}
                     <p className={ROW}>
                       <Select aria-label="Attach to" className="w-auto!" value={kind} onChange={(e) => pickKind(e.target.value as Attachable | "")}>
                         <option value="">Attach to…</option>
-                        {ATTACHABLE.map((k) => <option key={k} value={k}>{ATTACHABLE_LABELS[k]}</option>)}
+                        {here.map((k) => <option key={k} value={k}>{ATTACHABLE_LABELS[k]}</option>)}
                       </Select>
                       {kind && (
                         <>
@@ -341,10 +349,11 @@ function GrantFields({ scope, g, names, choices, onChange }: { scope: ScopeRef; 
 }
 
 /** What an assertion is about: the world at large, or one thing here, picked by kind and name. */
-function SubjectPicker({ scope, subject, names, onChange, label = "About", kinds = ATTACHABLE, none = "The world at large" }: {
+function SubjectPicker({ scope, subject, names, onChange, label = "About", kinds: only, none = "The world at large" }: {
   scope: ScopeRef; subject: { kind: string; id: string } | null; names: Record<string, string>; onChange: (s: { kind: string; id: string } | null) => void;
   label?: string; kinds?: readonly Attachable[]; /** No choice of nothing: one must be chosen. */ none?: string | null;
 }) {
+  const here = useContext(Kinds), kinds = only ?? here;
   const [kind, setKind] = useState<Attachable | "">((subject?.kind as Attachable) ?? "");
   const [things, setThings] = useState<AttachableThing[] | null>(null);
   const [, start] = useTransition();

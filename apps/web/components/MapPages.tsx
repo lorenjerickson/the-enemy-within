@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import type { Location } from "@wanderlust/contracts";
-import { must } from "../lib/api";
+import { api, must } from "../lib/api";
 import { draftsAt, liveUrl, worldAudio, worldImages, type Place } from "../lib/scope";
 import { LevelEditor } from "./LevelEditor";
 import { LevelList, LocationForm } from "./LocationForm";
@@ -145,7 +145,9 @@ export async function LevelPage({ p, id }: { p: Place; id: string }) {
   const madeHere = p.scope.campaignId ? "campaign" : "world";
   const placeable = discoveries.filter((d) => d.origin === madeHere).map((d) => ({ id: d.id, name: d.fields.name }));
   const placedElsewhere = discoveries.filter((d) => d.spot && d.spot.level !== id).map((d) => d.id);
-  const cast = [
+  // On a system of the designer's own, what's in World's lists that the system has on a map.
+  const held = p.ownSystem && !p.scope.campaignId ? await must(await (await api()).world(p.scope.worldId).holds.lists()) : [];
+  const cast = p.ownSystem ? held.flatMap((l) => l.things.filter((t) => l.can.some((c) => c.id === t.is && c.onMap)).map((t) => ({ id: t.id, name: t.name, kind: "thing" as const, list: l.label }))) : [
     ...characters.map((c) => ({ id: c.id, name: c.fields.name, kind: "character" as const, own: c.origin === "campaign" })),
     ...creatures.map((c) => ({ id: c.id, name: String(c.fields.name), kind: "creature" as const })),
   ].sort((a, b) => a.name.localeCompare(b.name));
@@ -164,7 +166,7 @@ export async function LevelPage({ p, id }: { p: Place; id: string }) {
       </p>
       <h2>{level.value.fields.name}</h2>
       <LevelEditor key={level.value.id} scope={p.scope} base={p.base} url={liveUrl()} initial={level.value} images={images}
-        structures={pieces} parts={{ tiles, lights, effects, ambient, sounds, notes, controls, placements, partyStart, terrain, hazards, triggers, spots }} cast={cast} discoveries={placeable} placedElsewhere={placedElsewhere}
+        structures={pieces} parts={{ tiles, lights, effects, ambient, sounds, notes, controls, placements, partyStart, terrain, hazards, triggers, spots }} cast={cast} ownSystem={p.ownSystem} discoveries={placeable} placedElsewhere={placedElsewhere}
         effects={gameEffects.map((e) => ({ id: e.id, name: String(e.fields.name) }))} partImages={partImages}
         audio={audio.map((a) => ({ id: a.id, name: a.name, url: a.url, use: a.use }))} scripts={scripts.map((x) => ({ id: x.id, name: String(x.fields.name) }))} levels={(all.find((l) => l.id === level.value.fields.location)?.levels ?? []).filter((l) => l.id !== id)} />
       <DiscoveriesHere p={p} kind="level" id={id} />

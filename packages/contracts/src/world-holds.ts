@@ -14,10 +14,14 @@ export const HeldBlank = z.object({
   choices: z.array(z.string()), many: z.boolean(), keys: z.array(z.string()).nullable(), starts: HeldValue,
 });
 export type HeldBlank = z.infer<typeof HeldBlank>;
-export const HeldThing = z.object({ id: z.string(), is: z.string(), what: z.string(), name: z.string(), revision: z.number().int(), values: z.record(z.string(), HeldValue) });
+export const HeldThing = z.object({ id: z.string(), is: z.string(), what: z.string(), name: z.string(), revision: z.number().int(), values: z.record(z.string(), HeldValue), /** The maps it's placed on. */ onMaps: z.array(z.string()) });
 export type HeldThing = z.infer<typeof HeldThing>;
-export const HeldList = z.object({ key: z.string(), label: z.string(), can: z.array(z.object({ id: z.string(), name: z.string(), blanks: z.array(HeldBlank) })), things: z.array(HeldThing) });
+export const HeldList = z.object({ key: z.string(), label: z.string(), can: z.array(z.object({ id: z.string(), name: z.string(), /** It can be put on a map. */ onMap: z.boolean(), blanks: z.array(HeldBlank) })), things: z.array(HeldThing) });
 export type HeldList = z.infer<typeof HeldList>;
+
+/** World's own fields and what's in them; nothing in a world whose system has no World of its own. Its revision is 0 until it's first saved. */
+export const WorldsOwn = z.object({ own: z.object({ of: z.object({ id: z.string(), name: z.string(), blanks: z.array(HeldBlank) }), thing: HeldThing }).nullable() });
+export type WorldsOwn = z.infer<typeof WorldsOwn>;
 
 export const CreateHeld = z.object({ in: z.string(), is: z.string(), values: z.record(z.string(), HeldValue) }).strict();
 export type CreateHeld = z.infer<typeof CreateHeld>;
@@ -27,6 +31,8 @@ export type ChangeHeld = z.infer<typeof ChangeHeld>;
 export const WORLD_HOLDS_ROUTES = {
   holds: { method: "GET", path: "/worlds/:w/holds", body: null, answer: z.array(HeldList) },
   add: { method: "POST", path: "/worlds/:w/holds", body: CreateHeld, answer: HeldThing },
+  own: { method: "GET", path: "/worlds/:w/holds/own", body: null, answer: WorldsOwn },
+  saveOwn: { method: "PUT", path: "/worlds/:w/holds/own", body: ChangeHeld, answer: HeldThing },
   change: { method: "PATCH", path: "/worlds/:w/holds/:id", body: ChangeHeld, answer: HeldThing },
   remove: { method: "DELETE", path: "/worlds/:w/holds/:id", body: null, answer: null },
 } as const;

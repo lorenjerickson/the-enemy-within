@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CLIP_MODE_LABELS, type Ambient, type ClipMode, type ControlEdge, type EffectLook, type Light, type LightKind, type MapControl, type MapEffect, type MapNote, type AreaShape, type Hazard, type MapTrigger, type Terrain, type TerrainTrait, type Moment, type StepDo, TRAIT_LABELS, MOMENT_LABELS, WHOM_LABELS, STEP_LABELS, STEP_TARGET, type DiscoverySpot, type PartyStart, type Placement, type Sound, type Structure, type Tile } from "@wanderlust/contracts";
 import { blockers, brightnessOf, lightBase, lightNowAt, litArea } from "@wanderlust/engine/structureLines";
 import { flickers, lightNow, type LightEffect } from "@wanderlust/engine/flicker";
@@ -15,7 +15,7 @@ import { StructureShapes } from "./Structures";
 export type PartKind = "tile" | "light" | "effect" | "ambient" | "sound" | "note" | "control" | "placement" | "party" | "terrain" | "hazard" | "trigger" | "spot";
 export type PartTool = { kind: "tile"; image: string } | { kind: "light"; light: LightKind } | { kind: "effect"; look: EffectLook }
   | { kind: "sound"; audio: string } | { kind: "note" }
-  | { kind: "placement"; of: { kind: "creature" | "character"; id: string } } | { kind: "party" }
+  | { kind: "placement"; of: { kind: CastMember["kind"]; id: string } } | { kind: "party" }
   | { kind: "spot"; discovery: string }
   | { kind: "area"; what: "terrain" | "hazard" | "trigger"; shape: AreaShape["kind"] };
 export type Chosen = { kind: PartKind; id: string } | null;
@@ -590,8 +590,8 @@ function NoteText({ value, onCommit }: { value: string; onCommit: (s: string) =>
   return <label>Note (only you see it) <textarea value={text} onChange={(e) => setText(e.target.value)} onBlur={() => text !== value && onCommit(text)} /></label>;
 }
 
-/** F4e: who can be placed: the world's creatures, and in a campaign its characters. */
-export type CastMember = { id: string; name: string; kind: "creature" | "character"; /** C1b: a campaign's own one-off. */ own?: boolean };
+/** F4e: who can be placed: the world's creatures, and in a campaign its characters. On a system of the designer's own, what's in World's lists. */
+export type CastMember = { id: string; name: string; kind: "creature" | "character" | "thing"; /** C1b: a campaign's own one-off. */ own?: boolean; /** Which of World's lists it's in. */ list?: string };
 
 /** F4e: a token's mark: a disc with its initials, its name under it. Also drawn on a run's map. */
 export function TokenMark({ at, name, perFoot, stroke, font, picked, party }: {
@@ -702,8 +702,8 @@ export function SpotsPanel({ can, tool, onTool, parts, discoveries, placedElsewh
   );
 }
 
-export function PlacementsPanel({ can, tool, onTool, cast, parts, chosen, onChoose, onChange, onRemove, onRevert, busy, campaign }: {
-  can: string | null; tool: PartTool | null; onTool: (t: PartTool | null) => void; cast: CastMember[]; parts: Parts;
+export function PlacementsPanel({ can, tool, onTool, cast, ownSystem, parts, chosen, onChoose, onChange, onRemove, onRevert, busy, campaign }: {
+  can: string | null; tool: PartTool | null; onTool: (t: PartTool | null) => void; cast: CastMember[]; ownSystem: boolean; parts: Parts;
   chosen: Chosen; onChoose: (c: Chosen) => void; onChange: Change; onRemove: (kind: PartKind, id: string) => void;
   onRevert: (kind: PartKind, id: string) => void; busy: boolean; campaign: boolean;
 }) {
@@ -726,7 +726,7 @@ export function PlacementsPanel({ can, tool, onTool, cast, parts, chosen, onChoo
     </li>
   );
   const group = (kind: CastMember["kind"], label: string, own?: boolean) => {
-    const of = cast.filter((c) => c.kind === kind && (own === undefined || !!c.own === own));
+    const of = cast.filter((c) => c.kind === kind && (own === undefined || !!c.own === own) && (kind !== "thing" || c.list === label));
     return of.length ? <optgroup label={label}>{of.map((c) => <option key={c.id} value={`${kind}:${c.id}`}>{c.name}</option>)}</optgroup> : null;
   };
   return (
@@ -736,19 +736,21 @@ export function PlacementsPanel({ can, tool, onTool, cast, parts, chosen, onChoo
         <>
           <p className="actions">
             <label className="inline">Who <select value={who} onChange={(e) => { setWho(e.target.value); const c = cast.find((x) => `${x.kind}:${x.id}` === e.target.value); if (c && tool?.kind === "placement") onTool({ kind: "placement", of: { kind: c.kind, id: c.id } }); }}>
-              {!cast.length && <option value="">(No creatures yet)</option>}
+              {!cast.length && <option value="">{ownSystem ? "(No one yet)" : "(No creatures yet)"}</option>}
               {group("character", "The world's characters", false)}
               {campaign && group("character", "This campaign's characters", true)}
               {group("creature", "Creatures")}
+              {[...new Set(cast.flatMap((c) => c.list ?? []))].map((l) => <Fragment key={l}>{group("thing", l)}</Fragment>)}
             </select></label>
             <button type="button" className={tool?.kind === "placement" ? "" : "secondary"} disabled={!picked} onClick={() => picked && onTool({ kind: "placement", of: { kind: picked.kind, id: picked.id } })}>Place</button>
             <button type="button" className={tool?.kind === "party" ? "" : "secondary"} disabled={parts.partyStart.length > 0} onClick={() => onTool({ kind: "party" })}>The party&apos;s start</button>
             {(tool?.kind === "placement" || tool?.kind === "party") && <button type="button" className="secondary" onClick={() => onTool(null)}>Stop placing</button>}
           </p>
+          {ownSystem && !cast.length && <p className="muted">{campaign ? "What’s in World’s lists is placed on the world’s own map." : "Nothing in World’s lists can be on a map yet. In the system, choose what an entity is on a map, then add one in this world."}</p>}
           {tool?.kind === "placement" && <p className="muted">Click where {picked?.name ?? "it"} starts. Click again to place another. Choose one to drag it somewhere else.</p>}
           {tool?.kind === "party" && <p className="muted">Drag out where the party starts.</p>}
           {tool?.kind !== "placement" && tool?.kind !== "party" && (
-            <p className="muted">A run&apos;s tokens start here. A character is on a map only where it&apos;s placed.{campaign ? " Moving a world character here changes it for this campaign only; the world's placement stays as it is." : ""}</p>
+            <p className="muted">{ownSystem ? "Where each is on this map in the world. A run doesn’t set them out yet." : "A run’s tokens start here. A character is on a map only where it’s placed."}{campaign ? " Moving a world character here changes it for this campaign only; the world's placement stays as it is." : ""}</p>
           )}
         </>
       )}

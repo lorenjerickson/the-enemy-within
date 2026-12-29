@@ -5,7 +5,7 @@
  */
 import type { Command } from "./interpreter.ts";
 import { fieldsOf, lineage } from "./kinds.ts";
-import { oneOf } from "./maps.ts";
+import { eachOf, mapOf, oneOf } from "./maps.ts";
 import { asWords, nice } from "./phrases.ts";
 import { whereHeld, type Thing } from "./on-the-map.ts";
 
@@ -103,9 +103,11 @@ export function callIt(b: object, t: Thing): string {
   return String(t.name || (words && t[words[0]]) || (t.$is && kinds[t.$is]?.name) || "Something");
 }
 export const whatIs = (b: object, t: Thing): string => ((t.$is && (b as System).kinds?.[t.$is]?.name) || "") as string;
+/** Media in a field, by what it's called. */
+const calledMedia = (v: unknown, media: Map<string, string>): unknown => (typeof v === "string" ? media.get(v) || "something in the world's media" : Array.isArray(v) ? v.map((x) => calledMedia(x, media)) : object(v) ? Object.fromEntries(own(v).map(([k, x]) => [k, calledMedia(x, media)])) : v);
 const said = (b: object, v: unknown): string => (v == null ? "nothing" : typeof v === "boolean" ? (v ? "yes" : "no") : Array.isArray(v) ? v.map((x) => said(b, x)).join(", ") || "nothing" : object(v) ? (v.$is === "position" ? `${v.x}, ${v.y}` : v.$is ? callIt(b, v) : own(v).map(([k, x]) => `${nice(asWords(k))}: ${said(b, x)}`).join(", ") || "nothing") : String(v));
-/** What a thing's fields hold, in words. */
-export const valuesOf = (b: object, t: Thing): { name: string; words: string }[] => (t.$is ? Object.entries(fieldsOf((b as System).kinds ?? {}, t.$is)).filter(([k]) => k !== "name").map(([k, f]) => ({ name: nice(f.name ?? asWords(k)), words: said(b, t[k]) })) : []);
+/** What a thing's fields hold, in words. `media`: what's in the world's media library is called, by its id. */
+export const valuesOf = (b: object, t: Thing, media: Map<string, string> = new Map()): { name: string; words: string }[] => (t.$is ? Object.entries(fieldsOf((b as System).kinds ?? {}, t.$is)).filter(([k]) => k !== "name").map(([k, f]) => ({ name: nice(f.name ?? asWords(k)), words: said(b, (eachOf(f.type) ?? mapOf(f.type)?.value ?? f.type) === "media" ? calledMedia(t[k], media) : t[k]) })) : []);
 
 /** One thing a command carries, for whoever gives it to choose or type. */
 export type Carry = { name: string; label: string; many: boolean; type: "number" | "text" | null; options: { id: string; name: string }[]; problem: string | null };

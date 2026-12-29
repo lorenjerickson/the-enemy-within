@@ -43,7 +43,7 @@ const LIST: Record<PartKind, keyof Parts> = { tile: "tiles", light: "lights", ef
 const PART_KIND: Record<string, PartKind[]> = { tile: ["tile"], light: ["light"], map_effect: ["effect"], sound: ["ambient", "sound"], note: ["note"], control: ["control"], placement: ["placement"], party_start: ["party"], terrain: ["terrain"], hazard: ["hazard"], trigger: ["trigger"], discovery_placement: ["spot"] };
 const AREA = (k: PartKind): k is "terrain" | "hazard" | "trigger" => k === "terrain" || k === "hazard" || k === "trigger";
 
-export function LevelEditor({ scope, base, url, initial, images, structures, levels, parts: initialParts, partImages, audio, scripts, cast, effects, discoveries, placedElsewhere }: {
+export function LevelEditor({ scope, base, url, initial, images, structures, levels, parts: initialParts, partImages, audio, scripts, cast, ownSystem = false, effects, discoveries, placedElsewhere }: {
   scope: ScopeRef; base: string; url: string; initial: Level;
   /** The world's images to choose the map from, with addresses to show them. */
   images: { id: string; name: string; url: string }[];
@@ -55,6 +55,8 @@ export function LevelEditor({ scope, base, url, initial, images, structures, lev
   audio: PartImage[]; scripts: Choice[];
   /** F4e: who can be placed. */
   cast: CastMember[];
+  /** The world is on a system of the designer's own. */
+  ownSystem?: boolean;
   /** F4f: the world's effects, for a hazard to give. */
   effects: Choice[];
   /** F5a: the discoveries made here, to put on the map, and those already on another level. */
@@ -680,7 +682,7 @@ export function LevelEditor({ scope, base, url, initial, images, structures, lev
           targets={{ doors: pieces.filter((x) => x.fields.kind !== "link" && x.fields.opens).map((x, i) => ({ id: x.id, name: x.fields.name || `Door ${i + 1}` })), scripts, effects, audio, discoveries: discoveries.map((d) => ({ id: d.id, name: d.name })) }}
           onTool={(t) => { setPartTool(t); setLine(null); if (t) { setMode("measure"); setTool(null); setSelected(null); } }}
           onChoose={(c) => { setChosen(c); setTool(null); setSelected(null); }} onChange={changePart} onRemove={removeOnePart} onRevert={revertOnePart} />
-        <PlacementsPanel can={cannot} tool={partTool} cast={cast} parts={parts} chosen={chosen} busy={busy} campaign={!!scope.campaignId}
+        <PlacementsPanel can={cannot} tool={partTool} cast={cast} ownSystem={ownSystem} parts={parts} chosen={chosen} busy={busy} campaign={!!scope.campaignId}
           onTool={(t) => { setPartTool(t); setLine(null); if (t) { setMode("measure"); setTool(null); setSelected(null); } }}
           onChoose={(c) => { setChosen(c); setTool(null); setSelected(null); }} onChange={changePart} onRemove={removeOnePart} onRevert={revertOnePart} />
         <SpotsPanel can={cannot} tool={partTool} parts={parts} discoveries={discoveries} placedElsewhere={placedElsewhere} chosen={chosen} busy={busy} base={base}

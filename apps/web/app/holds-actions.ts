@@ -20,6 +20,13 @@ export async function saveHeld(w: string, loaded: { id: string; revision: number
   fresh(w);
   return r;
 }
+/** What's filled in for World itself. */
+export async function saveOwn(w: string, loaded: { revision: number }, values: ChangeHeld["values"]): Promise<Answer<HeldThing>> {
+  const r = await (await api()).world(w).holds.saveOwn(loaded.revision, values);
+  if (!r.ok) return { ok: false, message: said(r.error) };
+  fresh(w);
+  return r;
+}
 export async function removeHeld(w: string, loaded: { id: string; revision: number }): Promise<Answer<null>> {
   const r = await (await api()).world(w).holds.remove(loaded);
   if (!r.ok) return { ok: false, message: said(r.error) };

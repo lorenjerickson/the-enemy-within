@@ -6,6 +6,10 @@
 
 ## System diagrams · 2026-12-24
 
+**World's own fields, and World's lists on maps and in discoveries.** Loren, 2026-12-29: "world fields first, then maps, do it all as part of one commit". A world's page has Edit beside World when it has fields of its own to fill in: text, numbers, choices, dice, Media, or something picked from World's lists. World's rules get them when it's ready, and the page shows them. What the app fills in (name, system, owner) isn't on the form. On a world's map, Who offers what's in World's lists whose entity is a token ("on a map" on the canvas), by list, instead of Turn of the Century's creatures and characters; placed, moved and taken off as those are. Removing one says which maps it's on and takes it off them. A discovery can be attached to anything in World's lists. Built on `slice/world-fields-and-maps`, not merged.
+- Known: a run doesn't set out what's placed from World's lists yet, and the map says so. A discovery attached to something since removed says "Gone", as it does for a creature.
+- Not built: placing from World's lists on a campaign's own map (system and campaign), an entity that's a hazard or a trigger placed from a list, and a discovery's paths that name who reveals it or whom to fight, which still offer only creatures and characters.
+
 **What a world holds only has things from World's lists.** Loren, 2026-12-29: "the general rule is that the world must declare a list of things in order to associate those things with another entity", and yes to removing the exception. An entity drawn to start with another no longer gives each one in a world a copy of its own that's in none of World's lists: with nothing picked, there's nothing. What it starts with that isn't an entity (a number, text) is as before. Merged into local main 2026-12-29 on Loren's "merge it" (`a31fd0a9`), not pushed.
 - Known: the canvas still offers an entity to start with. Play still uses it for tokens on a map, actions and encounters, which aren't made from what the world holds yet; it goes when system and run are integrated.
 

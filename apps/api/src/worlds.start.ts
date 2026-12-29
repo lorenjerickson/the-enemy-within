@@ -1,6 +1,6 @@
 import { Controller, HttpCode, Inject, Post, Req } from "@nestjs/common";
 import type { WorldStarted } from "@wanderlust/contracts";
-import { inLists, type Held } from "@wanderlust/engine/system/held-by-world";
+import { fillWorld, type Held } from "@wanderlust/engine/system/held-by-world";
 import { callIt, named, reached, valuesOf, whatIs } from "@wanderlust/engine/system/live";
 import type { Thing } from "@wanderlust/engine/system/on-the-map";
 import { builtIn } from "@wanderlust/engine/system/platform";
@@ -23,8 +23,8 @@ export function nameMade(from: Thing[], known: Set<Thing>, first = "") {
   for (const t of from) go(t, first + idOf(t));
 }
 /**
- * Starts a world: it's there, on its system, with everyone in it as a user and what the GM put
- * in its lists, and its own rules hear that it's ready. This happens each time a world is opened, and nothing of it is kept: what the rules
+ * Starts a world: it's there, on its system, with everyone in it as a user and what the GM filled in
+ * for it and put in its lists, and its own rules hear that it's ready. This happens each time a world is opened, and nothing of it is kept: what the rules
  * make has the same id every time, so what changes later in a run finds it again.
  */
 export function startWorld(system: PlayedSystem, name: string, gm: Someone, others: Someone[] = [], /** What the GM put in it. */ held: Held[] = []): { world?: Thing; users: Map<string, Thing>; problem: string | null } {
@@ -36,7 +36,7 @@ export function startWorld(system: PlayedSystem, name: string, gm: Someone, othe
     const users = new Map(whose ? [gm, ...others].map((u) => [u.id, make(whose.id, user + u.id, u.name)]) : []), known: Record<string, unknown> = { name, owner: users.get(gm.id), system: on && make(on.id, "system", bundle.system?.name ?? "") };
     if (!is) return { users };
     const world = Object.assign(make(is.id, "world", name), Object.fromEntries(is.fills.flatMap((k) => (known[k] === undefined ? [] : [[k, known[k]]])))) as Thing;
-    for (const { list, things } of inLists(system.bundle, held)) if (things.length) world[list.key] = [...((world[list.key] as Thing[] | undefined) ?? []), ...things.map((t) => t.thing)];
+    fillWorld(system.bundle, world, held);
     return { users, world };
   };
   const made = fresh() as { world?: Thing; users: Map<string, Thing> };
@@ -57,6 +57,6 @@ export class StartWorldController {
   async start(@Req() req: unknown): Promise<WorldStarted> {
     const s = signed(req).scope as WorldScope, [world, system, held] = await Promise.all([this.repos.scopes.world(s), systemOf(this.repos, s), heldIn(this.repos, s)]);
     const gm = await this.repos.accounts.byId(world.gmUserId), { world: thing, problem } = startWorld(system, world.name, { id: world.gmUserId, name: gm?.name ?? "The GM" }, [], held);
-    return { world: thing ? { name: callIt(system.bundle, thing), what: whatIs(system.bundle, thing), values: valuesOf(system.bundle, thing) } : null, problem };
+    return { world: thing ? { name: callIt(system.bundle, thing), what: whatIs(system.bundle, thing), values: valuesOf(system.bundle, thing, new Map(held.map((h) => [h.id, String(h.values.name ?? "")]))) } : null, problem };
   }
 }

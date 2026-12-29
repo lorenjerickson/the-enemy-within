@@ -14,7 +14,7 @@ const Id = z.uuid();
 /** What a discovery can be attached to (DR13: "almost anything"), and how each is called on screen. */
 export const ATTACHABLE = [
   "item", "creature", "character", "location", "level", "structure", "control", "trigger", "hazard", "placement",
-  "terrain", "note", "sound", "light", "map_effect", "discovery", "objective",
+  "terrain", "note", "sound", "light", "map_effect", "discovery", "objective", "thing",
 ] as const;
 export const Attachable = z.enum(ATTACHABLE);
 export type Attachable = z.infer<typeof Attachable>;
@@ -23,6 +23,7 @@ export const ATTACHABLE_LABELS: Record<Attachable, string> = {
   structure: "Wall, door or window", control: "Thing on the map", trigger: "Trigger", hazard: "Hazard",
   placement: "Placement", terrain: "Terrain area", note: "Note", sound: "Sound", light: "Light",
   map_effect: "Map effect", discovery: "Another discovery", objective: "Objective",
+  thing: "In World's lists",
 };
 
 /** One thing a discovery is attached to. */

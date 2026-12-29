@@ -4,6 +4,7 @@ import {
   type AttachableThing, type AttachedName, type Discovery, type DiscoveryFields, type ScopeRef,
 } from "@wanderlust/contracts";
 import type { ArtifactId, ArtifactKind } from "@wanderlust/domain";
+import { worldLists } from "@wanderlust/engine/system/held-by-world";
 import type { RunEvent } from "@wanderlust/engine/run";
 import {
   invalid, newId, notFound, ServiceError,
@@ -14,6 +15,7 @@ import { RUN_QUEUE, type RunQueue } from "./runs.queue.ts";
 import { signed } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
 import { DRAFTS, REPOS, type Drafts, type Repos } from "./deps.ts";
+import { systemOf } from "./system.ts";
 
 /**
  * F5a's calls: discoveries in a world's or a campaign's draft, and a run's own (the GM's, made by the run's events),
@@ -156,15 +158,21 @@ class Discoveries {
   protected async levelNames(s: ReadScope) {
     return new Map((await this.repos.authoring.list(s, "level")).map((l) => [l.id as string, String(l.fields.name)]));
   }
-  protected where(f: FoldedArtifact, kind: string, levels: Map<string, string>) {
+  /** World's lists, as each is called, when any of these kinds is what's in them. */
+  protected async lists(s: ReadScope, kinds: string[]) {
+    return new Map(kinds.includes("thing") ? worldLists((await systemOf(this.repos, s)).bundle).map((l) => [l.key, l.label] as const) : []);
+  }
+  protected where(f: FoldedArtifact, kind: string, levels: Map<string, string>, lists: Map<string, string>) {
+    if (kind === "thing") return lists.get(String((f.fields as Record<string, unknown>).in)) ?? null;
     if (!PARTS.has(kind)) return null;
     const level = f.links.find((l) => l.kind === "level")?.to;
     return level ? levels.get(level) ?? null : null;
   }
   protected async named(s: ReadScope, on: DiscoveryFields["on"], levels: Map<string, string>): Promise<AttachedName[]> {
+    const lists = await this.lists(s, on.map((t) => t.kind));
     return Promise.all(on.map(async (t) => {
       const f = await this.repos.authoring.get(s, t.kind as ArtifactKind, t.id as ArtifactId);
-      return { ...t, name: f ? thingName(t.kind, f) : "Gone", where: f ? this.where(f, t.kind, levels) : null };
+      return { ...t, name: f ? thingName(t.kind, f) : "Gone", where: f ? this.where(f, t.kind, levels, lists) : null };
     }));
   }
   protected async view(s: ReadScope, f: FoldedArtifact<"discovery">, levels?: Map<string, string>): Promise<Discovery> {
@@ -206,8 +214,9 @@ class Discoveries {
   protected async attachable(s: ReadScope, kind: string): Promise<AttachableThing[]> {
     const k = Attachable.parse(kind);
     const levels = await this.levelNames(s);
-    const things = await this.repos.authoring.list(s, k as ArtifactKind);
-    return things.map((f) => ({ kind: k, id: f.id, name: thingName(k, f), where: this.where(f, k, levels) }))
+    const lists = await this.lists(s, [k]), all = await this.repos.authoring.list(s, k as ArtifactKind);
+    const things = k === "thing" ? all.filter((f) => lists.has(String((f.fields as Record<string, unknown>).in))) : all;
+    return things.map((f) => ({ kind: k, id: f.id, name: thingName(k, f), where: this.where(f, k, levels, lists) }))
       .sort((a, b) => `${a.where ?? ""} ${a.name}`.localeCompare(`${b.where ?? ""} ${b.name}`));
   }
   /** The thing with this id, of whichever kind a discovery can be attached to. */

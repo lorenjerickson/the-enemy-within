@@ -127,3 +127,84 @@ test("a Media field has something from the world's media, which can't be removed
     assert.deepEqual(await now(), [["Annika", null, [face]]]);
   } finally { await s.t.app.close(); }
 });
+
+/** A world on a system whose World has fields of its own and whose characters stand on a map. */
+const furnished = async (objects = memoryObjects()) => {
+  const s = await start(undefined, undefined, undefined, objects), drawn = model(false, true), card = (id: string) => drawn.cards.find((c: any) => c.id === id);
+  card("world").rows.push(text("w-tale", "tale"), field("w-cover", "cover", "Media", { kind: "primitive", name: "Media" }), field("w-chief", "chief", "Character", { kind: "entity", id: "pc" }));
+  card("pc").stands = "characters";
+  await s.draw(drawn);
+  assert.deepEqual(s.problems().filter(Boolean), []);
+  const w = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id;
+  const call = (path: string, method = "GET", json?: object, ifMatch?: number) => s.t.call(w + path, s.gm, { method, ...(json && { json }), ...(ifMatch !== undefined && { ifMatch }) });
+  const add = async (list: string, is: string, name: string) => { const r = await call("/holds", "POST", { in: list, is, values: { name } }); assert.equal(r.status, 201, JSON.stringify(r.body)); return r.body; };
+  return { s, w, call, add, objects };
+};
+
+test("World's own fields are filled in for the world, and its rules and its page have them", async () => {
+  const { s, w, call, add, objects } = await furnished();
+  try {
+    const own = async () => (await call("/holds/own")).body.own, home = async () => Object.fromEntries((await call("/start", "POST", {})).body.world.values.map((v: any) => [v.name, v.words]));
+    const first = await own();
+    assert.deepEqual([first.of.name, first.of.blanks.map((b: any) => b.label), first.thing.revision, Object.values(first.thing.values)], ["World", ["Strength in all", "Tale", "Cover", "Chief"], 0, [0, null, null, null]]);
+    const annika = await add("characters", "pc", "Annika"), [sum, tale, cover, chief] = first.of.blanks.map((b: any) => b.key);
+    const t = (await call("/media/uploads", "POST", { name: "Coast.png", contentType: "image/png", bytes: 4, use: "other" })).body; objects.upload(t.url, new Uint8Array(4), "image/png");
+    const pic = (await call("/media", "POST", { assetId: t.assetId })).body.id, values = { [sum]: 5, [tale]: "A cold year.", [cover]: pic, [chief]: annika.id };
+    const saved = await call("/holds/own", "PUT", { values }, 0);
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    assert.deepEqual([(await own()).thing.values, (await own()).thing.revision], [values, saved.body.revision]);
+    const h = await home();
+    assert.deepEqual([h.Tale, h.Cover, h.Chief, h["Strength in all"]], ["A cold year.", "Coast.png", "Annika", "15"], "the rules add to what was filled in");
+    assert.equal((await call(`/media/${pic}`, "DELETE")).status, 409, "the world has it as its cover");
+
+    assert.equal((await call("/holds/own", "PUT", { values: { [tale]: "Mine" } }, 0)).status, 409, "someone saved since");
+    for (const [v, why] of [[{ name: "Other" }, /no field called name/], [{ characters: [annika.id] }, /no field called characters/], [{ [sum]: "lots" }, /has to be a number/], [{ [chief]: pic }, /isn't in Characters/]] as const) {
+      const r = await call("/holds/own", "PUT", { values: v }, saved.body.revision);
+      assert.equal(r.status, 400, JSON.stringify(r.body)); assert.match(r.body.message, why);
+    }
+    assert.deepEqual((await call("/holds")).body.map((l: any) => l.things.length), [1, 0], "World's own aren't in any of its lists");
+    const again = await call("/holds/own", "PUT", { values: { ...values, [tale]: null, [cover]: null } }, saved.body.revision);
+    assert.equal(again.status, 200);
+    assert.equal((await call(`/holds/${annika.id}`, "DELETE", undefined, annika.revision)).status, 204);
+    const last = await home();
+    assert.deepEqual([(await own()).thing.values[chief], "Annika" === last.Chief, "A cold year." === last.Tale], [null, false, false], "one that's gone isn't the chief any more, and what was cleared is gone");
+    const other = await s.t.token("email|someone", "someone@example.test");
+    assert.ok([403, 404].includes((await s.t.call(w + "/holds/own", other)).status));
+  } finally { await s.t.app.close(); }
+});
+
+test("what's in World's lists is placed on a map when it's a token, and comes off when it's removed", async () => {
+  const { s, call, add } = await furnished();
+  try {
+    const annika = await add("characters", "pc", "Annika"), arcana = await add("skills", "skill", "Arcana");
+    assert.deepEqual((await call("/holds")).body.map((l: any) => l.can.map((c: any) => c.onMap)), [[true], [false]]);
+    const inn = (await call("/locations", "POST", { fields: { name: "The inn", description: "", parent: null } })).body, level = (await call("/levels", "POST", { fields: { name: "Ground floor", location: inn.id }, place: null })).body.id;
+    const place = (fields: object) => call("/placements", "POST", { fields: { level, at: { x: 10, y: 10 }, ...fields } });
+    const put = await place({ thing: annika.id });
+    assert.equal(put.status, 201, JSON.stringify(put.body));
+    assert.deepEqual([put.body.fields.thing, put.body.fields.creature, put.body.of], [annika.id, null, "Annika"]);
+    for (const [fields, why] of [[{ thing: arcana.id }, /doesn't have Skill on a map/], [{ thing: level }, /./], [{}, /choose one/], [{ thing: annika.id, creature: annika.id }, /./]] as const) {
+      const r = await place(fields);
+      assert.equal(r.status, 400, JSON.stringify(r.body)); assert.match(r.body.message, why);
+    }
+    const moved = await call(`/placements/${put.body.id}`, "PATCH", { fields: { at: { x: 20, y: 30 } } }, put.body.revision);
+    assert.deepEqual([moved.status, moved.body.fields.at, moved.body.fields.thing], [200, { x: 20, y: 30 }, annika.id]);
+    assert.deepEqual((await call("/holds")).body[0].things.map((t: any) => t.onMaps), [["The inn, Ground floor"]]);
+    assert.equal((await call(`/holds/${annika.id}`, "DELETE", undefined, annika.revision)).status, 204);
+    assert.deepEqual((await call(`/levels/${level}/placements`)).body, []);
+  } finally { await s.t.app.close(); }
+});
+
+test("a discovery is attached to something in World's lists, which says the list it's in; World itself isn't one of them", async () => {
+  const { s, call, add } = await furnished();
+  try {
+    const annika = await add("characters", "pc", "Annika"), arcana = await add("skills", "skill", "Arcana");
+    assert.equal((await call("/holds/own", "PUT", { values: {} }, 0)).status, 200);
+    const can = await call("/discoveries/attachable?kind=thing");
+    assert.deepEqual(can.body.map((t: any) => [t.name, t.where]).sort(), [["Annika", "Characters"], ["Arcana", "Skills"]], JSON.stringify(can.body));
+    const made = await call("/discoveries", "POST", { fields: { name: "Her scar", on: [{ kind: "thing", id: annika.id }] } });
+    assert.equal(made.status, 201, JSON.stringify(made.body));
+    assert.ok(JSON.stringify(made.body).includes("Annika"));
+    assert.ok(arcana.id);
+  } finally { await s.t.app.close(); }
+});

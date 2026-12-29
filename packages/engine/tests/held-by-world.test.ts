@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { blanksOf, cantFill, cantPick, filledIn, inLibrary, inLists, worldLists } from "../src/system/held-by-world.ts";
+import { blanksOf, cantFill, cantPick, filledIn, fillWorld, inLibrary, inLists, worldLists, worldsOwn, WORLDS_OWN } from "../src/system/held-by-world.ts";
 
 const kinds = {
   world: { name: "World", drawn: true, fields: { system: { type: "sys", name: "system" }, characters: { type: "pc[]", name: "characters" }, foes: { type: "oneOf<pc,beast>[]", name: "foes" }, users: { type: "user[]", name: "users" }, days: { type: "int[]", name: "days" }, chief: { type: "pc", name: "chief" } } },
@@ -94,4 +94,27 @@ test("a Media field is picked from the world's media library, and the rules get 
   assert.equal(cantFill(m, "pc", { portrait: 3 }), "Portrait has to be something in the world's media.");
   m.kinds.pc.fields.portrait.type = "text";
   assert.equal(filledIn(m, "pc", values, [h, ...library]).portrait, null, "a field that's Text now doesn't read what was picked for it");
+});
+
+test("World's own fields are filled in for the world itself: not what the app fills in, and not its lists", () => {
+  const m = structuredClone(more) as any;
+  Object.assign(m.kinds.world.fields, { name: { type: "text", name: "name" }, tale: { type: "text", name: "tale" }, year: { type: "int", name: "year" }, cover: { type: "media", name: "cover" } });
+  m.kinds.world.values = { ...m.kinds.world.values, year: 1492 };
+  const own = worldsOwn(m)!, key = (k: string) => own.blanks.find((x) => x.key === k);
+  assert.deepEqual(["name", "characters", "foes"].map(key), [undefined, undefined, undefined]);
+  assert.deepEqual([own.name, key("chief")!.type, key("chief")!.from.map((l) => l.label), key("year")!.starts, key("cover")!.type], ["World", "pick", ["Characters", "Foes"].slice(0, key("chief")!.from.length), 1492, "media"]);
+
+  const start = () => ({ $is: own.id, name: "Faerun", tale: "old", year: 1492, chief: { $is: "pc", name: "whoever" } }) as any, a = one("a", "characters", "pc", { name: "Annika" });
+  const plain = start(); fillWorld(m, plain, [a]);
+  assert.deepEqual([plain.name, plain.year, plain.chief, plain.characters.map((c: any) => c.name)], ["Faerun", 1492, undefined, ["Annika"]], "before anything is filled in it's as World starts, with nothing picked");
+  const full = start(); fillWorld(m, full, [a, inLibrary("m1", "Map.png"), one("o", WORLDS_OWN, own.id, { tale: "A cold year.", year: null, chief: "a", cover: "m1" })]);
+  assert.deepEqual([full.name, full.tale, full.year, full.cover], ["Faerun", "A cold year.", undefined, "m1"]);
+  assert.equal(full.chief, full.characters[0], "what's picked is the very one in World's list");
+  assert.equal(worldsOwn({ kinds }), undefined);
+});
+
+test("what's a token on a map is said for each thing that can go in a list, by what it's a kind of too", () => {
+  const m = structuredClone(b) as any;
+  m.kinds.pc.stands = "characters"; m.kinds.beast.stands = "hazards";
+  assert.deepEqual(worldLists(m).find((l) => l.key === "foes")!.can.map((c) => [c.name, c.onMap]), [["Character", true], ["Beast", false], ["Rogue", true]]);
 });

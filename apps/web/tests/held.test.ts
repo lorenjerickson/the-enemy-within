@@ -18,10 +18,10 @@ test("everything on the form is saved: cleared is nothing, no and 0 are values, 
 
 test("a field that picks offers what World's lists have of it, and a thing knows what has it picked", () => {
   const skills = blank("skills", "pick", { many: true, from: [{ key: "skills", label: "Skills" }], of: ["skill"] }), rival = blank("rival", "pick", { from: [{ key: "pcs", label: "Characters" }], of: ["pc"] });
-  const thing = (id: string, is: string, name: string, values = {}) => ({ id, is, name, what: is, revision: 1, values });
+  const thing = (id: string, is: string, name: string, values = {}) => ({ id, is, name, what: is, revision: 1, values, onMaps: [] });
   const lists: HeldList[] = [
-    { key: "pcs", label: "Characters", can: [{ id: "pc", name: "Character", blanks: [skills, rival] }], things: [thing("a", "pc", "Annika", { skills: ["s1"], rival: null }), thing("b", "pc", "Bram", { skills: [], rival: "a" })] },
-    { key: "skills", label: "Skills", can: [{ id: "skill", name: "Skill", blanks: [] }], things: [thing("s1", "skill", "Arcana"), thing("x", "other", "Other")] }];
+    { key: "pcs", label: "Characters", can: [{ id: "pc", name: "Character", onMap: true, blanks: [skills, rival] }], things: [thing("a", "pc", "Annika", { skills: ["s1"], rival: null }), thing("b", "pc", "Bram", { skills: [], rival: "a" })] },
+    { key: "skills", label: "Skills", can: [{ id: "skill", name: "Skill", onMap: false, blanks: [] }], things: [thing("s1", "skill", "Arcana"), thing("x", "other", "Other")] }];
   assert.deepEqual(picksFor(lists, [skills, rival]), { skills: [{ id: "s1", name: "Arcana" }], rival: [{ id: "a", name: "Annika" }, { id: "b", name: "Bram" }] });
   assert.deepEqual([pickedBy(lists, "s1"), pickedBy(lists, "a"), pickedBy(lists, "b")], [["Annika (skills)"], ["Bram (rival)"], []]);
   assert.deepEqual(valuesFrom([skills, rival], { skills: ["s1", ""], rival: "" }), { skills: ["s1"], rival: null });

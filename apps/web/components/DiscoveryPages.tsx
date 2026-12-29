@@ -70,7 +70,7 @@ export async function DiscoveryPage({ p, id, on }: { p: Place; id: string | null
             : "Not on a map. To put it on one, open a level's map and use Discovery spots."}
         </p>
       )}
-      <DiscoveryForm key={discovery?.id ?? "new"} scope={p.scope} base={p.base} initial={discovery} preset={preset} inherited={inherited} choices={choices} />
+      <DiscoveryForm ownSystem={p.ownSystem} key={discovery?.id ?? "new"} scope={p.scope} base={p.base} initial={discovery} preset={preset} inherited={inherited} choices={choices} />
       {p.scope.runId && discovery && <InRun p={p} id={discovery.id} />}
     </section>
   );

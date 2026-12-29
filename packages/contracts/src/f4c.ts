@@ -155,15 +155,15 @@ export const CONTROL_DEFAULTS = { edge: "bottom", icon: "" } as const;
  */
 export const PlacementFields = z.object({
   level: Id, at: Spot, name: Name,
-  /** One of: a creature of the world's, or one of the campaign's characters. */
-  creature: Id.nullable(), character: Id.nullable(),
+  /** One of: a creature of the world's, one of the campaign's characters, or something in one of World's lists. */
+  creature: Id.nullable(), character: Id.nullable(), thing: Id.nullable(),
 });
 export type PlacementFields = z.infer<typeof PlacementFields>;
 export const Placement = z.object({ id: Id, fields: PlacementFields, revision: Revision, origin: Origin, of: z.string().nullable() });
 export type Placement = z.infer<typeof Placement>;
-export const CreatePlacement = z.object({ fields: PlacementFields.partial({ name: true, creature: true, character: true }) });
+export const CreatePlacement = z.object({ fields: PlacementFields.partial({ name: true, creature: true, character: true, thing: true }) });
 export const ChangePlacement = z.object({ fields: PlacementFields.omit({ level: true }).partial() });
-export const PLACEMENT_DEFAULTS = { name: "", creature: null, character: null } as const;
+export const PLACEMENT_DEFAULTS = { name: "", creature: null, character: null, thing: null } as const;
 
 export const PartyStartFields = z.object({ level: Id, a: Spot, b: Spot });
 export type PartyStartFields = z.infer<typeof PartyStartFields>;

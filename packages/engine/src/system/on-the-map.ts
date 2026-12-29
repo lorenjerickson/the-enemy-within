@@ -39,6 +39,9 @@ export function entityOf(b: object, token: "character" | "creature"): string | u
   return (kinds.find(([, k]) => k.stands === `${token}s`) ?? kinds.find(([, k]) => k.stands === "all"))?.[0];
 }
 
+/** Whether something of this entity is a token when it's on a map: it's said to be one, or what it's a kind of is. */
+export const isToken = (b: object, entity: string): boolean => lineage((k) => (b as System).kinds?.[k]?.kindOf, entity).some((k) => ["characters", "creatures", "all"].includes((b as System).kinds?.[k]?.stands ?? ""));
+
 /** The entity the hazards or the triggers on a map are, when the system says one is: its rules decide what they do, not the platform. */
 export const areaEntity = (b: object, area: "hazard" | "trigger"): string | undefined => Object.entries((b as System).kinds ?? {}).find(([, k]) => k.stands === `${area}s`)?.[0];
 /** Whether any of its events comes this way. */

@@ -12,6 +12,8 @@ import {
   VIEW_SECONDS, command, getMedia, invalid, mediaKey, notFound,
   type AuthoringScope, type CampaignScope, type FoldedArtifact, type FoldedLink, type ObjectStore, type RunScope, type WorldScope,
 } from "@wanderlust/services";
+import { worldLists } from "@wanderlust/engine/system/held-by-world";
+import { systemOf } from "./system.ts";
 import type { RunToken } from "@wanderlust/engine/run";
 import type { z } from "zod";
 import { signed } from "./auth/guard.ts";
@@ -60,7 +62,7 @@ const SPECS: Spec[] = [
   { kind: "note", path: "notes", what: "note", create: CreateNote as never, change: ChangeNote as never, defaults: NOTE_DEFAULTS, stored: ["a", "b", "text"] },
   // F4e
   { kind: "placement", path: "placements", what: "placement", create: CreatePlacement as never, change: ChangePlacement as never, defaults: PLACEMENT_DEFAULTS, stored: ["at", "name"],
-    linked: [{ field: "creature", link: "creature", optional: true }, { field: "character", link: "character", optional: true }] },
+    linked: [{ field: "creature", link: "creature", optional: true }, { field: "character", link: "character", optional: true }, { field: "thing", link: "thing", optional: true }] },
   { kind: "party_start", path: "party-start", what: "party start", create: CreatePartyStart as never, change: ChangePartyStart as never, defaults: {}, stored: ["a", "b"] },
   // F4f
   { kind: "terrain", path: "terrain", what: "terrain area", create: CreateTerrain as never, change: ChangeTerrain as never, defaults: TERRAIN_DEFAULTS, stored: ["name", "shape", "traits"] },
@@ -129,7 +131,7 @@ class PartsRoutes {
     if (sp.path === "sounds") return { ...base, audioUrl: await url(x.audio) };
     if (sp.path === "ambient") return { ...base, clipUrls: await Promise.all(((x.clips ?? []) as { audio: string }[]).map((c) => url(c.audio))) };
     if (sp.kind === "placement") {
-      const of = x.creature ? await this.repos.authoring.get(s, "creature", x.creature as ArtifactId) : x.character ? await this.repos.authoring.get(s, "character", x.character as ArtifactId) : null;
+      const of = x.creature ? await this.repos.authoring.get(s, "creature", x.creature as ArtifactId) : x.character ? await this.repos.authoring.get(s, "character", x.character as ArtifactId) : x.thing ? await this.repos.authoring.get(s, "thing", x.thing as ArtifactId) : null;
       return { ...base, of: of ? String((of.fields as Record<string, unknown>).name) : null };
     }
     const nameOf = async (kind: string | null, id: unknown) => {
@@ -173,7 +175,15 @@ class PartsRoutes {
       }
     }
     if (sp.kind === "placement") {
-      if (Boolean(f.creature) === Boolean(f.character)) throw invalid("A placement is of one creature or one character: choose one.");
+      if ([f.creature, f.character, f.thing].filter(Boolean).length !== 1) throw invalid("A placement is of one creature, one character or one thing in World's lists: choose one.");
+      if (f.thing) {
+        // Something the world holds is a token when its system says its entity is one.
+        const [thing, system] = await Promise.all([this.repos.authoring.get(s, "thing", f.thing as ArtifactId), systemOf(this.repos, s)]);
+        const can = thing && worldLists(system.bundle).find((l) => l.key === thing.fields.in)?.can.find((c) => c.id === thing.fields.is);
+        if (!thing || !can) throw invalid("That isn't in any of World's lists.");
+        if (!can.onMap) throw invalid(`The system doesn't have ${can.name} on a map.`);
+        return;
+      }
       // C1b: a world places its characters as it places creatures (World + overlay; a campaign may move them).
       if (f.character && s.level !== "campaign" && s.level !== "world") throw invalid("Place characters in the world or a campaign.");
       const of = f.creature ? await this.repos.authoring.get(s, "creature", f.creature as ArtifactId) : await this.repos.authoring.get(s, "character", f.character as ArtifactId);
