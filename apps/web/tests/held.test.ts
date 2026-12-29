@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { HeldBlank } from "@wanderlust/contracts";
-import { typedFrom, valuesFrom } from "../lib/held.ts";
+import type { HeldBlank, HeldList } from "@wanderlust/contracts";
+import { pickedBy, picksFor, typedFrom, valuesFrom } from "../lib/held.ts";
 
-const blank = (key: string, type: HeldBlank["type"], more: Partial<HeldBlank> = {}): HeldBlank => ({ key, label: key, type, holds: "", choices: [], many: false, keys: null, starts: null, ...more });
+const blank = (key: string, type: HeldBlank["type"], more: Partial<HeldBlank> = {}): HeldBlank => ({ key, label: key, type, holds: "", choices: [], many: false, keys: null, starts: null, from: [], of: [], noList: false, startsWith: "", ...more });
 const blanks = [blank("name", "text"), blank("strength", "number", { starts: 10 }), blank("inspired", "yes-no"), blank("scores", "number", { keys: ["STR", "DEX"], starts: { STR: 10 } }), blank("tongues", "text", { many: true }), blank("skills", null)];
 
 test("a new one's form shows what its entity starts as", () => {
@@ -14,4 +14,15 @@ test("everything on the form is saved: cleared is nothing, no and 0 are values, 
   const values = valuesFrom(blanks, { name: "Annika", strength: "", inspired: "no", scores: { STR: "0", DEX: "" }, tongues: ["Elvish", ""] });
   assert.deepEqual(values, { name: "Annika", strength: null, inspired: false, scores: { STR: 0, DEX: null }, tongues: ["Elvish"] });
   assert.deepEqual(typedFrom(blanks, values), { name: "Annika", strength: "", inspired: "no", scores: { STR: "0", DEX: "" }, tongues: ["Elvish"] }, "what was cleared stays cleared");
+});
+
+test("a field that picks offers what World's lists have of it, and a thing knows what has it picked", () => {
+  const skills = blank("skills", "pick", { many: true, from: [{ key: "skills", label: "Skills" }], of: ["skill"] }), rival = blank("rival", "pick", { from: [{ key: "pcs", label: "Characters" }], of: ["pc"] });
+  const thing = (id: string, is: string, name: string, values = {}) => ({ id, is, name, what: is, revision: 1, values });
+  const lists: HeldList[] = [
+    { key: "pcs", label: "Characters", can: [{ id: "pc", name: "Character", blanks: [skills, rival] }], things: [thing("a", "pc", "Annika", { skills: ["s1"], rival: null }), thing("b", "pc", "Bram", { skills: [], rival: "a" })] },
+    { key: "skills", label: "Skills", can: [{ id: "skill", name: "Skill", blanks: [] }], things: [thing("s1", "skill", "Arcana"), thing("x", "other", "Other")] }];
+  assert.deepEqual(picksFor(lists, [skills, rival]), { skills: [{ id: "s1", name: "Arcana" }], rival: [{ id: "a", name: "Annika" }, { id: "b", name: "Bram" }] });
+  assert.deepEqual([pickedBy(lists, "s1"), pickedBy(lists, "a"), pickedBy(lists, "b")], [["Annika (skills)"], ["Bram (rival)"], []]);
+  assert.deepEqual(valuesFrom([skills, rival], { skills: ["s1", ""], rival: "" }), { skills: ["s1"], rival: null });
 });

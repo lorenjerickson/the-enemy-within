@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { blanksOf, cantFill, filledIn, heldThing, inLists, worldLists } from "../src/system/held-by-world.ts";
+import { blanksOf, cantFill, cantPick, filledIn, inLists, worldLists } from "../src/system/held-by-world.ts";
 
 const kinds = {
   world: { name: "World", drawn: true, fields: { system: { type: "sys", name: "system" }, characters: { type: "pc[]", name: "characters" }, foes: { type: "oneOf<pc,beast>[]", name: "foes" }, users: { type: "user[]", name: "users" }, days: { type: "int[]", name: "days" }, chief: { type: "pc", name: "chief" } } },
@@ -18,11 +18,12 @@ test("World's lists of the designer's own entities are what a world holds, with 
   assert.deepEqual(worldLists({ kinds }), [], "a system with no World of its own has none");
 });
 
-test("each field is filled in by its type, from what its entity starts as; one that holds an entity isn't yet", () => {
+test("each field is filled in by its type, from what its entity starts as; one that holds an entity needs a list of it on World", () => {
   assert.deepEqual(blanksOf(b, "rogue").map((x) => [x.key, x.type, x.many, x.keys, x.starts]), [
     ["name", "text", false, null, null], ["strength", "number", false, null, 10], ["inspired", "yes-no", false, null, null], ["hitDice", "dice", false, null, null], ["size", "choice", false, null, null],
     ["scores", "number", false, ["STR", "DEX"], { STR: 10 }], ["tongues", "text", true, null, ["Common"]], ["skills", null, true, null, null], ["sneak", "dice", false, null, "1d6"]]);
-  assert.equal(blanksOf(b, "pc").find((x) => x.key === "skills")!.holds, "Skill");
+  const skills = blanksOf(b, "pc").find((x) => x.key === "skills")!;
+  assert.deepEqual([skills.holds, skills.noList], ["Skill", true]);
 });
 
 test("what doesn't fit a field is refused, saying what does", () => {
@@ -39,8 +40,43 @@ test("what doesn't fit a field is refused, saying what does", () => {
 
 test("the rules get one as its entity starts, with what was filled in; what no longer fits is as it starts", () => {
   const h = { id: "1", in: "characters", is: "pc", values: { name: "Annika", strength: null, scores: { STR: 15, DEX: null }, size: "huge", might: 3 } };
-  assert.deepEqual(heldThing(b, h), { $is: "pc", name: "Annika", scores: { STR: 15 }, tongues: ["Common"] });
-  assert.deepEqual(filledIn(b, "pc", h.values), { name: "Annika", strength: null, inspired: null, hitDice: null, size: null, scores: { STR: 15, DEX: null }, tongues: ["Common"] });
+  assert.deepEqual(inLists(b, [h])[0]!.things[0]!.thing, { $id: "thing:1", $is: "pc", name: "Annika", scores: { STR: 15 }, tongues: ["Common"] });
+  assert.deepEqual(filledIn(b, "pc", h.values, [h]), { name: "Annika", strength: null, inspired: null, hitDice: null, size: null, scores: { STR: 15, DEX: null }, tongues: ["Common"] });
   const wolf = { id: "2", in: "foes", is: "beast", values: { kind: "Wolf" } }, plain = { id: "3", in: "foes", is: "beast", values: {} };
   assert.deepEqual(inLists(b, [h, wolf, plain, { ...h, id: "4", in: "gone" }]).map((l) => [l.list.key, l.things.map((t) => t.name)]), [["characters", ["Annika"]], ["foes", ["Wolf", "Beast"]]]);
+});
+
+/** The same, with skills on World, someone's rival and what's worn in each slot; a Longsword is what a hand starts with. */
+const more = structuredClone(b) as any;
+more.kinds.world.fields.skills = { type: "skill[]", name: "skills" }; more.kinds.world.fields.gear = { type: "gear[]", name: "gear" };
+more.kinds.skill.fields.name = { type: "text", name: "name" }; more.kinds.gear = { name: "Gear", drawn: true, fields: { name: { type: "text", name: "name" }, slot: { type: "slots", name: "slot" } } };
+Object.assign(more.kinds.pc.fields, { rival: { type: "oneOf<pc,beast>", name: "rival" }, worn: { type: "map<slots,gear>", name: "worn", match: "slot" }, holding: { type: "gear", name: "holding" }, player: { type: "user", name: "player" } });
+more.kinds.pc.values.holding = { $start: "gear" }; more.lists.slots = { name: "Slot", values: ["head", "feet"] };
+const one = (id: string, list: string, is: string, values: object = {}) => ({ id, in: list, is, values: values as Record<string, unknown> });
+const arcana = one("s1", "skills", "skill", { name: "Arcana" }), stealth = one("s2", "skills", "skill", { name: "Stealth" }), hat = one("g1", "gear", "gear", { name: "Hat", slot: "head" }), wolf = one("w", "foes", "beast", { kind: "Wolf" });
+const things = [arcana, stealth, hat, wolf];
+
+test("a field that holds an entity picks from the lists World has of it; the app's own aren't picked", () => {
+  const of = (key: string) => { const x = blanksOf(more, "pc").find((y) => y.key === key)!; return [x.type, x.from.map((l) => l.label), x.noList, x.startsWith]; };
+  assert.deepEqual(of("skills"), ["pick", ["Skills"], false, ""]);
+  assert.deepEqual(of("rival"), ["pick", ["Characters", "Foes"], false, ""]);
+  assert.deepEqual(of("holding"), ["pick", ["Gear"], false, "Gear"]);
+  assert.deepEqual(of("player"), [null, [], false, ""]);
+});
+
+test("what's picked is the very thing in World's list, and two can pick each other", () => {
+  const a = one("a", "characters", "pc", { name: "Annika", skills: ["s1", "s2"], rival: "c", worn: { head: "g1", feet: null } }), c = one("c", "characters", "pc", { name: "Cora", skills: ["s1", "gone"], rival: "a", holding: "g1" });
+  const all = inLists(more, [...things, a, c]), of = (id: string) => all.flatMap((l) => l.things).find((t) => t.held.id === id)!.thing as any;
+  assert.deepEqual([of("a").skills.map((s: any) => s.name), of("c").skills.map((s: any) => s.name)], [["Arcana", "Stealth"], ["Arcana"]], "one that's gone from the world isn't there");
+  assert.equal(of("a").skills[0], of("s1")); assert.equal(of("c").skills[0], of("s1"));
+  assert.equal(of("a").rival, of("c")); assert.equal(of("c").rival, of("a"));
+  assert.deepEqual([of("a").worn, of("c").holding.name, of("a").holding.$id], [{ head: of("g1") }, "Hat", "thing:a/holding"], "with none picked, it has what it starts with");
+});
+
+test("a pick that isn't there, isn't one of those, or doesn't go under its key is refused", () => {
+  const no = (values: object) => cantPick(more, one("a", "characters", "pc", values), things);
+  assert.equal(no({ skills: ["s1"], rival: "w", worn: { head: "g1" } }), undefined);
+  assert.equal(no({ skills: ["gone"] }), "Skills has something that isn't in Skills.");
+  assert.equal(no({ rival: "s1" }), "Rival has something that isn't in Characters or Foes.");
+  assert.match(no({ worn: { feet: "g1" } })!, /doesn't go there/);
 });

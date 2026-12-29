@@ -5,12 +5,13 @@ import { HeldEditor } from "../../../../../../../../components/HeldEditor";
 import { LiveRefresh } from "../../../../../../../../components/LiveRefresh";
 import { TitleLibrary } from "../../../../../../../../components/TitleLibrary";
 import { api, must } from "../../../../../../../../lib/api";
+import { pickedBy, picksFor } from "../../../../../../../../lib/held";
 import { liveUrl, place } from "../../../../../../../../lib/scope";
 
 /** One of the lists the system's World entity has: what the world has in it, `new`, or one of them. */
 export default async function WorldHoldsPage({ params, searchParams }: { params: Promise<{ w: string; list: string; id?: string[] }>; searchParams: Promise<{ q?: string; is?: string }> }) {
   const { w, list: key, id } = await params, { q, is } = await searchParams, p = await place(w);
-  const list = (await must(await (await api()).world(w).holds.lists())).find((l) => l.key === decodeURIComponent(key));
+  const lists = await must(await (await api()).world(w).holds.lists()), list = lists.find((l) => l.key === decodeURIComponent(key));
   if (!list) notFound();
   const here = `${p.base}/holds/${list.key}`, several = list.can.length > 1;
   if (!id?.length) return (
@@ -27,7 +28,7 @@ export default async function WorldHoldsPage({ params, searchParams }: { params:
     <section className="flex flex-col gap-4">
       <Link href={here} className="inline-flex items-center gap-1 text-small text-fg-muted no-underline hover:text-fg"><Icon name="back" /> All {list.label}</Link>
       <h2 className="m-0 text-title text-fg">{thing ? thing.name : of ? `New ${of.name}` : `Add to ${list.label}`}</h2>
-      {of ? <HeldEditor key={thing?.id ?? `new-${of.id}`} worldId={w} here={here} list={list.key} of={of} initial={thing} />
+      {of ? <HeldEditor key={thing?.id ?? `new-${of.id}`} worldId={w} here={here} list={list.key} of={of} initial={thing} picks={picksFor(lists, of.blanks)} pickedBy={thing ? pickedBy(lists, thing.id) : []} />
         : <div className="flex flex-wrap gap-2">{list.can.map((c) => <Link key={c.id} href={`${here}/new?is=${encodeURIComponent(c.id)}`} className={buttonClasses()}>{c.name}</Link>)}</div>}
     </section>
   );

@@ -1,6 +1,6 @@
 import { Controller, HttpCode, Inject, Post, Req } from "@nestjs/common";
 import type { WorldStarted } from "@wanderlust/contracts";
-import { heldThing, inLists, type Held } from "@wanderlust/engine/system/held-by-world";
+import { inLists, type Held } from "@wanderlust/engine/system/held-by-world";
 import { callIt, named, reached, valuesOf, whatIs } from "@wanderlust/engine/system/live";
 import type { Thing } from "@wanderlust/engine/system/on-the-map";
 import { builtIn } from "@wanderlust/engine/system/platform";
@@ -36,7 +36,7 @@ export function startWorld(system: PlayedSystem, name: string, gm: Someone, othe
     const users = new Map(whose ? [gm, ...others].map((u) => [u.id, make(whose.id, user + u.id, u.name)]) : []), known: Record<string, unknown> = { name, owner: users.get(gm.id), system: on && make(on.id, "system", bundle.system?.name ?? "") };
     if (!is) return { users };
     const world = Object.assign(make(is.id, "world", name), Object.fromEntries(is.fills.flatMap((k) => (known[k] === undefined ? [] : [[k, known[k]]])))) as Thing;
-    for (const { list, things } of inLists(system.bundle, held)) if (things.length) world[list.key] = [...((world[list.key] as Thing[] | undefined) ?? []), ...things.map((t) => named(heldThing(system.bundle, t.held), "thing:" + t.held.id))];
+    for (const { list, things } of inLists(system.bundle, held)) if (things.length) world[list.key] = [...((world[list.key] as Thing[] | undefined) ?? []), ...things.map((t) => t.thing)];
     return { users, world };
   };
   const made = fresh() as { world?: Thing; users: Map<string, Thing> };

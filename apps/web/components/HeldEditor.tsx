@@ -8,33 +8,34 @@ import { addHeld, removeHeld, saveHeld } from "../app/holds-actions";
 import { typedFrom, valuesFrom, type Typed } from "../lib/held";
 import { useConfirm } from "./Confirm";
 
+type Pick = { id: string; name: string };
 const shown = (v: string) => nice(asWords(v));
 
 /** One value of a field, by its type; the empty one is nothing. */
-function Control({ b, value, set, ...rest }: { b: HeldBlank; value: string; set: (v: string) => void; id?: string; "aria-label"?: string }) {
-  if (b.type === "yes-no" || b.type === "choice") return (
+function Control({ b, picks, value, set, ...rest }: { b: HeldBlank; picks: Pick[]; value: string; set: (v: string) => void; id?: string; "aria-label"?: string }) {
+  if (b.type === "yes-no" || b.type === "choice" || b.type === "pick") return (
     <Select {...rest} value={value} onChange={(e) => set(e.target.value)}>
       <option value="">—</option>
-      {b.type === "yes-no" ? <><option value="yes">Yes</option><option value="no">No</option></> : b.choices.map((c) => <option key={c} value={c}>{shown(c)}</option>)}
+      {b.type === "yes-no" ? <><option value="yes">Yes</option><option value="no">No</option></> : b.type === "pick" ? picks.map((p) => <option key={p.id} value={p.id}>{p.name}</option>) : b.choices.map((c) => <option key={c} value={c}>{shown(c)}</option>)}
     </Select>
   );
   return <Input {...rest} type={b.type === "number" ? "number" : "text"} step={b.type === "number" ? "any" : undefined} placeholder={b.type === "dice" ? "Like 2d6 + 1" : undefined} value={value} onChange={(e) => set(e.target.value)} />;
 }
 
 /** A field that holds several: one for each of an enum's values, or a list. */
-function Several({ b, id, typed, set }: { b: HeldBlank; id: string; typed: string[] | Record<string, string>; set: (v: string[] | Record<string, string>) => void }) {
+function Several({ b, picks, id, typed, set }: { b: HeldBlank; picks: Pick[]; id: string; typed: string[] | Record<string, string>; set: (v: string[] | Record<string, string>) => void }) {
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
       <legend className="mb-1.5 p-0 text-label text-fg-secondary">{b.label}</legend>
       {b.keys ? (
         <div className="grid gap-3 md:grid-cols-3">
-          {b.keys.map((k) => <Field key={k} id={`${id}-${k}`} label={shown(k)}><Control b={b} value={(typed as Record<string, string>)[k] ?? ""} set={(v) => set({ ...(typed as Record<string, string>), [k]: v })} /></Field>)}
+          {b.keys.map((k) => <Field key={k} id={`${id}-${k}`} label={shown(k)}><Control b={b} picks={picks} value={(typed as Record<string, string>)[k] ?? ""} set={(v) => set({ ...(typed as Record<string, string>), [k]: v })} /></Field>)}
         </div>
       ) : (
         <>
           {(typed as string[]).map((v, i) => (
             <div key={i} className="flex items-center gap-2">
-              <Control aria-label={`${b.label} ${i + 1}`} b={b} value={v} set={(x) => set((typed as string[]).map((y, n) => (n === i ? x : y)))} />
+              <Control aria-label={`${b.label} ${i + 1}`} b={b} picks={picks} value={v} set={(x) => set((typed as string[]).map((y, n) => (n === i ? x : y)))} />
               <Button type="button" kind="ghost" aria-label={`Take out ${b.label} ${i + 1}`} onClick={() => set((typed as string[]).filter((_, n) => n !== i))}>Take out</Button>
             </div>
           ))}
@@ -45,8 +46,18 @@ function Several({ b, id, typed, set }: { b: HeldBlank; id: string; typed: strin
   );
 }
 
+/** What to know about a field that holds something: why it can't be filled in, what there is to pick from, or what it has when nothing's picked. */
+function about(b: HeldBlank, picks: Pick[]): string | null {
+  const what = `${b.keys ? "a map to " : b.many ? "a list of " : ""}${b.holds}`;
+  if (b.noList) return `Holds ${what}. World has no list of ${b.holds} to pick from. Draw one on World in the system first.`;
+  if (!b.type) return `Holds ${what}. It isn’t filled in here.`;
+  if (b.type !== "pick") return null;
+  const none = picks.length ? "" : `There’s nothing to pick yet: add it in ${b.from.map((l) => l.label).join(" or ")}. `;
+  return none + (b.startsWith ? `With nothing picked, it starts with ${b.startsWith}.` : "") || null;
+}
+
 /** One of the things a world holds, or a new one: the fields its entity has, each by its type. Everything shown is saved. */
-export function HeldEditor({ worldId, here, list, of, initial }: { worldId: string; here: string; list: string; of: HeldList["can"][number]; initial: HeldThing | null }) {
+export function HeldEditor({ worldId, here, list, of, initial, picks, pickedBy }: { worldId: string; here: string; list: string; of: HeldList["can"][number]; initial: HeldThing | null; picks: Record<string, Pick[]>; /** What has this one picked. */ pickedBy: string[] }) {
   const router = useRouter(), confirm = useConfirm();
   const [loaded, setLoaded] = useState(initial);
   const [typed, setTyped] = useState<Typed>(() => typedFrom(of.blanks, initial?.values ?? {}));
@@ -64,7 +75,7 @@ export function HeldEditor({ worldId, here, list, of, initial }: { worldId: stri
     setNote({ text: "Saved." });
   });
   const remove = async () => {
-    if (!loaded || !(await confirm({ title: `Remove ${loaded.name}?`, message: "It stays in published versions.", confirm: "Remove", danger: true }))) return;
+    if (!loaded || !(await confirm({ title: `Remove ${loaded.name}?`, message: `${pickedBy.length ? `It’s picked in ${pickedBy.join(", ")}, and won’t be any more. ` : ""}It stays in published versions.`, confirm: "Remove", danger: true }))) return;
     start(async () => {
       const r = await removeHeld(worldId, loaded);
       if (!r.ok) return setNote({ text: r.message, error: true });
@@ -78,10 +89,10 @@ export function HeldEditor({ worldId, here, list, of, initial }: { worldId: stri
         <Section title={of.name}>
           {!of.blanks.length && <p className="m-0 text-small text-fg-secondary">{of.name} has no fields in the system yet.</p>}
           {of.blanks.map((b) => {
-            const id = `held-${b.key}`;
-            if (!b.type) return <div key={b.key} className="flex flex-col gap-1.5"><span className="text-label text-fg-secondary">{b.label}</span><p className="m-0 text-small text-fg-muted">Holds {b.keys ? "a map to " : b.many ? "a list of " : ""}{b.holds}. You can’t fill this in here yet.</p></div>;
-            if (b.keys || b.many) return <Several key={b.key} b={b} id={id} typed={typed[b.key] as string[]} set={set(b.key)} />;
-            return <Field key={b.key} id={id} label={b.label}><Control b={b} value={typed[b.key] as string} set={set(b.key)} /></Field>;
+            const id = `held-${b.key}`, can = picks[b.key] ?? [], hint = about(b, can);
+            if (!b.type) return <div key={b.key} className="flex flex-col gap-1.5"><span className="text-label text-fg-secondary">{b.label}</span><p className="m-0 text-small text-fg-muted">{about(b, [])}</p></div>;
+            if (b.keys || b.many) return <div key={b.key} className="flex flex-col gap-1.5"><Several b={b} picks={can} id={id} typed={typed[b.key] as string[]} set={set(b.key)} />{hint && <p className="m-0 text-small text-fg-muted">{hint}</p>}</div>;
+            return <Field key={b.key} id={id} label={b.label} hint={hint}><Control b={b} picks={can} value={typed[b.key] as string} set={set(b.key)} /></Field>;
           })}
         </Section>
       </fieldset>

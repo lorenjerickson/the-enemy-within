@@ -1,9 +1,8 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Req } from "@nestjs/common";
 import { ChangeHeld, CreateHeld, IF_MATCH, type HeldList, type HeldThing } from "@wanderlust/contracts";
 import type { ArtifactId } from "@wanderlust/domain";
-import { blanksOf, cantFill, filledIn, heldThing, inLists, worldLists, type Held } from "@wanderlust/engine/system/held-by-world";
-import { callIt } from "@wanderlust/engine/system/live";
-import { invalid, notFound, type FoldedArtifact, type WorldScope } from "@wanderlust/services";
+import { blanksOf, cantFill, cantPick, filledIn, inLists, picksIn, worldLists, type Held } from "@wanderlust/engine/system/held-by-world";
+import { invalid, notFound, type FoldedArtifact, type LinkInput, type WorldScope } from "@wanderlust/services";
 import { signed } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
 import { DRAFTS, REPOS, type Drafts, type Repos } from "./deps.ts";
@@ -11,17 +10,37 @@ import { systemOf, type PlayedSystem } from "./system.ts";
 
 /**
  * What a world holds: its system's World entity says which lists there are and what goes in them, and the GM adds those
- * and fills in their fields. Nothing here knows what any of them is.
+ * and fills in their fields. Nothing here knows what any of them is. What one has of another is a link to it (D14a), one
+ * for each field and thing, saying where in the field it is.
  */
 type Kept = Held & { revision: number };
-const keptOf = (a: FoldedArtifact<"thing">): Kept => ({ id: a.id, in: a.fields.in, is: a.fields.is, values: a.fields.values, revision: a.base });
+const PICKED = "holds:";
+const keptOf = (a: FoldedArtifact<"thing">): Kept => {
+  const picked: Record<string, unknown> = {};
+  for (const l of a.links) if (l.kind.startsWith(PICKED)) {
+    const key = l.kind.slice(PICKED.length), { at, list } = l.attrs as { at: string[]; list: boolean };
+    if (!at.length) { picked[key] = l.to; continue; }
+    const into = (picked[key] ??= list ? [] : {}) as Record<string, unknown>;
+    for (const k of at) into[k] = l.to;
+  }
+  return { id: a.id, in: a.fields.in, is: a.fields.is, values: { ...a.fields.values, ...picked }, revision: a.base };
+};
+/** What's picked, as the links to keep. */
+const linksOf = (system: PlayedSystem, is: string, values: Record<string, unknown>): LinkInput[] => {
+  const by = new Map<string, { kind: string; to: ArtifactId; attrs: { at: string[]; list: boolean } }>();
+  for (const { key, id, at } of picksIn(system.bundle, is, values)) {
+    const l = by.get(key + "|" + id) ?? { kind: PICKED + key, to: id as ArtifactId, attrs: { at: [], list: Array.isArray(values[key]) } };
+    if (at !== null) l.attrs.at.push(at);
+    by.set(key + "|" + id, l);
+  }
+  return [...by.values()];
+};
 /** What a world holds, as it's kept: all of it, whether or not its system still has a place for it. */
 export const heldIn = async (repos: Repos, s: WorldScope): Promise<Kept[]> => (await repos.authoring.list(s, "thing")).map(keptOf);
 
-const view = (system: PlayedSystem, h: Kept): HeldThing => {
-  const thing = heldThing(system.bundle, h), what = worldLists(system.bundle).find((l) => l.key === h.in)?.can.find((c) => c.id === h.is)?.name ?? "";
-  return { id: h.id, is: h.is, what, name: callIt(system.bundle, thing), revision: h.revision, values: filledIn(system.bundle, h.is, h.values) };
-};
+const nameOf = (system: PlayedSystem, h: Held) => inLists(system.bundle, [h]).flatMap((l) => l.things)[0]?.name ?? "";
+const view = (system: PlayedSystem, h: Kept, all: Kept[]): HeldThing =>
+  ({ id: h.id, is: h.is, what: worldLists(system.bundle).find((l) => l.key === h.in)?.can.find((c) => c.id === h.is)?.name ?? "", name: nameOf(system, h), revision: h.revision, values: filledIn(system.bundle, h.is, h.values, all) });
 const ifMatch = (req: unknown): number => {
   const raw = ((req as { headers: Record<string, string | undefined> }).headers[IF_MATCH] ?? "").replace(/"/g, "").trim();
   if (!/^\d+$/.test(raw)) throw invalid("Name the revision you changed in If-Match.");
@@ -36,10 +55,11 @@ export class WorldHoldsController {
     this.drafts.changed({ ref: { scope: { worldId: s.worldId, campaignId: null }, kind: "thing", id, revision }, removed });
   }
   /** The fields to keep, or a 400 that says what's wrong with one. */
-  private fields(system: PlayedSystem, h: Omit<Held, "id">) {
-    const bad = cantFill(system.bundle, h.is, h.values);
+  private kept(system: PlayedSystem, h: Held, all: Kept[]) {
+    const bad = cantFill(system.bundle, h.is, h.values) ?? cantPick(system.bundle, h, all);
     if (bad) throw invalid(bad);
-    return { in: h.in, is: h.is, values: h.values, name: callIt(system.bundle, heldThing(system.bundle, { id: "", ...h })) } as { in: string; is: string; name: string; values: Record<string, never> };
+    const links = linksOf(system, h.is, h.values), picks = new Set(blanksOf(system.bundle, h.is).filter((b) => b.type === "pick").map((b) => b.key));
+    return { name: nameOf(system, h), links, values: Object.fromEntries(Object.entries(h.values).filter(([k]) => !picks.has(k))) as Record<string, never>, picks };
   }
 
   @Get()
@@ -47,34 +67,35 @@ export class WorldHoldsController {
     const s = this.scope(req), [system, held] = await Promise.all([systemOf(this.repos, s), heldIn(this.repos, s)]);
     return inLists(system.bundle, held).map(({ list, things }) => ({
       key: list.key, label: list.label, can: list.can.map((c) => ({ ...c, blanks: blanksOf(system.bundle, c.id) })),
-      things: things.map((t) => view(system, t.held)).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
+      things: things.map((t) => view(system, t.held, held)).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
     }));
   }
 
   @Post()
   @Needs({ changes: true })
   async add(@Req() req: unknown, @Body() body: unknown): Promise<HeldThing> {
-    const h = CreateHeld.parse(body), s = this.scope(req), system = await systemOf(this.repos, s);
+    const h = CreateHeld.parse(body), s = this.scope(req), [system, all] = await Promise.all([systemOf(this.repos, s), heldIn(this.repos, s)]);
     const list = worldLists(system.bundle).find((l) => l.key === h.in);
     if (!list) throw invalid("The world's system has no such list on its World.");
     if (!list.can.some((c) => c.id === h.is)) throw invalid(`${list.label} can't have one of those.`);
-    const made = await this.repos.authoring.create(s, { kind: "thing", fields: this.fields(system, h) });
+    const { name, values, links } = this.kept(system, { id: "", ...h }, all);
+    const made = await this.repos.authoring.create(s, { kind: "thing", fields: { name, in: h.in, is: h.is, values }, links });
     this.announce(s, made.id, made.base);
-    return view(system, keptOf(made));
+    return view(system, keptOf(made), all);
   }
 
   @Patch(":id")
   @Needs({ changes: true })
   async change(@Req() req: unknown, @Param("id") id: string, @Body() body: unknown): Promise<HeldThing> {
-    const { values } = ChangeHeld.parse(body), s = this.scope(req), system = await systemOf(this.repos, s);
+    const { values } = ChangeHeld.parse(body), s = this.scope(req), [system, held] = await Promise.all([systemOf(this.repos, s), heldIn(this.repos, s)]);
     const now = await this.repos.authoring.get(s, "thing", id as ArtifactId);
     if (!now) throw notFound();
-    const h = keptOf(now);
-    // What isn't on its form, because the system has no field for it any more, stays as it was.
-    const { name } = this.fields(system, { ...h, values }), all = { ...h.values, ...values } as Record<string, never>;
-    const changed = await this.repos.authoring.revise(s, "thing", id as ArtifactId, ifMatch(req), { fields: { name, values: all } });
+    const next = this.kept(system, { ...keptOf(now), values }, held);
+    // What isn't on its form, because the system has no field for it any more, stays as it was; what's gone from the world doesn't.
+    const others = now.links.filter((l) => !next.picks.has(l.kind.slice(PICKED.length)) && held.some((h) => h.id === l.to)).map(({ kind, to, attrs }) => ({ kind, to, attrs }) as LinkInput);
+    const changed = await this.repos.authoring.revise(s, "thing", id as ArtifactId, ifMatch(req), { fields: { name: next.name, values: { ...now.fields.values, ...next.values } }, links: [...others, ...next.links] });
     this.announce(s, changed.id, changed.base);
-    return view(system, keptOf(changed));
+    return view(system, keptOf(changed), held);
   }
 
   @Delete(":id")

@@ -6,6 +6,11 @@
 
 ## System diagrams · 2026-12-24
 
+**A thing is picked from World's lists · 2026-12-29.** Loren: "the general rule is that the world must declare a list of things in order to associate those things with another entity". A field that holds an entity, such as a character's skill proficiencies, picks from the World lists that have it; it's never made inside. With no such list on World, the form says to draw one. What's picked is that very thing, not a copy, and is kept as links. Removing something says where it's picked. Built on `slice/pick-from-world`, on top of `slice/connected-both-ways`, not merged.
+- Fixed: `apps/api/tests/world-holds.test.ts` was failing on main. The test had a field's key wrong; the app was right.
+- Known: a field drawn to start with an entity still starts with one of its own when nothing's picked, though that one isn't in World's list.
+- Not built: fields that hold the app's own entities, such as User, aren't filled in. Campaigns and runs don't use what a world holds yet.
+
 **"Only connected" shows what connects to the chosen entity too · 2026-12-29.** Loren: "the "only connected" visual filter should also show entities that connect to the selected entity (1 level deep) as well as those that it connects to". It did only while every part of the nodes was showing: with some hidden, the lines from the others' hidden fields went, and those entities with them. Now what's connected is worked out from every line, and each has its line. Built on `slice/connected-both-ways`, not merged.
 
 **A world holds what your World entity says · 2026-12-29.** Loren: "merge it, and yes, that's the correct approach" (the World entity decides what a world holds). Each field on World that is a list of the designer's own entities, such as `characters`, a List of Character, is a page in every world on that system. There the GM adds, changes and removes them, filling in the fields drawn on the entity, from what it starts as. World's own rules and World home see them. Merged into local main 2026-12-29 on Loren's "merge it" (`926fe660`), not pushed. It adds a database migration (0023).
