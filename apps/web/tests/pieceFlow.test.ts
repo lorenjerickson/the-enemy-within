@@ -29,13 +29,16 @@ test("one that's open already isn't opened over itself; any number of new ones c
 });
 
 test("a tile follows its inputs: a wire that still fits stays, one that doesn't goes, and the rule's own unsaved edits are untouched", () => {
-  const before = piece("Can move", input("who", "who"), input("by", "by", "Number")), tile = { ...pieceCard("condition", before, 40, 50), id: "t" }, [who, by, result] = tile.rows;
+  const before = piece("Can move", input("who", "who"), input("by", "by", "Number")), tile = { ...pieceCard("condition", before, 40, 50), id: "t" }, [who, by, result, no] = tile.rows;
   const wire = (id: string, a: string, ah: string, b: string, bh: string) => ({ id, source: a, sourceHandle: ah, target: b, targetHandle: bh });
-  const doc = { version: 1, cards: [tile, { ...tile, id: "other", condition: "else", name: "Being edited" }], wires: [wire("1", "on", "x", "t", who!.id), wire("2", "on", "y", "t", by!.id), wire("3", "t", result!.id, "p", "when")] } as unknown as Diagram;
+  const doc = { version: 1, cards: [tile, { ...tile, id: "other", condition: "else", name: "Being edited" }], wires: [wire("1", "on", "x", "t", who!.id), wire("2", "on", "y", "t", by!.id), wire("3", "t", result!.id, "p", "when"), wire("4", "t", no!.id, "q", "when")] } as unknown as Diagram;
   assert.equal(syncTiles(doc, "condition", before.inputs, before), doc, "nothing changed");
   const now = syncTiles(doc, "condition", before.inputs, piece("Can walk", input("far", "far", "Number"), input("who", "walker")));
-  assert.deepEqual(now.cards[0]!.rows.map((r) => [r.name, r.type]), [["far", "Number"], ["walker", "Creature"], ["result", "Boolean"]]);
-  assert.deepEqual([now.cards[0]!.name, now.cards[0]!.position, now.wires.map((w) => w.id)], ["Can walk", { x: 40, y: 50 }, ["1", "3"]]);
+  assert.deepEqual(now.cards[0]!.rows.map((r) => [r.name, r.type]), [["far", "Number"], ["walker", "Creature"], ["result", "Boolean"], ["false", "Boolean"]]);
+  assert.deepEqual([now.cards[0]!.name, now.cards[0]!.position, now.wires.map((w) => w.id)], ["Can walk", { x: 40, y: 50 }, ["1", "3", "4"]], "true stays on true and false on false");
+  const none = piece("Can move", ...before.inputs), first = { ...doc, cards: [{ ...tile, rows: tile.rows.slice(0, 3) }], wires: doc.wires.slice(0, 3) } as typeof doc;
+  const got = syncTiles(first, "condition", before.inputs, none);
+  assert.deepEqual([got.cards[0]!.rows.map((r) => r.name), new Set(got.cards[0]!.rows.map((r) => r.id)).size, got.wires.map((w) => w.sourceHandle)], [["who", "by", "result", "false"], 4, ["x", "y", result!.id]], "one drawn before gets it, with a port of its own");
   assert.equal(now.cards[1], doc.cards[1]);
 });
 

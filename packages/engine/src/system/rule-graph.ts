@@ -13,7 +13,7 @@ import { numbered, type RoundTo } from "../numbers.ts";
 import { lineage, onAMap, PLACE, POSITION } from "./kinds.ts";
 import { mapInWords, oneOfWords } from "./maps.ts";
 import { keyOf, phraseOf } from "./phrases.ts";
-import { ENDS, OR_DEFAULT, picksOf, stepTitle, TESTS, YES } from "./value-steps.ts";
+import { answersOf, ENDS, OR_DEFAULT, picksOf, stepTitle, TESTS, YES } from "./value-steps.ts";
 
 type Port = { id: string; name: string; type: string; group: string; app?: true; ref?: string; event?: string; pick?: string; property?: { via?: string; field: string } };
 type Card = { id: string; name: string; kind: string; kindOf?: string; operation?: string; rule?: string; condition?: string; filter?: string; formula?: string; filterBy?: string; each?: boolean; number?: number; dice?: string; said?: string | boolean; inclusive?: boolean; round?: RoundTo; isa?: string; math?: string;
@@ -114,17 +114,28 @@ export function drawnRules(b: object): DrawnRule[] {
           if (!(k in heard.roles) && !(k in heard.fields)) throw new Draft(to, `Connect ${input.name} to something “${when.words}” carries.`);
           return k;
         }
+        const { yes, no } = answersOf(from);
+        // False is yes whenever true isn't, also when something it asks about isn't there.
+        if (yes && out === no) {
+          const own: Needs = { loops: [], guards: [] }, is = given(from, yes, own, above);
+          for (const l of own.loops) if (!needs.loops.includes(l)) needs.loops.push(l);
+          return `!(${[...own.guards, is].map((t) => `(${t})`).join(" && ")})`;
+        }
+        return given(from, out, needs, above);
+      };
+      /** What comes out of a step. */
+      const given = (from: Card, out: Port, needs: Needs, above: Card[]): string => {
         if (above.includes(from)) throw new Draft(from, "This goes round in a circle.");
         used.add(from.id);
         const inputs = from.rows.filter((r) => r.group === "Inputs"), take = (r: Port, n = needs) => needed(from, r, n, [...above, from]);
         const uses = (n: Needs) => { for (const l of n.loops) if (!needs.loops.includes(l)) needs.loops.push(l); needs.guards.push(...n.guards); };
-        if (from.condition) return `${from.condition}(${inputs.map((r) => take(r)).join(", ")})`;
         const picks = from.filter ?? from.formula;
-        if (picks) {
-          const found = `${picks}(${inputs.map((r) => take(r)).join(", ")})`;
-          if (!out.type.endsWith("[]")) needs.guards.push(`${found} != none`); // no match: what needs one doesn't happen
+        const pick = (own: Needs) => {
+          const found = `${picks}(${inputs.map((r) => take(r, own)).join(", ")})`;
+          if (!out.type.endsWith("[]")) own.guards.push(`${found} != none`); // no match: what needs one doesn't happen
           return found;
-        }
+        };
+        if (picks && !answersOf(from).no) return pick(needs);
         if (from.filterBy === "item") {
           const item = take(inputs[0]!);
           needs.guards.push(take(inputs[1]!));
@@ -143,6 +154,16 @@ export function drawnRules(b: object): DrawnRule[] {
         const soft = (r: Port, own: Needs) => { const n: Needs = { loops: own.loops, guards: [] }, v = take(r, n); return { may: n.guards.length > 0, v: n.guards.length ? `(${n.guards.map((g) => `(${g})`).join(" && ")} ? ${v} : none)` : v }; };
         /** A yes or no decided once, so what follows from it can't change it for the rest. */
         const once = (own: Needs, test: string) => `chosen_('${from.id}', [${own.loops.map((l) => loops.get(l)!.as).join(", ")}], ${test}, [true]) == 0`;
+        /** With both sides of it connected, it's decided once, so that only one of them happens. */
+        const both = (test: (own: Needs) => string) => {
+          const { no } = answersOf(from);
+          if (!no || !wires.some((w) => w.source === from.id && w.sourceHandle === no.id)) return test(needs);
+          const own: Needs = { loops: [], guards: [] }, is = test(own), tests = [...own.guards, is].map((t) => `(${t})`).join(" && ");
+          uses({ loops: own.loops, guards: [] });
+          return once(own, tests);
+        };
+        if (picks) return both(pick);
+        if (from.condition) return both((own) => `${from.condition}(${inputs.map((r) => take(r, own)).join(", ")})`);
         const wiredTo = (r: Port) => wires.some((w) => w.target === from.id && w.targetHandle === r.id);
         const alike = (types: string[]) => types.find((t) => types.every((o) => goes(o, t) || o === "Any"));
         if (TESTS.includes(from.operation ?? "")) {
@@ -322,8 +343,8 @@ export function drawnRules(b: object): DrawnRule[] {
           }
           case "Is a": {
             if (!from.isa || (from.isa !== "position" && !cards.has(from.isa))) throw new Draft(from, "Choose which entity it asks for.");
+            if (out.name === "is") return both((own) => `isA(${take(inputs[0]!, own)}, '${from.isa}')`);
             const thing = take(inputs[0]!), is = `isA(${thing}, '${from.isa}')`;
-            if (out.name === "is") return is;
             needs.guards.push(is); // what needs it as that entity happens only when it is one
             return thing;
           }

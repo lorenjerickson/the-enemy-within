@@ -123,6 +123,7 @@ export function words(n: Node, called: Map<string, string>, as: Record<string, s
       if (fn === "takeDice") return args(n.args).join(" minus ");
       if (fn === "diceFrom") return args(n.args).join(" dice of ") + " sides";
       if (fn === "here" || fn === "filled" || fn === "given_" || fn === "constant_" || fn === "words_") return args(n.args)[0] ?? "here";
+      if (fn === "not_") return `not ${args(n.args)[0]}`;
       if (fn === "compared_") { const [, a, b] = args(n.args), op = (n.args[0] as { v: string }).v; return `${a} ${OP_WORDS[op] ?? op} ${b}`; }
       if (fn === "operand_") return args(n.args)[(n.args[3] as { v: number }).v + 1]!;
       if (fn === "rounded_") { const [to, x] = args(n.args); return `${x} rounded ${to === "nearest" ? "to the nearest" : to}`; }
@@ -155,6 +156,7 @@ export function rowsOf(n: Node, called: Map<string, string>, as: Record<string, 
   if (n.t === "bin" && n.op === "&&") return under("All of these", flat(n, "&&"));
   if (n.t === "bin" && n.op === "||") return under("Any of these", flat(n, "||"));
   if (n.t === "unary" && n.op === "!") return under("Not", [n.a]);
+  if (n.t === "call" && n.f.t === "name" && n.f.n === "not_") return under("Not", [n.args[0] as Node]);
   if (n.t === "cond") return [...under("If", [n.c]), { depth, text: "Then" }, ...rowsOf(n.a, called, as, depth + 1), { depth, text: "Otherwise" }, ...rowsOf(n.b, called, as, depth + 1)];
   if (n.t === "bin" && n.op === "??") return [{ depth, text: words(n.a, called, as) }, ...under("If that isn't set", [n.b])];
   if (n.t === "call" && n.f.t === "get" && n.f.k === "some" && n.args[0] && !("spread" in n.args[0]) && n.args[0].t === "arrow") {

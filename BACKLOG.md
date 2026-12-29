@@ -6,6 +6,12 @@
 
 ## System diagrams · 2026-12-24
 
+**A yes or no gives true and false.** Loren, 2026-12-29: "it would be nice to be able to invert the the value of any boolean output, when the output is singular you could just but true and false outputs, i had to use both greater than and less than to emit the correct events"; "build it". Built on `slice/true-false`, not merged. The six comparisons, All of, At least one of, None of, At least one item, Every item, No item, Is a, Is set, own Conditions, and Formulae that give a yes or no have two outputs, `true` and `false`, on a rule and on the Condition, Filter and Formula canvases. False is yes whenever true isn't, also when something it asks about is missing. On a rule, with false connected, it's decided once, so what true does can't make false happen too.
+
+- How it works: a drawing from before gets `false` when it's opened, stored at its next save; what was connected stays on true, which keeps its stored name (`result`, `is`, `is set`). In a formula, false is `not_(...)`, so it reads back as that output and not as a None of.
+- Not built: false for a yes or no that isn't a node's only answer: a field on Read property, and each case of If / else, which has `else`.
+- Not checked: Loren's own systems.
+
 **A new node goes near the ones already there.** Loren, 2026-12-29: "when a new node is added to a graph, it gets placed far away from the rest of the diagram, it should be placed near any nodes that have already been placed". Built on `slice/near-nodes`, merged into local main 2026-12-29 on Loren's "merge it" (`aa9463f4`), not pushed. The cause: a new node went to the right of everything in the system, the other rules' nodes included, though they weren't shown. Now it goes beside the chosen node, or the one nearest the middle of the screen when none is chosen, in the nearest free place, and one on the screen before one off it. The same on the entities, rules, Condition, Filter and Formula canvases (`besideThese` in `apps/web/lib/layout.ts`). The canvas moves only if the new node isn't wholly on it, and no longer zooms to it. One that's dragged still goes where it's dropped.
 
 - Known: its height is a guess until it's drawn, so a gap above can be wider than it needs to be.

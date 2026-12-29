@@ -1,6 +1,6 @@
 import { BUILT_NAMES, type BuiltIn, carried, isBuiltIn, PLATFORM, withBuiltIns } from "@wanderlust/engine/system/platform";
 import { COMPARISONS, comparisonCalled, isIn } from "@wanderlust/engine/system/comparisons";
-import { stepTitle, YES } from "@wanderlust/engine/system/value-steps";
+import { answersOf, NO, stepTitle, YES } from "@wanderlust/engine/system/value-steps";
 import { isValueStep, typeValueStep, valueStepProblem } from "./value-steps";
 import { oneOfWords, partsIn } from "@wanderlust/engine/system/maps";
 import { actionEventOf, ofAction, isPiece, goesAs, isEntityField, itemType, lineage, typeUses, heldWays, writeInputs, writeTarget } from "@wanderlust/contracts/diagram";
@@ -42,18 +42,18 @@ export const shapes: Record<string, [string, string]> = {
   "Make dice": ["count:Number,sides:Number", "formula:Dice formula"],
   Total: ["list:Any[]", "total:Any"],
   "Join lists": ["first:Any[],second:Any[]", "all:Any[]"],
-  "Is a": ["thing:Any", "is:Boolean,as:Any"],
-  "Is set": ["value:Any", "value:Any,is set:Boolean"],
-  ...Object.fromEntries(COMPARISONS.map((c) => { const [a, b] = c.inputs, type = c.inclusive ? "Number" : "Any", of = `${a}:${type},${b}:${isIn(c) ? "Any[]" : type}`; return [c.title, [of, "result:Boolean," + of]]; })),
+  "Is a": ["thing:Any", "is:Boolean,as:Any,false:Boolean"],
+  "Is set": ["value:Any", "value:Any,is set:Boolean,false:Boolean"],
+  ...Object.fromEntries(COMPARISONS.map((c) => { const [a, b] = c.inputs, type = c.inclusive ? "Number" : "Any", of = `${a}:${type},${b}:${isIn(c) ? "Any[]" : type}`; return [c.title, [of, "result:Boolean," + of + ",false:Boolean"]]; })),
   "Look up": ["in:Any,for:Any", "value:Any"],
-  "All of": ["test 1:Boolean", "result:Boolean"],
-  "At least one of": ["test 1:Boolean", "result:Boolean"],
-  "None of": ["test 1:Boolean", "result:Boolean"],
+  "All of": ["test 1:Boolean", "result:Boolean,false:Boolean"],
+  "At least one of": ["test 1:Boolean", "result:Boolean,false:Boolean"],
+  "None of": ["test 1:Boolean", "result:Boolean,false:Boolean"],
   "Use a default": ["value:Any,default:Any", "value:Any"],
   "Pick by value": ["value:Any,otherwise:Any,when yes:Any", "value:Any"],
-  "At least one item": ["item:Any,condition:Boolean", "result:Boolean"],
-  "Every item": ["item:Any,condition:Boolean", "result:Boolean"],
-  "No item": ["item:Any,condition:Boolean", "result:Boolean"],
+  "At least one item": ["item:Any,condition:Boolean", "result:Boolean,false:Boolean"],
+  "Every item": ["item:Any,condition:Boolean", "result:Boolean,false:Boolean"],
+  "No item": ["item:Any,condition:Boolean", "result:Boolean,false:Boolean"],
   "First match": ["item:Any,condition:Boolean", "match:Any"],
   "How many": ["list:Any[]", "count:Number"],
   Constant: ["", "value:Number"],
@@ -94,7 +94,7 @@ export function conditionUse(def: Definition, x: number, y: number): Card {
 }
 /** One of the system's conditions as a single block: its inputs and a yes/no result, whatever its test holds. */
 export function conditionCard(c: Pick<ConditionView, "id" | "name" | "inputs">, x: number, y: number): Card {
-  return { ...entity(c.name, x, y, [...c.inputs.map((i) => row("Inputs", i.name, i.canvas)), row("Outputs", "result", "Boolean")]),
+  return { ...entity(c.name, x, y, [...c.inputs.map((i) => row("Inputs", i.name, i.canvas)), row("Outputs", "result", "Boolean"), row("Outputs", NO, "Boolean")]),
     kind: "step", operation: "Condition", condition: c.id };
 }
 /** One of the system's filters as a single block: its inputs, and every match or the first. */
@@ -105,7 +105,7 @@ export function filterCard(f: Pick<FilterView, "id" | "name" | "inputs" | "outpu
 /** One of the system's drawn formulae as a single block: its inputs, and what it comes to. */
 export function formulaCard(f: Pick<FormulaView, "id" | "name" | "inputs" | "output">, x: number, y: number): Card {
   const { filter, ...card } = filterCard(f, x, y);
-  return { ...card, operation: "Formula", formula: filter };
+  return { ...card, ...(f.output.type === "Boolean" ? { rows: [...card.rows, row("Outputs", NO, "Boolean")] } : {}), operation: "Formula", formula: filter };
 }
 export function enumCard(name: string, x: number, y: number, list?: SystemView["enums"][number]): Card {
   return { ...entity(list?.name ?? name, x, y, list?.values.map((v) => row("Values", v.value))), kind: "enum",
@@ -240,6 +240,17 @@ export function withHandled(doc: Diagram): Diagram {
   const old = (c: Card) => c.operation === "Publish event" && !c.rows.some((r) => r.group === "Outputs" && r.name === "when handled");
   return doc.cards.some(old) ? { ...doc, cards: doc.cards.map((c) => (old(c) ? { ...c, rows: [...c.rows, { ...row("Outputs", "when handled", "Signal"), id: c.id + "-handled" }] } : c)) } : doc;
 }
+/** A step that gives one yes or no, drawn before it gave the opposite too, gets that output. What's connected stays on true. */
+export function withFalse(doc: Diagram): Diagram {
+  const old = (c: Card) => { const { yes, no } = answersOf(c); return !!yes && !no; };
+  return doc.cards.some(old) ? { ...doc, cards: doc.cards.map((c) => (old(c) ? { ...c, rows: [...c.rows, { ...row("Outputs", NO, "Boolean"), id: c.id + "-false" }] } : c)) } : doc;
+}
+/** What a step gives, as it's shown: true and false together, in the place of its one yes or no. */
+export function shownOutputs(c: Card): Row[] {
+  const { yes, no } = answersOf(c), outs = c.rows.filter((r) => r.group === "Outputs");
+  return outs.flatMap((r) => (r === no ? [] : r === yes && no ? [r, no] : [r]));
+}
+export const outputName = (c: Card | undefined, r: Row) => (c && answersOf(c).yes === r ? "true" : r.name);
 /** One thing an event carries: its name, and its type as the canvas names it. */
 export type Part = { name: string; type: string };
 export const partsOf = (event: Row): Part[] => partsIn(event.type);
@@ -701,7 +712,7 @@ export function cardPresentation(card: Card) {
   const title = card.operation || "Step";
   const [inputs, outputs] = Object.hasOwn(shapes, title) ? shapes[title] : ["", ""];
   const count = (g: string) => card.rows.filter((r) => r.group === g).length;
-  const slots = isPiece(card) || card.publish ? { Inputs: count("Inputs"), Outputs: 1 } : {
+  const slots = isPiece(card) || card.publish ? { Inputs: count("Inputs"), Outputs: answersOf(card).no ? 2 : 1 } : {
     Inputs: title === "Handler" ? 1 : inputs.split(",").filter(Boolean).length,
     // A property read may expose several selected values, as in the trap example.
     Outputs: Math.max(title === "Read property" || title === "Handler" ? 2 : 0, outputs.split(",").filter(Boolean).length),

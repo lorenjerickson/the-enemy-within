@@ -137,7 +137,7 @@ test("Is set and Use a default are both found by set, and Is set has the value a
   const found = (q: string) => offers(words, undefined, q).flatMap(([, l]) => l.map((o) => o.label));
   assert.deepEqual([["Is set", "Use a default"].every((l) => found("set").includes(l)), found("not set"), found("default")], [true, ["Use a default"], ["Use a default"]]);
   const made = addNode({ nodes: [{ id: "inputs", kind: "inputs", x: 0, y: 0, in: [] }] }, pick("Is set"), { x: 0, y: 0 });
-  assert.deepEqual(shownNode(made.graph, made.graph.nodes[1]!, cx).outputs.map((o) => [o.name, o.type]), [["value", "Any"], ["is set", "Yes or no"]]);
+  assert.deepEqual(shownNode(made.graph, made.graph.nodes[1]!, cx).outputs.map((o) => [o.name, o.type]), [["value", "Any"], ["true", "Yes or no"], ["false", "Yes or no"]]);
 });
 
 test("Constant is found by its name, number and value, and gives the kind that's typed", () => {
@@ -158,7 +158,7 @@ test("the six comparisons are found by what they're called, and Compare is gone;
   g = wired(g, one, "second", two, 0);
   const shown = (id: string) => shownNode(g, g.nodes.find((n) => n.id === id)!, cx);
   assert.deepEqual(shown(two).inputs.map((i) => i.type), ["Number", "Number"], "the other side takes its type");
-  assert.deepEqual(shown(one).outputs.map((o) => [o.id, o.name, o.type]), [["out", "result", "Yes or no"], ["first", "first", "Number"], ["second", "second", "Number"]]);
+  assert.deepEqual(shown(one).outputs.map((o) => [o.id, o.name, o.type]), [["out", "true", "Yes or no"], ["false", "false", "Yes or no"], ["first", "first", "Number"], ["second", "second", "Number"]]);
   assert.match((connect(g, cx, yes, "out", one, 0) as { problem: string }).problem, /Yes or no cannot feed Number/);
   assert.match((connect(g, cx, yes, "out", two, 1) as { problem: string }).problem, /two of the same type/);
   assert.equal(shown(one).detail, "");

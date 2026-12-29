@@ -49,7 +49,7 @@ export function syncTiles(doc: Diagram, kind: Kind, before: Piece["inputs"], pie
     const old = { Inputs: c.rows.filter((r) => r.group === "Inputs"), Outputs: c.rows.filter((r) => r.group === "Outputs") };
     let at = 0;
     const rows = fresh.rows.map((r) => {
-      const id = r.group === "Inputs" && piece.inputs[at++]!.id, was = id ? old.Inputs[before.findIndex((b) => b.id === id)] : old.Outputs[0];
+      const id = r.group === "Inputs" && piece.inputs[at++]!.id, was = id ? old.Inputs[before.findIndex((b) => b.id === id)] : old.Outputs.find((o) => o.name === r.name) ?? (r.name === "false" ? undefined : old.Outputs[0]);
       return was?.type === r.type ? { ...was, name: r.name } : { ...r, id: crypto.randomUUID() };
     });
     if (c.name === piece.name && JSON.stringify(rows) === JSON.stringify(c.rows)) return c;

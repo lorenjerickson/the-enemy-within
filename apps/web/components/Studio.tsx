@@ -79,6 +79,9 @@ import { portUnder, blocksOf, handledAbove, handleEvent, stopHandling, subscript
   setCommand,
   implement,
   withHandled,
+  withFalse,
+  shownOutputs,
+  outputName,
   canUpgradeFilter,
   upgradeFilter,
   uid,
@@ -218,7 +221,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
       {status && <div className={"sg-status" + (status.runs ? " runs" : "")}>{status.words}</div>}
       {(c.effectId || c.action) && <div className="sg-action">{actionDetail(doc, c)}</div>}
       {c.operation === IF_ELSE ? <Cases card={c} edit={(fn) => change(c.id, fn)} target={target} source={source} /> : (c.kind === "entity" ? groups : c.kind === "enum" ? ["Values"] : ["Inputs", "Outputs"]).filter(shows).filter((g) => c.app !== PLATFORM || c.rows.some((r) => r.group === g)).map((g) => {
-        const rows = c.rows.filter((r) => r.group === g);
+        const rows = g === "Outputs" ? shownOutputs(c) : c.rows.filter((r) => r.group === g);
         const got = rules || c.kind !== "entity" ? [] : g === "Handles" ? handledAbove(doc, c) : inherited(doc, c).filter((x) => x.r.group === g);
         const count = slots && (g === "Inputs" || g === "Outputs") ? slots[g] : 0;
         const layout = count ? { minHeight: `calc(var(--sg-group-height) + ${count} * var(--sg-row-height))` } : undefined;
@@ -274,7 +277,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                   <div>
                     {event ? handled(r) : <b>
                       {g === "Publishes" ? "ϟ " : g === "Commands" ? "▷ " : ""}
-                      {g === "Fields" ? fieldLabel(c, r) : r.name}
+                      {g === "Fields" ? fieldLabel(c, r) : outputName(c, r)}
                     </b>}
                     {origin && <div className="sg-muted">{origin}</div>}
                     {g === "Fields" && matchWords(doc, r) && <div className="sg-muted">{matchWords(doc, r)}</div>}
@@ -356,8 +359,8 @@ const NONE: Facet[] = [];
 const ruleMime = "application/x-wanderlust-rule-node";
 /** What the canvas starts from. `doc` isn't what's `saved` when unsaved edits were brought back. */
 function starting(system: SystemView): { doc: Diagram; saved: Diagram; tab: string; found?: Found; view: StudioView } {
-  const saved = withOwn(withHandled(system.diagram ? unifyFields(system.diagram) : fromSystem(system))), kept = open(system.id, system.revision, saved);
-  kept.doc = withOwn(withHandled(kept.doc));
+  const saved = withOwn(withFalse(withHandled(system.diagram ? unifyFields(system.diagram) : fromSystem(system)))), kept = open(system.id, system.revision, saved);
+  kept.doc = withOwn(withFalse(withHandled(kept.doc)));
   return { ...kept, saved, view: restoreView(readView(system.id), kept.doc, system.revision) };
 }
 export default function Studio({ system }: { system: SystemView }) {
@@ -699,7 +702,7 @@ function Editor({ system }: { system: SystemView }) {
   // The outline names each connection by the event, output or relationship it leaves from.
   const flows = every.map((w) => {
     const from = cards.find((c) => c.id === w.source)?.rows.find((r) => r.id === w.sourceHandle);
-    return { source: w.source, target: w.target, label: w.sourceHandle === "kind" ? "a kind of" : from && (from.group === "Relationships" ? relationshipLabel(from) : from.group === "Grants" ? "grants" : from.name) };
+    return { source: w.source, target: w.target, label: w.sourceHandle === "kind" ? "a kind of" : from && (from.group === "Relationships" ? relationshipLabel(from) : from.group === "Grants" ? "grants" : outputName(doc.cards.find((c) => c.id === w.source), from)) };
   });
   const scopes = rules ? loopScopes(cards, wires) : [];
   function cleanUp() {
@@ -1182,7 +1185,7 @@ function Inspector({
           {comparisonCalled(card.operation)!.inclusive && <label className="sg-check"><input type="checkbox" checked={!!card.inclusive} onChange={(e) => { const on = e.target.checked; edit((c) => { if (on) c.inclusive = true; else delete c.inclusive; }); }} /> Inclusive (or equal to)</label>}
           <p>{comparisonCalled(card.operation)!.hint}. Connect both, from a Constant if it’s a value you type. If either is missing, the result is no. Both are passed on as outputs.</p>
         </> :
-        card.operation === "Is set" ? <p>Connect anything that may be missing. “value” passes it on; what needs it happens only when there is one. “is set” gives yes when there is one and no when there’s nothing. Zero, no and an empty list are something.</p> :
+        card.operation === "Is set" ? <p>Connect anything that may be missing. “value” passes it on; what needs it happens only when there is one. “true” is yes when there is one, and “false” when there’s nothing. Zero, no and an empty list are something.</p> :
         card.operation === "Look up" ? <p>Connect a map to “in”, and which of its keys to look for to “for”. “value” is what the map holds there; what needs it happens only when there’s something.</p> :
         card.operation === "All of" || card.operation === "At least one of" || card.operation === "None of" ? <p>Connect yes or no values. There’s always room for one more. One that’s missing counts as no.</p> :
         card.operation === "Use a default" ? <p>Connect something that may be missing, and what to use instead when it is.</p> :
@@ -1202,7 +1205,7 @@ function Inspector({
         card.operation === "Make dice" ? <p>Connect how many dice, and how many sides each has. They become a Dice formula.</p> :
         card.operation === "Total" ? <p>Connect a list of numbers or of Dice formulae. Everything in it is added up into one. An empty list is 0.</p> :
         card.operation === "Join lists" ? <p>Connect two lists of the same thing. They become one, the first one’s before the second’s.</p> :
-        card.operation === "Is a" ? <p>Connect something and choose an entity on the block. “is” says whether it’s one. “as” gives it as that entity; what needs it happens only when it is one.</p> :
+        card.operation === "Is a" ? <p>Connect something and choose an entity on the block. “true” and “false” say whether it’s one. “as” gives it as that entity; what needs it happens only when it is one.</p> :
         card.operation === "Constant" ? <p>Choose what it is on the block, then type it: a number, dice such as 1d6 + 2, text, or a yes or no.</p> :
         card.operation === "Read property" ? <PropertyPicker card={card} doc={doc} edit={edit} /> :
         (card.app === PLATFORM ? [] : card.kind === "entity" ? (["Relationships", "Handles"] as const) : card.kind === "enum" ? [] : (["Inputs", "Outputs"] as const)).map((g) => (

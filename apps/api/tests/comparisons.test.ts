@@ -6,7 +6,7 @@ import { type Drawn, asks, diagram, entity, event, field, handler, handles, inp,
 const at = (from: string, port?: string) => ({ from, ...(port ? { port } : {}) });
 const NUMBERS = { type: "List of Number", fieldType: { kind: "list", of: { kind: "primitive", name: "Number" } } };
 const block = (id: string, called: string, a: string, b: string, more: object = {}): Drawn => { const [x, y] = /n$/.test(called) && !/than$/.test(called) ? ["item", "collection"] : ["first", "second"];
-  return step(id, called, [inp(id + ".a", x!, a), inp(id + ".b", y!, b), out(id + ".result", "result", "Boolean"), out(id + ".x", x!, a), out(id + ".y", y!, b)], more); };
+  return step(id, called, [inp(id + ".a", x!, a), inp(id + ".b", y!, b), out(id + ".result", "result", "Boolean"), out(id + ".x", x!, a), out(id + ".y", y!, b), out(id + ".false", "false", "Boolean")], more); };
 /** Each with what it's called, the condition's own word for it, and its answers for: size under the limit, at it, over it; size missing; the other side missing. */
 const SIX: [string, string, object, boolean[]][] = [
   ["Greater than", ">", {}, [false, false, true, false, false]], ["Greater than", ">=", { inclusive: true }, [false, true, true, false, false]],
@@ -19,22 +19,25 @@ for (const [thing, size, limit, marks] of [["creature", "speed", "burden", "scar
   test(`each of the six, inclusive and not, in a condition and on a rule about a ${thing}`, async () => {
     const s = await start(), Thing = thing[0]!.toUpperCase() + thing.slice(1);
     try {
-      const model = [entity(thing, Thing, [plain("f1", size), plain("f2", limit), field("f3", marks, NUMBERS.type, NUMBERS.fieldType), event("ev", "began", `who:${Thing}`), event("c", "condition says so", `who:${Thing}`), event("r", "rule says so", `who:${Thing}`), event("p", "passed on", "it:Number"), handles("h", "Begin", thing, "ev")])];
+      const model = [entity(thing, Thing, [plain("f1", size), plain("f2", limit), field("f3", marks, NUMBERS.type, NUMBERS.fieldType), event("ev", "began", `who:${Thing}`), event("c", "condition says so", `who:${Thing}`), event("r", "rule says so", `who:${Thing}`), event("p", "passed on", "it:Number"), event("no", "rule says not", `who:${Thing}`), event("cn", "condition says not", `who:${Thing}`), handles("h", "Begin", thing, "ev")])];
       await s.draw(diagram(model));
       const props = (id: string, to: string, list: boolean) => read(id, Thing, [size, "Number", { root: thing, owner: thing, field: "f1" }], [list ? marks : limit, list ? "Number[]" : "Number", { root: thing, owner: thing, field: list ? "f3" : "f2" }]);
       for (const [i, [called, op, more, want]] of SIX.entries()) {
         const list = /in$/.test(op), other = list ? marks : limit;
         const c = await s.make("condition", "Test " + i, [{ id: "who", name: "who", type: thing }], [n("a", "read", [at("inputs", "who")], { path: [size] }), n("b", "read", [at("inputs", "who")], { path: [other] }), n("c", "compare", [at("a"), at("b")], { op }), n("result", "result", [at("c")])]);
+        const not = await s.make("condition", "Not " + i, [{ id: "who", name: "who", type: thing }], [n("a", "read", [at("inputs", "who")], { path: [size] }), n("b", "read", [at("inputs", "who")], { path: [other] }), n("c", "compare", [at("a"), at("b")], { op }), n("result", "result", [at("c", "false")])]);
+        assert.equal(not.graph.nodes.find((x: any) => x.kind === "result").in[0].port, "false", "the wire comes back on false");
         assert.deepEqual(c.graph.nodes.filter((x: any) => x.kind === "compare").map((x: any) => x.op), [op]);
-        await s.draw(diagram([...model, handler("on", "h", [["who", Thing]]), props("its", thing, list), block("is", called, "Number", list ? "Number[]" : "Number", more), asks("q", c),
-          publish("p1", thing, "c", [["who", Thing]]), publish("p2", thing, "r", [["who", Thing]]), publish("p3", thing, "p", [["it", "Number"]])],
-          wired(`on.who > its.source`, `its.${size} > is.a`, `its.${other} > is.b`, "is.result > p2.when", "is.x > p3.it", "is.result > p3.when", "on.who > p2.who", "on.who > q.who", "q.result > p1.when", "on.who > p1.who")));
+        await s.draw(diagram([...model, handler("on", "h", [["who", Thing]]), props("its", thing, list), block("is", called, "Number", list ? "Number[]" : "Number", more), asks("q", c), asks("qn", not),
+          publish("p1", thing, "c", [["who", Thing]]), publish("p2", thing, "r", [["who", Thing]]), publish("p3", thing, "p", [["it", "Number"]]), publish("p4", thing, "no", [["who", Thing]]), publish("p5", thing, "cn", [["who", Thing]])],
+          wired(`on.who > its.source`, `its.${size} > is.a`, `its.${other} > is.b`, "is.result > p2.when", "is.x > p3.it", "is.result > p3.when", "on.who > p2.who", "is.false > p4.when", "on.who > p4.who", "qn.result > p5.when", "on.who > p5.who", "on.who > qn.who", "on.who > q.who", "q.result > p1.when", "on.who > p1.who")));
         assert.deepEqual(s.problems(), [null], called);
-        const go = async (held: object) => { const r = await s.send({ type: "ev", who: { $is: thing, ...held } }); return [r.types.includes("condition says so"), r.types.includes("rule says so"), r.events.find((e) => e.type === "p")?.it]; };
+        const go = async (held: object) => { const r = await s.send({ type: "ev", who: { $is: thing, ...held } }); return [r.types.includes("condition says so"), r.types.includes("rule says so"), r.events.find((e) => e.type === "p")?.it, r.types.includes("rule says not"), r.types.includes("condition says not")]; };
         const right = (v: number) => (list ? [20, 99] : v), has = [10, 20, 30];
         const got = [...(await Promise.all(has.map((x) => go({ [size]: x, [other]: right(20) })))), await go({ [other]: right(20) }), await go({ [size]: 20 })];
         assert.deepEqual(got.map((g) => g[0]), want, `${called} ${op} in a condition`);
         assert.deepEqual(got.map((g) => g[1]), want, `${called} ${op} on a rule`);
+        for (const k of [3, 4]) assert.deepEqual(got.map((g) => g[k]), want.map((w) => !w), `${called} ${op}: false whenever true isn't, ${k === 3 ? "on a rule" : "in a condition"}`);
         assert.deepEqual(got.map((g) => g[2]), [10, 20, 30, undefined, 20].map((x, j) => (want[j] ? x : undefined)), "and the operand it passes on");
       }
     } finally { await s.t.app.close(); }

@@ -140,6 +140,8 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { limit?: n
     given_: (value: unknown) => value,
     // A Constant in a formula, so that it reads back as one and not as a value written on an input.
     constant_: (value: unknown) => value, words_: (value: unknown) => value,
+    // The other side of a yes or no: yes whenever it isn't a yes.
+    not_: (value: unknown) => !value,
     // One of the six comparisons, and an operand it passes on.
     rounded_: rounded, compared_: compared, operand_: (_op: string, a: unknown, b: unknown, i: number) => (i ? b : a),
     isA: (x: unknown, entity: string) => isA(bundle as never, x, entity), asA: (x: unknown, entity: string) => (isA(bundle as never, x, entity) ? x : null),

@@ -9,6 +9,7 @@ import type { Node } from "./expr.ts";
 import { lineage } from "./kinds.ts";
 import { mapOf, oneOf } from "./maps.ts";
 import { comparisonOf, isIn, type CompareOp } from "./comparisons.ts";
+import { NO } from "./value-steps.ts";
 
 export type Lit = number | string | boolean | null | never[];
 /** What feeds an input: another node (and, from the first node, which input), a value written there, or nothing yet. */
@@ -58,6 +59,8 @@ export function contextOf(words: { blocks: Block[]; paths: Record<string, Path[]
 
 /** The outputs a comparison passes its operands on by. */
 export const PASSED = ["first", "second"];
+/** Whether a node gives one yes or no, and so its opposite too, by an output of its own ("false"). An If / else has an else for that. */
+export const hasNo = (n: GraphNode, cx: Context) => ["all", "any", "none", "equals", "compare", "some", "every", "no", "isset", "isa"].includes(n.kind) || (n.kind === "call" && cx.block(n.fn ?? "")?.gives === "bool");
 const passedOn = (x: In | undefined) => { const i = isWire(x) ? PASSED.indexOf(x.port ?? "") : -1; return i < 0 ? undefined : i; };
 const comparing = (n: Pick<GraphNode, "kind" | "op">) => (n.kind === "equals" ? "==" : n.op);
 /** Why two things can't be compared as they're connected, or nothing. */
@@ -130,6 +133,7 @@ function typed(g: Graph, x: In | undefined, cx: Context, seen: string[]): Typed 
   if (!isWire(x) || seen.includes(x.from)) return any;
   const n = g.nodes.find((y) => y.id === x.from);
   if (!n) return any;
+  if (x.port === NO && hasNo(n, cx)) return { type: "bool" };
   const same = (all: Typed[]): Typed => { const xs = all.filter((y) => !y.blank); const one = xs.length && xs.every((y) => y.type === xs[0]!.type) ? xs[0]!.type : xs.length && xs.every((y) => y.type !== "any" && isWord(y.type, cx)) ? "text" : ""; return one ? { type: one, ...(all.some((y) => y.maybe) ? { maybe: true } : {}) } : any; };
   const known = (type: string): Typed => ({ type, ...(cx.enums[type] ? { choices: cx.enums[type] } : {}) });
   switch (n.kind) {
@@ -274,7 +278,7 @@ export function graphProblems(g: Graph, cx: Context): GraphProblem[] {
     if (n) { const here = [n.id, fallback, n.kind === "branch" || n.kind === "else" ? "" : at.id + port].join(); if (followed.has(here)) return; followed.add(here); }
     if (n?.kind === "branch") return n.in.forEach((y, i) => { if (i) follow(y, n, i, fallback); });
     if (n?.kind === "compare" && passedOn(x) !== undefined) return follow(n.in[passedOn(x)!], n, passedOn(x)!, fallback);
-    if (n?.kind === "isset") return follow(n.in[0], n, 0, fallback);
+    if (n?.kind === "isset" && !(x as { port?: string }).port) return follow(n.in[0], n, 0, fallback);
     if (n?.kind === "else") { follow(n.in[0], n, 0, true); return follow(n.in[1], n, 1, fallback); }
     if (x && !("open" in x)) found.push({ at, port, node: n, t: typeOf(g, x, cx), ...(isValue(x) ? { value: x.value } : {}), fallback });
   }
@@ -309,7 +313,7 @@ export function graphProblems(g: Graph, cx: Context): GraphProblem[] {
     if (n && !["inputs", "each"].includes(n.kind)) { const here = n.id + fallback; if (ended.has(here)) return; ended.add(here); }
     if (n?.kind === "branch") return n.in.forEach((y, i) => { if (i) ends(y, n, i, fallback); });
     if (n?.kind === "else") { ends(n.in[0], n, 0, true); return ends(n.in[1], n, 1, fallback); }
-    if (n?.kind === "all" || n?.kind === "any") return n.in.forEach((y, i) => ends(y, n, i));
+    if ((n?.kind === "all" || n?.kind === "any") && !(isWire(x) && x.port === NO)) return n.in.forEach((y, i) => ends(y, n, i));
     if (!x || "open" in x) return;
     const t = typeOf(g, x, cx), where = `${name(at)}.${portsOf(at, cx).inputs[port]?.name ?? ""}`;
     if (t.type !== "bool") add(n && n.kind !== "inputs" ? n.id : at.id, `Every path must end in yes or no, but ${where} gets ${n ? words(t.type) : say((x as { value: Lit }).value)}. Compare it with something first.`);
@@ -399,6 +403,7 @@ export function graphOf(ast: Node, inputs: string[], picks: Picks = []): Graph |
         if (n.opt || n.f.t !== "name") return no();
         const fn = n.f.n, which = n.args[1], one = n.args.length === 1 && !("spread" in n.args[0]!) ? n.args[0] as Node : undefined;
         if (one && (fn === "constant_" || fn === "words_")) { const v = r(one); return isValue(v) ? put({ kind: "constant", in: [], value: v.value, ...(fn === "words_" ? { words: true } : {}) }) : no(); }
+        if (one && fn === "not_") { const at = r(one); return isWire(at) ? { from: at.from, port: NO } : no(); }
         if ((fn === "compared_" || fn === "operand_") && n.args.length > 2) {
           const [op, a, b, i] = n.args as Node[], at = put({ kind: "compare", op: (op as { v: Op }).v, in: [r(a!), r(b!)] }) as { from: string };
           return fn === "compared_" ? at : { ...at, port: PASSED[(i as { v: number }).v]! };
@@ -481,6 +486,8 @@ export function formulaOf(g: Graph, taken: Set<string>, is: (x: In) => string = 
     if (isValue(x)) return Array.isArray(x.value) ? { t: "list", items: [] } : { t: "lit", v: x.value };
     const n = isWire(x) ? byId.get(x.from) : undefined;
     if (!n || !isWire(x)) throw new Error("the graph isn't finished");
+    // The other side of its yes or no. It isn't written as "not", which is a None of.
+    if (x.port === NO && n.kind !== "inputs") return call("not_", write({ from: x.from, ...(n.kind === "isset" || n.kind === "isa" ? { port: "is" } : {}) }, scope));
     const w = (i: number) => write(n.in[i], scope), all = () => n.in.map((_, i) => w(i));
     const get = (o: Node, k: string): Node => ({ t: "get", o, k, opt: fromAsA(o) });
     switch (n.kind) {
@@ -539,8 +546,8 @@ export function formulaOf(g: Graph, taken: Set<string>, is: (x: In) => string = 
 export type Layout = [number, number][];
 const placed = (g: Graph) => {
   const byId = new Map(g.nodes.map((n) => [n.id, n]));
-  const sign = (x: In, depth = 0): unknown => (!isWire(x) || depth > 60 ? x : byId.get(x.from)!.kind === "inputs" ? x.port : [signOf(byId.get(x.from)!, depth + 1), !!x.all]);
-  const signOf = (n: GraphNode, depth = 0): unknown => [n.kind, n.op, n.fn, n.path, n.cases, n.list, n.pick, n.value, !!n.neither, n.kind === "result" ? 0 : n.in.map((x) => sign(x, depth))];
+  const sign = (x: In, depth = 0): unknown => (!isWire(x) || depth > 60 ? x : byId.get(x.from)!.kind === "inputs" ? x.port : [signOf(byId.get(x.from)!, depth + 1), !!x.all, x.port === NO]);
+  const signOf = (n: GraphNode, depth = 0): unknown => [n.kind, n.op, n.fn, n.path, n.cases, n.list, n.pick, n.value, !!n.neither, n.kind === "result" ? n.in.map((x) => isWire(x) && x.port === NO) : n.in.map((x) => sign(x, depth))];
   return g.nodes.map((n) => ({ n, key: JSON.stringify(signOf(n)) }));
 };
 /** The drawn positions, in the order the formula reads back; none if it reads back as other nodes, and it's arranged afresh. */

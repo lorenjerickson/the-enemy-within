@@ -15,8 +15,8 @@ const sees = view("canSee", "Can see", [["viewer", "creature", "Creature"], ["ta
 
 test("a condition is one block: its inputs and a result, whatever its test holds, through a save and an edit", () => {
   const card = conditionCard(sees, 10, 20), doc = { version: 1 as const, cards: [card], wires: [] };
-  assert.deepEqual(card.rows.map((r) => [r.group, r.name, r.type]), [["Inputs", "viewer", "Creature"], ["Inputs", "target", "Creature"], ["Outputs", "result", "Boolean"]]);
-  assert.deepEqual(cardPresentation(card).slots, { Inputs: 2, Outputs: 1 });
+  assert.deepEqual(card.rows.map((r) => [r.group, r.name, r.type]), [["Inputs", "viewer", "Creature"], ["Inputs", "target", "Creature"], ["Outputs", "result", "Boolean"], ["Outputs", "false", "Boolean"]]);
+  assert.deepEqual(cardPresentation(card).slots, { Inputs: 2, Outputs: 2 });
   const saved = JSON.parse(JSON.stringify(SaveDiagram.parse({ diagram: doc, revision: 1 }).diagram));
   assert.deepEqual(saved, JSON.parse(JSON.stringify(doc)));
   const edited = editableDiagram(Diagram.parse(saved));

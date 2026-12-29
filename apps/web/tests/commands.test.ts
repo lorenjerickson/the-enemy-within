@@ -4,7 +4,7 @@ import { Diagram } from "@wanderlust/contracts";
 import { scratchBundle } from "@wanderlust/engine/system/designer";
 import { withDiagram } from "@wanderlust/engine/system/enums";
 import { drawnRules } from "@wanderlust/engine/system/rule-graph";
-import { commandUsers, entity, implement, prune, renameCard, renameEvent, row, rulesView, setCommand, setParts, setPublish, step, stopHandling, withHandled, type Card } from "../lib/diagram";
+import { commandUsers, entity, implement, prune, outputName, renameCard, renameEvent, row, rulesView, shownOutputs, setCommand, setParts, setPublish, step, stopHandling, withFalse, withHandled, type Card } from "../lib/diagram";
 import { listRules } from "../lib/rule-list";
 
 /** Drawn as a designer would: a game with a command that makes a round, keeps it and says so, and another that gives the first. */
@@ -64,4 +64,16 @@ test("a Publish event drawn before gets “when handled”, once and always the 
   const first = withHandled(doc), second = withHandled(doc);
   assert.deepEqual(first, second); assert.equal(withHandled(first), first);
   assert.equal(first.cards.find((c) => c.id === tell.id)!.rows.at(-1)!.name, "when handled");
+});
+
+test("a step that gives one yes or no gives the opposite too: one drawn before gets it, once and always the same, and what's connected stays on true", () => {
+  const steps = ["Greater than", "Equal to", "In", "All of", "None of", "Every item", "Is a", "Is set"].map((o) => step(o, 0, 0)), others = ["First match", "Use a default", "If / else", "Calculate"].map((o) => step(o, 0, 0));
+  for (const c of steps) assert.deepEqual(shownOutputs(c).map((r) => outputName(c, r)).filter((x) => ["true", "false"].includes(x)), ["true", "false"], c.operation);
+  assert.deepEqual(shownOutputs(steps[0]!).map((r) => outputName(steps[0], r)), ["true", "false", "first", "second"]);
+  for (const c of others) assert.ok(!c.rows.some((r) => r.name === "false"), c.operation);
+  const before = [...steps, ...others].map((c) => ({ ...c, rows: c.rows.filter((r) => r.name !== "false") })), doc = { version: 1 as const, cards: before, wires: [] };
+  const now = withFalse(doc);
+  assert.deepEqual(now, withFalse(doc)); assert.equal(withFalse(now), now);
+  assert.deepEqual(now.cards.map((c) => c.rows.length), [...steps, ...others].map((c) => c.rows.length));
+  now.cards.forEach((c, i) => assert.deepEqual(c.rows.slice(0, before[i]!.rows.length), before[i]!.rows));
 });

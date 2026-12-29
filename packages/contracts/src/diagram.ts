@@ -362,7 +362,7 @@ export const Diagram = graph.superRefine((doc, ctx) => {
       const outs = c.rows.filter((r) => r.group === "Outputs");
       if (c.kind !== "step" || c.operation !== (c.filter ? "Filter list" : c.formula ? "Formula" : "Condition") || [c.condition, c.filter, c.formula].filter(Boolean).length > 1 || c.conditionId || c.filterBy || c.each || c.effectId || c.action ||
           c.rows.some((r) => r.group !== "Inputs" && r.group !== "Outputs") || new Set(c.rows.map((r) => r.id)).size !== c.rows.length ||
-          outs.length !== 1 || (c.filter ? outs[0].name !== (outs[0].type.endsWith("[]") ? "matches" : "match") : outs[0].name !== "result" || (!c.formula && outs[0].type !== "Boolean"))) return fail("Invalid step ports.");
+          outs.length !== (!c.filter && outs[0]?.type === "Boolean" && outs[1]?.name === "false" && outs[1].type === "Boolean" ? 2 : 1) || (c.filter ? outs[0].name !== (outs[0].type.endsWith("[]") ? "matches" : "match") : outs[0].name !== "result" || (!c.formula && outs[0].type !== "Boolean"))) return fail("Invalid step ports.");
       continue;
     }
     if (!c.conditionId && !c.filterBy && !c.each) continue;

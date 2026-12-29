@@ -11,7 +11,7 @@ test("what a block gives follows what's connected: dice, numbers, two lists, and
   const to = (s: typeof one, t: typeof one, i = 0) => ({ id: s.id + t.id + i, source: s.id, sourceHandle: s.rows.find((r) => r.group === "Outputs")!.id, target: t.id, targetHandle: t.rows[i].id });
   const doc: Diagram = { version: 1, cards: [item, armor, rock, one, list, numbers, dice, number, isa, total, join, calc], wires: [to(one, isa), to(list, join), to(join, total), to(dice, calc), to(number, calc, 1)] };
   prune(doc);
-  const type = (c: { id: string }) => doc.cards.find((x) => x.id === c.id)!.rows.at(-1)!.type;
+  const type = (c: { id: string }) => doc.cards.find((x) => x.id === c.id)!.rows.filter((r) => r.name !== "false").at(-1)!.type;
   assert.deepEqual([type(isa), type(join), type(total), type(dice), type(calc)], ["Armor", "Dice formula[]", "Dice formula", "Dice formula", "Dice formula"]);
   assert.deepEqual(isaChoices(doc, isa).map((c) => c.name), ["Armor"]);
   assert.equal(Diagram.safeParse(doc).success, true, "it can be saved");

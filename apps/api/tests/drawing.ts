@@ -32,11 +32,11 @@ export const roll = (id: string) => step(id, "Roll dice", [inp(id + ".count", "c
 /** Several dice and a number, as one value. */
 /** One of the system's formulae, as it's placed on a rule. */
 export const tile = (id: string, f: { id: string; name: string; inputs: { name: string; canvas: string }[]; output: { name: string; type: string } }) =>
-  step(id, "Formula", [...f.inputs.map((i) => inp(`${id}.${i.name}`, i.name, i.canvas)), out(id + ".result", f.output.name, f.output.type)], { formula: f.id });
+  step(id, "Formula", [...f.inputs.map((i) => inp(`${id}.${i.name}`, i.name, i.canvas)), out(id + ".result", f.output.name, f.output.type), ...(f.output.type === "Boolean" ? [out(id + ".false", "false", "Boolean")] : [])], { formula: f.id });
 export const throwing = (id: string) => step(id, "Roll dice", [inp(id + ".formula", "formula", "Dice formula"), out(id + ".total", "total", "Number")]);
 export const total = (id: string, of: string) => step(id, "Total", [inp(id + ".list", "list", "Any[]"), out(id + ".total", "total", of)]);
 export const join = (id: string, of: string) => step(id, "Join lists", [inp(id + ".first", "first", "Any[]"), inp(id + ".second", "second", "Any[]"), out(id + ".all", "all", of + "[]")]);
-export const isa = (id: string, entity: string, name: string) => step(id, "Is a", [inp(id + ".thing", "thing", "Any"), out(id + ".is", "is", "Boolean"), out(id + ".as", "as", name)], { isa: entity });
+export const isa = (id: string, entity: string, name: string) => step(id, "Is a", [inp(id + ".thing", "thing", "Any"), out(id + ".is", "is", "Boolean"), out(id + ".as", "as", name), out(id + ".false", "false", "Boolean")], { isa: entity });
 export const sum = (id: string, math: string) => step(id, "Calculate", [inp(id + ".first", "first", "Number"), inp(id + ".second", "second", "Number"), out(id + ".value", "value", "Number")], { math });
 export const number = (id: string, n: number) => step(id, "Constant", [out(id + ".value", "value", "Number")], { number: n });
 /** "a.port > b.port", each port known by its step. */
@@ -68,7 +68,7 @@ export const says = (xs: [string, string][]) => xs.map((x) => x.join(":")).join(
 /** Lets on what comes after its "yes" only when it is true. */
 export const onlyIf = (id: string) => step(id, "Only if", [inp(id + ".when", "when", "Signal"), inp(id + ".if", "if", "Boolean"), out(id + ".yes", "yes", "Signal")]);
 /** One of the system's conditions, as it's placed on a rule. */
-export const asks = (id: string, c: { id: string; inputs: { name: string; canvas: string }[] }) => step(id, "Condition", [...c.inputs.map((i) => inp(`${id}.${i.name}`, i.name, i.canvas)), out(id + ".result", "result", "Boolean")], { condition: c.id });
+export const asks = (id: string, c: { id: string; inputs: { name: string; canvas: string }[] }) => step(id, "Condition", [...c.inputs.map((i) => inp(`${id}.${i.name}`, i.name, i.canvas)), out(id + ".result", "result", "Boolean"), out(id + ".false", "false", "Boolean")], { condition: c.id });
 export const each = (id: string, of: string) => step(id, "For each", [inp(id + ".collection", "collection", "Any[]"), out(id + ".current", "current", of), out(id + ".done", "done", "Signal")], { each: true });
 export const collect = (id: string, of: string) => step(id, "Collect", [inp(id + ".each", "each", of), out(id + ".all", "all", of.replace(/(\[\])?$/, "[]"))]);
 export const values = (id: string, name: string, ...of: string[]): Drawn => ({ id, name, kind: "enum", position: { x: 0, y: 0 }, rows: of.map((v) => ({ id: id + v, group: "Values", name: v, type: "" })) });

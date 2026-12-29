@@ -82,6 +82,17 @@ test("every node writes the formula it stands for, reads back as itself, and giv
     [graph(w("x"), everyone, each, down, loop("filter"), n("many", "count", [w("end")]), n("x", "equals", [w("many"), v(1)])), "compared_('==', creatures().filter(it => isDown(it)).length, constant_(1))", true],
     [graph(w("x"), everyone, n("both", "list", [{ from: "all", all: true }, w("inputs", "creature")]), n("many", "count", [w("both")]), n("x", "equals", [w("many"), v(3)])), "compared_('==', [...creatures(), creature].length, constant_(3))", true],
   ];
+  const no = (from: string) => ({ from, port: "false" });
+  cases.push(
+    [graph(no("low"), health, low), `not_(${LOW})`, false],
+    [graph(no("x"), health, low, hiding, hid, n("x", "all", [w("low"), no("hid")])), `not_(${LOW} and not_(${HID}))`, false],
+    [graph(no("x"), health, low, hiding, hid, n("x", "none", [w("low"), w("hid")])), `not_(not (${LOW} or (${HID})))`, true],
+    [graph(no("set"), hiding, n("set", "isset", [w("hide")])), "not_(given_(creature.hiding) != none)", true],
+    [graph(no("some"), everyone, each, down, { ...loop("some"), id: "some" }), "not_(creatures().some(it => isDown(it)))", false],
+    [graph(no("call"), n("call", "call", [w("inputs", "creature")], { fn: "isDown" })), "not_(isDown(creature))", true],
+  );
+  for (const [yes, not] of [[graph(w("low"), health, low), graph(no("low"), health, low)], [graph(w("x"), health, low, n("x", "all", [w("low")])), graph(w("x"), health, low, n("x", "all", [no("low")]))]] as [Graph, Graph][])
+    assert.deepEqual([sameGraph(yes, not), sameGraph(not, structuredClone(not))], [false, true], "moving a wire from true to false is a change to save");
   const b = base(), me = { hiding: null, health: { current: 2 } }, others = [{ health: { current: 0 } }, { health: { current: 5 } }];
   for (const [g, expr, answer] of cases) {
     assert.deepEqual(graphProblems(g, words(b)), [], expr);
@@ -89,7 +100,7 @@ test("every node writes the formula it stands for, reads back as itself, and giv
     assert.deepEqual(parse(expr), formulaOf(g, new Set()), expr);
     const back = graphOf(parse(expr), ["creature"])!;
     assert.equal(text(back), expr);
-    const look = (k: string) => (k === "creature" ? me : k === "creatures" ? () => others : k === "compared_" ? compared : ["constant_", "given_"].includes(k) ? (x: unknown) => x : (c: typeof me) => c.health.current <= 0);
+    const look = (k: string) => (k === "creature" ? me : k === "creatures" ? () => others : k === "compared_" ? compared : k === "not_" ? (x: unknown) => !x : ["constant_", "given_"].includes(k) ? (x: unknown) => x : (c: typeof me) => c.health.current <= 0);
     assert.equal(evaluate(parse(expr), look), answer, expr);
   }
   // Two loops over the same list, and one inside the other, keep their own items.
@@ -169,7 +180,7 @@ test("one saved before the six opens as them, with a Constant for each value wri
     assert.deepEqual(graphProblems(g, words(base())), [], expr);
     assert.ok(!g.nodes.some((x) => x.neither), expr);
     for (const current of [2, 3, 4, undefined]) for (const hiding of [null, undefined, {}]) {
-      const look = (k: string) => (k === "creature" ? { hiding, health: { current } } : k === "compared_" ? compared : (x: unknown) => x);
+      const look = (k: string) => (k === "creature" ? { hiding, health: { current } } : k === "compared_" ? compared : k === "not_" ? (x: unknown) => !x : (x: unknown) => x);
       assert.equal(now(look), was(look), `${expr} for ${current}, ${JSON.stringify(hiding)}`);
     }
   }

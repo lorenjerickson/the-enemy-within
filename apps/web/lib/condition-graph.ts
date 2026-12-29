@@ -1,7 +1,8 @@
 import type { ConditionDraft, ConditionGraph, ConditionVocabulary } from "@wanderlust/contracts";
 import { mapOf, oneOf } from "@wanderlust/engine/system/maps";
 import { COMPARISONS, comparisonOf, isIn, isInclusive } from "@wanderlust/engine/system/comparisons";
-import { PASSED, pairProblem, answersOf, closes, contextOf, takes, insideOf, isOpenEnded, isWire, pathAt, portsOf, reaches, say, titleOf, typeOf, type Block, type Context, type GraphNode, type In, type Lit } from "@wanderlust/engine/system/condition-graph";
+import { NO } from "@wanderlust/engine/system/value-steps";
+import { hasNo, PASSED, pairProblem, answersOf, closes, contextOf, takes, insideOf, isOpenEnded, isWire, pathAt, portsOf, reaches, say, titleOf, typeOf, type Block, type Context, type GraphNode, type In, type Lit } from "@wanderlust/engine/system/condition-graph";
 import type { Scope } from "./loop-scope";
 import { VALUE_NODES } from "./value-nodes";
 
@@ -77,7 +78,7 @@ export function connect(g: Graph, cx: Context, from: string, out: string, to: st
   if (!s || !t || s.kind === "result" || t.kind === "inputs") return { problem: "Drag from an output to an input." };
   if (s === t || reaches(g, t.id, s.id)) return { problem: "That would make the graph go in a circle." };
   if (closes(t) && port === 0 && s.kind !== "each") return { problem: "Connect a For each’s current to item." };
-  const x: In = { from, ...(s.kind === "inputs" || s.kind === "cases" || out === "is" || (s.kind === "compare" && PASSED.includes(out)) ? { port: out } : {}) }, have = typeOf(g, x, cx).type, want = portsOf(t, cx).inputs[port]?.type ?? (t.kind === "list" ? "any" : "bool");
+  const x: In = { from, ...(s.kind === "inputs" || (out === NO && hasNo(s, cx)) || s.kind === "cases" || out === "is" || (s.kind === "compare" && PASSED.includes(out)) ? { port: out } : {}) }, have = typeOf(g, x, cx).type, want = portsOf(t, cx).inputs[port]?.type ?? (t.kind === "list" ? "any" : "bool");
   if (have.startsWith("enum<") && want !== "enum") return { problem: `Connect ${titleOf(s, cx)} to a Select, and choose which of its values to use.` };
   if (want === "enum" && !have.startsWith("enum<")) return { problem: "Select takes an enum. Add one from the left." };
   if (!takes(t.kind, have, want, cx)) return { problem: `Connect compatible types: ${typeName(have, cx.names)} cannot feed ${typeName(want, cx.names)}.` };
@@ -130,11 +131,12 @@ export function shownNode(g: Graph, n: GraphNode, cx: Context): Shown {
   const of = (i: number) => { const t = typeOf(g, n.in[i], cx).type; return t.startsWith("any") ? undefined : t; }, pair = n.kind === "compare" ? comparisonOf(n.op) : undefined;
   // A side that isn't connected yet takes what the other has.
   const side = (i: number) => { const has = of(i), other = of(1 - i); return !pair || pair.inclusive ? "Number" : has ? named(has) : !other ? (isIn(pair) && i ? "List" : "") : named(!isIn(pair) ? other : i ? other + "[]" : other.replace(/\[\]$/, "")); };
+  const answers = (yes: string) => [{ id: yes, name: "true", type: named("bool") }, { id: NO, name: NO, type: named("bool") }];
   const map = n.kind === "lookup" ? mapOf(typeOf(g, n.in[0], cx).type) : undefined;
   return {
     id: n.id, title: titleOf(n, cx), detail: n.kind === "compare" ? (isInclusive(n.op) ? "or equal to" : n.neither ? "also yes when neither is set" : "") : n.kind === "read" ? path || "Choose a property" : n.kind === "select" ? n.pick || "Choose a value" : n.kind === "isa" ? (n.pick ? named(n.pick) : "Choose an entity") : n.kind === "enum" ? "Enum" : "", more: isOpenEnded(n),
     inputs: inputs.map((p, i) => { const x = n.in[i]; return { id: "in:" + i, name: p.name, type: pair ? side(i) : n.kind === "result" && cx.gives !== "yesno" ? (isWire(x) ? named(typeOf(g, x, cx).type) : cx.gives === "matches" ? "A list, or one" : "Any one result") : wiredType(x) ?? (n.kind === "else" ? wiredType(n.in[1 - i]) ?? "" : named(map && i === 1 ? map.key : p.type)), open: !x || "open" in x, ...(x && "value" in x ? { value: say(x.value) } : {}) }; }),
-    outputs: n.kind === "inputs" ? cx.inputs.map((i) => ({ id: i.id, name: i.name, type: named(i.type) })) : n.kind === "isa" ? [{ id: "is", name: "is one", type: named("bool") }, ...(n.pick ? [{ id: "out", name: named(n.pick), type: named(n.pick) + ", may not be set" }] : [])] : n.kind === "cases" ? answersOf(n, cx).map((a) => ({ ...a, type: named("bool") })) : pair ? [{ id: "out", name: "result", type: named("bool") }, ...PASSED.map((id, i) => ({ id, name: pair.inputs[i]!, type: side(i) }))] : n.kind === "isset" ? [{ id: "out", name: "value", type: named(gives.type) }, { id: "is", name: "is set", type: named("bool") }] : output ? [{ id: "out", name: n.kind === "read" && path ? path.split(" · ").at(-1)! : output, type: (n.kind === "else" && gives.type === "any" ? wiredType(n.in[0]) ?? wiredType(n.in[1]) ?? "" : named(gives.type)) + (gives.maybe ? ", may not be set" : "") }] : [],
+    outputs: n.kind === "inputs" ? cx.inputs.map((i) => ({ id: i.id, name: i.name, type: named(i.type) })) : n.kind === "isa" ? [...answers("is"), ...(n.pick ? [{ id: "out", name: named(n.pick), type: named(n.pick) + ", may not be set" }] : [])] : n.kind === "cases" ? answersOf(n, cx).map((a) => ({ ...a, type: named("bool") })) : pair ? [...answers("out"), ...PASSED.map((id, i) => ({ id, name: pair.inputs[i]!, type: side(i) }))] : n.kind === "isset" ? [{ id: "out", name: "value", type: named(gives.type) }, ...answers("is")] : hasNo(n, cx) ? answers("out") : output ? [{ id: "out", name: n.kind === "read" && path ? path.split(" · ").at(-1)! : output, type: (n.kind === "else" && gives.type === "any" ? wiredType(n.in[0]) ?? wiredType(n.in[1]) ?? "" : named(gives.type)) + (gives.maybe ? ", may not be set" : "") }] : [],
   };
 }
 export type Wire = { id: string; source: string; target: string; sourceHandle: string; targetHandle: string };
