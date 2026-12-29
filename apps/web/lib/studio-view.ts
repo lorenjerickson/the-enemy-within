@@ -5,6 +5,8 @@ import { groups, rulesView } from "./diagram";
 export type StudioView = {
   rules: boolean | "all";
   selected: string;
+  /** The rule the canvas is on: what's chosen may not be connected to it yet. */
+  rule?: string;
   tab: number;
   collapsed?: string[];
   viewport?: Viewport;
@@ -35,10 +37,10 @@ export function readView(systemId: string) {
   }
 }
 
-export function writeView(systemId: string, revision: number, { rules, selected, tab, viewport, collapsed }: StudioView) {
+export function writeView(systemId: string, revision: number, { rules, selected, rule, tab, viewport, collapsed }: StudioView) {
   try {
     const camera = viewport && { x: viewport.x, y: viewport.y, zoom: viewport.zoom };
-    sessionStorage.setItem(key(systemId), JSON.stringify({ revision, rules, selected, tab, collapsed, viewport: camera }));
+    sessionStorage.setItem(key(systemId), JSON.stringify({ revision, rules, selected, rule, tab, collapsed, viewport: camera }));
   } catch {
     // Storage may be disabled or full. The editor remains usable without it.
   }
@@ -56,6 +58,9 @@ export function restoreView(raw: string | null, doc: Diagram, revision: number):
   }
   if (!value || ![false, true, "all"].includes(value.rules)) return fallback;
   const tab = [0, 1, 2, 3].includes(value.tab) ? value.tab : 0;
+  // What was chosen may have been removed since: the rule it was on is still the one to show.
+  const rule = value.rules === true ? doc.cards.find((c) => c.rule && c.id === value.rule)?.id : undefined;
+  if (rule && !doc.cards.some((c) => c.id === value.selected)) value.selected = rule;
   const card = doc.cards.find((c) => c.id === value.selected);
   // Nothing chosen is a choice too, except that a rule is known by what's chosen on it.
   const visible = value.selected === "" ? value.rules !== true : card && (value.rules === "all" || (value.rules
@@ -68,6 +73,7 @@ export function restoreView(raw: string | null, doc: Diagram, revision: number):
     return { ...fallback, tab };
   }
   const view: StudioView = { rules: value.rules, selected: value.selected, tab };
+  if (rule && rulesView(doc, rule).cards.some((c) => c.id === value.selected)) view.rule = rule;
   if (Array.isArray(value.collapsed)) {
     const valid = new Set(doc.cards.filter((c) => c.kind !== "step")
       .flatMap((c) => (c.kind === "enum" ? ["Values"] : [...groups, "Starts"]).map((g) => sectionKey(c.id, g))));

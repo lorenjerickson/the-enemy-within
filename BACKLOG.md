@@ -6,6 +6,8 @@
 
 ## System diagrams · 2026-12-24
 
+**The rule canvas stays on its rule when a node is removed · 2026-12-29.** Loren: "on a rule canvas if I delete a node that is not connected to anything, all the nodes disappear". The canvas knew its rule by the last node chosen. With that one gone, it moved to the system's first rule, often out of sight. Undoing an add did the same, and a reload with an unconnected node chosen showed every rule. Now it's known by the rule's own first step. Built on `slice/stay-on-rule`, on top of `slice/pick-from-world`, not merged.
+
 **A thing is picked from World's lists · 2026-12-29.** Loren: "the general rule is that the world must declare a list of things in order to associate those things with another entity". A field that holds an entity, such as a character's skill proficiencies, picks from the World lists that have it; it's never made inside. With no such list on World, the form says to draw one. What's picked is that very thing, not a copy, and is kept as links. Removing something says where it's picked. Built on `slice/pick-from-world`, on top of `slice/connected-both-ways`, not merged.
 - Fixed: `apps/api/tests/world-holds.test.ts` was failing on main. The test had a field's key wrong; the app was right.
 - Known: a field drawn to start with an entity still starts with one of its own when nothing's picked, though that one isn't in World's list.

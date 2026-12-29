@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { example, rulesView } from "../lib/diagram.ts";
+import { example, ruleShown, rulesView } from "../lib/diagram.ts";
 import { restoreView, readView, sectionKey, toggleAll, toggleSection, writeView } from "../lib/studio-view.ts";
 
 const doc = example();
@@ -88,4 +88,18 @@ test("one control closes every part of an entity, or opens them all once they're
   assert.deepEqual([closed.includes(other), ["Fields", "Commands", "Starts"].every((g) => closed.includes(sectionKey("a", g)))], [true, true]);
   assert.deepEqual(toggleAll(closed, "a"), [other]);
   assert.deepEqual(toggleAll(toggleSection(closed, sectionKey("a", "Fields")), "a").sort(), [...closed].sort(), "with one open, it closes them");
+});
+
+test("the rule canvas stays on its rule when what's chosen on it is removed, connected or not, and over a reload", () => {
+  const second = example(), loose = { ...structuredClone(second.cards.find((c) => c.kind === "step" && !c.rule)!), id: "loose" };
+  const both = { ...doc, cards: [...doc.cards, ...second.cards, loose], wires: [...doc.wires, ...second.wires] }, rule = second.cards.find((c) => c.rule)!.id, step = second.cards.find((c) => c.operation === "Apply effect")!.id;
+  const on = (d: typeof both, id: string) => rulesView(d, id).cards.filter((c) => c.rule).map((c) => c.id), without = (id: string) => ({ ...both, cards: both.cards.filter((c) => c.id !== id), wires: both.wires.filter((w) => w.source !== id && w.target !== id) });
+  for (const id of ["loose", step]) {
+    const at = ruleShown(both, ruleShown(both, step, step), id);
+    assert.deepEqual([at, ruleShown(without(id), at, id), on(without(id), ruleShown(without(id), at, id))], [rule, rule, [rule]]);
+  }
+  assert.equal(ruleShown(both, rule, handler.id), handler.id, "choosing something on another rule goes there");
+  const kept = { ...view, rule };
+  assert.deepEqual(restoreView(stored({ rule, selected: "loose" }), both, 7), { ...kept, selected: "loose" });
+  assert.deepEqual(restoreView(stored({ rule, selected: "loose" }), without("loose"), 7), { ...kept, selected: rule });
 });

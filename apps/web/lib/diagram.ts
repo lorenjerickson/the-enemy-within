@@ -705,6 +705,16 @@ export function rulesView(doc: Diagram, selected: string, showAll = false) {
   return { cards, wires, focused: true };
 }
 
+/**
+ * What the rule canvas is on now, to give rulesView: the rule it was on, or that of something chosen elsewhere. It's known by the
+ * rule's own first step, which stays while anything else on it is removed. Choosing what's no longer there moves nothing.
+ */
+export function ruleShown(doc: Diagram, was: string, selected: string) {
+  const here = rulesView(doc, was), moved = !here.cards.some((c) => c.id === selected) && doc.cards.some((c) => c.id === selected);
+  const at = moved ? selected : was, view = moved ? rulesView(doc, at) : here;
+  return (view.focused && view.cards.find((c) => c.rule)?.id) || at;
+}
+
 // The operation is the visual vocabulary. Instance names are editable annotations.
 // Reserve the standard port groups even when focus hides unconnected handles.
 export function cardPresentation(card: Card) {

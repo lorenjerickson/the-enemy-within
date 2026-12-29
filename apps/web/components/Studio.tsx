@@ -67,6 +67,7 @@ import { autoSaver, PAUSE } from "../lib/auto-save";
 import { portUnder, blocksOf, handledAbove, handleEvent, stopHandling, subscriptions, grant, addRule, ruleFor, STANDS, standAs, type Stands,
   type Card,
   type Row,
+  ruleShown,
   rulesView,
   cardPresentation,
   effectUse,
@@ -451,7 +452,7 @@ function Editor({ system }: { system: SystemView }) {
   useLayoutEffect(() => { if (drawnAs.current !== hidden && !rules) remeasure(doc.cards.flatMap((c) => (c.kind === "step" ? [] : [c.id]))); drawnAs.current = hidden; }, [remeasure, hidden]);
   const sure = useConfirm();
   useLayoutEffect(() => {
-    writeView(system.id, revision, { rules, selected: selected || (rules === true ? shown.current : ""), tab, viewport, collapsed });
+    writeView(system.id, revision, { rules, selected: selected || (rules === true ? shown.current : ""), rule: rules === true ? shown.current : undefined, tab, viewport, collapsed });
   }, [system.id, revision, rules, selected, tab, viewport, collapsed]);
   useLayoutEffect(() => {
     if (!graph.viewportInitialized) return;
@@ -681,8 +682,8 @@ function Editor({ system }: { system: SystemView }) {
   const listOf = (c: Card) => system.enums.find((e) =>
     e.id === (c.list ?? system.diagram?.cards.find((p) => p.id === c.id)?.list));
   // Choosing something this rule shows, such as an entity other rules share, stays on this rule, and so does choosing nothing.
-  const shown = useRef(selected);
-  if (rules === true && selected && !rulesView(doc, shown.current).cards.some((c) => c.id === selected)) shown.current = selected;
+  const shown = useRef(initial.view.rule ?? selected);
+  if (rules === true) shown.current = ruleShown(doc, shown.current, selected);
   const view = rules ? rulesView(doc, shown.current, rules === "all") : null;
   const cards = view?.cards ?? doc.cards.filter((c) => c.kind !== "step");
   const every = view
