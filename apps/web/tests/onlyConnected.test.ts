@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { entity, enumCard, example, rulesView, type Card } from "../lib/diagram.ts";
-import { kindLines, typeLines } from "../lib/field-types.ts";
+import { everyFacet, wiresShown } from "../lib/facets.ts";
+import { kindLines, linesFrom, typeLines } from "../lib/field-types.ts";
 import { gatherAround, route } from "../lib/layout.ts";
 import { connectedTo, follow, track } from "../lib/only-connected.ts";
 import { restoreView } from "../lib/studio-view.ts";
@@ -77,4 +78,15 @@ test("fifteen around one: none overlap, every wire has a way, and they take the 
     return (Math.max(...xs) - Math.min(...xs)) / (Math.max(...ys) - Math.min(...ys));
   };
   assert.ok(shape({ width: 1880, height: 1250 }) > shape({ width: 700, height: 1000 }));
+});
+
+test("what connects to the chosen one is there as surely as what it connects to, whatever is hidden on the rest", () => {
+  const crew = entity("Crew", 0, 0), ship = entity("Ship", 900, 0), dock = entity("Dock", 1800, 0), sea = entity("Sea", 2700, 0);
+  crew.rows.push({ id: "aboard", group: "Fields", name: "aboard", type: "Ship", fieldType: { kind: "entity", id: ship.id } });
+  sea.rows.push({ id: "ships", group: "Fields", name: "ships", type: "List of Ship", fieldType: { kind: "list", of: { kind: "entity", id: ship.id } } });
+  ship.rows.push({ id: "berth", group: "Relationships", name: "berth", type: "Dock", ref: dock.id });
+  const cards = [crew, ship, dock, sea], every = cards.flatMap((c) => c.rows.flatMap((r) => linesFrom(r).map((target) => ({ source: c.id, sourceHandle: r.id, target }))));
+  assert.deepEqual(new Set(connectedTo(ship.id, ids(cards), every)!.ids), new Set(ids(cards)));
+  assert.equal(connectedTo(ship.id, ids(cards), every)!.wires.length, 3);
+  assert.deepEqual(new Set(connectedTo(ship.id, ids(cards), wiresShown(cards, every, everyFacet, ship.id))!.ids), new Set([ship.id, dock.id]), "the lines left once parts are hidden don't say it");
 });

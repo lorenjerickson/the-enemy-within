@@ -15,6 +15,9 @@ export function typeTargets(row: Row): string[] {
   return [...new Set(typeUses(row.fieldType).map((u) => u.id))];
 }
 
+/** The cards a part of an entity has a line to, but for an event, whose lines go to what handles it. */
+export const linesFrom = (row: Row): string[] => ((row.group === "Relationships" || row.group === "Grants") && row.ref ? [row.ref] : typeTargets(row));
+
 export function typeWords(doc: Diagram, t: FieldType): string {
   const named = (id: string) => doc.cards.find((c) => c.id === id)?.name ?? (id === ONE_OF_POSITION.id ? ONE_OF_POSITION.name : "");
   if (t.kind === "condition") return "Condition";

@@ -21,7 +21,7 @@ import { forget, forgetOwn, keep, open, type Found } from "../lib/unsaved";
 import { KeptChanges } from "./KeptChanges";
 import { readView, restoreView, sectionKey, toggleAll, toggleSection, writeView, type StudioView } from "../lib/studio-view";
 import { updateMeasurements } from "../lib/node-measurements";
-import { kindLines, listWords, matchWords, removalProblem, removeCard, typeLines, typeTargets } from "../lib/field-types";
+import { kindLines, listWords, linesFrom, matchWords, removalProblem, removeCard, typeLines, typeTargets } from "../lib/field-types";
 import { EnumNote, EnumRows } from "./EnumEditor";
 import { StartValues, EntityRows, NameInput } from "./EntityEditor";
 import { isBuiltIn, PLATFORM } from "@wanderlust/engine/system/platform";
@@ -113,6 +113,8 @@ type Data = {
   hidden: Facet[];
   /** The chosen node, which everything of shows: an event it handles is drawn from its publisher. */
   chosen: string;
+  /** The node the canvas is narrowed to: what connects to it or from it has its line, whatever is hidden. */
+  near: string;
   foldAll: () => void;
   toggle: (key: string) => void;
   card: Card;
@@ -131,13 +133,13 @@ type Data = {
   /** To the canvas of the condition, filter or formula this is a use of. */
   open?: () => void;
 };
-function Block({ data: { card: c, doc, rules, focused, focus, publish, change, say, status, collapsed, hidden, chosen, foldAll, toggle, open, rule, unhandle, list }, selected }: NodeProps<Node<Data>>) {
+function Block({ data: { card: c, doc, rules, focused, focus, publish, change, say, status, collapsed, hidden, chosen, near, foldAll, toggle, open, rule, unhandle, list }, selected }: NodeProps<Node<Data>>) {
   const { title, detail, slots } = cardPresentation(c);
   const choices = c.operation === "Read property" ? propertyChoices(doc, c) : [];
   const update = useUpdateNodeInternals();
   // It's measured as it appears; this is for what changes on it after.
   const appeared = useRef(false);
-  useLayoutEffect(() => { if (appeared.current) update(c.id); appeared.current = true; }, [update, c.rows, c.id, rules, collapsed, hidden, chosen]);
+  useLayoutEffect(() => { if (appeared.current) update(c.id); appeared.current = true; }, [update, c.rows, c.id, rules, collapsed, hidden, chosen, near]);
   const shows = (f: string) => !hidden.includes(f as Facet);
   /** Whose a relationship is, and how many: "One · Creature". */
   const toOwner = (r: Row) => { const to = doc.cards.find((t) => t.id === r.ref); return to ? (isMany(r) ? "Many" : "One") + " · " + to.name : r.type; };
@@ -158,7 +160,8 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
     <div className={"sg-card" + (selected ? " chosen" : "") + (everyFacet.every((f) => !shows(f)) ? " sg-bare" : "")}>
       <header>
         {!rules && target("entity")}
-        {!shows("Publishes") && c.rows.filter((r) => r.group === "Publishes" && (shows("Handles") ? heard.has(r.id) : toChosen.has(r.id))).map((r) => <Handle key={r.id} type="source" position={Position.Right} id={r.id} isConnectable={false} className="sg-event-port" />)}
+        {!shows("Publishes") && c.rows.filter((r) => r.group === "Publishes" && (shows("Handles") ? heard.has(r.id) : toChosen.has(r.id) || (near && said.some((w) => w.sourceHandle === r.id && [c.id, w.target].includes(near))))).map((r) => <Handle key={r.id} type="source" position={Position.Right} id={r.id} isConnectable={false} className="sg-event-port" />)}
+        {near && c.rows.filter((r) => linesFrom(r).some((to) => [c.id, to].includes(near)) && !shows(r.group === "Attributes" ? "Fields" : r.group)).map((r) => <Handle key={r.id} type="source" position={Position.Right} id={r.id} isConnectable={false} className="sg-type-port" />)}
         <span>{c.kind === "entity" ? "◇" : c.kind === "enum" ? "≡" : "↳"}</span>
         {(editing && !isBuiltIn(c)) || (listing && (!list || list.mine)) ? <NameInput label={c.kind === "enum" ? "Enum name" : "Entity name"} value={c.name} change={(name) => (doc.cards.some((o) => o.id !== c.id && o.kind !== "step" && o.name.trim().toLowerCase() === name.toLowerCase()) ? say(`There’s already something called ${name}, so ${c.name} keeps its name.`) : change(c.id, (x, d) => renameCard(d, x, name)))} /> : title}
         {editing && <button type="button" className="nodrag nopan sg-fold-all" aria-label={(parts ? "Expand" : "Collapse") + " all of " + c.name} title={parts ? "Expand all" : "Collapse all"} onKeyDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); foldAll(); }}>{parts ? "▸ Expand all" : "▾ Collapse all"}</button>}
@@ -697,7 +700,7 @@ function Editor({ system }: { system: SystemView }) {
           })),
       )];
   const wires = view ? every : wiresShown(cards, every, hidden, selected);
-  const only = useOnlyConnected({ view: rules === true ? "rule " + (cards.find((c) => c.rule)?.id ?? "") : String(rules), pane: canvas, nodes: cards, wires, chosen: selected,
+  const only = useOnlyConnected({ view: rules === true ? "rule " + (cards.find((c) => c.rule)?.id ?? "") : String(rules), pane: canvas, nodes: cards, wires, every, chosen: selected,
     less: rules ? "" : hidden.join(), height: (id) => measurements.get(id)?.height });
   // The outline names each connection by the event, output or relationship it leaves from.
   const flows = every.map((w) => {
@@ -1006,7 +1009,7 @@ function Editor({ system }: { system: SystemView }) {
             ...only.place(c),
             selected: c.id === selected && !link,
             data: {
-              card: c, doc, rules: !!rules, focused: !!view?.focused, focus, publish, change, say, status: rules ? statusOf(c.id) : undefined, collapsed, hidden: rules || c.id === selected ? NONE : hidden, chosen: rules || !hidden.length ? "" : selected, foldAll: () => setCollapsed((keys) => toggleAll(keys, c.id)), open: openerOf(c), rule: ruleOf, unhandle: (id: string) => void unhandle(id), list: c.kind === "enum" ? listOf(c) : undefined,
+              card: c, doc, rules: !!rules, focused: !!view?.focused, focus, publish, change, say, status: rules ? statusOf(c.id) : undefined, collapsed, hidden: rules || c.id === selected ? NONE : hidden, chosen: rules || !hidden.length ? "" : selected, near: rules || !hidden.length ? "" : only.at, foldAll: () => setCollapsed((keys) => toggleAll(keys, c.id)), open: openerOf(c), rule: ruleOf, unhandle: (id: string) => void unhandle(id), list: c.kind === "enum" ? listOf(c) : undefined,
               toggle: (key: string) => setCollapsed((keys) => toggleSection(keys, key)),
             },
           }))}

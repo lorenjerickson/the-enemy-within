@@ -7,13 +7,14 @@ import { measure } from "./DiagramEdges";
 type Wires = Parameters<typeof measure>[1];
 /** Narrows a canvas to the chosen node and what's connected to it, brought together to fit the screen. Only how it's shown:
  *  where things are in the diagram isn't touched, and it's all as it was when this is off. `less` names what's hidden of the nodes
- *  themselves, if anything: then they're brought together as they are, all of them unless it's narrowed too. */
-export function useOnlyConnected<W extends Wires[number]>({ view, pane, nodes, wires, chosen, less = "", height }: { view: string; pane: RefObject<HTMLElement | null>; nodes: readonly { id: string; position: Point }[]; wires: readonly W[]; chosen?: string; less?: string; height?: (id: string) => number | undefined }) {
+ *  themselves, if anything: then they're brought together as they are, all of them unless it's narrowed too. `every` wire there is says
+ *  what's connected, whatever is hidden: what points to the chosen one shows as surely as what it points to. */
+export function useOnlyConnected<W extends Wires[number]>({ view, pane, nodes, wires, every = wires, chosen, less = "", height }: { view: string; pane: RefObject<HTMLElement | null>; nodes: readonly { id: string; position: Point }[]; wires: readonly W[]; every?: readonly W[]; chosen?: string; less?: string; height?: (id: string) => number | undefined }) {
   const flow = useReactFlow();
   const [on, turn] = useState(false), [was, setTrack] = useState(track), [spots, put] = useState<ReadonlyMap<string, Point>>(new Map());
   const ids = nodes.map((n) => n.id), now = follow(was, view, ids, chosen);
   if (now !== was) setTrack(now);
-  const near = on ? connectedTo(now.at, ids, wires, now.added) : undefined, shown = near ?? (less ? { ids, wires } : undefined), active = !!shown;
+  const near = on ? connectedTo(now.at, ids, every, now.added) : undefined, shown = near ?? (less ? { ids, wires } : undefined), active = !!shown;
   const latest = useRef({ view, active, shown, near }), quiet = useRef<string>(undefined);
   useLayoutEffect(() => { latest.current = { view, active, shown, near }; });
   const fit = () => void flow.fitView({ padding: 0.05, maxZoom: 1, duration: 240 });
@@ -55,6 +56,8 @@ export function useOnlyConnected<W extends Wires[number]>({ view, pane, nodes, w
     on, active, can: on || (!!chosen && ids.includes(chosen)),
     toggle() { setTrack({ ...now, added: [], at: on ? now.at : chosen }); turn(!on); },
     off: () => turn(false),
+    /** The node it's narrowed to, if it is. */
+    at: near ? now.at! : "",
     isActive: () => latest.current.active,
     isNarrowed: () => !!latest.current.near,
     shows: (id: string) => !visible || visible.has(id),
