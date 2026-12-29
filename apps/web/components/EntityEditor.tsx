@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode, useEffect, useState } from "react";
 import type { Diagram } from "@wanderlust/contracts";
-import { canBeGrantor, type Card, eventUsers, commandUsers, ruleFor, inherited, partsOf, type Part, type Row, renameEvent, row, pick, setParts, startFields } from "../lib/diagram";
-import { picked, PICKS } from "@wanderlust/engine/system/platform";
+import { canBeGrantor, type Card, eventUsers, commandUsers, ruleFor, inherited, partsOf, type Part, type Row, renameEvent, row, pick, pickJoined, notOfJoining, setParts, startFields } from "../lib/diagram";
+import { eventsOf, INSTANCES, joinedEvent, picked, PICKS } from "@wanderlust/engine/system/platform";
 import { matchUsers, ONE_OF_POSITION, PRIMITIVES } from "../lib/field-types";
 import { actionEventOf } from "@wanderlust/contracts/diagram";
 import { oneOfWords } from "@wanderlust/engine/system/maps";
@@ -72,15 +72,21 @@ function ValueInput({ value, label, open, change }: { value: string; label: stri
     onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setText(value); }} />;
 }
 
-/** Which of the system's entities a user, a system and a world are, chosen on Platform. */
+/** Which of the system's entities a user, a system, a world and a campaign instance are, and the event that says a character joined, chosen on Platform. */
 export function PlatformPick({ doc, row, edit }: { doc: Diagram; row: Row; edit: Edit }) {
   const of = PICKS.find((p) => p.field === row.id);
   if (!of) return null;
   const now = picked(doc, of.what), others = PICKS.filter((p) => p !== of).map((p) => picked(doc, p.what));
-  return <select className="nodrag nopan sg-pick" aria-label={"Which entity is " + of.what} value={now ?? ""} onChange={(e) => { const id = e.target.value || undefined; edit((_, d) => pick(d, of, id)); }}>
+  const joined = of.field === INSTANCES && now ? joinedEvent(doc) : undefined, events = of.field === INSTANCES ? eventsOf(doc, now) : [], said = events.find((e) => e.id === joined), not = said && notOfJoining(doc, said);
+  return <><select className="nodrag nopan sg-pick" aria-label={"Which entity is " + of.what} value={now ?? ""} onChange={(e) => { const id = e.target.value || undefined; edit((_, d) => pick(d, of, id)); }}>
     <option value="">{of.what}: choose yours…</option>
     {doc.cards.filter((c) => c.kind === "entity" && c.app !== "platform" && !others.includes(c.id)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-  </select>;
+  </select>
+  {of.field === INSTANCES && now && <select className="nodrag nopan sg-pick" aria-label="Which event says a character joined" value={joined ?? ""} onChange={(e) => { const id = e.target.value || undefined; edit((_, d) => pickJoined(d, id)); }}>
+    <option value="">When a character joins: choose its event…</option>
+    {events.map((e) => <option key={e.id} value={e.id}>When a character joins: {e.name}</option>)}
+  </select>}
+  {not && <small className="sg-app-row">All the app can give “{said.name}” is the character who joined and the campaign instance, and {not} isn’t either of those types.</small>}</>;
 }
 
 /** An entity's fields, or its events and what each carries, changed on its own node. */

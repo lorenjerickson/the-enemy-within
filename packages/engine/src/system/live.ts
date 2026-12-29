@@ -30,6 +30,8 @@ export class Live {
   private readonly all = new Map<string, Thing>();
   constructor(private readonly tokens: Map<string, Thing>, roots: Thing[] = []) { for (const r of roots) this.know(r); }
   private know(v: unknown, seen = new Set<unknown>()) { if (!object(v) || seen.has(v) || v.$token) return; seen.add(v); if (typeof v.$id === "string") this.all.set(v.$id, v); for (const [, x] of own(v)) this.know(x, seen); }
+  /** What the rules just made is there from now on. */
+  learn(from: Thing[]) { const seen = new Set<unknown>(); for (const t of from) if (t.$token) { seen.add(t); for (const [, v] of own(t)) this.know(v, seen); } else this.know(t, seen); }
   get(id: string): Thing | undefined { return this.all.get(id) ?? this.tokens.get(id); }
   apply({ things, tokens }: StateChange) {
     for (const id of Object.keys(things)) if (!this.all.has(id)) this.all.set(id, { $id: id });

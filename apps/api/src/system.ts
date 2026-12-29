@@ -6,7 +6,7 @@ import type { HealthChange } from "@wanderlust/engine/run";
 import { turnOfTheCentury } from "@wanderlust/engine/system/bundles";
 import { loadSystem, TooDeep, type Awaited, type Bundle, type Came, type Event, type Hearers, type Platform } from "@wanderlust/engine/system/interpreter";
 import { actionOf, areaEntity, areaEvents, asksToMove, declarable, encounterEntities, entityOf, hears, usedBy, movedEvents, startsAs, valueWords, type Declarable, type Begins, type InArea, type InUse, type Thing } from "@wanderlust/engine/system/on-the-map";
-import { onMap, POSITION } from "@wanderlust/engine/system/kinds";
+import { lineage, onMap, POSITION } from "@wanderlust/engine/system/kinds";
 import { possession, type GearRules } from "@wanderlust/engine/gear";
 import { equipmentRules } from "@wanderlust/engine/system/equipment";
 import { notFound, type Scope } from "@wanderlust/services";
@@ -196,12 +196,23 @@ export function systemFrom(bundle: Bundle) {
     /** The world is there and its rules hear it, with whoever runs it. Why they couldn't finish, or nothing: then nothing of it counts. */
     worldReady(world: Thing, gmUser: Thing | null): string | null {
       const event = (bundle.events as Record<string, { roles: Record<string, unknown> }>)[WORLD_READY];
-      if (!event) return null;
+      return event ? this.told({ type: WORLD_READY, world, ...("gmUser" in event.roles ? { gmUser } : {}) }, "while a world starts") : null;
+    },
+    /** A character joined the campaign instance and its rules hear it, by the event the system has for that, carrying either by its type. */
+    characterJoined(type: string, instance: Thing, character: Thing): string | null {
+      const event = (bundle.events as Record<string, { phrase?: string; roles: Record<string, { kind: string }>; fields: Record<string, string> }>)[type];
+      if (!event) return "The event for it carries something this system doesn't have yet.";
+      const kinds = (bundle as { kinds?: Record<string, { kindOf?: string }> }).kinds ?? {}, is = (t: Thing, of: string) => !!t.$is && lineage((k) => kinds[k]?.kindOf, t.$is).includes(of);
+      const with_ = Object.entries(event.roles).map(([k, r]) => [k, [character, instance].find((t) => is(t, r.kind))] as const), not = with_.find(([, t]) => !t)?.[0] ?? Object.keys(event.fields)[0];
+      return not ? `“${event.phrase}” carries ${not}, and all the app knows is the character and the campaign instance.` : this.told({ type, ...Object.fromEntries(with_) }, "as a character joins", [instance]);
+    },
+    /** Something the app says happened, all of it at once. `also`: who it happens to, when the event doesn't carry them. */
+    told(event: Event, when: string, also: Thing[] = []): string | null {
       try {
-        const run = sys.handle({ type: WORLD_READY, world, ...("gmUser" in event.roles ? { gmUser } : {}) }, {}, { hears: "carried" });
+        const run = sys.handle(event, {}, { hears: "carried", also });
         if (run.rejected) return run.rejected.say;
-        if (run.awaits || run.events.some((e) => e.type === "DiceRolled")) return "Nothing can be rolled while a world starts.";
-        return run.events.some((e) => ["MoveAsked", "InterruptAsked", "OrderAsked"].includes(e.type)) ? "Nothing can be moved, interrupted or put in order while a world starts." : null;
+        if (run.awaits || run.events.some((e) => e.type === "DiceRolled")) return `Nothing can be rolled ${when}.`;
+        return run.events.some((e) => ["MoveAsked", "InterruptAsked", "OrderAsked"].includes(e.type)) ? `Nothing can be moved, interrupted or put in order ${when}.` : null;
       } catch (e) {
         if (e instanceof TooDeep) return e.message;
         throw e;

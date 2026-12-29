@@ -135,9 +135,9 @@ export function setValue(thing: Thing, path: string[], value: string, to: unknow
   if (at && typeof at === "object") (at as Thing)[value] = to;
 }
 /** Says of everything a token's thing has whose it is and where, so that a change to it can be kept. Another token isn't something it has. */
-export function markHeld(thing: Thing) {
+export function markHeld(thing: Thing, /** What it only knows of, and isn't its own: the world, the campaign instance, a user. */ others?: Set<unknown>) {
   const go = (x: unknown, path: string[], above: unknown[]) => {
-    if (!x || typeof x !== "object" || above.includes(x) || "$token" in x) return;
+    if (!x || typeof x !== "object" || above.includes(x) || "$token" in x || others?.has(x)) return;
     if ("$is" in x) Object.assign(x, { $of: thing.$token, $path: path });
     for (const [k, v] of Object.entries(x)) if (!k.startsWith("$")) go(v, [...path, k], [...above, x]);
   };

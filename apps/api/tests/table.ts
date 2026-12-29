@@ -5,7 +5,7 @@ import type { start } from "./drawing.ts";
 
 type Pt = { x: number; y: number };
 type S = Pick<Awaited<ReturnType<typeof start>>, "t" | "gm" | "sys">;
-export async function table(s: S, o: { players: Record<string, Pt>; creatures?: Record<string, Pt>; structures?: object[]; triggers?: object[]; hazards?: object[] }) {
+export async function table(s: S, o: { players: Record<string, Pt>; /** In the run, and not on the map yet. */ unplaced?: string[]; creatures?: Record<string, Pt>; structures?: object[]; triggers?: object[]; hazards?: object[] }) {
   const call = (path: string, who: string, json?: unknown, method = json === undefined ? "GET" : "POST") => s.t.call(path, who, json === undefined && method === "GET" ? {} : { method, json });
   const ok = async (path: string, who: string, json?: unknown, method?: string) => { const r = await call(path, who, json, method); assert.ok(r.status < 300, `${path}: ${JSON.stringify(r.body)}`); return r.body; };
   const { gm } = s, w = "/worlds/" + (await ok("/worlds", gm, { name: "Throwaway world", systemId: s.sys.id })).id;
@@ -23,7 +23,7 @@ export async function table(s: S, o: { players: Record<string, Pt>; creatures?: 
   await ok(c + "/versions", gm, {});
   const run = (await ok(c + "/runs", gm, { name: "Throwaway run" })).id, r = `${c}/runs/${run}`;
   const who: Record<string, string> = { gm };
-  for (const name of Object.keys(o.players)) {
+  for (const name of [...Object.keys(o.players), ...(o.unplaced ?? [])]) {
     const email = `${name.toLowerCase()}@example.test`, me = (who[name] = await s.t.token("email|" + name, email));
     await ok(c + "/players", gm, { email, name: name + "'s player", run: { id: run, mode: "new" } });
     await ok(`/me/campaigns/${campaign}/join`, me, {});
@@ -33,7 +33,7 @@ export async function table(s: S, o: { players: Record<string, Pt>; creatures?: 
     await ok(`${c}/my-character/runs/${run}/join`, me, {});
   }
   for (const type of ["open-session", "begin-session"]) await ok(r + "/commands", gm, { idempotencyKey: "throwaway-" + type, command: { type } });
-  for (const p of (await ok(r + "/sight", gm)).place?.who ?? []) await ok(r + "/sight/place", gm, { character: p.character, at: o.players[p.name] });
+  for (const p of (await ok(r + "/sight", gm)).place?.who ?? []) if (o.players[p.name]) await ok(r + "/sight/place", gm, { character: p.character, at: o.players[p.name] });
   const tokens = async () => Object.fromEntries((await ok(r + "/sight", gm)).tokens.map((t: any) => [t.name, t])) as Record<string, { id: string; at: Pt; walk: { path: Pt[]; feetPerSecond: number } | null }>;
   const self = {
     s, w, c, r, level, campaign, run, who, call, ok, tokens,

@@ -9,6 +9,17 @@ import { REPOS, type Repos } from "./deps.ts";
 import { systemOf, type PlayedSystem } from "./system.ts";
 
 type Someone = { id: string; name: string };
+/** What the rules just made is known by what holds it and where, so it's the same one each time. */
+export function nameMade(from: Thing[], known: Set<Thing>, first = "") {
+  const seen = new Set<unknown>(), idOf = (t: Thing) => (t.$id ?? t.$token) as string;
+  const go = (v: unknown, at: string) => {
+    if (!v || typeof v !== "object" || seen.has(v)) return;
+    seen.add(v);
+    if ((v as Thing).$id && !known.has(v as Thing)) (v as Thing).$id = at;
+    for (const [k, x] of Object.entries(v)) if (!k.startsWith("$")) go(x, `${known.has(v as Thing) ? first + idOf(v as Thing) : at}/${k}`);
+  };
+  for (const t of from) go(t, first + idOf(t));
+}
 /**
  * Starts a world: it's there, as the entity the system says a world is, with everyone in it as the entity a user is, and
  * its own rules hear that it's ready. This happens each time a world is opened, and nothing of it is kept: what the rules
@@ -22,15 +33,7 @@ export function startWorld(system: PlayedSystem, name: string, gm: Someone, othe
   if (!made.world) return { ...made, problem: null };
   const known = new Set(reached([made.world, ...made.users.values()])), problem = system.worldReady(made.world, made.users.get(gm.id) ?? null);
   if (problem) return { ...(fresh() as typeof made), problem };
-  // What the rules made is known by where the world holds it.
-  const seen = new Set<unknown>();
-  const go = (v: unknown, at: string) => {
-    if (!v || typeof v !== "object" || seen.has(v)) return;
-    seen.add(v);
-    if ((v as Thing).$id && !known.has(v as Thing)) (v as Thing).$id = at;
-    for (const [k, x] of Object.entries(v)) if (!k.startsWith("$")) go(x, `${known.has(v as Thing) ? (v as Thing).$id : at}/${k}`);
-  };
-  for (const t of [made.world, ...made.users.values()]) go(t, t.$id as string);
+  nameMade([made.world, ...made.users.values()], known);
   return { ...made, problem: null };
 }
 

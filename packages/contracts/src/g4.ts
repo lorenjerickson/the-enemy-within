@@ -342,7 +342,9 @@ export type Sight = z.infer<typeof Sight>;
 /** What there is while a campaign is played, as whoever looks may see it, and the commands they can give each now. */
 export const LiveView = z.object({ things: z.array(z.object({ id: z.string(), token: z.string().nullable(), name: z.string(), what: z.string(),
   values: z.array(z.object({ name: z.string(), words: z.string() })),
-  commands: z.array(z.object({ id: z.string(), name: z.string(), asks: z.array(z.object({ name: z.string(), label: z.string(), many: z.boolean(), type: z.enum(["number", "text"]).nullable(), options: z.array(z.object({ id: z.string(), name: z.string() })), problem: z.string().nullable() })) })) })) });
+  commands: z.array(z.object({ id: z.string(), name: z.string(), asks: z.array(z.object({ name: z.string(), label: z.string(), many: z.boolean(), type: z.enum(["number", "text"]).nullable(), options: z.array(z.object({ id: z.string(), name: z.string() })), problem: z.string().nullable() })) })) })),
+  /** For the GM: what the rules couldn't finish as the world started or someone joined. */
+  problems: z.array(z.string()) });
 export type LiveView = z.infer<typeof LiveView>;
 /** A world that was just started: what it holds now, when the system says what a world is; and why its rules couldn't finish. */
 export const WorldStarted = z.object({ world: z.object({ name: z.string(), what: z.string(), values: z.array(z.object({ name: z.string(), words: z.string() })) }).nullable(), problem: z.string().nullable() });

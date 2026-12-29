@@ -1,4 +1,4 @@
-import { type Picking, picked, PICKS, PLATFORM, WORLD_READY } from "@wanderlust/engine/system/platform";
+import { INSTANCES, joinedEvent, type Picking, picked, PICKS, PLATFORM, WORLD_READY } from "@wanderlust/engine/system/platform";
 import { COMPARISONS, comparisonCalled, isIn } from "@wanderlust/engine/system/comparisons";
 import { stepTitle, YES } from "@wanderlust/engine/system/value-steps";
 import { isValueStep, typeValueStep, valueStepProblem } from "./value-steps";
@@ -324,9 +324,20 @@ export function renameEvent(doc: Diagram, event: Row, name: string) {
 export function pick(doc: Diagram, { field, what }: Picking, id: string | undefined) {
   const fields = doc.cards.find((c) => c.app === PLATFORM)!.rows, r = fields.find((x) => x.id === field)!, old = doc.cards.find((c) => c.id === picked(doc, what))?.name;
   if (id) r.fieldType = { kind: "list", of: { kind: "entity", id } }; else delete r.fieldType;
+  if (r.event && !joinedEvent(doc)) delete r.event;
   // Who gives a command is a user.
   if (what === "User") for (const c of doc.cards) if (c.operation === "Implementation") for (const x of c.rows) if (x.group === "Outputs" && x.name === "player" && (x.type === "Any" || x.type === old || doc.cards.some((o) => o.app === "player" && o.name === x.type))) x.type = doc.cards.find((o) => o.id === id)?.name ?? "Any";
   syncPlatform(doc);
+}
+/** Which of the chosen campaign instance's events says a character joined; or none. */
+export function pickJoined(doc: Diagram, id: string | undefined) {
+  const r = doc.cards.find((c) => c.app === PLATFORM)!.rows.find((x) => x.id === INSTANCES)!;
+  if (id) r.event = id; else delete r.event;
+}
+/** What an event would carry that the app doesn't know when a character joins: it has the character and the campaign instance. */
+export function notOfJoining(doc: Diagram, event: { type: string }): string | undefined {
+  const is = [doc.cards.find((c) => c.id === picked(doc, "Campaign Instance")), doc.cards.find((c) => c.stands === "characters") ?? doc.cards.find((c) => c.stands === "all")], fits = is.flatMap((c) => (c ? lineage(doc.cards, c).map((k) => k.name) : []));
+  return partsOf(event as Row).find((p) => !fits.includes(p.type))?.name;
 }
 /** What Platform's fields, event and commands say, by the entities chosen now. The event carries only what's been chosen. */
 function syncPlatform(doc: Diagram) {
@@ -334,6 +345,7 @@ function syncPlatform(doc: Diagram) {
   if (!card) return;
   const at = (id: string) => card.rows.find((r) => r.id === id)!, called = (what: Picking["what"]) => doc.cards.find((c) => c.id === picked(doc, what))?.name;
   for (const { field, what } of PICKS) at(field).type = called(what) ? "List of " + called(what) : what + "[]";
+  if (at(INSTANCES).event && !joinedEvent(doc)) delete at(INSTANCES).event;
   const user = picked(doc, "User"), admin = at("platform-admin"), [u, s, w] = [called("User"), called("System"), called("World")];
   admin.type = u ?? "User";
   if (user) admin.fieldType = { kind: "entity", id: user }; else delete admin.fieldType;

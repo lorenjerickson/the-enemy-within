@@ -7,6 +7,7 @@
  * brings what a For each comes to back together as one list. A yes or no can also say what comes next: the step it's
  * connected to runs when it's yes.
  */
+import { joinedEvent, picked } from "./platform.ts";
 import { comparisonCalled, isIn } from "./comparisons.ts";
 import { isDice } from "../dice.ts";
 import { numbered, type RoundTo } from "../numbers.ts";
@@ -67,6 +68,8 @@ export function drawnRules(b: object): DrawnRule[] {
     throw new Draft(by, card ? `${card.name}'s ${name} can't be used in a rule yet.` : `Choose what ${title(by)} uses again.`);
   };
 
+  // The app tells the campaign instance who joined it, whether or not the event carries it.
+  const all = { cards: [...cards.values()] }, joined = joinedEvent(all) ? { event: joinedEvent(all)!, on: picked(all, "Campaign Instance")! } : undefined;
   return [...cards.values()].filter((c) => c.rule).map((handler): DrawnRule => {
     const name = title(handler);
     try {
@@ -481,7 +484,7 @@ export function drawnRules(b: object): DrawnRule[] {
       if (idle) throw new Draft(cards.get(idle)!, `Nothing in the rule uses ${title(cards.get(idle)!)}.`);
 
       const inputs = Object.fromEntries(Object.entries(heard.roles).map(([r, x]) => [r, { kind: x.kind, ...(x.count === "optional" ? { optional: true } : {}) }]));
-      return { card: handler.id, name, rule: { id: "drawn:" + handler.id, name, when: when.name, ...(command ? { command: true as const } : {}), ...(available ? { available } : {}), ...(each ? { each } : {}), inputs, then }, ...(each && !(b as { events?: Record<string, { comes?: string }> }).events?.[when.name]?.comes ? { note: `${when.words} doesn't carry ${/^[aeiou]/i.test(kinds[each]?.name ?? "") ? "an" : "a"} ${kinds[each]?.name ?? each}, so self is empty here when a command leads to it, and nothing runs.` } : {}) };
+      return { card: handler.id, name, rule: { id: "drawn:" + handler.id, name, when: when.name, ...(command ? { command: true as const } : {}), ...(available ? { available } : {}), ...(each ? { each } : {}), inputs, then }, ...(each && !(b as { events?: Record<string, { comes?: string }> }).events?.[when.name]?.comes && !(when.name === joined?.event && isA(joined.on, each)) ? { note: `${when.words} doesn't carry ${/^[aeiou]/i.test(kinds[each]?.name ?? "") ? "an" : "a"} ${kinds[each]?.name ?? each}, so self is empty here when a command leads to it, and nothing runs.` } : {}) };
     } catch (e) {
       if (e instanceof Draft) return { card: handler.id, name, problem: { card: e.card.id, words: e.words } };
       throw e;
