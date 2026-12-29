@@ -57,11 +57,11 @@ const arcana = one("s1", "skills", "skill", { name: "Arcana" }), stealth = one("
 const things = [arcana, stealth, hat, wolf];
 
 test("a field that holds an entity picks from the lists World has of it; the app's own aren't picked", () => {
-  const of = (key: string) => { const x = blanksOf(more, "pc").find((y) => y.key === key)!; return [x.type, x.from.map((l) => l.label), x.noList, x.startsWith]; };
-  assert.deepEqual(of("skills"), ["pick", ["Skills"], false, ""]);
-  assert.deepEqual(of("rival"), ["pick", ["Characters", "Foes"], false, ""]);
-  assert.deepEqual(of("holding"), ["pick", ["Gear"], false, "Gear"]);
-  assert.deepEqual(of("player"), [null, [], false, ""]);
+  const of = (key: string) => { const x = blanksOf(more, "pc").find((y) => y.key === key)!; return [x.type, x.from.map((l) => l.label), x.noList]; };
+  assert.deepEqual(of("skills"), ["pick", ["Skills"], false]);
+  assert.deepEqual(of("rival"), ["pick", ["Characters", "Foes"], false]);
+  assert.deepEqual(of("holding"), ["pick", ["Gear"], false]);
+  assert.deepEqual(of("player"), [null, [], false]);
 });
 
 test("what's picked is the very thing in World's list, and two can pick each other", () => {
@@ -70,7 +70,7 @@ test("what's picked is the very thing in World's list, and two can pick each oth
   assert.deepEqual([of("a").skills.map((s: any) => s.name), of("c").skills.map((s: any) => s.name)], [["Arcana", "Stealth"], ["Arcana"]], "one that's gone from the world isn't there");
   assert.equal(of("a").skills[0], of("s1")); assert.equal(of("c").skills[0], of("s1"));
   assert.equal(of("a").rival, of("c")); assert.equal(of("c").rival, of("a"));
-  assert.deepEqual([of("a").worn, of("c").holding.name, of("a").holding.$id], [{ head: of("g1") }, "Hat", "thing:a/holding"], "with none picked, it has what it starts with");
+  assert.deepEqual([of("a").worn, of("c").holding.name, of("a").holding], [{ head: of("g1") }, "Hat", undefined], "with none picked there's none, whatever its entity starts with");
 });
 
 test("a pick that isn't there, isn't one of those, or doesn't go under its key is refused", () => {

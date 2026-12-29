@@ -50,14 +50,13 @@ function Several({ b, picks, media, id, typed, set }: { b: HeldBlank; picks: Pic
   );
 }
 
-/** What to know about a field that holds something: why it can't be filled in, what there is to pick from, or what it has when nothing's picked. */
+/** What to know about a field that holds something: why it can't be filled in, or that there's nothing to pick yet. */
 function about(b: HeldBlank, picks: Pick[]): string | null {
   const what = `${b.keys ? "a map to " : b.many ? "a list of " : ""}${b.holds}`;
   if (b.noList) return `Holds ${what}. World has no list of ${b.holds} to pick from. Draw one on World in the system first.`;
   if (!b.type) return `Holds ${what}. It isn’t filled in here.`;
   if (b.type !== "pick") return null;
-  const none = picks.length ? "" : `There’s nothing to pick yet: add it in ${b.from.map((l) => l.label).join(" or ")}. `;
-  return none + (b.startsWith ? `With nothing picked, it starts with ${b.startsWith}.` : "") || null;
+  return picks.length ? null : `There’s nothing to pick yet: add it in ${b.from.map((l) => l.label).join(" or ")}.`;
 }
 
 /** One of the things a world holds, or a new one: the fields its entity has, each by its type. Everything shown is saved. */

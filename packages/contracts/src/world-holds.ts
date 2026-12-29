@@ -9,8 +9,8 @@ export const HeldBlank = z.object({
   key: z.string(), label: z.string(),
   /** Null when it holds something that can't be filled in here; `holds` says what. */
   type: z.enum(["number", "text", "yes-no", "dice", "choice", "pick", "media"]).nullable(), holds: z.string(),
-  /** A `pick` is the id of something in one of these of World's lists, and one of these entities. `noList`: World has none to pick from. `startsWith`: what it has when nothing's picked. `media` is the id of something in the world's media library. */
-  from: z.array(z.object({ key: z.string(), label: z.string() })), of: z.array(z.string()), noList: z.boolean(), startsWith: z.string(),
+  /** A `pick` is the id of something in one of these of World's lists, and one of these entities. `noList`: World has none to pick from. `media` is the id of something in the world's media library. */
+  from: z.array(z.object({ key: z.string(), label: z.string() })), of: z.array(z.string()), noList: z.boolean(),
   choices: z.array(z.string()), many: z.boolean(), keys: z.array(z.string()).nullable(), starts: HeldValue,
 });
 export type HeldBlank = z.infer<typeof HeldBlank>;

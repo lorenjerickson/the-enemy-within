@@ -3,7 +3,7 @@ import { test } from "node:test";
 import type { HeldBlank, HeldList } from "@wanderlust/contracts";
 import { pickedBy, picksFor, typedFrom, valuesFrom } from "../lib/held.ts";
 
-const blank = (key: string, type: HeldBlank["type"], more: Partial<HeldBlank> = {}): HeldBlank => ({ key, label: key, type, holds: "", choices: [], many: false, keys: null, starts: null, from: [], of: [], noList: false, startsWith: "", ...more });
+const blank = (key: string, type: HeldBlank["type"], more: Partial<HeldBlank> = {}): HeldBlank => ({ key, label: key, type, holds: "", choices: [], many: false, keys: null, starts: null, from: [], of: [], noList: false, ...more });
 const blanks = [blank("name", "text"), blank("strength", "number", { starts: 10 }), blank("inspired", "yes-no"), blank("scores", "number", { keys: ["STR", "DEX"], starts: { STR: 10 } }), blank("tongues", "text", { many: true }), blank("skills", null)];
 
 test("a new one's form shows what its entity starts as", () => {

@@ -6,6 +6,9 @@
 
 ## System diagrams · 2026-12-24
 
+**What a world holds only has things from World's lists.** Loren, 2026-12-29: "the general rule is that the world must declare a list of things in order to associate those things with another entity", and yes to removing the exception. An entity drawn to start with another no longer gives each one in a world a copy of its own that's in none of World's lists: with nothing picked, there's nothing. What it starts with that isn't an entity (a number, text) is as before. Built on `slice/only-from-lists`, not merged.
+- Known: the canvas still offers an entity to start with. Play still uses it for tokens on a map, actions and encounters, which aren't made from what the world holds yet; it goes when system and run are integrated.
+
 **A field can hold media.** Loren, 2026-12-29: "I need the ability to select "media" as the type of an entity field and for that to be manifest as a picker/generator/uploader experience in the app". Media is a type for an entity's field on the canvas, by itself, in a list or in a map. In a world's forms it's chosen from the world's media, uploaded, or generated as a picture from a description; what's uploaded or generated joins the world's media. It's kept as a link, so the media can't be removed while something has it. Pictures come from OpenAI with the settings the old app used (`OPENAI_API_KEY`, `OPENAI_IMAGE_MODEL`). A field given another type no longer shows the id of what was picked for it. Merged into local main 2026-12-29 on Loren's "merge it" (`111cc62a`), not pushed.
 - Known: a real picture from OpenAI hasn't been made with this; it was tried against a stand-in that answers as OpenAI's reference says.
 - Not built: generating sound or video; what an entity starts with can't be media, as media is a world's and not a system's; events and commands can't carry media; showing it in play.

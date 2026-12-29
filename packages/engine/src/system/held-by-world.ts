@@ -22,11 +22,10 @@ export type Filled = Plain | null | (Plain | null)[] | { [key: string]: Plain | 
  * A field to fill in. `many`: a list of them; `keys`: one for each of these; `type` null: it can't be filled in here.
  * `holds`: what it holds, when that isn't a plain value. A `pick` is the id of a thing in one of World's lists: `from` says
  * which lists, and `of` which entities it can be. `noList`: it would be one, but World has no list of those.
- * `startsWith`: what it has when nothing's picked.
  */
 export type Blank = {
   key: string; label: string; type: "number" | "text" | "yes-no" | "dice" | "choice" | "pick" | "media" | null; choices: string[]; many: boolean; keys: string[] | null; starts: Filled; holds: string;
-  of: string[]; from: { key: string; label: string }[]; noList: boolean; startsWith: string;
+  of: string[]; from: { key: string; label: string }[]; noList: boolean;
 };
 /** One of World's lists, and the entities that can go in it. */
 export type WorldList = { key: string; label: string; can: { id: string; name: string }[] };
@@ -45,8 +44,8 @@ const called = (f: { name?: string }, key: string) => nice(f.name?.trim() || asW
 /** The entities every system has because the app has them: what's one of those isn't the world's to hold. */
 const appsOwn = (b: System) => new Set((b.diagram?.cards ?? []).filter(isBuiltIn).map((c) => c.id));
 const isKindOf = (b: System, k: string, of: string) => lineage((x) => b.kinds?.[x]?.kindOf, k).includes(of);
-/** The things in a field: one, or those in its list or map. */
-const things = (v: unknown): Thing[] => (v && typeof v === "object" ? ("$is" in v ? [v as Thing] : Object.values(v).filter((x) => x && typeof x === "object" && "$is" in x)) : []) as Thing[];
+/** Whether a field has things in it: one, or some in its list or map. */
+const hasThings = (v: unknown): boolean => !!v && typeof v === "object" && ("$is" in v || Object.values(v).some((x) => x && typeof x === "object" && "$is" in x));
 
 /** The lists World has of the designer's own entities, in the order they're drawn. */
 export function worldLists(bundle: object): WorldList[] {
@@ -73,7 +72,7 @@ export function blanksOf(bundle: object, entity: string): Blank[] {
     const from = lists.filter((l) => l.can.some((c) => of.includes(c.id))).map((l) => ({ key: l.key, label: l.label }));
     const type = map && !keys ? null : choices ? "choice" : TYPES[one] ?? (from.length ? "pick" : null);
     const blank: Blank = { key, label: called(f, key), type, choices: choices ?? [], many: each !== undefined, keys: keys ?? null, starts: null, holds: type && type !== "pick" ? "" : word(one),
-      of, from, noList: own.length > 0 && !from.length, startsWith: own.length ? things(starts[key]).map((t) => callIt(bundle, t)).join(", ") : "" };
+      of, from, noList: own.length > 0 && !from.length };
     if (type === "media") return { ...blank, of: [LIBRARY], from: [{ key: LIBRARY, label: "Media" }] };
     if (type === "pick") return blank;
     return { ...blank, starts: type && !problemOf(blank, starts[key]) ? (starts[key] as Filled) ?? null : null };
@@ -122,9 +121,9 @@ type Pick = { key: string; id: string; at: string | null };
 export const picksIn = (bundle: object, entity: string, values: Record<string, unknown>): Pick[] =>
   blanksOf(bundle, entity).filter(isPicked).flatMap(({ key }): Pick[] => { const v = values[key]; return typeof v === "string" ? [{ key, id: v, at: null }] : v && typeof v === "object" ? Object.entries(v).flatMap(([at, id]) => (typeof id === "string" ? [{ key, id, at }] : [])) : []; });
 
-/** One by itself: what its entity starts as, with what was filled in but not what was picked. */
+/** One by itself: what its entity starts as, with what was filled in but not what was picked. It gets no things to start with: it only has what's in the world. */
 function alone(bundle: object, h: Held, held: Held[]): Thing {
-  const thing: Thing = { ...startsAs(bundle, h.is), $is: h.is }, picks = new Set(blanksOf(bundle, h.is).filter(isPicked).map((b) => b.key));
+  const thing: Thing = { ...Object.fromEntries(Object.entries(startsAs(bundle, h.is)).filter(([, v]) => !hasThings(v))), $is: h.is }, picks = new Set(blanksOf(bundle, h.is).filter(isPicked).map((b) => b.key));
   for (const [k, v] of Object.entries(filledIn(bundle, h.is, h.values, held))) {
     if (picks.has(k)) continue;
     if (v === null) delete thing[k];
@@ -134,7 +133,7 @@ function alone(bundle: object, h: Held, held: Held[]): Thing {
 }
 /**
  * Everything the system still has a place for, by the list it's in, each as the rules get it. What one has picked is the
- * very thing that's in World's list, or for Media the id it has in the library. Where nothing's picked, it has what its entity starts with there.
+ * very thing that's in World's list, or for Media the id it has in the library. Where nothing's picked, there's nothing.
  */
 export function inLists<H extends Held>(bundle: object, held: H[]): { list: WorldList; things: { held: H; thing: Thing; name: string }[] }[] {
   const lists = worldLists(bundle).map((list) => ({ list, things: held.filter((h) => h.in === list.key && list.can.some((c) => c.id === h.is)).map((h) => { const thing = named(alone(bundle, h, held), "thing:" + h.id); return { held: h, thing, name: callIt(bundle, thing) }; }) }));
