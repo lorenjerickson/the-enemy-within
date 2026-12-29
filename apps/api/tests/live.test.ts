@@ -24,7 +24,7 @@ test("an encounter from a command to its last round: only the GM's, on things th
   const { s, t, look, one, give, ok, of, words } = await play(encounters);
   try {
     assert.deepEqual(s.problems(), s.problems().map(() => null));
-    const gmPlayer = (await one("gm", "Campaign Instance")).commands.find((c) => c.id === "c-add")!.asks[1]!.options;
+    const gmPlayer = (await one("gm", "Throwaway run")).commands.find((c) => c.id === "c-add")!.asks[1]!.options;
     assert.equal(gmPlayer.length, 2);
     const ada = gmPlayer.find((o) => !o.name.startsWith("Loren") && /Ada|ada/.test(o.name))!, gm = gmPlayer.find((o) => o !== ada)!;
     assert.ok(ada, JSON.stringify(gmPlayer));
@@ -40,11 +40,11 @@ test("an encounter from a command to its last round: only the GM's, on things th
     await ok("Ada", nib.id, "c-take", { effect: "Bleeding", rounds: 2 });
     // Everyone rolls their own. Nothing has begun until they have.
     await ok("gm", "instance", "c-start", { creatures: [nib.id, rat.id] });
-    assert.equal(of(await one("gm", "Campaign Instance"), "Current encounter"), "nothing");
+    assert.equal(of(await one("gm", "Throwaway run"), "Current encounter"), "nothing");
     const rolls = async (who: string) => (await t.sight(who)).rolls as { id: string; name: string; yours: boolean }[];
     assert.deepEqual([(await rolls("Ada")).map((r) => [r.name, r.yours]), (await rolls("gm")).filter((r) => r.yours).map((r) => r.name)], [[["Nib", true]], ["Rat"]]);
     for (const who of ["Ada", "gm"]) await t.ok(`${t.r}/sight/rolls/${(await rolls(who)).find((r) => r.yours)!.id}/roll`, t.who[who]!, {});
-    assert.equal(of(await one("gm", "Campaign Instance"), "Current encounter"), "Encounter");
+    assert.equal(of(await one("gm", "Throwaway run"), "Current encounter"), "Encounter");
     assert.match(of(await one("gm", "Nib"), "Initiative")!, /^\d+$/);
     // Six ticks, each finished before the next, then the end of the round.
     const before = (await words()).length;
@@ -79,18 +79,19 @@ test("a workshop, with the same blocks: jobs that change stage, and one that say
   } finally { await s.t.app.close(); }
 });
 
-test("a system with nothing for the game itself: a player's own character still takes its commands, and says who gave them", async () => {
+test("a system with nothing drawn on the run: a player's own character still takes its commands, and says who gave them", async () => {
   const { s, look, give, of, words } = await play(() => diagram([
     entity("hero", "Hero", [plain("luck", "luck"), command("c-luck", "Press on")], { stands: "characters" }),
     starts("go", "c-luck", "Hero"), number("three", 3), change("up", { owner: "hero", field: "luck", type: "Number", way: "gain", value: 0 }),
   ], wired("go.triggered > up.when", "go.self > up.target", "three.value > up.value")));
   try {
     assert.deepEqual(s.problems(), s.problems().map(() => null));
-    const [ada, ...others] = await look("Ada");
-    assert.deepEqual([others.length, ada!.commands.map((c) => c.name)], [0, ["Press on"]]);
+    const ada = (await look("Ada")).find((x) => x.what === "Hero");
+    // Of the run and the world they see nothing but that they're there.
+    assert.deepEqual([(await look("Ada")).filter((x) => x.what !== "Hero").map((x) => [x.what, x.values.length, x.commands.length]), ada!.commands.map((c) => c.name)], [[["Run", 0, 0], ["World", 0, 0], ["User", 0, 0]], ["Press on"]]);
     const r = await give("Ada", ada!.id, "c-luck");
     assert.ok(r.status < 300, JSON.stringify(r.body));
-    assert.equal(of((await look("Ada"))[0], "Luck"), "3");
+    assert.equal(of((await look("Ada")).find((x) => x.what === "Hero"), "Luck"), "3");
     assert.ok((await words()).every((w) => !w.startsWith("The GM")), JSON.stringify(await words()));
     assert.ok((await words()).some((w) => /Press on/.test(w) && /Ada/.test(w)), JSON.stringify(await words()));
   } finally { await s.t.app.close(); }

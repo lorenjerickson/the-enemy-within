@@ -13,7 +13,7 @@ import { drawnFormulasOf, withFormula, withoutFormula } from "@wanderlust/engine
 import { filtersOf, tryFilter, withFilter, withoutFilter } from "@wanderlust/engine/system/filters";
 import { drawnRules } from "@wanderlust/engine/system/rule-graph";
 import { drawEnums, enumsOf, withDiagram } from "@wanderlust/engine/system/enums";
-import { withPlatform } from "@wanderlust/engine/system/platform";
+import { withBuiltIns } from "@wanderlust/engine/system/platform";
 import { invalid, newId, notFound, type StoredSystem } from "@wanderlust/services";
 import { signed } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
@@ -72,7 +72,11 @@ export class MySystemsController {
     const { name, from, measures } = CreateSystem.parse(body);
     const id = newId();
     let bundle: Bundle, startedFrom: StoredSystem["startedFrom"] = null;
-    if (!from) bundle = opened({ ...scratchBundle(id, name, platformOf(), measures ?? "imperial"), diagram: withPlatform({ version: 1, cards: [], wires: [] }) });
+    if (!from) {
+      const empty = withDiagram(opened(scratchBundle(id, name, platformOf(), measures ?? "imperial")), withBuiltIns({ version: 1, cards: [], wires: [] }));
+      if (!empty.ok) throw new Error(empty.problems.join("\n"));
+      bundle = gatherConditions(empty.bundle);
+    }
     else {
       const shared = SHARED_BUNDLES[from];
       const own = shared ? undefined : await this.repos.systems.byId(me, from);
@@ -95,7 +99,7 @@ export class MySystemsController {
   async saveDiagram(@Req() req: unknown, @Param("id") id: string, @Body() body: unknown) {
     const { diagram, revision } = SaveDiagram.parse(numbered(body));
     return this.change(req, id, revision, (b) => {
-      const next = withDiagram(b, withPlatform(diagram)); // it can't be taken off
+      const next = withDiagram(b, withBuiltIns(diagram)); // it can't be taken off
       if (!next.ok) return next;
       const bundle = gatherConditions(next.bundle), problems = useProblems(bundle);
       return problems.length ? { ok: false, problems } : { ok: true, bundle };

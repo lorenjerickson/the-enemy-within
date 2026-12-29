@@ -1,8 +1,8 @@
 import { Fragment, type ReactNode, useEffect, useState } from "react";
 import type { Diagram } from "@wanderlust/contracts";
-import { canBeGrantor, type Card, eventUsers, commandUsers, ruleFor, inherited, partsOf, type Part, type Row, renameEvent, row, pick, pickJoined, notOfJoining, setParts, startFields } from "../lib/diagram";
-import { eventsOf, INSTANCES, joinedEvent, picked, PICKS } from "@wanderlust/engine/system/platform";
-import { matchUsers, ONE_OF_POSITION, PRIMITIVES } from "../lib/field-types";
+import { canBeGrantor, type Card, eventUsers, commandUsers, ruleFor, inherited, partsOf, type Part, type Row, renameEvent, row, setParts, startFields } from "../lib/diagram";
+import { isAppRow } from "@wanderlust/engine/system/platform";
+import { listWords, matchUsers, ONE_OF_POSITION, PRIMITIVES } from "../lib/field-types";
 import { actionEventOf } from "@wanderlust/contracts/diagram";
 import { oneOfWords } from "@wanderlust/engine/system/maps";
 import { ChoiceRows, FieldTypePicker, ListParts, MapParts, OneOfParts } from "./FieldTypePicker";
@@ -72,23 +72,6 @@ function ValueInput({ value, label, open, change }: { value: string; label: stri
     onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setText(value); }} />;
 }
 
-/** Which of the system's entities a user, a system, a world and a campaign instance are, and the event that says a character joined, chosen on Platform. */
-export function PlatformPick({ doc, row, edit }: { doc: Diagram; row: Row; edit: Edit }) {
-  const of = PICKS.find((p) => p.field === row.id);
-  if (!of) return null;
-  const now = picked(doc, of.what), others = PICKS.filter((p) => p !== of).map((p) => picked(doc, p.what));
-  const joined = of.field === INSTANCES && now ? joinedEvent(doc) : undefined, events = of.field === INSTANCES ? eventsOf(doc, now) : [], said = events.find((e) => e.id === joined), not = said && notOfJoining(doc, said);
-  return <><select className="nodrag nopan sg-pick" aria-label={"Which entity is " + of.what} value={now ?? ""} onChange={(e) => { const id = e.target.value || undefined; edit((_, d) => pick(d, of, id)); }}>
-    <option value="">{of.what}: choose yours…</option>
-    {doc.cards.filter((c) => c.kind === "entity" && c.app !== "platform" && !others.includes(c.id)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-  </select>
-  {of.field === INSTANCES && now && <select className="nodrag nopan sg-pick" aria-label="Which event says a character joined" value={joined ?? ""} onChange={(e) => { const id = e.target.value || undefined; edit((_, d) => pickJoined(d, id)); }}>
-    <option value="">When a character joins: choose its event…</option>
-    {events.map((e) => <option key={e.id} value={e.id}>When a character joins: {e.name}</option>)}
-  </select>}
-  {not && <small className="sg-app-row">All the app can give “{said.name}” is the character who joined and the campaign instance, and {not} isn’t either of those types.</small>}</>;
-}
-
 /** An entity's fields, or its events and what each carries, changed on its own node. */
 export function EntityRows({ card, group, doc, edit, say, port, draw, drop }: { card: Card; group: "Fields" | "Publishes" | "Commands"; doc: Diagram; edit: Edit; say: (words: string) => void; port: (r: Row) => ReactNode; /** Opens what a command does, or takes it away with that. */ draw?: (id: string) => void; drop?: (id: string) => void }) {
   const at = (c: Card, id: string) => c.rows.find((r) => r.id === id)!;
@@ -106,7 +89,7 @@ export function EntityRows({ card, group, doc, edit, say, port, draw, drop }: { 
   return (
     <div className="sg-edit">
       {rows.map((r) => (
-        <Fragment key={r.id}>
+        isAppRow(card, r) ? <div key={r.id} className="sg-edit-row sg-own"><b>{r.name}</b><span className="sg-muted">{listWords(r.type)}</span>{port(r)}<small className="sg-app-row">{group === "Fields" ? "The app fills this in." : "The app says when this happens."}</small></div> : <Fragment key={r.id}>
           <div className={"sg-edit-row" + (group === "Fields" && (r.name.length > SHORT_NAME || (!["map", "oneOf", "list"].includes(r.fieldType?.kind ?? "") && r.type.length > SHORT)) ? " sg-long" : "")}>
             <NameInput label={(group === "Fields" ? "Field name · " : group === "Commands" ? "Command name · " : "Event name · ") + r.name} value={r.name} change={(name) => edit((c, d) => (group === "Fields" ? void (own(c, r.id).name = name) : renameEvent(d, at(c, r.id), name)))} />
             {group === "Fields" && <FieldTypePicker doc={doc} row={r} label={"Field type · " + r.name} change={(fn) => {

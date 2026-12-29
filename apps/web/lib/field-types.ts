@@ -1,3 +1,4 @@
+import { isBuiltIn } from "@wanderlust/engine/system/platform";
 import { oneOfWords, partsIn } from "@wanderlust/engine/system/maps";
 import type { Diagram } from "@wanderlust/contracts";
 import { type FieldType, lineage, type PlainType, typeUses } from "@wanderlust/contracts/diagram";
@@ -83,9 +84,9 @@ export function removeCard(doc: Diagram, card: Card) {
 }
 /** Why a card can't be removed, or nothing. */
 export function removalProblem(doc: Diagram, card: Card) {
+  if (isBuiltIn(card)) return `${card.name} is the app’s own, so it can’t be removed.`;
   const kinds = doc.cards.filter((c) => c.kindOf === card.id).map((c) => c.name);
   if (kinds.length) return `${kinds.join(" and ")} ${kinds.length > 1 ? "are kinds" : "is a kind"} of ${card.name}, so it can't be removed.`;
-  // Platform only says which entity it is, so that goes with it.
   const filled = withoutFilled(doc, card), users = typeUsers({ ...filled, cards: filled.cards.filter((c) => c.app !== "platform") }, card.id);
   if (users.length)
     return card.name + " is the type of " + users.join(", ") + ", so it can't be removed. Choose another type there first.";

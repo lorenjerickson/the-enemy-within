@@ -2,7 +2,7 @@ import { Controller, HttpCode, Inject, Post, Req } from "@nestjs/common";
 import type { WorldStarted } from "@wanderlust/contracts";
 import { callIt, named, reached, valuesOf, whatIs } from "@wanderlust/engine/system/live";
 import type { Thing } from "@wanderlust/engine/system/on-the-map";
-import { picked } from "@wanderlust/engine/system/platform";
+import { builtIn } from "@wanderlust/engine/system/platform";
 import type { WorldScope } from "@wanderlust/services";
 import { signed } from "./auth/guard.ts";
 import { REPOS, type Repos } from "./deps.ts";
@@ -21,14 +21,19 @@ export function nameMade(from: Thing[], known: Set<Thing>, first = "") {
   for (const t of from) go(t, first + idOf(t));
 }
 /**
- * Starts a world: it's there, as the entity the system says a world is, with everyone in it as the entity a user is, and
+ * Starts a world: it's there, on its system, with everyone in it as a user, and
  * its own rules hear that it's ready. This happens each time a world is opened, and nothing of it is kept: what the rules
  * make has the same id every time, so what changes later in a run finds it again.
  */
 export function startWorld(system: PlayedSystem, name: string, gm: Someone, others: Someone[] = []): { world?: Thing; users: Map<string, Thing>; problem: string | null } {
-  const diagram = (system.bundle as { diagram?: { cards: object[] } }).diagram, [is, whose] = [picked(diagram, "World"), picked(diagram, "User")];
+  const bundle = system.bundle as { system?: { id?: string; name?: string } }, diagram = (system.bundle as { diagram?: { cards: object[] } }).diagram, [is, whose, on] = [builtIn(diagram, "world"), builtIn(diagram, "user"), builtIn(diagram, "system")];
   const make = (entity: string, id: string, called: string) => named({ ...system.starts(entity), $is: entity, name: called } as Thing, id);
-  const fresh = () => ({ ...(is ? { world: make(is, "world", name) } : {}), users: new Map(whose ? [gm, ...others].map((u) => [u.id, make(whose, "user:" + u.id, u.name)]) : []) });
+  /** Whoever was someone the app filled in before there were users is known by what the logs of runs from then call them. */
+  const user = whose?.id === "app-player" ? "player:" : "user:";
+  const fresh = () => {
+    const users = new Map(whose ? [gm, ...others].map((u) => [u.id, make(whose.id, user + u.id, u.name)]) : []), known: Record<string, unknown> = { name, owner: users.get(gm.id), system: on && make(on.id, "system", bundle.system?.name ?? "") };
+    return { users, ...(is ? { world: Object.assign(make(is.id, "world", name), Object.fromEntries(is.fills.flatMap((k) => (known[k] === undefined ? [] : [[k, known[k]]])))) } : {}) };
+  };
   const made = fresh() as { world?: Thing; users: Map<string, Thing> };
   if (!made.world) return { ...made, problem: null };
   const known = new Set(reached([made.world, ...made.users.values()])), problem = system.worldReady(made.world, made.users.get(gm.id) ?? null);

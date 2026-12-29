@@ -23,8 +23,8 @@ import { readView, restoreView, sectionKey, toggleAll, toggleSection, writeView,
 import { updateMeasurements } from "../lib/node-measurements";
 import { kindLines, listWords, matchWords, removalProblem, removeCard, typeLines, typeTargets } from "../lib/field-types";
 import { EnumNote, EnumRows } from "./EnumEditor";
-import { StartValues, EntityRows, NameInput, PlatformPick } from "./EntityEditor";
-import { PLATFORM, withPlatform } from "@wanderlust/engine/system/platform";
+import { StartValues, EntityRows, NameInput } from "./EntityEditor";
+import { isBuiltIn, PLATFORM } from "@wanderlust/engine/system/platform";
 import { CanvasControls } from "./CanvasControls";
 import { OnlyConnected, useOnlyConnected } from "./OnlyConnected";
 import { DiagramOutline, reveal } from "./DiagramOutline";
@@ -100,6 +100,7 @@ import { portUnder, blocksOf, handledAbove, handleEvent, stopHandling, subscript
   inherited,
   parentChoices,
   renameCard,
+  withOwn,
 } from "../lib/diagram";
 type Data = {
   collapsed: string[];
@@ -156,7 +157,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
         {!rules && target("entity")}
         {!shows("Publishes") && c.rows.filter((r) => r.group === "Publishes" && (shows("Handles") ? heard.has(r.id) : toChosen.has(r.id))).map((r) => <Handle key={r.id} type="source" position={Position.Right} id={r.id} isConnectable={false} className="sg-event-port" />)}
         <span>{c.kind === "entity" ? "◇" : c.kind === "enum" ? "≡" : "↳"}</span>
-        {editing || (listing && (!list || list.mine)) ? <NameInput label={c.kind === "enum" ? "Enum name" : "Entity name"} value={c.name} change={(name) => (doc.cards.some((o) => o.id !== c.id && o.kind !== "step" && o.name.trim().toLowerCase() === name.toLowerCase()) ? say(`There’s already something called ${name}, so ${c.name} keeps its name.`) : change(c.id, (x, d) => renameCard(d, x, name)))} /> : title}
+        {(editing && !isBuiltIn(c)) || (listing && (!list || list.mine)) ? <NameInput label={c.kind === "enum" ? "Enum name" : "Entity name"} value={c.name} change={(name) => (doc.cards.some((o) => o.id !== c.id && o.kind !== "step" && o.name.trim().toLowerCase() === name.toLowerCase()) ? say(`There’s already something called ${name}, so ${c.name} keeps its name.`) : change(c.id, (x, d) => renameCard(d, x, name)))} /> : title}
         {editing && <button type="button" className="nodrag nopan sg-fold-all" aria-label={(parts ? "Expand" : "Collapse") + " all of " + c.name} title={parts ? "Expand all" : "Collapse all"} onKeyDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); foldAll(); }}>{parts ? "▸ Expand all" : "▾ Collapse all"}</button>}
         {slots && <div className="sg-detail" title={detail}>{detail}</div>}
       </header>
@@ -170,7 +171,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
           {c.kindOf && <Handle type="source" position={Position.Right} id="kind" isConnectable={false} className="sg-kind-port" />}
         </div>
       )}
-      {!rules && c.kind === "entity" && shows("Map") && (editing || c.stands) && (
+      {!rules && c.kind === "entity" && shows("Map") && ((editing && !isBuiltIn(c)) || c.stands) && (
         <div className="sg-kind">
           <span>on a map</span>
           {editing ? <select className="nodrag nopan" aria-label={"What " + c.name + " is on a map"} value={c.stands ?? ""} onChange={(e) => { const is = e.target.value as Stands | ""; change(c.id, (x, d) => standAs(d, x, is || undefined)); }}>
@@ -193,7 +194,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
       )}
       {c.operation === "Create" && <select className="nodrag nopan sg-choose" aria-label="What it creates" value={c.isa ?? ""} onChange={(e) => { const isa = e.target.value; change(c.id, (x) => { x.isa = isa; }); }}>
         <option value="" disabled>Choose an entity…</option>
-        {doc.cards.filter((o) => o.kind === "entity" && !o.app).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+        {doc.cards.filter((o) => o.kind === "entity" && !isBuiltIn(o)).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
       </select>}
       {c.operation === "Give command" && <select className="nodrag nopan sg-choose" aria-label="Command to give" value={c.command ? c.command.entity + "|" + c.command.command : ""}
         onChange={(e) => { const [owner, id] = e.target.value.split("|"); change(c.id, (x, d) => { const o = d.cards.find((k) => k.id === owner)!; setCommand(d, x, o, o.rows.find((r) => r.id === id)!); }); }}>
@@ -277,7 +278,6 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                     </b>}
                     {origin && <div className="sg-muted">{origin}</div>}
                     {g === "Fields" && matchWords(doc, r) && <div className="sg-muted">{matchWords(doc, r)}</div>}
-                    {c.app === PLATFORM && !rules && <PlatformPick doc={doc} row={r} edit={(fn) => change(c.id, fn)} />}
                     {g === "Fields" && r.grantor && <div className="sg-muted">what grants it</div>}
                     {(g === "Publishes" || g === "Commands") && r.type && <div className="sg-muted">{listWords(r.type)}</div>}
                     {event && (
@@ -356,8 +356,8 @@ const NONE: Facet[] = [];
 const ruleMime = "application/x-wanderlust-rule-node";
 /** What the canvas starts from. `doc` isn't what's `saved` when unsaved edits were brought back. */
 function starting(system: SystemView): { doc: Diagram; saved: Diagram; tab: string; found?: Found; view: StudioView } {
-  const saved = withPlatform(withHandled(system.diagram ? unifyFields(system.diagram) : fromSystem(system))), kept = open(system.id, system.revision, saved);
-  kept.doc = withPlatform(withHandled(kept.doc));
+  const saved = withOwn(withHandled(system.diagram ? unifyFields(system.diagram) : fromSystem(system))), kept = open(system.id, system.revision, saved);
+  kept.doc = withOwn(withHandled(kept.doc));
   return { ...kept, saved, view: restoreView(readView(system.id), kept.doc, system.revision) };
 }
 export default function Studio({ system }: { system: SystemView }) {
@@ -576,7 +576,7 @@ function Editor({ system }: { system: SystemView }) {
     const out = s.rows.find((r) => r.id === a),
       input = t.rows.find((r) => r.id === b);
     if (t.kind === "enum") return say("Choose the enum as a field's type in the panel.");
-    if (t.app === PLATFORM) return say(`${t.name} is the app’s own, so nothing goes to it. Drag worldReady from it to your World.`);
+    if (t.app === PLATFORM) return say(`${t.name} is the app’s own, so nothing goes to it. Drag worldReady from it to World.`);
     if (!rules && b === "entity" && (a === "grant" || out?.group === "Grants")) {
       const no = grant(d, s, t, out);
       if (no) return say(no);
@@ -1130,7 +1130,7 @@ function Inspector({
   return (
     <>
       {card.kind === "enum" && <EnumNote list={list} base={base} />}
-      {card.kind === "entity" && (card.app === PLATFORM ? <p>Where the app and your system meet. Choose which of your entities is a User, a System and a World. When someone opens a world, the app starts it: your World is there, and {card.name} publishes worldReady for it to handle.</p> : <p>Change its name, fields, events and commands on the block.</p>)}
+      {card.kind === "entity" && (card.app === PLATFORM ? <p>Where the app and your system meet. When someone opens a world, {card.name} publishes worldReady for World to handle.</p> : isBuiltIn(card) ? <p>Every system has {card.name}, because the app does. Add fields, events and commands to it on the block. Its name stays, and so does what the app fills in.</p> : <p>Change its name, fields, events and commands on the block.</p>)}
       {card.kind !== "enum" && card.kind !== "entity" && !isPiece(card) && !card.conditionId && !card.effectId && !card.action && card.operation !== "Publish event" && <label>
         {card.rule ? "Rule name" : card.kind === "step" ? "Step detail" : "Name"}
         <input
@@ -1308,8 +1308,8 @@ function Inspector({
           <option key={i}>{name}</option>
         ))}
       </datalist>
-      {card.app && card.app !== PLATFORM && <p>The app fills in {card.name} while it’s played, where a field says so.</p>}
-      {!card.rule && card.app !== PLATFORM && (
+      {card.app && !isBuiltIn(card) && <p>The app fills in {card.name} while it’s played, where a field says so.</p>}
+      {!card.rule && !isBuiltIn(card) && (
         <button
           className="sg-delete"
           onClick={() => {

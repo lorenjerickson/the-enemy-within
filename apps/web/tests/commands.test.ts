@@ -9,7 +9,7 @@ import { listRules } from "../lib/rule-list";
 
 /** Drawn as a designer would: a game with a command that makes a round, keeps it and says so, and another that gives the first. */
 function drawn() {
-  const doc = { version: 1, cards: [{ ...entity("Player", 0, 0), app: "player" }], wires: [] } as unknown as Diagram;
+  const doc = { version: 1, cards: [{ ...entity("User", 0, 0), app: "user" }], wires: [] } as unknown as Diagram;
   const round = entity("Round", 0, 0, [{ ...row("Fields", "number", "Number"), fieldType: { kind: "primitive", name: "Number" } } as never]);
   const go = row("Commands", "Start", "number:Number"), again = row("Commands", "Again", ""), said = row("Publishes", "started", "round:Round");
   const game = entity("Game", 400, 0, [go, again, said]);
@@ -26,7 +26,7 @@ const problems = (doc: Diagram) => drawnRules((withDiagram({ ...scratchBundle("t
 
 test("what a command does starts with who gives it, what it's given to and what it carries, and runs", () => {
   const { doc, does, make, tell, round } = drawn();
-  assert.deepEqual(does.rows.map((r) => r.name + ":" + r.type), ["command:Command", "available when:Boolean", "player:Player", "self:Game", "number:Number", "triggered:Signal"]);
+  assert.deepEqual(does.rows.map((r) => r.name + ":" + r.type), ["command:Command", "available when:Boolean", "player:User", "self:Game", "number:Number", "triggered:Signal"]);
   assert.deepEqual(make.rows.map((r) => r.name + ":" + r.type), ["number:Number", "created:Round"]);
   link(doc, does, "number", make, "number"); link(doc, make, "created", tell, "round"); link(doc, does, "triggered", tell, "when");
   doc.cards = doc.cards.filter((c) => c.operation !== "Refuse");

@@ -2,9 +2,8 @@ import { Body, Controller, Get, HttpCode, Inject, Post, Query, Req } from "@nest
 import { GiveCommand, type LiveView } from "@wanderlust/contracts";
 import type { RunEvent } from "@wanderlust/engine/run";
 import { nameMade, startWorld } from "./worlds.start.ts";
-import { appEntityOf, type AppEntity } from "@wanderlust/engine/system/app-entities";
 import { callIt, carries, commandsFor, difference, given as giving, holds, Live, named, reached, snapshot, valuesOf, whatIs } from "@wanderlust/engine/system/live";
-import { joinedEvent, picked } from "@wanderlust/engine/system/platform";
+import { type BuiltIn, builtIn, joinedEvent } from "@wanderlust/engine/system/platform";
 import { markHeld, setValue, whereHeld, type Thing } from "@wanderlust/engine/system/on-the-map";
 import { newId, refused, type RunScope } from "@wanderlust/services";
 import { POSITION } from "@wanderlust/engine/system/kinds";
@@ -32,34 +31,33 @@ const playerId = (user: string) => "player:" + user;
 export async function stateOf(repos: Repos, scope: RunScope) {
   const system = await systemOf(repos, scope), { bundle } = system, tokens = new Map<string, Thing>(), skip: Record<string, string[]> = {}, roots: Thing[] = [];
   for (const t of [...await membersOf(repos, scope), ...await tokensOf(repos, scope)]) tokens.set(t.id, system.thing(t));
+  const diagram = (bundle as { diagram?: { cards: object[] } }).diagram;
   /** One of the app's own, with what it knows of it. */
-  const root = (is: AppEntity, id: string, fields: Record<string, unknown>): Thing | undefined => {
-    const entity = appEntityOf(bundle, is);
+  const root = (is: BuiltIn | "player", id: string, name: string, fields: Record<string, unknown>): Thing | undefined => {
+    const entity = builtIn(diagram, is);
     if (!entity) return undefined;
-    const thing = named({ ...system.starts(entity.id), $is: entity.id } as Thing, id), filled = Object.entries(fields).filter(([k]) => entity.fills.includes(k));
+    const thing = named({ ...system.starts(entity.id), $is: entity.id, name } as Thing, id), filled = Object.entries(fields).filter(([k, v]) => v && entity.fills.includes(k));
     Object.assign(thing, Object.fromEntries(filled)); skip[id] = filled.map(([k]) => k); roots.push(thing);
     return thing;
   };
   const [world, campaign, party] = await Promise.all([repos.scopes.world(scope), repos.scopes.campaign(scope), partyOf(repos, scope)]);
-  const gmName = (await repos.accounts.byId(world.gmUserId)), players = new Map<string, Thing>();
-  const player = (user: string, name: string) => { const p = root("player", playerId(user), { name }); if (p) players.set(user, p); return p; };
-  const gm = player(world.gmUserId, gmName?.name ?? "The GM"), others = party.members.filter((m) => m.userId !== world.gmUserId).flatMap((m) => player(m.userId, m.player) ?? []);
-  // The world, as the system says one is, and everyone in it: started again each time, before what the run's log says.
-  const started = startWorld(system, world.name, { id: world.gmUserId, name: gmName?.name ?? "The GM" }, party.members.filter((m) => m.userId !== world.gmUserId).map((m) => ({ id: m.userId, name: m.player })));
+  const gmName = (await repos.accounts.byId(world.gmUserId))?.name ?? "The GM", players = new Map<string, Thing>();
+  // The world and everyone in it: started again each time, before what the run's log says.
+  const rest = party.members.filter((m) => m.userId !== world.gmUserId).map((m) => ({ id: m.userId, name: m.player })), started = startWorld(system, world.name, { id: world.gmUserId, name: gmName }, rest);
   roots.push(...(started.world ? [started.world] : []), ...started.users.values());
   for (const [id, u] of started.users) players.set(id, u);
-  const w = started.world ?? root("world", "world", { name: world.name, owner: gm }), c = root("campaign", "campaign", { name: campaign.name, world: w });
-  // The campaign instance, as the system says one is.
-  const diagram = (bundle as { diagram?: { cards: object[] } }).diagram, is = picked(diagram, "Campaign Instance"), joins = is && joinedEvent(diagram), problems = started.problem ? [started.problem] : [];
-  const played = is ? named({ ...system.starts(is), $is: is, name: (await repos.scopes.runs(await repos.scopes.prove(scope.userId, { worldId: scope.worldId, campaignId: scope.campaignId }, scope.as))).find((r) => r.id === scope.runId)?.name ?? campaign.name } as Thing, "instance") : undefined;
-  const apart = new Set<unknown>();
+  // A system from before may have its own Player beside User, that the app still fills in.
+  const old = builtIn(diagram, "player"), both = old && old.id !== builtIn(diagram, "user")?.id, person = (u: { id: string; name: string }) => (both ? root("player", playerId(u.id), u.name, { name: u.name }) : players.get(u.id));
+  const gm = person({ id: world.gmUserId, name: gmName }), others = rest.flatMap((u) => person(u) ?? []);
+  const c = root("campaign", "campaign", campaign.name, { name: campaign.name, world: started.world }), joins = joinedEvent(diagram), problems = started.problem ? [started.problem] : [];
+  const called = (await repos.scopes.runs(await repos.scopes.prove(scope.userId, { worldId: scope.worldId, campaignId: scope.campaignId }, scope.as))).find((r) => r.id === scope.runId)?.name ?? campaign.name;
+  const played = root("run", "instance", called, { campaign: c, gm, players: others }), apart = new Set<unknown>();
   if (played) {
-    roots.push(played);
     // A character is in the run from when they join it, before the GM has put them on the map.
-    for (const { character: x } of party.members) if (!tokens.has("party:" + x.id)) { const t = system.thing({ id: "party:" + x.id, name: x.name, at: { x: 0, y: 0 }, of: { kind: "character" } }); delete t.$at; delete t[POSITION]; tokens.set("party:" + x.id, t); }
+    for (const { character: x } of party.members) if (!tokens.has("party:" + x.id)) { const t = system.thing({ id: "party:" + x.id, name: x.name, at: { x: 0, y: 0 }, of: { kind: "character" } }); if (!t.$is) continue; delete t.$at; delete t[POSITION]; tokens.set("party:" + x.id, t); }
   }
-  // What a command on the game itself is given to: the campaign instance, the world, or what an older system has for it.
-  const instance = root("instance", "instance", { campaign: c, gm, players: others }) ?? played ?? started.world;
+  // What a command on the game itself is given to: the run, or the world when there's no run in the system yet.
+  const instance = played ?? started.world;
   for (const r of roots) apart.add(r);
   const live = new Live(tokens, roots);
   const log = await repos.runs.read({ ...scope, as: "gm" } as RunScope), lastJoined = new Map(log.flatMap((r) => (r.event.type === "RunJoined" ? [[r.event.character, r] as const] : [])));
@@ -70,7 +68,7 @@ export async function stateOf(repos: Repos, scope: RunScope) {
     else if (e.type === "StateSet") live.apply(e);
     // Whoever is in the run now joined it here: worked out again each time, like the world's own start.
     else if (e.type === "RunJoined" && played && joins && lastJoined.get(e.character) === r && party.members.some((m) => m.character.id === e.character)) {
-      const who = tokens.get("party:" + e.character)!, from = [...roots, ...tokens.values()], known = new Set(reached(from)), undo = asWas(from);
+      const who = tokens.get("party:" + e.character) ?? ({} as Thing), from = [...roots, ...tokens.values()], known = new Set(reached(from)), undo = asWas(from);
       for (const t of tokens.values()) markHeld(t, apart);
       const problem = system.characterJoined(joins, played, who);
       if (problem) { undo(); problems.push(`${e.name} joined, but the rules couldn't finish: ${problem}`); }
@@ -80,7 +78,7 @@ export async function stateOf(repos: Repos, scope: RunScope) {
   for (const t of tokens.values()) markHeld(t, apart);
   /** All of it, the campaign instance first. */
   const all = () => reached([...(instance ? [instance] : []), ...roots, ...tokens.values()]);
-  return { system, bundle, problems, instance, players, tokens, party, all, get: (id: string) => all().find((t) => t.$id === id || t.$token === id), keep: () => snapshot(all(), skip) };
+  return { system, bundle, problems, instance, world: started.world, players, tokens, party, all, get: (id: string) => all().find((t) => t.$id === id || t.$token === id), keep: () => snapshot(all(), skip) };
 }
 /** Keeps how all of it is now, to put it back. */
 function asWas(from: Thing[]): () => void {
@@ -153,7 +151,7 @@ export class LiveController {
       const { state, position } = await this.repos.runs.current(gm);
       if ((state as { status: string }).status !== "in-session") throw refused("no-session", COMMAND_WORDS.noSession);
       if (scope.as === "player" && (await keptOut(this.repos, scope))) throw refused("kept-out", COMMAND_WORDS.leftOut);
-      const s = await stateOf(this.repos, gm), on = s.get(ask.on), may = at.as === "gm" || on === s.instance || (!!on && theirs(s, user).includes(on));
+      const s = await stateOf(this.repos, gm), on = s.get(ask.on), may = at.as === "gm" || on === s.instance || on === s.world || (!!on && theirs(s, user).includes(on));
       if (!on || !may) throw refused("not-yours", COMMAND_WORDS.gone);
       const events = await carryOut(this.repos, gm, { ...ask, by: user });
       if ("refused" in events) throw refused("rule", events.refused);
@@ -165,8 +163,8 @@ export class LiveController {
   private async view({ scope, user, gm, as }: Who): Promise<LiveView> {
     const s = await stateOf(this.repos, gm), all = s.all(), mine = as === "gm" ? all : theirs(s, user), me = s.players.get(user) ?? null, can = scope.as === "gm" || scope.as === "player";
     // With no entity for the game itself, there's only what can be given a command.
-    const shown = s.instance ? [s.instance, ...mine] : mine.filter((t) => commandsFor(s.bundle, t).length);
-    return { problems: as === "gm" ? s.problems : [], things: [...new Set(shown)].map((t) => ({ id: (t.$token ?? t.$id) as string, token: t.$token ?? null, name: callIt(s.bundle, t), what: whatIs(s.bundle, t), values: as === "gm" || t !== s.instance ? valuesOf(s.bundle, t) : [],
+    const shown = s.instance ? [s.instance, ...(s.world ? [s.world] : []), ...mine] : mine.filter((t) => commandsFor(s.bundle, t).length);
+    return { problems: as === "gm" ? s.problems : [], things: [...new Set(shown)].map((t) => ({ id: (t.$token ?? t.$id) as string, token: t.$token ?? null, name: callIt(s.bundle, t), what: whatIs(s.bundle, t), values: as === "gm" || (t !== s.instance && t !== s.world) ? valuesOf(s.bundle, t) : [],
       commands: !can ? [] : commandsFor(s.bundle, t).filter(([id]) => s.system.available(id, t, me)).map(([id, c]) => ({ id, name: c.name, asks: carries(s.bundle, c, as === "gm" ? all : [...new Set([...mine, ...s.tokens.values()].filter((x) => mine.includes(x) || x.$token?.startsWith("party:")))]) })) })) };
   }
   /** Who's asking, or the player the GM plays for. */

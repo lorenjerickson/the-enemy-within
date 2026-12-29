@@ -198,15 +198,15 @@ export function systemFrom(bundle: Bundle) {
       const event = (bundle.events as Record<string, { roles: Record<string, unknown> }>)[WORLD_READY];
       return event ? this.told({ type: WORLD_READY, world, ...("gmUser" in event.roles ? { gmUser } : {}) }, "while a world starts") : null;
     },
-    /** A character joined the campaign instance and its rules hear it, by the event the system has for that, carrying either by its type. */
-    characterJoined(type: string, instance: Thing, character: Thing): string | null {
+    /** A character joined the run and its rules hear it. The event carries each by its type; one from before may not carry the run. */
+    characterJoined(type: string, run: Thing, character: Thing): string | null {
       const event = (bundle.events as Record<string, { phrase?: string; roles: Record<string, { kind: string }>; fields: Record<string, string> }>)[type];
       if (!event) return "The event for it carries something this system doesn't have yet.";
       const kinds = (bundle as { kinds?: Record<string, { kindOf?: string }> }).kinds ?? {}, is = (t: Thing, of: string) => !!t.$is && lineage((k) => kinds[k]?.kindOf, t.$is).includes(of);
-      const with_ = Object.entries(event.roles).map(([k, r]) => [k, [character, instance].find((t) => is(t, r.kind))] as const), not = with_.find(([, t]) => !t)?.[0] ?? Object.keys(event.fields)[0];
-      return not ? `“${event.phrase}” carries ${not}, and all the app knows is the character and the campaign instance.` : this.told({ type, ...Object.fromEntries(with_) }, "as a character joins", [instance]);
+      const with_ = Object.entries(event.roles).map(([k, r]) => [k, [character, run].find((t) => is(t, r.kind))] as const), not = with_.find(([, t]) => !t)?.[0] ?? Object.keys(event.fields)[0];
+      return not ? `“${event.phrase}” carries ${not}, and all the app knows is the character and the run.` : this.told({ type, ...Object.fromEntries(with_) }, "as a character joins", [run]);
     },
-    /** Something the app says happened, all of it at once. `also`: who it happens to, when the event doesn't carry them. */
+    /** Something the app says happened, all of it at once. */
     told(event: Event, when: string, also: Thing[] = []): string | null {
       try {
         const run = sys.handle(event, {}, { hears: "carried", also });

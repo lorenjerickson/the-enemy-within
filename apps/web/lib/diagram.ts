@@ -1,4 +1,4 @@
-import { INSTANCES, joinedEvent, type Picking, picked, PICKS, PLATFORM, WORLD_READY } from "@wanderlust/engine/system/platform";
+import { BUILT_NAMES, type BuiltIn, carried, isBuiltIn, PLATFORM, withBuiltIns } from "@wanderlust/engine/system/platform";
 import { COMPARISONS, comparisonCalled, isIn } from "@wanderlust/engine/system/comparisons";
 import { stepTitle, YES } from "@wanderlust/engine/system/value-steps";
 import { isValueStep, typeValueStep, valueStepProblem } from "./value-steps";
@@ -228,7 +228,7 @@ export function setCommand(doc: Diagram, card: Card, owner: Card, command: Row) 
 export function implement(doc: Diagram, owner: Card, command: Row): Card {
   const had = ruleFor(doc, command.id);
   if (had) return had;
-  const user = picked(doc, "User"), player = doc.cards.find((c) => (user ? c.id === user : c.app === "player"))?.name ?? "Any";
+  const player = doc.cards.find((c) => c.app === "user")?.name ?? "Any";
   const card: Card = { ...entity(command.name, owner.position.x + 405, owner.position.y, [row("Inputs", "command", "Command"), row("Inputs", "available when", "Boolean"), row("Outputs", "player", player), row("Outputs", "self", owner.name), ...ports("Outputs", command.type), row("Outputs", "triggered", "Signal")]), kind: "step", operation: "Implementation", rule: command.id };
   doc.cards.push(card);
   return card;
@@ -320,39 +320,26 @@ export function renameEvent(doc: Diagram, event: Row, name: string) {
   event.name = name;
   for (const c of doc.cards) if (c.publish?.event === event.id || c.command?.command === event.id || (event.group === "Commands" && c.rule === event.id)) c.name = name;
 }
-/** Which of the system's entities a user, a system or a world is; or none yet. */
-export function pick(doc: Diagram, { field, what }: Picking, id: string | undefined) {
-  const fields = doc.cards.find((c) => c.app === PLATFORM)!.rows, r = fields.find((x) => x.id === field)!, old = doc.cards.find((c) => c.id === picked(doc, what))?.name;
-  if (id) r.fieldType = { kind: "list", of: { kind: "entity", id } }; else delete r.fieldType;
-  if (r.event && !joinedEvent(doc)) delete r.event;
-  // Who gives a command is a user.
-  if (what === "User") for (const c of doc.cards) if (c.operation === "Implementation") for (const x of c.rows) if (x.group === "Outputs" && x.name === "player" && (x.type === "Any" || x.type === old || doc.cards.some((o) => o.app === "player" && o.name === x.type))) x.type = doc.cards.find((o) => o.id === id)?.name ?? "Any";
-  syncPlatform(doc);
+/** The drawing with what every system has: the app's own entities under their own names, and what's drawn by who gives a command and what the app's events carry. */
+export function withOwn(before: Diagram): Diagram {
+  const made = withBuiltIns(before), doc = structuredClone(made) as Diagram, was = before.cards.find((c) => c.app === "user" || c.app === "player")?.name;
+  for (const c of doc.cards) {
+    const name = BUILT_NAMES[c.app as BuiltIn];
+    // One the designer had under another name takes the app's, unless something else has that.
+    if (name && c.name !== name && !doc.cards.some((o) => o !== c && o.kind !== "step" && o.name.trim().toLowerCase() === name.toLowerCase())) renameCard(doc, c, name);
+  }
+  const user = doc.cards.find((c) => c.app === "user")!.name;
+  for (const c of doc.cards) if (c.operation === "Implementation") for (const r of c.rows) if (r.group === "Outputs" && r.name === "player" && (r.type === "Any" || r.type === was)) r.type = user;
+  syncFieldTypes(doc);
+  syncOwn(doc);
+  return JSON.stringify(doc.cards) === JSON.stringify(before.cards) ? before : doc;
 }
-/** Which of the chosen campaign instance's events says a character joined; or none. */
-export function pickJoined(doc: Diagram, id: string | undefined) {
-  const r = doc.cards.find((c) => c.app === PLATFORM)!.rows.find((x) => x.id === INSTANCES)!;
-  if (id) r.event = id; else delete r.event;
-}
-/** What an event would carry that the app doesn't know when a character joins: it has the character and the campaign instance. */
-export function notOfJoining(doc: Diagram, event: { type: string }): string | undefined {
-  const is = [doc.cards.find((c) => c.id === picked(doc, "Campaign Instance")), doc.cards.find((c) => c.stands === "characters") ?? doc.cards.find((c) => c.stands === "all")], fits = is.flatMap((c) => (c ? lineage(doc.cards, c).map((k) => k.name) : []));
-  return partsOf(event as Row).find((p) => !fits.includes(p.type))?.name;
-}
-/** What Platform's fields, event and commands say, by the entities chosen now. The event carries only what's been chosen. */
-function syncPlatform(doc: Diagram) {
-  const card = doc.cards.find((c) => c.app === PLATFORM);
-  if (!card) return;
-  const at = (id: string) => card.rows.find((r) => r.id === id)!, called = (what: Picking["what"]) => doc.cards.find((c) => c.id === picked(doc, what))?.name;
-  for (const { field, what } of PICKS) at(field).type = called(what) ? "List of " + called(what) : what + "[]";
-  if (at(INSTANCES).event && !joinedEvent(doc)) delete at(INSTANCES).event;
-  const user = picked(doc, "User"), admin = at("platform-admin"), [u, s, w] = [called("User"), called("System"), called("World")];
-  admin.type = u ?? "User";
-  if (user) admin.fieldType = { kind: "entity", id: user }; else delete admin.fieldType;
-  at("platform-createWorld").type = `system:${s ?? "System"}, gmUser:${u ?? "User"}`;
-  at("platform-startWorld").type = `world:${w ?? "World"}`;
-  const ready = at(WORLD_READY), carries = [...(w ? [{ name: "world", type: w }] : []), ...(u ? [{ name: "gmUser", type: u }] : [])];
-  if (ready.type !== carries.map((p) => p.name + ":" + p.type).join(", ")) setParts(doc, ready, carries);
+/** What the app's events, and Platform's lists and commands, say now. */
+function syncOwn(doc: Diagram) {
+  for (const { id, parts } of doc.cards.some((c) => c.app === "run") ? carried(doc) : []) {
+    const event = doc.cards.flatMap((c) => c.rows).find((r) => r.id === id);
+    if (event && event.type !== parts.map((p) => p.name + ":" + p.type).join(", ")) setParts(doc, event, parts);
+  }
 }
 /** Renames an entity or enum, and the word for it everywhere on the canvas. */
 export function renameCard(doc: Diagram, card: Card, name: string) {
@@ -416,7 +403,7 @@ export function prune(doc: Diagram) {
   const exists = (id: string, port: string) => doc.cards.some((c) => c.id === id && c.rows.some((r) => r.id === port));
   doc.wires = doc.wires.filter((w) => exists(w.source, w.sourceHandle) && exists(w.target, w.targetHandle));
   syncFieldTypes(doc);
-  syncPlatform(doc);
+  syncOwn(doc);
   // What an entity starts with goes with the fields, keys and entities it's about, and so does what's in use.
   for (const c of doc.cards) {
     for (const r of c.rows) { if (r.inUse && !canBeInUse(r)) delete r.inUse; if (r.grantor && !canBeGrantor(doc, c, r)) delete r.grantor; }
@@ -821,7 +808,7 @@ export type Start = { key: string; name: string; typed?: "enum" | "entity" | "Nu
  */
 export function startFields(doc: Diagram, card: Card): Start[] {
   const line = lineage(doc.cards, card), action = actionEventOf(doc.cards, card);
-  return line.toReversed().flatMap((of) => of.rows.filter((r) => isEntityField(r) && r.name !== "name" && !r.grantor).flatMap((r) => {
+  return line.toReversed().flatMap((of) => of.rows.filter((r) => isEntityField(r) && r.name !== "name" && !r.grantor && !r.app).flatMap((r) => {
     const t = r.fieldType, map = t?.kind === "map" ? t : undefined, is = map ? map.value : t, keys = map && doc.cards.find((c) => c.id === map.key)?.rows;
     // A list starts with things, one after another: there's always room for one more.
     if (is?.kind === "list") {
