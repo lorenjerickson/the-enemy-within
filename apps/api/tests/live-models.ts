@@ -1,6 +1,10 @@
 /** Two throwaway systems with commands, drawn by their parts: an encounter played in rounds, and a workshop. */
 import { change, type Drawn, diagram, each, entity, event, field, handler, handles, holds, inp, listOf, number, out, plain, publish as published, read, type Row, step, sum, wired } from "./drawing.ts";
 
+/** A field the app fills in, as the systems from before have them. */
+const filled = (id: string, name: string, words: string, fieldType: object): Row => ({ ...field(id, name, words, fieldType), app: true });
+const people = [filled("app-instance-gm", "gm", "Player", { kind: "entity", id: "app-player" }), filled("app-instance-players", "players", "List of Player", { kind: "list", of: { kind: "entity", id: "app-player" } })];
+const called = filled("app-player-name", "name", "Text", { kind: "primitive", name: "Text" });
 const text = (id: string, name: string) => plain(id, name, "Text");
 const one = (id: string, name: string, of: string, words: string) => field(id, name, words, { kind: "entity", id: of });
 export const command = (id: string, name: string, type = ""): Row => ({ id, group: "Commands", name, type });
@@ -20,8 +24,8 @@ const put = (id: string, owner: string, fld: string, of: string) => holds(id, { 
 export function encounters() {
   const E: [string, string] = ["encounter", "Encounter"], R: [string, string] = ["round", "Round"];
   const model: Drawn[] = [
-    entity("app-instance", "Campaign Instance", [listOf("i-creatures", "creatures", "creature", "Creature"), one("i-enc", "current encounter", "encounter", "Encounter"), command("c-add", "Add creature", "called:Text, player:Player"), command("c-start", "Start Encounter", "creatures:Creature[]"), command("c-round", "Start round")], { app: "instance" }),
-    entity("app-player", "Player", [one("p-creature", "creature", "creature", "Creature")], { app: "player" }),
+    entity("app-instance", "Campaign Instance", [...people, listOf("i-creatures", "creatures", "creature", "Creature"), one("i-enc", "current encounter", "encounter", "Encounter"), command("c-add", "Add creature", "called:Text, player:Player"), command("c-start", "Start Encounter", "creatures:Creature[]"), command("c-round", "Start round")], { app: "instance" }),
+    entity("app-player", "Player", [called, one("p-creature", "creature", "creature", "Creature")], { app: "player" }),
     entity("creature", "Creature", [text("c-name", "name"), plain("c-init", "initiative"), listOf("c-effects", "effects", "effect", "Active Effect"), command("c-take", "Take an effect", "effect:Text, rounds:Number"), handles("h-init", "Roll initiative", "encounter", "e-started")]),
     entity("effect", "Active Effect", [text("x-name", "name"), plain("x-left", "rounds left"), handles("h-effects", "Effects run down", "round", "r-ending")]),
     entity("encounter", "Encounter", [listOf("e-creatures", "creatures", "creature", "Creature"), one("e-round", "round", "round", "Round"), plain("e-played", "rounds played"), event("e-started", "encounter.started", "encounter:Encounter"), handles("h-ended", "Count rounds", "round", "r-ended")]),
@@ -66,7 +70,8 @@ export function encounters() {
 export function workshop() {
   const J: [string, string] = ["job", "Job"], [gateS, gateW] = byGm("take");
   return diagram([
-    entity("app-instance", "Campaign Instance", [listOf("w-jobs", "jobs", "job", "Job"), command("w-take", "Take on a job", "title:Text")], { app: "instance" }),
+    entity("app-instance", "Campaign Instance", [...people, listOf("w-jobs", "jobs", "job", "Job"), command("w-take", "Take on a job", "title:Text")], { app: "instance" }),
+    entity("app-player", "Player", [called], { app: "player" }),
     entity("job", "Job", [text("j-title", "title"), one("j-stage", "stage", "stage", "Stage"), plain("j-done", "stages done"), event("j-moved", "job.moved", "job:Job"), command("j-next", "Finish this stage", "next:Text"), handles("h-moved", "Count it", "job", "j-moved")]),
     entity("stage", "Stage", [text("s-title", "title")]),
     ...gateS, starts("take", "w-take", "Campaign Instance", [["title", "Text"]]), step("cut", "Constant", [out("cut.value", "value", "Text")], { said: "Cutting" }), create("st", "stage", "Stage", [["title", "Text", "s-title"]]), create("nj", "job", "Job", [["title", "Text", "j-title"], ["stage", "Stage", "j-stage"]]), list("hold", "app-instance", "w-jobs", "Job", "gain"),

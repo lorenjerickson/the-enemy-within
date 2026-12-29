@@ -1,7 +1,6 @@
 /** Commands, what they create, and events that say when they're handled, on two systems that have nothing in common. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { withAppEntities } from "../src/system/app-entities.ts";
 import { fold, scratchBundle } from "../src/system/designer.ts";
 import { withDiagram } from "../src/system/enums.ts";
 import { EVENT_LIMIT, loadSystem, TooDeep, type Bundle } from "../src/system/interpreter.ts";
@@ -25,8 +24,11 @@ const read = (id: string, of: string, field: string, type: string) => ({ ...step
 const publish = (id: string, entity: string, event: string, carried: string) => step(id, "Publish event", `when:Signal,if:Boolean,${carried}`, "published:Signal,when handled:Signal", { publish: { entity, event } });
 const change = (id: string, owner: string, of: string, field: string, type: string, way: string, held = true) => step(id, "Change value", `target:Any,when:Signal,if:Boolean,value:${of}`, "changed:Signal", { action: "write", mutation: held ? { owner, field, type, held: true, way } : { owner, field, type, way, value: 0 } });
 
+/** The people the app fills in, as the systems from before have them. */
+const PLAYER = entity("app-player", "Player", [{ ...text("app-player-name", "name"), app: true }], { app: "player" });
+const PEOPLE = [{ ...one("app-instance-gm", "gm", "app-player", "Player"), app: true }, { ...many("app-instance-players", "players", "app-player", "Player"), app: true }];
 function system(entities: object[], steps: object[], ...w: string[]) {
-  const made = withDiagram({ ...scratchBundle("s1", "Test", { functions: {} } as never, "imperial"), diagram: { version: 1, cards: [], wires: [] } } as Bundle, withAppEntities({ version: 1, cards: [...entities, ...steps], wires: wires(...w) }) as never);
+  const made = withDiagram({ ...scratchBundle("s1", "Test", { functions: {} } as never, "imperial"), diagram: { version: 1, cards: [], wires: [] } } as Bundle, { version: 1, cards: [...entities, PLAYER, ...steps], wires: wires(...w) } as never);
   assert.ok(made.ok, JSON.stringify(made));
   return made.bundle;
 }
@@ -35,7 +37,7 @@ const load = (b: Bundle) => loadSystem(b, { modifiers: () => [], worn: () => [],
 
 /** A workshop: a job is started on the campaign instance, by its GM, with a list of stages made for it. */
 const WORKSHOP = () => [
-  entity("app-instance", "Campaign Instance", [many("i.jobs", "jobs", "job", "Job"), one("i.now", "current", "job", "Job"), row("start", "Commands", "Start job", "title:Text")], { app: "instance" }),
+  entity("app-instance", "Campaign Instance", [...PEOPLE, many("i.jobs", "jobs", "job", "Job"), one("i.now", "current", "job", "Job"), row("start", "Commands", "Start job", "title:Text")], { app: "instance" }),
   entity("job", "Job", [text("j.title", "title"), num("j.done", "done"), row("job.started", "Publishes", "job.started", "job:Job"), row("job.over", "Publishes", "job.over", "job:Job")]),
   entity("shop", "Shop", [row("h1", "Handles", "Note it", "", { ref: "job", event: "job.started" })]),
 ];

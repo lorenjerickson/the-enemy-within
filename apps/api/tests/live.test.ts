@@ -1,8 +1,8 @@
 /** What a campaign instance holds while it's played, and the commands that change it: an encounter, and a workshop. */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { start } from "./drawing.ts";
-import { encounters, workshop } from "./live-models.ts";
+import { change, diagram, entity, number, plain, start, wired } from "./drawing.ts";
+import { command, encounters, starts, workshop } from "./live-models.ts";
 import { setUp } from "./helpers.ts";
 import { table } from "./table.ts";
 
@@ -76,5 +76,22 @@ test("a workshop, with the same blocks: jobs that change stage, and one that say
     assert.equal(no.body.message, "It's finished already.");
     assert.deepEqual([of(await one("gm", "A boat"), "Stage"), of(await one("gm", "A boat"), "Stages done"), of(await one("gm", "A cart"), "Stage"), (await look("gm")).filter((x) => x.what === "Stage").length], ["Drying", "3", "Cutting", 2]);
     assert.equal((await give("gm", boat.id, "j-next", {})).body.message, "Choose next first.");
+  } finally { await s.t.app.close(); }
+});
+
+test("a system with nothing for the game itself: a player's own character still takes its commands, and says who gave them", async () => {
+  const { s, look, give, of, words } = await play(() => diagram([
+    entity("hero", "Hero", [plain("luck", "luck"), command("c-luck", "Press on")], { stands: "characters" }),
+    starts("go", "c-luck", "Hero"), number("three", 3), change("up", { owner: "hero", field: "luck", type: "Number", way: "gain", value: 0 }),
+  ], wired("go.triggered > up.when", "go.self > up.target", "three.value > up.value")));
+  try {
+    assert.deepEqual(s.problems(), s.problems().map(() => null));
+    const [ada, ...others] = await look("Ada");
+    assert.deepEqual([others.length, ada!.commands.map((c) => c.name)], [0, ["Press on"]]);
+    const r = await give("Ada", ada!.id, "c-luck");
+    assert.ok(r.status < 300, JSON.stringify(r.body));
+    assert.equal(of((await look("Ada"))[0], "Luck"), "3");
+    assert.ok((await words()).every((w) => !w.startsWith("The GM")), JSON.stringify(await words()));
+    assert.ok((await words()).some((w) => /Press on/.test(w) && /Ada/.test(w)), JSON.stringify(await words()));
   } finally { await s.t.app.close(); }
 });

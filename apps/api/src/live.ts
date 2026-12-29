@@ -33,8 +33,8 @@ export async function stateOf(repos: Repos, scope: RunScope) {
   const root = (is: AppEntity, id: string, fields: Record<string, unknown>): Thing | undefined => {
     const entity = appEntityOf(bundle, is);
     if (!entity) return undefined;
-    const thing = named({ ...system.starts(entity), $is: entity } as Thing, id);
-    Object.assign(thing, fields); skip[id] = Object.keys(fields); roots.push(thing);
+    const thing = named({ ...system.starts(entity.id), $is: entity.id } as Thing, id), filled = Object.entries(fields).filter(([k]) => entity.fills.includes(k));
+    Object.assign(thing, Object.fromEntries(filled)); skip[id] = filled.map(([k]) => k); roots.push(thing);
     return thing;
   };
   const [world, campaign, party] = await Promise.all([repos.scopes.world(scope), repos.scopes.campaign(scope), partyOf(repos, scope)]);
@@ -89,7 +89,7 @@ async function carryOut(repos: Repos, scope: RunScope, ask: Asked, again?: Wait)
   }
   if (run.events!.some((e) => ["MoveAsked", "InterruptAsked", "OrderAsked"].includes(e.type))) return { refused: COMMAND_WORDS.map };
   const change = difference(before, s.keep()), say = (words: string): RunEvent => ({ type: "RuleSaid", id: ask.on, what: id, words });
-  return [say(`${me ? callIt(s.bundle, me) : "The GM"}: ${command.name}${on === s.instance ? "" : ` · ${callIt(s.bundle, on)}`}${got.words.length ? ` (${got.words.join("; ")})` : ""}.`), ...run.words!.map(say), ...(change ? [{ type: "StateSet" as const, by: ask.by, ...change }] : [])];
+  return [say(`${me ? callIt(s.bundle, me) : s.party.members.find((m) => m.userId === ask.by)?.player ?? "The GM"}: ${command.name}${on === s.instance ? "" : ` · ${callIt(s.bundle, on)}`}${got.words.length ? ` (${got.words.join("; ")})` : ""}.`), ...run.words!.map(say), ...(change ? [{ type: "StateSet" as const, by: ask.by, ...change }] : [])];
 }
 /** A command whose rolls are all in: worked out from how things are now, or refused by then. */
 export async function finishCommand(repos: Repos, scope: RunScope, wait: Wait): Promise<RunEvent[]> {
@@ -129,8 +129,9 @@ export class LiveController {
 
   private async view({ scope, user, gm, as }: Who): Promise<LiveView> {
     const s = await stateOf(this.repos, gm), all = s.all(), mine = as === "gm" ? all : theirs(s, user), me = s.players.get(user) ?? null, can = scope.as === "gm" || scope.as === "player";
-    if (!s.instance) return { things: [] };
-    return { things: [...new Set([s.instance, ...mine])].map((t) => ({ id: (t.$token ?? t.$id) as string, token: t.$token ?? null, name: callIt(s.bundle, t), what: whatIs(s.bundle, t), values: as === "gm" || t !== s.instance ? valuesOf(s.bundle, t) : [],
+    // With no entity for the game itself, there's only what can be given a command.
+    const shown = s.instance ? [s.instance, ...mine] : mine.filter((t) => commandsFor(s.bundle, t).length);
+    return { things: [...new Set(shown)].map((t) => ({ id: (t.$token ?? t.$id) as string, token: t.$token ?? null, name: callIt(s.bundle, t), what: whatIs(s.bundle, t), values: as === "gm" || t !== s.instance ? valuesOf(s.bundle, t) : [],
       commands: !can ? [] : commandsFor(s.bundle, t).filter(([id]) => s.system.available(id, t, me)).map(([id, c]) => ({ id, name: c.name, asks: carries(s.bundle, c, as === "gm" ? all : [...new Set([...mine, ...s.tokens.values()].filter((x) => mine.includes(x) || x.$token?.startsWith("party:")))]) })) })) };
   }
   /** Who's asking, or the player the GM plays for. */

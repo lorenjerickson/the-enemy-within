@@ -12,7 +12,6 @@ import { conditionsOf, gatherConditions, tryCondition, useProblems, vocabularyOf
 import { drawnFormulasOf, withFormula, withoutFormula } from "@wanderlust/engine/system/drawn-formulas";
 import { filtersOf, tryFilter, withFilter, withoutFilter } from "@wanderlust/engine/system/filters";
 import { drawnRules } from "@wanderlust/engine/system/rule-graph";
-import { withAppEntities } from "@wanderlust/engine/system/app-entities";
 import { drawEnums, enumsOf, withDiagram } from "@wanderlust/engine/system/enums";
 import { invalid, newId, notFound, type StoredSystem } from "@wanderlust/services";
 import { signed } from "./auth/guard.ts";
@@ -27,15 +26,9 @@ import { SHARED_SYSTEMS } from "./w1.world-home.ts";
 const SHARED_BUNDLES: Record<string, Bundle> = { [turnOfTheCentury.system.id]: turnOfTheCentury };
 const platformOf = () => (turnOfTheCentury as unknown as { system: { requiresPlatform: unknown } }).system.requiresPlatform;
 
-/**
- * A system as it's opened: a diagram saved with its own inside/outside tests reads as using the system's conditions, and
- * the entities every system has are in it. The next save keeps it so.
- */
+/** A system as it's opened: a diagram saved with its own inside/outside tests reads as using the system's conditions. The next save keeps it so. */
 export function opened(bundle: unknown): Bundle {
-  const b = gatherConditions(bundle as Bundle), drawn = (b as { diagram?: Diagram }).diagram, all = drawn && withAppEntities(drawn);
-  if (!all || all === drawn) return b;
-  const next = withDiagram(b, all);
-  return next.ok ? next.bundle : b;
+  return gatherConditions(bundle as Bundle);
 }
 const view = (s: StoredSystem): SystemView => {
   const b = opened(s.bundle);
@@ -101,7 +94,7 @@ export class MySystemsController {
   async saveDiagram(@Req() req: unknown, @Param("id") id: string, @Body() body: unknown) {
     const { diagram, revision } = SaveDiagram.parse(numbered(body));
     return this.change(req, id, revision, (b) => {
-      const next = withDiagram(b, withAppEntities(diagram)); // none of the app's own can be taken off it
+      const next = withDiagram(b, diagram);
       if (!next.ok) return next;
       const bundle = gatherConditions(next.bundle), problems = useProblems(bundle);
       return problems.length ? { ok: false, problems } : { ok: true, bundle };

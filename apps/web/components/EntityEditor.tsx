@@ -17,7 +17,7 @@ type Edit = (fn: (c: Card, d: Diagram) => void) => void;
 export function NameInput({ value, label, change, clean = (s) => s }: { value: string; label: string; change: (name: string) => void; clean?: (s: string) => string }) {
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
-  const done = () => { const name = clean(text).trim(); if (name && name !== value) change(name); else setText(value); };
+  const done = () => { const name = clean(text).trim(); setText(value); if (name && name !== value) change(name); }; // a refused name goes back
   return <input className="nodrag nopan" aria-label={label} value={text} maxLength={60} onChange={(e) => setText(e.target.value)} onBlur={done}
     onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setText(value); }} />;
 }
@@ -74,6 +74,8 @@ function ValueInput({ value, label, open, change }: { value: string; label: stri
 /** An entity's fields, or its events and what each carries, changed on its own node. */
 export function EntityRows({ card, group, doc, edit, say, port, draw, drop }: { card: Card; group: "Fields" | "Publishes" | "Commands"; doc: Diagram; edit: Edit; say: (words: string) => void; port: (r: Row) => ReactNode; /** Opens what a command does, or takes it away with that. */ draw?: (id: string) => void; drop?: (id: string) => void }) {
   const at = (c: Card, id: string) => c.rows.find((r) => r.id === id)!;
+  /** The row, now the designer's: the app no longer fills it in. */
+  const own = (c: Card, id: string) => { const r = at(c, id); delete r.app; return r; };
   const rows = card.rows.filter((r) => r.group === group);
   const remove = (r: Row) => {
     const users = group === "Commands" ? commandUsers(doc, r.id) : group === "Publishes" ? eventUsers(doc, r.id) : matchUsers(doc, r.id);
@@ -85,21 +87,22 @@ export function EntityRows({ card, group, doc, edit, say, port, draw, drop }: { 
   const free = (name: string, taken: string[]) => { let n = name; for (let i = 2; taken.includes(n); i++) n = name + " " + i; return n; };
   return (
     <div className="sg-edit">
-      {rows.map((r) => r.app ? <div key={r.id} className="sg-edit-row sg-app-row" title="The app fills this in"><b>{r.name}</b><small>{r.type}</small>{port(r)}</div> : (
+      {rows.map((r) => (
         <Fragment key={r.id}>
           <div className={"sg-edit-row" + (group === "Fields" && (r.name.length > SHORT_NAME || (!["map", "oneOf", "list"].includes(r.fieldType?.kind ?? "") && r.type.length > SHORT)) ? " sg-long" : "")}>
-            <NameInput label={(group === "Fields" ? "Field name · " : group === "Commands" ? "Command name · " : "Event name · ") + r.name} value={r.name} change={(name) => edit((c, d) => (group === "Fields" ? void (at(c, r.id).name = name) : renameEvent(d, at(c, r.id), name)))} />
+            <NameInput label={(group === "Fields" ? "Field name · " : group === "Commands" ? "Command name · " : "Event name · ") + r.name} value={r.name} change={(name) => edit((c, d) => (group === "Fields" ? void (own(c, r.id).name = name) : renameEvent(d, at(c, r.id), name)))} />
             {group === "Fields" && <FieldTypePicker doc={doc} row={r} label={"Field type · " + r.name} change={(fn) => {
               const users = matchUsers(doc, r.id);
               if (users.length) return say(`${users.join(" and ")} matches its key to ${r.name}, so its type can't change. Choose another match there first.`);
-              edit((c, d) => fn(at(c, r.id), d));
+              edit((c, d) => fn(own(c, r.id), d));
             }} />}
             <button type="button" className="nodrag" aria-label={"Remove " + r.name} onClick={() => remove(r)}>×</button>
             {port(r)}
           </div>
-          {group === "Fields" && <MapParts doc={doc} row={r} change={(fn) => edit((c, d) => fn(at(c, r.id), d))} />}
-          {group === "Fields" && <ListParts doc={doc} row={r} change={(fn) => edit((c, d) => fn(at(c, r.id), d))} />}
-          {group === "Fields" && <OneOfParts doc={doc} row={r} change={(fn) => edit((c, d) => fn(at(c, r.id), d))} />}
+          {group === "Fields" && <MapParts doc={doc} row={r} change={(fn) => edit((c, d) => fn(own(c, r.id), d))} />}
+          {group === "Fields" && <ListParts doc={doc} row={r} change={(fn) => edit((c, d) => fn(own(c, r.id), d))} />}
+          {group === "Fields" && <OneOfParts doc={doc} row={r} change={(fn) => edit((c, d) => fn(own(c, r.id), d))} />}
+          {r.app && <small className="sg-app-row">The app fills this in. Change it and it’s yours.</small>}
           {canBeGrantor(doc, card, r) && <label className="sg-check sg-part sg-in-use"><input type="checkbox" className="nodrag nopan" aria-label={"What grants it · " + r.name} checked={!!r.grantor}
             onChange={(e) => { const on = e.target.checked; edit((c) => { const x = at(c, r.id); if (on) x.grantor = true; else delete x.grantor; }); }} /> what grants it: nobody is asked</label>}
           {group !== "Fields" && <>

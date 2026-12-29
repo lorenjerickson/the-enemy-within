@@ -4,13 +4,12 @@ import { Diagram } from "@wanderlust/contracts";
 import { scratchBundle } from "@wanderlust/engine/system/designer";
 import { withDiagram } from "@wanderlust/engine/system/enums";
 import { drawnRules } from "@wanderlust/engine/system/rule-graph";
-import { withAppEntities } from "@wanderlust/engine/system/app-entities";
 import { commandUsers, entity, implement, prune, renameCard, renameEvent, row, rulesView, setCommand, setParts, setPublish, step, stopHandling, withHandled, type Card } from "../lib/diagram";
 import { listRules } from "../lib/rule-list";
 
 /** Drawn as a designer would: a game with a command that makes a round, keeps it and says so, and another that gives the first. */
 function drawn() {
-  const doc = withAppEntities({ version: 1, cards: [], wires: [] } as unknown as Diagram);
+  const doc = { version: 1, cards: [{ ...entity("Player", 0, 0), app: "player" }], wires: [] } as unknown as Diagram;
   const round = entity("Round", 0, 0, [{ ...row("Fields", "number", "Number"), fieldType: { kind: "primitive", name: "Number" } } as never]);
   const go = row("Commands", "Start", "number:Number"), again = row("Commands", "Again", ""), said = row("Publishes", "started", "round:Round");
   const game = entity("Game", 400, 0, [go, again, said]);

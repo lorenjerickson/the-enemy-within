@@ -21,9 +21,8 @@ import { forget, forgetOwn, keep, open, type Found } from "../lib/unsaved";
 import { KeptChanges } from "./KeptChanges";
 import { readView, restoreView, sectionKey, toggleAll, toggleSection, writeView, type StudioView } from "../lib/studio-view";
 import { updateMeasurements } from "../lib/node-measurements";
-import { kindLines, listWords, matchWords, removalProblem, typeLines, typeTargets } from "../lib/field-types";
+import { kindLines, listWords, matchWords, removalProblem, removeCard, typeLines, typeTargets } from "../lib/field-types";
 import { EnumNote, EnumRows } from "./EnumEditor";
-import { withAppEntities } from "@wanderlust/engine/system/app-entities";
 import { StartValues, EntityRows, NameInput } from "./EntityEditor";
 import { CanvasControls } from "./CanvasControls";
 import { OnlyConnected, useOnlyConnected } from "./OnlyConnected";
@@ -156,7 +155,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
         {!rules && target("entity")}
         {!shows("Publishes") && c.rows.filter((r) => r.group === "Publishes" && (shows("Handles") ? heard.has(r.id) : toChosen.has(r.id))).map((r) => <Handle key={r.id} type="source" position={Position.Right} id={r.id} isConnectable={false} className="sg-event-port" />)}
         <span>{c.kind === "entity" ? "◇" : c.kind === "enum" ? "≡" : "↳"}</span>
-        {editing || (listing && (!list || list.mine)) ? <NameInput label={c.kind === "enum" ? "Enum name" : "Entity name"} value={c.name} change={(name) => change(c.id, (x, d) => (d.cards.some((o) => o !== x && o.kind !== "step" && o.name.trim().toLowerCase() === name.toLowerCase()) ? say("There's already something called " + name + ".") : renameCard(d, x, name)))} /> : title}
+        {editing || (listing && (!list || list.mine)) ? <NameInput label={c.kind === "enum" ? "Enum name" : "Entity name"} value={c.name} change={(name) => (doc.cards.some((o) => o.id !== c.id && o.kind !== "step" && o.name.trim().toLowerCase() === name.toLowerCase()) ? say(`There’s already something called ${name}, so ${c.name} keeps its name.`) : change(c.id, (x, d) => renameCard(d, x, name)))} /> : title}
         {editing && <button type="button" className="nodrag nopan sg-fold-all" aria-label={(parts ? "Expand" : "Collapse") + " all of " + c.name} title={parts ? "Expand all" : "Collapse all"} onKeyDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); foldAll(); }}>{parts ? "▸ Expand all" : "▾ Collapse all"}</button>}
         {slots && <div className="sg-detail" title={detail}>{detail}</div>}
       </header>
@@ -355,8 +354,8 @@ const NONE: Facet[] = [];
 const ruleMime = "application/x-wanderlust-rule-node";
 /** What the canvas starts from. `doc` isn't what's `saved` when unsaved edits were brought back. */
 function starting(system: SystemView): { doc: Diagram; saved: Diagram; tab: string; found?: Found; view: StudioView } {
-  const saved = withHandled(withAppEntities(system.diagram ? unifyFields(system.diagram) : fromSystem(system))), kept = open(system.id, system.revision, saved);
-  kept.doc = withHandled(withAppEntities(kept.doc));
+  const saved = withHandled(system.diagram ? unifyFields(system.diagram) : fromSystem(system)), kept = open(system.id, system.revision, saved);
+  kept.doc = withHandled(kept.doc);
   return { ...kept, saved, view: restoreView(readView(system.id), kept.doc, system.revision) };
 }
 export default function Studio({ system }: { system: SystemView }) {
@@ -1306,8 +1305,8 @@ function Inspector({
           <option key={i}>{name}</option>
         ))}
       </datalist>
-      {card.app && <p>Every system has {card.name}: the app fills in {card.rows.filter((r) => r.app).map((r) => r.name).join(", ")}. Everything else on it is yours.</p>}
-      {!card.rule && !card.app && (
+      {card.app && <p>The app fills in {card.name} while it’s played, where a field says so.</p>}
+      {!card.rule && (
         <button
           className="sg-delete"
           onClick={() => {
@@ -1316,10 +1315,7 @@ function Inspector({
             if (problem) return say(problem);
             // A list the system came with only leaves the canvas.
             if (card.kind === "enum" && list && !list.mine) return edit((c, d) => { d.cards = d.cards.filter((t) => t.id !== c.id); });
-            if (confirm("Remove " + card.name + " and its connections?"))
-              edit((c, d) => {
-                d.cards = d.cards.filter((t) => t.id !== c.id);
-              });
+            if (confirm("Remove " + card.name + " and its connections?")) edit((c, d) => removeCard(d, c));
           }}
         >
           {card.kind === "enum" && list && !list.mine ? "Take off the canvas" : "Remove " + card.kind}

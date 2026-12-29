@@ -227,7 +227,7 @@ export function setCommand(doc: Diagram, card: Card, owner: Card, command: Row) 
 export function implement(doc: Diagram, owner: Card, command: Row): Card {
   const had = ruleFor(doc, command.id);
   if (had) return had;
-  const player = doc.cards.find((c) => c.app === "player")?.name ?? "Player";
+  const player = doc.cards.find((c) => c.app === "player")?.name ?? "Any";
   const card: Card = { ...entity(command.name, owner.position.x + 405, owner.position.y, [row("Inputs", "command", "Command"), row("Inputs", "available when", "Boolean"), row("Outputs", "player", player), row("Outputs", "self", owner.name), ...ports("Outputs", command.type), row("Outputs", "triggered", "Signal")]), kind: "step", operation: "Implementation", rule: command.id };
   doc.cards.push(card);
   return card;

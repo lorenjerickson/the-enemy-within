@@ -20,7 +20,9 @@ export class ErrorsFilter implements ExceptionFilter {
         : { error: e.kind, message: e.message, ...(details(e) ? { details: details(e) } : {}) });
     }
     if (e instanceof ZodError) {
-      return res.status(400).json({ error: "invalid", message: "That doesn't match what this call takes.",
+      // A rule of ours says what's wrong in words; a value of the wrong shape doesn't.
+      const said = e.issues.find((i) => i.code === "custom" && i.message)?.message;
+      return res.status(400).json({ error: "invalid", message: said ?? "That doesn't match what this call takes.",
         issues: e.issues.map((i) => ({ path: i.path.join("."), message: i.message })) });
     }
     if (e instanceof HttpException) {

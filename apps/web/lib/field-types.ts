@@ -72,11 +72,20 @@ export function typeUsers(doc: Diagram, id: string) {
 /** A type as it's read: the canvas writes a list as "Item[]". */
 export const listWords = (type: string) => type.replace(/([^,:]+?)\[\]/g, (_, of: string) => (of.startsWith(" ") ? " " : "") + "List of " + of.trim());
 
+/** Without the fields that hold this entity only because the app fills them in: nobody drew those, so they go with it. */
+const withoutFilled = (doc: Diagram, card: Card): Diagram =>
+  card.app ? { ...doc, cards: doc.cards.map((c) => ({ ...c, rows: c.rows.filter((r) => !r.app || !typeUses(r.fieldType).some((u) => u.id === card.id)) })) } : doc;
+/** The drawing without this card. */
+export function removeCard(doc: Diagram, card: Card) {
+  doc.cards = withoutFilled(doc, card).cards.filter((c) => c.id !== card.id);
+  // Who gives a command is still known, just not as an entity of the system.
+  if (card.app === "player") for (const c of doc.cards) if (c.operation === "Implementation") for (const r of c.rows) if (r.group === "Outputs" && r.name === "player" && r.type === card.name) r.type = "Any";
+}
 /** Why a card can't be removed, or nothing. */
 export function removalProblem(doc: Diagram, card: Card) {
   const kinds = doc.cards.filter((c) => c.kindOf === card.id).map((c) => c.name);
   if (kinds.length) return `${kinds.join(" and ")} ${kinds.length > 1 ? "are kinds" : "is a kind"} of ${card.name}, so it can't be removed.`;
-  const users = typeUsers(doc, card.id);
+  const users = typeUsers(withoutFilled(doc, card), card.id);
   if (users.length)
     return card.name + " is the type of " + users.join(", ") + ", so it can't be removed. Choose another type there first.";
   if (doc.cards.some((c) => c.enum === card.id)) return card.name + " is on a rule, so it can't be removed. Remove it there first.";

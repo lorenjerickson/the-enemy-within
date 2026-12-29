@@ -41,7 +41,7 @@ const row = z.object({
   comes: z.enum(["declared", "moved", "second", "completes", "enters", "leaves", "inside", "used", "unused", "encounter"]).optional(),
   lasts: key.optional(),
   fieldType: fieldType.optional(),
-  // The app fills this field in, so it stays as it is.
+  // The app fills this field in while it's played.
   app: z.literal(true).optional(),
   // What this field holds is in use, so whoever has it has the actions it grants.
   inUse: z.literal(true).optional(),
@@ -88,7 +88,7 @@ const card = z.object({
   kind: z.enum(["entity", "step", "enum"]),
   // The entity this one is a kind of: it has everything that one has, and goes wherever that one is taken.
   kindOf: key.optional(),
-  // Which of the app's own things this entity is; every system has each of them, once.
+  // Which of the app's own things this entity is, if the system has one for it.
   app: z.enum(["world", "campaign", "instance", "player"]).optional(),
   // What this entity is on a map: a token of a player's character, of any other creature, or both; or the hazards or the
   // triggers the GM puts there.
