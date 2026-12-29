@@ -20,7 +20,7 @@ import { CanvasControls } from "./CanvasControls";
 import { OnlyConnected, useOnlyConnected } from "./OnlyConnected";
 import { ConditionRows } from "./ConditionLibrary";
 import { edgeTypes, measure } from "./DiagramEdges";
-import { DiagramOutline, reveal } from "./DiagramOutline";
+import { DiagramOutline, reveal, revealNew, spotBeside } from "./DiagramOutline";
 import { LoopBoundary } from "./LoopBoundary";
 import { PieceExamples } from "./PieceExamples";
 import { NodePalette } from "./NodePalette";
@@ -95,7 +95,7 @@ function Composer({ kind, system, revision, piece, placed, close, saved, doc, st
   const words = WORDS[kind], platform = !!piece && "platform" in piece && piece.platform;
   const [first, setFirst] = useState(() => ({ ...draftOf<Example>(piece), ...(piece ? {} : { name: called }) }) as Drawing);
   const [draft, setDraft] = useState(first);
-  const undo = useRef<Drawing[]>([]), drag = useRef<Drawing | null>(null), dropped = useRef(0);
+  const undo = useRef<Drawing[]>([]), drag = useRef<Drawing | null>(null);
   const [chosen, choose] = useState<{ node?: string; wire?: string }>({ node: start ?? "inputs" });
   const [message, tell] = useState("");
   const [refused, refuse] = useState("");
@@ -232,10 +232,10 @@ function Composer({ kind, system, revision, piece, placed, close, saved, doc, st
     pickFrom({ kind: o.asks, client: spot, at: client ? only.spotAt(client) : "next" });
   }
   function add(o: Offer, at?: { x: number; y: number }) {
-    const box = pane.current!.getBoundingClientRect(), step = (dropped.current++ % 6) * 36;
-    const made = addNode(graph, o, at ?? only.spotAt({ x: box.left + box.width / 2 - 146 + step, y: box.top + box.height / 2 - 80 + step }));
+    const made = addNode(graph, o, at ?? spotBeside(flow, pane.current, graph.nodes.map((n) => ({ id: n.id, position: { x: n.x, y: n.y } })), chosen.node, only.active));
     draw(made.graph);
     choose({ node: made.id });
+    if (!at) revealNew(flow, () => pane.current, made.id, () => only.isActive());
   }
   function join({ source, sourceHandle, target, targetHandle }: Connection) {
     const r = connect(graph, cx, source, sourceHandle ?? "out", target, Number(targetHandle?.slice(3)));

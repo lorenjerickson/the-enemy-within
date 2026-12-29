@@ -260,6 +260,24 @@ export function pack(boxes: Box[], links: Link[], canvas: { width: number; heigh
 /** The room left between what's packed: enough for a wire to go through. */
 export const PACKED = { across: 72, down: 40 };
 
+/** How big a new node is taken to be, before it's drawn: an entity is chosen as it's added, so it's open for editing. */
+export const FRESH = { width: 292, step: 400, entity: 660 };
+/** Where a new node goes: beside the one that's chosen, or else the one nearest the middle of what's on the screen. If that's taken,
+ *  the nearest free place next to any of them, sooner where it can be seen than where it can't. */
+export function besideThese(boxes: readonly Box[], chosen?: string, view?: Omit<Box, "id">, height = FRESH.step): Point {
+  const middle = view && { x: view.x + view.width / 2, y: view.y + view.height / 2 };
+  if (!boxes.length) return middle ? { x: Math.round(middle.x - FRESH.width / 2), y: Math.round(middle.y - height / 2) } : { x: 0, y: 80 };
+  const off = (b: Box) => (middle ? Math.hypot(b.x + b.width / 2 - middle.x, b.y + b.height / 2 - middle.y) : 0);
+  const by = boxes.find((b) => b.id === chosen) ?? boxes.reduce((a, b) => (off(b) < off(a) ? b : a));
+  const { across, down } = PACKED, want = { x: right(by) + across, y: by.y };
+  const free = (p: Point) => boxes.every((b) => p.x >= right(b) + across || b.x >= p.x + FRESH.width + across || p.y >= bottom(b) + down || b.y >= p.y + height + down);
+  const unseen = (p: Point) => !!view && (p.x < view.x || p.y < view.y || p.x + FRESH.width > view.x + view.width || p.y + height > view.y + view.height);
+  const cost = (p: Point) => Math.abs(p.x - want.x) + Math.abs(p.y - want.y) + (unseen(p) ? 3 * (FRESH.width + across) : 0);
+  const best = boxes.flatMap((b): Point[] => [{ x: right(b) + across, y: b.y }, { x: b.x, y: bottom(b) + down }, { x: b.x - across - FRESH.width, y: b.y }, { x: b.x, y: b.y - down - height }])
+    .filter(free).reduce((a, p) => (cost(p) < cost(a) ? p : a));
+  return { x: Math.round(best.x), y: Math.round(best.y) };
+}
+
 /** Where each goes now that some are taller: those under one in the same column move down to make room. */
 export function makeRoom(spots: ReadonlyMap<string, Point>, height: (id: string) => number | undefined): ReadonlyMap<string, Point> {
   const out = new Map<string, Point>(), floor = new Map<number, number>();

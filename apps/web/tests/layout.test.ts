@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { example, rulesView, step, type Card, type Wire } from "../lib/diagram.ts";
-import { arrange, route, hits, type Box, type Link } from "../lib/layout.ts";
+import { arrange, besideThese, route, hits, type Box, type Link } from "../lib/layout.ts";
 
 function fixture(cards: Card[], wires: Wire[]) {
   const boxes = cards.map((c, i) => ({
@@ -193,4 +193,30 @@ test("what follows a Collect is outside the For each", () => {
   const [loop, all, end] = [step("For each", 0, 0), step("Collect", 0, 0), step("End", 0, 0)], cards = [loop, all, end];
   const wires = [{ id: "a", source: loop.id, sourceHandle: loop.rows[1].id, target: all.id, targetHandle: all.rows[0].id }, { id: "b", source: all.id, sourceHandle: all.rows[1].id, target: end.id, targetHandle: end.rows[0].id }];
   assert.deepEqual([...loopScopes(cards, wires)[0].members], [all.id]);
+});
+
+test("a new node goes beside the chosen one, or near what's on the screen, and never on top of another", () => {
+  const box = (id: string, x: number, y: number, height = 300): Box => ({ id, x, y, width: 292, height });
+  const covers = (p: { x: number; y: number }, b: Box) => p.x < b.x + b.width && b.x < p.x + 292 && p.y < b.y + b.height && b.y < p.y + 400;
+  const boxes = [box("a", 0, 0), box("b", 364, 0), box("far", 5000, 4000)], screen = { x: -100, y: -100, width: 1500, height: 1200 };
+  assert.deepEqual(besideThese(boxes, "b", screen), { x: 728, y: 0 });
+  assert.deepEqual(besideThese(boxes, "a", screen), { x: 364, y: 340 }); // its right is taken, so under what took it
+  assert.deepEqual(besideThese(boxes, "far", screen), { x: 5364, y: 4000 });
+  // Nothing chosen: by what's in the middle of the screen, not by whatever is furthest right.
+  assert.deepEqual(besideThese(boxes, undefined, screen), { x: 728, y: 0 });
+  // The first of all goes where it can be seen.
+  assert.deepEqual(besideThese([], undefined, screen), { x: 504, y: 300 });
+  // A tall one isn't squeezed in where only a short one fits.
+  const above = [box("top", 0, -900), box("low", 0, 0), box("side", 364, 0, 900)];
+  assert.ok(!above.some((b) => { const p = besideThese(above, "low", screen, 660); return p.x < b.x + b.width && b.x < p.x + 292 && p.y < b.y + b.height && b.y < p.y + 660; }));
+  // One after another, each beside the last: they wrap at the edge of the screen, and none covers another.
+  const all = [...boxes];
+  let chosen = "b";
+  for (let i = 0; i < 6; i++) {
+    const p = besideThese(all, chosen, screen);
+    assert.ok(all.every((b) => !covers(p, b)), JSON.stringify(p));
+    assert.ok(all.filter((b) => b.id !== "far").some((b) => Math.hypot(b.x - p.x, b.y - p.y) < 450), JSON.stringify(p));
+    all.push(box((chosen = "n" + i), p.x, p.y, 400));
+  }
+  assert.ok(all.filter((b) => b.id.startsWith("n")).every((b) => b.x < 1500));
 });

@@ -27,7 +27,7 @@ import { StartValues, EntityRows, NameInput } from "./EntityEditor";
 import { isBuiltIn, PLATFORM } from "@wanderlust/engine/system/platform";
 import { CanvasControls } from "./CanvasControls";
 import { OnlyConnected, useOnlyConnected } from "./OnlyConnected";
-import { DiagramOutline, reveal } from "./DiagramOutline";
+import { DiagramOutline, reveal, revealNew, spotBeside } from "./DiagramOutline";
 import { BackTo, StudioSidebar } from "./StudioSidebar";
 import { LoopBoundary } from "./LoopBoundary";
 import { loopScopes } from "../lib/loop-scope";
@@ -39,7 +39,7 @@ import { actionProblem, gateProblem, grantProblem, isPiece, unifyFields } from "
 import type { Diagram, SystemView } from "@wanderlust/contracts";
 import { edgeTypes, measure } from "./DiagramEdges";
 import { useConfirm } from "./Confirm";
-import { arrange, route } from "../lib/layout";
+import { arrange, FRESH, route } from "../lib/layout";
 import { ConditionInfo } from "./ConditionLibrary";
 import { PieceCanvas } from "./PieceCanvas";
 import type { Kind } from "../lib/condition-graph";
@@ -484,7 +484,9 @@ function Editor({ system }: { system: SystemView }) {
     unkept.current = true;
     say("This browser can’t keep unsaved changes, so they’re lost if this page closes. Save often.");
   }, [dirty, doc, revision, system.id, initial.tab]);
-  const right = Math.max(0, ...doc.cards.map((c) => c.position.x + 385));
+  /** Where a new node goes, unless it was dropped somewhere: beside what's shown. */
+  const beside = (height?: number) => spotBeside(graph, canvas.current, cards, selected, only.active, height);
+  const showNew = (id: string) => revealNew(graph, () => canvas.current, id, () => only.isActive());
   const base = "/systems/" + system.id;
   useEffect(() => {
     if (!dirty || !unkept.current) return; // it's here when they're back
@@ -548,19 +550,19 @@ function Editor({ system }: { system: SystemView }) {
     applyEdit(d);
   }
   function addEnum(list?: SystemView["enums"][number]) {
-    const c = enumCard("New enum", right, 80, list);
+    const { x, y } = beside(), c = enumCard("New enum", x, y, list);
     replace({ ...doc, cards: [...doc.cards, c] });
     select(c.id);
-    fit(c.id);
+    showNew(c.id);
   }
   function add(op?: string, list?: Card, point?: { x: number; y: number }, math?: Card["math"]) {
-    const { x, y } = point ?? { x: right, y: 80 };
+    const { x, y } = point ?? beside(op || list ? undefined : FRESH.entity);
     const c = list ? enumStep(list, step("Enum", x, y)) : op ? step(op, x, y) : entity("New entity", x, y);
     if (math) c.math = math;
     replace({ ...doc, cards: [...doc.cards, c] });
     select(c.id);
     choose("");
-    if (!point) fit(c.id);
+    if (!point) showNew(c.id);
   }
   /** Pressed, or dropped where the pointer is. */
   function placeOffer(o: RuleOffer | Asks, client?: { x: number; y: number }) {
@@ -805,12 +807,11 @@ function Editor({ system }: { system: SystemView }) {
   const placeEffect = (def: EffectDraft, point?: { x: number; y: number }) => put((x, y) => effectUse(def, x, y), point);
   const placeDefinition = (kind: Kind, p: Piece, point?: { x: number; y: number }) => put((x, y) => pieceCard(kind, p, x, y), point);
   function put(card: (x: number, y: number) => Card, point?: { x: number; y: number }) {
-    const x = point?.x ?? Math.max(0, ...doc.cards.map((n) => n.position.x + 385)), y = point?.y ?? 80;
-    const c = card(x, y);
+    const { x, y } = point ?? beside(), c = card(x, y);
     replace({ ...doc, cards: [...doc.cards, c] });
     setRules((now) => now || "all");
     select(c.id);
-    if (!point) fit(c.id);
+    if (!point) showNew(c.id);
   }
   function publish(id: string, owner: string, event: string) {
     const d = editableDiagram(doc), at = (i: string) => d.cards.find((c) => c.id === i)!;
