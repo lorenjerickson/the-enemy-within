@@ -148,7 +148,7 @@ export function fromSystem(sys: Pick<SystemView, "kinds" | "attributes"> & Parti
     }
   // The system's own words for a type become the canvas's, and the lists its fields use are drawn beside them.
   const doc: Diagram = { version: 1, cards, wires: [] };
-  const primitives: Record<string, (typeof PRIMITIVES)[number]> = { int: "Number", text: "Text", bool: "Boolean", diceFormula: "Dice formula", position: "Position" };
+  const primitives: Record<string, (typeof PRIMITIVES)[number] | "Media"> = { media: "Media", int: "Number", text: "Text", bool: "Boolean", diceFormula: "Dice formula", position: "Position" };
   let y = 0;
   for (const r of cards.flatMap((c) => c.rows)) {
     if (r.group !== "Fields") continue;

@@ -1,7 +1,7 @@
 import type { Diagram } from "@wanderlust/contracts";
 import type { FieldType, PlainType } from "@wanderlust/contracts/diagram";
 import type { Row } from "../lib/diagram";
-import { ONE_OF_POSITION, PRIMITIVES, mapType, matchChoices, setFieldType } from "../lib/field-types";
+import { MEDIA, ONE_OF_POSITION, PRIMITIVES, mapType, matchChoices, setFieldType } from "../lib/field-types";
 
 type Change = (fn: (row: Row, doc: Diagram) => void) => void;
 const cards = (doc: Diagram, kind: "enum" | "entity") => doc.cards.filter((c) => c.kind === kind && c.app !== "platform");
@@ -9,7 +9,7 @@ const cards = (doc: Diagram, kind: "enum" | "entity") => doc.cards.filter((c) =>
 function TypeSelect({ doc, type, words = "", label, more = [], change }: {
   doc: Diagram; type?: FieldType; words?: string; label: string; /** The types that hold others, or a condition, where they can be chosen. */ more?: ("map" | "list" | "oneOf" | "condition")[]; change: (kind: string, id: string) => void;
 }) {
-  const primitive = PRIMITIVES.find((p) => p === (type?.kind === "primitive" ? type.name : type ? "" : words));
+  const plain = [...PRIMITIVES, MEDIA], primitive = plain.find((p) => p === (type?.kind === "primitive" ? type.name : type ? "" : words));
   const value = type && "id" in type ? type.kind + ":" + type.id : type && type.kind !== "primitive" ? type.kind + ":" : primitive ? "primitive:" + primitive : "";
   const group = (kind: "enum" | "entity", title: string) => cards(doc, kind).length > 0 && <optgroup label={title}>
     {cards(doc, kind).map((c) => <option key={c.id} value={kind + ":" + c.id}>{c.name || "Untitled"}</option>)}
@@ -21,7 +21,7 @@ function TypeSelect({ doc, type, words = "", label, more = [], change }: {
     }}>
       {/* A type typed before the picker stays as written until another is chosen. */}
       {!value && <option value="" disabled>{words || "Choose a type"}</option>}
-      {PRIMITIVES.map((p) => <option key={p} value={"primitive:" + p}>{p}</option>)}
+      {plain.map((p) => <option key={p} value={"primitive:" + p}>{p}</option>)}
       {more.includes("map") && <option value="map:" disabled={!cards(doc, "enum").length}>{cards(doc, "enum").length ? "Map" : "Map (add an enum for its keys first)"}</option>}
       {more.includes("list") && <option value="list:">List of…</option>}
       {more.includes("oneOf") && <option value="oneOf:" disabled={!cards(doc, "entity").length}>One of…</option>}

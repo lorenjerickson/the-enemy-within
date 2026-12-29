@@ -496,6 +496,8 @@ export function wanderlustClient(o: ClientOptions) {
     },
     /** The steps of an upload, for a caller that sends the bytes itself (the web app: from the browser). */
     ticket: (request: UploadRequest) => call("POST", G6_ROUTES.uploads(id(worldId)), UploadTicket, request),
+    /** Makes a picture of what's described; it takes a while. */
+    generate: (description: string) => call("POST", G6_ROUTES.generate(id(worldId)), MediaAsset, { description }),
     register: (assetId: string) => call("POST", G6_ROUTES.media(id(worldId)), MediaAsset, { assetId }),
   });
   const world = (worldId: string) => ({

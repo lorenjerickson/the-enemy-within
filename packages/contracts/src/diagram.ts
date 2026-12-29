@@ -5,7 +5,7 @@ const label = z.string().max(160);
 const point = z.object({ x: z.number(), y: z.number() });
 // What a field holds, by identity. The row's `type` keeps the words, so older drafts and wires read as before.
 const plainType = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("primitive"), name: z.enum(["Number", "Text", "Boolean", "Dice formula", "Position"]) }),
+  z.object({ kind: z.literal("primitive"), name: z.enum(["Number", "Text", "Boolean", "Dice formula", "Position", "Media"]) }),
   z.object({ kind: z.literal("enum"), id: key }),
   z.object({ kind: z.literal("entity"), id: key }),
 ]);

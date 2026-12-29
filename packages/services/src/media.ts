@@ -93,7 +93,7 @@ export async function changeMedia(authoring: Authoring, media: MediaRepository, 
   return record(scope, changed, (await media.states(scope)).get(id)!);
 }
 
-/** What uses each asset, by asset id: items whose picture it is (their "image" link), levels whose map it is, tiles, sounds. */
+/** What uses each asset, by asset id: items whose picture it is (their "image" link), levels whose map it is, tiles, sounds, and what the world holds. */
 export async function usersByAsset(authoring: Pick<AuthoringRepository, "list">, scope: WorldScope) {
   const by = new Map<string, { kind: string; id: string; name: string }[]>();
   const add = (to: string, user: { kind: string; id: string; name: string }) => by.set(to, [...(by.get(to) ?? []), user]);
@@ -110,6 +110,7 @@ export async function usersByAsset(authoring: Pick<AuthoringRepository, "list">,
     const name = String((x.fields as Record<string, unknown>).name || ((x.fields as Record<string, unknown>).ambient ? "an ambient sound" : "a sound"));
     for (const l of x.links) if (l.kind === "audio" || l.kind === "clip") add(l.to, { kind: "sound", id: x.id, name: `${name} on ${on}` });
   }
+  for (const t of await authoring.list(scope, "thing")) for (const l of t.links) add(l.to, { kind: "thing", id: t.id, name: String(t.fields.name) }); // what's in a Media field
   return by;
 }
 

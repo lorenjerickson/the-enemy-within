@@ -1,6 +1,7 @@
 /** A world holds what its system's World entity says: the GM adds those and fills in their fields, and World's own rules see them. */
 import assert from "node:assert/strict";
 import test from "node:test";
+import { memoryObjects } from "@wanderlust/services";
 import { withBuiltIns, WORLD_READY } from "@wanderlust/engine/system/platform";
 import { change, diagram, each, entity, field, handler, handles, listOf, plain, read, start, values, wired } from "./drawing.ts";
 
@@ -97,5 +98,32 @@ test("a character's skills are picked from World's list of them: kept in their o
     assert.equal((await s.t.call(`${at}/${arcana.id}`, s.gm, { method: "DELETE", ifMatch: arcana.revision })).status, 204);
     assert.deepEqual((await now()).values.skills, [stealth.id]);
     assert.deepEqual([(await save({ skills: [] }, without.body.revision)).status, (await now()).values.skills], [200, null]);
+  } finally { await s.t.app.close(); }
+});
+
+test("a Media field has something from the world's media, which can't be removed while it's there", async () => {
+  const objects = memoryObjects(), s = await start(undefined, undefined, undefined, objects);
+  try {
+    const drawn = model(), MEDIA = { kind: "primitive", name: "Media" };
+    drawn.cards.find((c: any) => c.id === "pc").rows.push(field("p-face", "portrait", "Media", MEDIA), field("p-more", "gallery", "List of Media", { kind: "list", of: MEDIA }));
+    await s.draw(drawn);
+    assert.deepEqual(s.problems().filter(Boolean), []);
+    const w = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id, at = w + "/holds";
+    const upload = async (name: string) => { const t = (await s.t.call(w + "/media/uploads", s.gm, { method: "POST", json: { name, contentType: "image/png", bytes: 4, use: "other" } })).body; objects.upload(t.url, new Uint8Array(4), "image/png"); return (await s.t.call(w + "/media", s.gm, { method: "POST", json: { assetId: t.assetId } })).body.id as string; };
+    const face = await upload("Face.png"), hat = await upload("Hat.png");
+    const made = await s.t.call(at, s.gm, { method: "POST", json: { in: "characters", is: "pc", values: { name: "Annika", portrait: face, gallery: [hat, face] } } });
+    assert.equal(made.status, 201, JSON.stringify(made.body));
+    const now = async () => (await s.t.call(at, s.gm)).body[0].things.map((t: any) => [t.name, t.values.portrait, t.values.gallery]);
+    assert.deepEqual(await now(), [["Annika", face, [hat, face]]]);
+    assert.equal((await s.t.call(w + "/start", s.gm, { method: "POST", json: {} })).body.problem, null, "World's rules still run");
+    const bad = await s.t.call(at, s.gm, { method: "POST", json: { in: "characters", is: "pc", values: { portrait: made.body.id } } });
+    assert.deepEqual([bad.status, bad.body.message], [400, "Portrait has something that isn't in Media."]);
+
+    const kept = await s.t.call(`${w}/media/${hat}`, s.gm, { method: "DELETE" });
+    assert.deepEqual([kept.status, kept.body.details.usedBy.map((u: any) => u.name)], [409, ["Annika"]]);
+    const saved = await s.t.call(`${at}/${made.body.id}`, s.gm, { method: "PATCH", ifMatch: made.body.revision, json: { values: { name: "Annika", portrait: null, gallery: [face] } } });
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    assert.equal((await s.t.call(`${w}/media/${hat}`, s.gm, { method: "DELETE" })).status, 204);
+    assert.deepEqual(await now(), [["Annika", null, [face]]]);
   } finally { await s.t.app.close(); }
 });

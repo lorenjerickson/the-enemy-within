@@ -26,3 +26,9 @@ test("a field that picks offers what World's lists have of it, and a thing knows
   assert.deepEqual([pickedBy(lists, "s1"), pickedBy(lists, "a"), pickedBy(lists, "b")], [["Annika (skills)"], ["Bram (rival)"], []]);
   assert.deepEqual(valuesFrom([skills, rival], { skills: ["s1", ""], rival: "" }), { skills: ["s1"], rival: null });
 });
+
+test("a Media field keeps the ids of what's chosen; one with nothing chosen isn't in its list", () => {
+  const one = blank("portrait", "media"), several = blank("gallery", "media", { many: true });
+  assert.deepEqual(typedFrom([one, several], { portrait: "m1", gallery: ["m2", "m1"] }), { portrait: "m1", gallery: ["m2", "m1"] });
+  assert.deepEqual(valuesFrom([one, several], { portrait: "", gallery: ["m2", ""] }), { portrait: null, gallery: ["m2"] });
+});

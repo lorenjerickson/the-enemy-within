@@ -29,6 +29,14 @@ export async function finishUpload(w: string, assetId: string): Promise<Answer<M
   return r;
 }
 
+/** Makes a picture of what's described, in the world's media. */
+export async function generateMedia(w: string, description: string): Promise<Answer<MediaAsset>> {
+  const r = await (await api()).world(w).media.generate(description);
+  if (!r.ok) return { ok: false, message: message(r.error) };
+  revalidatePath(library(w));
+  return r;
+}
+
 export async function changeMedia(w: string, assetId: string, change: ChangeMedia): Promise<Answer<MediaAsset>> {
   const r = await (await api()).world(w).media.change(assetId, change);
   if (!r.ok) return { ok: false, message: message(r.error) };

@@ -12,6 +12,9 @@ export const SETTINGS = Symbol("settings");
 export const MAILER = Symbol("mailer");
 /** The media bucket (G6), or null when object storage isn't set up: the media routes then refuse. */
 export const OBJECTS = Symbol("objects");
+/** Makes a picture from a description, or null when no service for it is set up: generating one then refuses. */
+export type MakePicture = (description: string) => Promise<{ bytes: Uint8Array; contentType: string }>;
+export const PICTURES = Symbol("pictures");
 
 /**
  * What a system's rules read of the things in a run besides their names and where they stand: given the things on the map

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { blanksOf, cantFill, cantPick, filledIn, inLists, worldLists } from "../src/system/held-by-world.ts";
+import { blanksOf, cantFill, cantPick, filledIn, inLibrary, inLists, worldLists } from "../src/system/held-by-world.ts";
 
 const kinds = {
   world: { name: "World", drawn: true, fields: { system: { type: "sys", name: "system" }, characters: { type: "pc[]", name: "characters" }, foes: { type: "oneOf<pc,beast>[]", name: "foes" }, users: { type: "user[]", name: "users" }, days: { type: "int[]", name: "days" }, chief: { type: "pc", name: "chief" } } },
@@ -79,4 +79,19 @@ test("a pick that isn't there, isn't one of those, or doesn't go under its key i
   assert.equal(no({ skills: ["gone"] }), "Skills has something that isn't in Skills.");
   assert.equal(no({ rival: "s1" }), "Rival has something that isn't in Characters or Foes.");
   assert.match(no({ worn: { feet: "g1" } })!, /doesn't go there/);
+});
+
+test("a Media field is picked from the world's media library, and the rules get the id it has there", () => {
+  const m = structuredClone(b) as any;
+  Object.assign(m.kinds.pc.fields, { portrait: { type: "media", name: "portrait" }, sounds: { type: "media[]", name: "sounds" }, faces: { type: "map<sizes,media>", name: "faces" } });
+  assert.deepEqual(blanksOf(m, "pc").slice(-3).map((x) => [x.key, x.type, x.many, x.keys, x.starts, x.holds, x.noList]), [["portrait", "media", false, null, null, "", false], ["sounds", "media", true, null, null, "", false], ["faces", "media", false, ["small", "medium"], null, "", false]]);
+  const values = { name: "Annika", portrait: "m1", sounds: ["m2", "m1"], faces: { small: "m2", medium: null } }, h = { id: "a", in: "characters", is: "pc", values }, library = [inLibrary("m1"), inLibrary("m2")];
+  assert.equal(cantFill(m, "pc", values) ?? cantPick(m, h, library), undefined);
+  const [first, ...rest] = inLists(m, [h, ...library]).flatMap((l) => l.things.map((t) => t.thing as any));
+  assert.deepEqual([rest, first.portrait, first.sounds, first.faces], [[], "m1", ["m2", "m1"], { small: "m2" }]);
+  assert.equal(filledIn(m, "pc", values, [h, inLibrary("m2")]).portrait, null, "one that's gone isn't there");
+  assert.equal(cantPick(m, { ...h, values: { portrait: "a" } }, [h, ...library]), "Portrait has something that isn't in Media.");
+  assert.equal(cantFill(m, "pc", { portrait: 3 }), "Portrait has to be something in the world's media.");
+  m.kinds.pc.fields.portrait.type = "text";
+  assert.equal(filledIn(m, "pc", values, [h, ...library]).portrait, null, "a field that's Text now doesn't read what was picked for it");
 });

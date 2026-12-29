@@ -50,6 +50,10 @@ export type UploadTicket = z.infer<typeof UploadTicket>;
 export const RegisterMedia = z.object({ assetId: Id });
 export type RegisterMedia = z.infer<typeof RegisterMedia>;
 
+/** POST /worlds/:w/media/generate (the world's GM): makes a picture of what's described and adds it to the library. */
+export const GenerateMedia = z.object({ description: z.string().trim().min(1).max(4000) }).strict();
+export type GenerateMedia = z.infer<typeof GenerateMedia>;
+
 /** Something that uses an asset (an item's image), for refusing a removal and for the card. */
 export const MediaUser = z.object({ kind: z.string(), id: Id, name: z.string() });
 export type MediaUser = z.infer<typeof MediaUser>;
@@ -88,6 +92,7 @@ export type MediaInUse = z.infer<typeof MediaInUse>;
 export const G6_ROUTES = {
   uploads: (w: string) => `/worlds/${w}/media/uploads`,
   media: (w: string) => `/worlds/${w}/media`,
+  generate: (w: string) => `/worlds/${w}/media/generate`,
   asset: (w: string, m: string) => `/worlds/${w}/media/${m}`,
 } as const;
 

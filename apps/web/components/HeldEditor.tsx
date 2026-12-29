@@ -1,18 +1,22 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import type { HeldBlank, HeldList, HeldThing } from "@wanderlust/contracts";
+import type { HeldBlank, HeldList, HeldThing, MediaAsset } from "@wanderlust/contracts";
 import { Button, Field, Input, Section, Select } from "@wanderlust/ui";
 import { asWords, nice } from "@wanderlust/engine/system/phrases";
 import { addHeld, removeHeld, saveHeld } from "../app/holds-actions";
 import { typedFrom, valuesFrom, type Typed } from "../lib/held";
 import { useConfirm } from "./Confirm";
+import { MediaField } from "./MediaField";
 
 type Pick = { id: string; name: string };
+/** The world's media, and how something new joins it. */
+type Media = { worldId: string; assets: MediaAsset[]; added: (a: MediaAsset) => void };
 const shown = (v: string) => nice(asWords(v));
 
 /** One value of a field, by its type; the empty one is nothing. */
-function Control({ b, picks, value, set, ...rest }: { b: HeldBlank; picks: Pick[]; value: string; set: (v: string) => void; id?: string; "aria-label"?: string }) {
+function Control({ b, picks, media, value, set, ...rest }: { b: HeldBlank; picks: Pick[]; media: Media; value: string; set: (v: string) => void; id?: string; "aria-label"?: string }) {
+  if (b.type === "media") return <MediaField {...media} label={rest["aria-label"] ?? b.label} value={value} set={set} />;
   if (b.type === "yes-no" || b.type === "choice" || b.type === "pick") return (
     <Select {...rest} value={value} onChange={(e) => set(e.target.value)}>
       <option value="">—</option>
@@ -23,19 +27,19 @@ function Control({ b, picks, value, set, ...rest }: { b: HeldBlank; picks: Pick[
 }
 
 /** A field that holds several: one for each of an enum's values, or a list. */
-function Several({ b, picks, id, typed, set }: { b: HeldBlank; picks: Pick[]; id: string; typed: string[] | Record<string, string>; set: (v: string[] | Record<string, string>) => void }) {
+function Several({ b, picks, media, id, typed, set }: { b: HeldBlank; picks: Pick[]; media: Media; id: string; typed: string[] | Record<string, string>; set: (v: string[] | Record<string, string>) => void }) {
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
       <legend className="mb-1.5 p-0 text-label text-fg-secondary">{b.label}</legend>
       {b.keys ? (
-        <div className="grid gap-3 md:grid-cols-3">
-          {b.keys.map((k) => <Field key={k} id={`${id}-${k}`} label={shown(k)}><Control b={b} picks={picks} value={(typed as Record<string, string>)[k] ?? ""} set={(v) => set({ ...(typed as Record<string, string>), [k]: v })} /></Field>)}
+        <div className={b.type === "media" ? "flex flex-col gap-4" : "grid gap-3 md:grid-cols-3"}>
+          {b.keys.map((k) => b.type === "media" ? <div key={k} className="flex flex-col gap-1.5"><span className="text-label text-fg-secondary">{shown(k)}</span><Control aria-label={`${b.label}, ${shown(k)}`} b={b} picks={picks} media={media} value={(typed as Record<string, string>)[k] ?? ""} set={(v) => set({ ...(typed as Record<string, string>), [k]: v })} /></div> : <Field key={k} id={`${id}-${k}`} label={shown(k)}><Control b={b} picks={picks} media={media} value={(typed as Record<string, string>)[k] ?? ""} set={(v) => set({ ...(typed as Record<string, string>), [k]: v })} /></Field>)}
         </div>
       ) : (
         <>
           {(typed as string[]).map((v, i) => (
             <div key={i} className="flex items-center gap-2">
-              <Control aria-label={`${b.label} ${i + 1}`} b={b} picks={picks} value={v} set={(x) => set((typed as string[]).map((y, n) => (n === i ? x : y)))} />
+              <Control aria-label={`${b.label} ${i + 1}`} b={b} picks={picks} media={media} value={v} set={(x) => set((typed as string[]).map((y, n) => (n === i ? x : y)))} />
               <Button type="button" kind="ghost" aria-label={`Take out ${b.label} ${i + 1}`} onClick={() => set((typed as string[]).filter((_, n) => n !== i))}>Take out</Button>
             </div>
           ))}
@@ -57,11 +61,12 @@ function about(b: HeldBlank, picks: Pick[]): string | null {
 }
 
 /** One of the things a world holds, or a new one: the fields its entity has, each by its type. Everything shown is saved. */
-export function HeldEditor({ worldId, here, list, of, initial, picks, pickedBy }: { worldId: string; here: string; list: string; of: HeldList["can"][number]; initial: HeldThing | null; picks: Record<string, Pick[]>; /** What has this one picked. */ pickedBy: string[] }) {
+export function HeldEditor({ worldId, here, list, of, initial, picks, media, pickedBy }: { worldId: string; here: string; list: string; of: HeldList["can"][number]; initial: HeldThing | null; picks: Record<string, Pick[]>; media: MediaAsset[]; /** What has this one picked. */ pickedBy: string[] }) {
   const router = useRouter(), confirm = useConfirm();
   const [loaded, setLoaded] = useState(initial);
   const [typed, setTyped] = useState<Typed>(() => typedFrom(of.blanks, initial?.values ?? {}));
   const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
+  const [assets, setAssets] = useState(media), library = { worldId, assets, added: (a: MediaAsset) => setAssets((all) => [a, ...all]) };
   const [busy, start] = useTransition();
   const dirty = !loaded || JSON.stringify(typed) !== JSON.stringify(typedFrom(of.blanks, loaded.values));
   const set = (key: string) => (v: Typed[string]) => { setNote(null); setTyped((t) => ({ ...t, [key]: v })); };
@@ -91,8 +96,9 @@ export function HeldEditor({ worldId, here, list, of, initial, picks, pickedBy }
           {of.blanks.map((b) => {
             const id = `held-${b.key}`, can = picks[b.key] ?? [], hint = about(b, can);
             if (!b.type) return <div key={b.key} className="flex flex-col gap-1.5"><span className="text-label text-fg-secondary">{b.label}</span><p className="m-0 text-small text-fg-muted">{about(b, [])}</p></div>;
-            if (b.keys || b.many) return <div key={b.key} className="flex flex-col gap-1.5"><Several b={b} picks={can} id={id} typed={typed[b.key] as string[]} set={set(b.key)} />{hint && <p className="m-0 text-small text-fg-muted">{hint}</p>}</div>;
-            return <Field key={b.key} id={id} label={b.label} hint={hint}><Control b={b} picks={can} value={typed[b.key] as string} set={set(b.key)} /></Field>;
+            if (b.keys || b.many) return <div key={b.key} className="flex flex-col gap-1.5"><Several b={b} picks={can} media={library} id={id} typed={typed[b.key] as string[]} set={set(b.key)} />{hint && <p className="m-0 text-small text-fg-muted">{hint}</p>}</div>;
+            if (b.type === "media") return <div key={b.key} className="flex flex-col gap-1.5"><span className="text-label text-fg-secondary">{b.label}</span><Control b={b} picks={can} media={library} value={typed[b.key] as string} set={set(b.key)} /></div>;
+            return <Field key={b.key} id={id} label={b.label} hint={hint}><Control b={b} picks={can} media={library} value={typed[b.key] as string} set={set(b.key)} /></Field>;
           })}
         </Section>
       </fieldset>

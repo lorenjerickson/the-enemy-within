@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Query, Req } from "@nestjs/common";
-import { ChangeMedia, MediaFilter, RegisterMedia, UploadRequest, kindOfType, type MediaAsset, type MediaList, type UploadTicket } from "@wanderlust/contracts";
+import { ChangeMedia, GenerateMedia, MediaFilter, RegisterMedia, UploadRequest, kindOfType, type MediaAsset, type MediaList, type UploadTicket } from "@wanderlust/contracts";
 import type { ArtifactId } from "@wanderlust/domain";
 import {
   UPLOAD_SECONDS, VIEW_SECONDS, beginUpload, changeMedia, clearStale, getMedia, listMedia, mediaKey, notFound, refused,
@@ -7,7 +7,7 @@ import {
 } from "@wanderlust/services";
 import { signed } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
-import { OBJECTS, REPOS, type Repos } from "./deps.ts";
+import { OBJECTS, PICTURES, REPOS, type MakePicture, type Repos } from "./deps.ts";
 
 /**
  * The G6 calls (packages/contracts/src/g6.ts; G0e API-21): a world's media library, for its GM. The browser uploads
@@ -16,7 +16,7 @@ import { OBJECTS, REPOS, type Repos } from "./deps.ts";
  */
 @Controller("worlds/:w/media")
 export class MediaController {
-  constructor(@Inject(REPOS) private readonly repos: Repos, @Inject(OBJECTS) private readonly store: ObjectStore | null) {}
+  constructor(@Inject(REPOS) private readonly repos: Repos, @Inject(OBJECTS) private readonly store: ObjectStore | null, @Inject(PICTURES) private readonly pictures: MakePicture | null) {}
 
   private objects(): ObjectStore {
     if (!this.store) throw refused("no-storage", "Media storage isn't set up on this server (see .env.example).");
@@ -54,6 +54,21 @@ export class MediaController {
     const m = await registerUpload(this.repos.authoring, this.repos.media, this.objects(), s, assetId as ArtifactId);
     if (before?.status === "pending") await this.repos.usage.record(s, "media-stored", 1, m.bytes);
     return this.view(s, m, []);
+  }
+
+  /** A picture made from its description, added to the library like an upload; it's named by the description. */
+  @Post("generate")
+  @Needs({ changes: true })
+  async generate(@Req() req: unknown, @Body() body: unknown): Promise<MediaAsset> {
+    const { description } = GenerateMedia.parse(body), s = this.scope(req), objects = this.objects();
+    if (!this.pictures) throw refused("no-generator", "Generating pictures isn't set up on this server (OPENAI_API_KEY in .env.example).");
+    const { bytes, contentType } = await this.pictures(description);
+    const name = description.length > 60 ? description.slice(0, 60).replace(/\s+\S*$/, "") + "…" : description;
+    const m = await beginUpload(this.repos.authoring, this.repos.media, s, { name, kind: "image", use: "other", contentType, bytes: bytes.byteLength });
+    await objects.put(mediaKey(s.worldId, m.id), bytes, contentType);
+    const made = await registerUpload(this.repos.authoring, this.repos.media, objects, s, m.id);
+    await this.repos.usage.record(s, "media-stored", 1, made.bytes);
+    return this.view(s, made, []);
   }
 
   @Get()

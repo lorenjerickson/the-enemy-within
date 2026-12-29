@@ -6,7 +6,7 @@ import { APP_FILTER, APP_GUARD, NestFactory } from "@nestjs/core";
 import { AuthGuard } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
 import type { Verify } from "./auth/tokens.ts";
-import { DRAFTS, MAILER, OBJECTS, REPOS, SECOND, SETTINGS, VALUES, VERIFY, noDrafts, noValues, type Drafts, type Repos, type Settings, type Values } from "./deps.ts";
+import { DRAFTS, MAILER, OBJECTS, PICTURES, REPOS, SECOND, SETTINGS, VALUES, VERIFY, noDrafts, noValues, type Drafts, type MakePicture, type Repos, type Settings, type Values } from "./deps.ts";
 import { G3_CONTROLLERS } from "./authoring.routes.ts";
 import { Outbox, type Mailer } from "./mail/mailer.ts";
 import { G2_CONTROLLERS } from "./routes.ts";
@@ -49,7 +49,7 @@ class HealthController {
   }
 }
 
-export type ApiDeps = { repos: Repos; verify: Verify; settings: Settings; mailer?: Mailer; drafts?: Drafts; queue?: Partial<QueueSettings>; objects?: ObjectStore | null; presence?: Presence; values?: Values; second?: number | null };
+export type ApiDeps = { repos: Repos; verify: Verify; settings: Settings; mailer?: Mailer; drafts?: Drafts; queue?: Partial<QueueSettings>; objects?: ObjectStore | null; pictures?: MakePicture | null; presence?: Presence; values?: Values; second?: number | null };
 
 /** The API from its parts: main.ts gives it PostgreSQL and Auth0; tests give it in-memory stores and their own keys. */
 export async function createApi(deps: ApiDeps, controllers: Type[] = []) {
@@ -68,6 +68,7 @@ export async function createApi(deps: ApiDeps, controllers: Type[] = []) {
       ActionClock,
       { provide: VERIFY, useValue: deps.verify },
       { provide: OBJECTS, useValue: deps.objects ?? null },
+      { provide: PICTURES, useValue: deps.pictures ?? null },
       { provide: SETTINGS, useValue: deps.settings },
       {
         provide: DRAFTS,

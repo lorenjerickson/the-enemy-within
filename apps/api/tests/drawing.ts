@@ -44,8 +44,8 @@ export const wired = (...ws: string[]) => ws.map((w, i) => { const [a, b] = w.sp
 export const diagram = (cards: Drawn[], wires: object[] = []) => ({ version: 1, cards, wires });
 export const n = (id: string, kind: string, ins: object[], more: object = {}) => ({ id, kind, x: 0, y: 0, in: ins, ...more });
 
-export async function start(values?: Values, stores?: Parameters<typeof setUp>[2], second?: number | null) {
-  const t = await setUp([], undefined, stores, undefined, undefined, undefined, values, second), gm = await t.token("email|gm", "loren@example.test");
+export async function start(values?: Values, stores?: Parameters<typeof setUp>[2], second?: number | null, objects?: Parameters<typeof setUp>[5]) {
+  const t = await setUp([], undefined, stores, undefined, undefined, objects, values, second), gm = await t.token("email|gm", "loren@example.test");
   const call = (path: string, json?: unknown, method = json === undefined ? "GET" : "POST") => t.call(path, gm, method === "GET" ? {} : { method, json });
   const ok = async (path: string, json?: unknown, method?: string) => { const r = await call(path, json, method); assert.ok(r.status < 300, `${path}: ${JSON.stringify(r.body)}`); return r.body; };
   const me = (await ok("/me")).id;

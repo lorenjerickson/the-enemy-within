@@ -1,8 +1,8 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Req } from "@nestjs/common";
 import { ChangeHeld, CreateHeld, IF_MATCH, type HeldList, type HeldThing } from "@wanderlust/contracts";
 import type { ArtifactId } from "@wanderlust/domain";
-import { blanksOf, cantFill, cantPick, filledIn, inLists, picksIn, worldLists, type Held } from "@wanderlust/engine/system/held-by-world";
-import { invalid, notFound, type FoldedArtifact, type LinkInput, type WorldScope } from "@wanderlust/services";
+import { blanksOf, cantFill, cantPick, filledIn, inLibrary, inLists, isPicked, picksIn, worldLists, type Held } from "@wanderlust/engine/system/held-by-world";
+import { invalid, listMedia, notFound, type FoldedArtifact, type LinkInput, type WorldScope } from "@wanderlust/services";
 import { signed } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
 import { DRAFTS, REPOS, type Drafts, type Repos } from "./deps.ts";
@@ -35,8 +35,11 @@ const linksOf = (system: PlayedSystem, is: string, values: Record<string, unknow
   }
   return [...by.values()];
 };
-/** What a world holds, as it's kept: all of it, whether or not its system still has a place for it. */
-export const heldIn = async (repos: Repos, s: WorldScope): Promise<Kept[]> => (await repos.authoring.list(s, "thing")).map(keptOf);
+/** What a world holds, as it's kept, and what's in its media library: all of it, whether or not its system still has a place for it. */
+export const heldIn = async (repos: Repos, s: WorldScope): Promise<Kept[]> => {
+  const [things, media] = await Promise.all([repos.authoring.list(s, "thing"), listMedia(repos.authoring, repos.media, s)]);
+  return [...things.map(keptOf), ...media.map((m) => ({ ...inLibrary(m.id), revision: 0 }))];
+};
 
 const nameOf = (system: PlayedSystem, h: Held) => inLists(system.bundle, [h]).flatMap((l) => l.things)[0]?.name ?? "";
 const view = (system: PlayedSystem, h: Kept, all: Kept[]): HeldThing =>
@@ -58,7 +61,7 @@ export class WorldHoldsController {
   private kept(system: PlayedSystem, h: Held, all: Kept[]) {
     const bad = cantFill(system.bundle, h.is, h.values) ?? cantPick(system.bundle, h, all);
     if (bad) throw invalid(bad);
-    const links = linksOf(system, h.is, h.values), picks = new Set(blanksOf(system.bundle, h.is).filter((b) => b.type === "pick").map((b) => b.key));
+    const links = linksOf(system, h.is, h.values), picks = new Set(blanksOf(system.bundle, h.is).filter(isPicked).map((b) => b.key));
     return { name: nameOf(system, h), links, values: Object.fromEntries(Object.entries(h.values).filter(([k]) => !picks.has(k))) as Record<string, never>, picks };
   }
 
