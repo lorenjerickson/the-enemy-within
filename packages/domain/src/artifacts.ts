@@ -40,6 +40,8 @@ export const ARTIFACT_KINDS = [
   "discovery",
   "assertion",
   "objective",
+  // what a world holds of its system's own entities, as its World entity says
+  "thing",
 ] as const;
 
 export const ArtifactKind = z.enum(ARTIFACT_KINDS);
@@ -298,6 +300,13 @@ export const DiscoveryFields = z.object({ name: z.string().min(1), text: z.strin
 export const DiscoverySpotFields = z.object({ at: MapSpot }).catchall(JsonValue);
 /** F5b: an objective (its GM notes are its GM-only facet; whom it's for, what completes it, its scripts and discoveries are links). */
 export const ObjectiveFields = z.object({ name: z.string().min(1), text: z.string().optional(), party: z.boolean().optional() }).catchall(JsonValue);
+/**
+ * One of the things a world holds: the World field it's in, which of its system's entities it is, and what was filled in,
+ * by the keys the entity's fields are read by. `is` is the system's own id for the entity, not another artifact's, so it's
+ * the one identity a field may hold. `name`: what it was called when it was last saved, for a list of what changed.
+ */
+export const ThingFields = z.object({ name: z.string(), in: z.string().min(1), is: z.string().min(1), values: z.record(z.string(), JsonValue) });
+export type ThingFields = z.infer<typeof ThingFields>;
 export const ControlFields = z.object({ edge: z.enum(["top", "right", "bottom", "left"]), label: z.string().min(1), icon: z.string().optional() }).catchall(JsonValue);
 
 /**
@@ -332,6 +341,7 @@ export const ARTIFACT_SHAPES = {
   discovery: DiscoveryFields,
   discovery_placement: DiscoverySpotFields,
   objective: ObjectiveFields,
+  thing: ThingFields,
 } satisfies { [K in ArtifactKind]: z.ZodType<Record<string, Json>> };
 export type ArtifactShapes = { [K in ArtifactKind]: z.infer<(typeof ARTIFACT_SHAPES)[K]> };
 /** The fields of one kind of artifact. */
@@ -343,7 +353,7 @@ const issues = (e: z.ZodError) => e.issues.map((i) => `${i.path.join(".") || "fi
  * some fields. Gives the problems, or undefined if there are none.
  */
 export function fieldProblems(kind: ArtifactKind, fields: unknown, partial = false): string | undefined {
-  const shared = ArtifactFields.safeParse(fields);
+  const shared = ArtifactFields.safeParse(kind === "thing" && fields && typeof fields === "object" ? { ...fields, is: "" } : fields);
   if (!shared.success) return issues(shared.error);
   const shape = ARTIFACT_SHAPES[kind];
   const own = (partial && shape instanceof z.ZodObject ? shape.partial() : shape).safeParse(fields);

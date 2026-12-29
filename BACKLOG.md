@@ -6,6 +6,12 @@
 
 ## System diagrams · 2026-12-24
 
+**A world holds what your World entity says · 2026-12-29.** Loren: "merge it, and yes, that's the correct approach" (the World entity decides what a world holds). Each field on World that is a list of the designer's own entities, such as `characters`, a List of Character, is a page in every world on that system. There the GM adds, changes and removes them, filling in the fields drawn on the entity, from what it starts as. World's own rules and World home see them. Built on `slice/world-holds`, not merged. It adds a database migration (0023).
+- Fields filled in: Number, Text, Boolean, Dice formula, an enum, lists of those, and maps from an enum to them.
+- Fixed on the way: a starting value under an enum's value kept the capitals it was typed with until the next save, so nothing found it.
+- Known: renaming an enum's value (not a field) leaves what was filled in under the old name unused. A field taken off the system leaves its values kept but unused.
+- Not built: fields that hold other entities are shown but can't be filled in; World's own fields that aren't lists; campaigns, runs, the map editor and Discoveries don't use what a world holds yet.
+
 **A world on your own system has no Turn of the Century pages.** Loren, 2026-12-29: "none of the surrounding plumbing in world, campaign and run use the same system model. So from here forward we will work top-down, complete the integration of system and world, then system and campaign, then system and run"; asked whether the pages should go before their replacements exist: "agreed". Built on `slice/own-system-worlds`, merged into local main 2026-12-29 on Loren's "merge it" (`f0aae272`), not pushed. In a world on any system but Turn of the Century, Bestiary, Items, Characters, Professions, Effects and Rules are gone from the navigation, their addresses give "not found", and World home and its guide don't ask for them. What such a world already holds is kept, out of sight. Worlds on Turn of the Century are as they were.
 
 - Known: a system copied from Turn of the Century counts as the designer's own, so its worlds lose the pages too. The map editor and Discoveries still offer the world's creatures, items and rolls.

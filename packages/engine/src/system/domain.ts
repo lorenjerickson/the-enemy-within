@@ -81,6 +81,11 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
     const same = c.stands && entities.slice(0, i).find((x) => x.stands === c.stands);
     if (same) problems.push(`${same.name} and ${c.name} can't both be the same tokens on the map.`);
   }
+  /** One of an enum's values as its list has it, by its row. A value just typed has the capitals it was typed with; its list doesn't. */
+  const word = (list: Card | undefined, row: unknown): string | undefined => {
+    const name = list?.rows.find((x) => x.id === row)?.name, all = (out as unknown as { lists?: Record<string, { values?: unknown[] }> }).lists?.[list?.list ?? ""]?.values;
+    return name === undefined ? undefined : (Array.isArray(all) ? all : []).map(String).find((x) => plain(x) === plain(name)) ?? name;
+  };
   // What an entity's fields start as, by the word each field is read by. One of another type than its field is now isn't kept.
   for (const c of entities) if (kinds[c.id]?.drawn) {
     const fields = Object.entries(fieldsOf(kinds, c.id)), values: Record<string, unknown> = {};
@@ -88,12 +93,12 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
       const [key, f] = fields.find(([, x]) => x.row === row || row.startsWith(x.row + "/")) ?? [], map = mapOf(f?.type ?? ""), each = eachOf(f?.type ?? "");
       if (!key || !f || (row !== f.row) !== !!(map || each)) continue;
       const type = map ? map.value : each ?? f.type, list = cards.find((x) => x.list && x.list === type), choices = oneOf(type) ?? [type];
-      const is = list ? list.rows.find((x) => x.id === v)?.name : typeof v === "string" && kinds[v] && lineage((x) => kinds[x]?.kindOf, v).some((x) => choices.includes(x)) ? { $start: v }
+      const is = list ? word(list, v) : typeof v === "string" && kinds[v] && lineage((x) => kinds[x]?.kindOf, v).some((x) => choices.includes(x)) ? { $start: v }
         : typeof v === ({ int: "number", bool: "boolean", text: "string", diceFormula: "string" } as Record<string, string>)[type] ? v : undefined;
       if (is === undefined) continue;
       if (each) { values[key] = { ...(values[key] as object | undefined), [row.slice(f.row!.length + 1)]: is }; continue; } // the first, the second…
       if (!map) { values[key] = is; continue; }
-      const under = cards.find((x) => x.list === map.key)?.rows.find((x) => x.id === row.slice(f.row!.length + 1))?.name;
+      const under = word(cards.find((x) => x.list === map.key), row.slice(f.row!.length + 1));
       if (under !== undefined) values[key] = { ...(values[key] as object | undefined), [under]: is };
     }
     if (Object.keys(values).length) kinds[c.id]!.values = values;

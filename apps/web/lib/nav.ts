@@ -14,8 +14,8 @@ const item = (key: string, label: string, icon: IconName, base: string, paths: s
 /** The areas that hold Turn of the Century's own things: not in a world on a system of the designer's own. */
 const CENTURY = ["bestiary", "items", "characters", "professions", "effects", "rules"];
 
-/** A world's navigation: Atlas, Bestiary, Items, Characters, Professions, Effects, Rules, Discoveries, Objectives, Media, Campaigns. */
-export function worldNav(w: string, ownSystem = false): Item[] {
+/** A world's navigation: Atlas, Bestiary, Items, Characters, Professions, Effects, Rules, Discoveries, Objectives, Media, Campaigns. `holds`: the lists its system's World entity has, each with its own page after Atlas. */
+export function worldNav(w: string, ownSystem = false, holds: { key: string; label: string }[] = []): Item[] {
   const b = `/worlds/${w}`;
   const all = [
     item("atlas", "Atlas", "map", b, ["maps"]),
@@ -31,7 +31,8 @@ export function worldNav(w: string, ownSystem = false): Item[] {
     item("media", "Media", "image", b, ["media"]),
     item("campaigns", "Campaigns", "book", b, ["campaigns"]),
   ];
-  return ownSystem ? all.filter((i) => !CENTURY.includes(i.key)) : all;
+  const own = holds.map((l) => item(`holds-${l.key}`, l.label, "list", b, [`holds/${l.key}`]));
+  return ownSystem ? [all[0]!, ...own, ...all.slice(1).filter((i) => !CENTURY.includes(i.key))] : all;
 }
 
 /** A campaign's navigation: its own areas, Players and Runs. */

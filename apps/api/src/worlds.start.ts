@@ -1,5 +1,6 @@
 import { Controller, HttpCode, Inject, Post, Req } from "@nestjs/common";
 import type { WorldStarted } from "@wanderlust/contracts";
+import { heldThing, inLists, type Held } from "@wanderlust/engine/system/held-by-world";
 import { callIt, named, reached, valuesOf, whatIs } from "@wanderlust/engine/system/live";
 import type { Thing } from "@wanderlust/engine/system/on-the-map";
 import { builtIn } from "@wanderlust/engine/system/platform";
@@ -7,6 +8,7 @@ import type { WorldScope } from "@wanderlust/services";
 import { signed } from "./auth/guard.ts";
 import { REPOS, type Repos } from "./deps.ts";
 import { systemOf, type PlayedSystem } from "./system.ts";
+import { heldIn } from "./world-holds.ts";
 
 type Someone = { id: string; name: string };
 /** What the rules just made is known by what holds it and where, so it's the same one each time. */
@@ -21,18 +23,21 @@ export function nameMade(from: Thing[], known: Set<Thing>, first = "") {
   for (const t of from) go(t, first + idOf(t));
 }
 /**
- * Starts a world: it's there, on its system, with everyone in it as a user, and
- * its own rules hear that it's ready. This happens each time a world is opened, and nothing of it is kept: what the rules
+ * Starts a world: it's there, on its system, with everyone in it as a user and what the GM put
+ * in its lists, and its own rules hear that it's ready. This happens each time a world is opened, and nothing of it is kept: what the rules
  * make has the same id every time, so what changes later in a run finds it again.
  */
-export function startWorld(system: PlayedSystem, name: string, gm: Someone, others: Someone[] = []): { world?: Thing; users: Map<string, Thing>; problem: string | null } {
+export function startWorld(system: PlayedSystem, name: string, gm: Someone, others: Someone[] = [], /** What the GM put in it. */ held: Held[] = []): { world?: Thing; users: Map<string, Thing>; problem: string | null } {
   const bundle = system.bundle as { system?: { id?: string; name?: string } }, diagram = (system.bundle as { diagram?: { cards: object[] } }).diagram, [is, whose, on] = [builtIn(diagram, "world"), builtIn(diagram, "user"), builtIn(diagram, "system")];
   const make = (entity: string, id: string, called: string) => named({ ...system.starts(entity), $is: entity, name: called } as Thing, id);
   /** Whoever was someone the app filled in before there were users is known by what the logs of runs from then call them. */
   const user = whose?.id === "app-player" ? "player:" : "user:";
   const fresh = () => {
     const users = new Map(whose ? [gm, ...others].map((u) => [u.id, make(whose.id, user + u.id, u.name)]) : []), known: Record<string, unknown> = { name, owner: users.get(gm.id), system: on && make(on.id, "system", bundle.system?.name ?? "") };
-    return { users, ...(is ? { world: Object.assign(make(is.id, "world", name), Object.fromEntries(is.fills.flatMap((k) => (known[k] === undefined ? [] : [[k, known[k]]])))) } : {}) };
+    if (!is) return { users };
+    const world = Object.assign(make(is.id, "world", name), Object.fromEntries(is.fills.flatMap((k) => (known[k] === undefined ? [] : [[k, known[k]]])))) as Thing;
+    for (const { list, things } of inLists(system.bundle, held)) if (things.length) world[list.key] = [...((world[list.key] as Thing[] | undefined) ?? []), ...things.map((t) => named(heldThing(system.bundle, t.held), "thing:" + t.held.id))];
+    return { users, world };
   };
   const made = fresh() as { world?: Thing; users: Map<string, Thing> };
   if (!made.world) return { ...made, problem: null };
@@ -50,8 +55,8 @@ export class StartWorldController {
   @Post()
   @HttpCode(200)
   async start(@Req() req: unknown): Promise<WorldStarted> {
-    const s = signed(req).scope as WorldScope, [world, system] = await Promise.all([this.repos.scopes.world(s), systemOf(this.repos, s)]);
-    const gm = await this.repos.accounts.byId(world.gmUserId), { world: thing, problem } = startWorld(system, world.name, { id: world.gmUserId, name: gm?.name ?? "The GM" });
+    const s = signed(req).scope as WorldScope, [world, system, held] = await Promise.all([this.repos.scopes.world(s), systemOf(this.repos, s), heldIn(this.repos, s)]);
+    const gm = await this.repos.accounts.byId(world.gmUserId), { world: thing, problem } = startWorld(system, world.name, { id: world.gmUserId, name: gm?.name ?? "The GM" }, [], held);
     return { world: thing ? { name: callIt(system.bundle, thing), what: whatIs(system.bundle, thing), values: valuesOf(system.bundle, thing) } : null, problem };
   }
 }

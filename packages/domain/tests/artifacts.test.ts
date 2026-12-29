@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ArtifactFields, ArtifactId, identityIn } from "../src/index.ts";
+import { ArtifactFields, ArtifactId, fieldProblems, identityIn } from "../src/index.ts";
 
 const id = "01938a4e-7c1f-7a3b-9d2e-4f5a6b7c8d9e";
 
@@ -18,4 +18,12 @@ test("fields hold values and shapes, never another artifact's identity (D14a)", 
   const refused = ArtifactFields.safeParse({ name: "Sword", container: id });
   assert.ok(!refused.success);
   assert.match(refused.error.issues[0]!.message, /references are links/);
+});
+
+test("what a world holds says which of its system's entities it is, and holds no other identity", () => {
+  const id = "50bc870f-3b28-4403-ae4d-73e5b763d759", one = { name: "Annika", in: "characters", is: id, values: { name: "Annika", strength: 14 } };
+  assert.equal(fieldProblems("thing", one), undefined);
+  assert.equal(fieldProblems("thing", { values: { strength: 15 } }, true), undefined);
+  assert.match(fieldProblems("thing", { ...one, values: { friend: id } })!, /no identities/);
+  assert.match(fieldProblems("thing", { name: "x", in: "characters" })!, /is:|values:/);
 });

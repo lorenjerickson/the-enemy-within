@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { buttonClasses } from "@wanderlust/ui";
-import { api } from "../../../../../lib/api";
+import { api, must } from "../../../../../lib/api";
 import { place } from "../../../../../lib/scope";
 import { worldNav } from "../../../../../lib/nav";
 import { RenameButton } from "../../../../../components/F1Controls";
@@ -13,9 +13,9 @@ import { BUILD_A_WORLD_TITLE, missingWords, worldPart, worldSteps } from "../../
 export default async function WorldArea({ children, params }: { children: ReactNode; params: Promise<{ w: string }> }) {
   const { w } = await params;
   const p = await place(w);
-  const items = worldNav(w, p.ownSystem);
   const world = (await api()).world(w);
-  const [counts, home] = await Promise.all([world.counts(), world.home()]);
+  const [counts, home, holds] = await Promise.all([world.counts(), world.home(), p.ownSystem ? world.holds.lists().then(must) : []]);
+  const items = worldNav(w, p.ownSystem, holds);
   // W1: the guide "Build a world", from what the world holds; Continue goes to the first missing thing.
   // W1–W2: the spine's views, laid out as Figma's frames: without the world's navigation and header; Location's
   // map edge to edge.
@@ -24,7 +24,7 @@ export default async function WorldArea({ children, params }: { children: ReactN
   const next = home.ok && home.value.missing[0] ? missingWords(home.value.missing[0], w, home.value.unmapped, home.value.unlit) : null;
   return (
     <>
-    <AreaBody spineOn={spine} flushOn={flush} nav={<AreaNav label="World" title={p.worldName} subtitle="World" back={{ label: "All worlds", href: "/worlds" }} items={items} hideOn={[...spine, ...flush]} counts={counts.ok ? counts.value : undefined} />}>
+    <AreaBody spineOn={spine} flushOn={flush} nav={<AreaNav label="World" title={p.worldName} subtitle="World" back={{ label: "All worlds", href: "/worlds" }} items={items} hideOn={[...spine, ...flush]} counts={{ ...(counts.ok ? counts.value : {}), ...Object.fromEntries(holds.map((l) => [`holds-${l.key}`, l.things.length])) }} />}>
       <AreaHeader
         crumbs={p.worldName}
         items={items}

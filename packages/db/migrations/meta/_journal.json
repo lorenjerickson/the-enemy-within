@@ -162,6 +162,13 @@
       "when": 1798013098753,
       "tag": "0022_c1c_character_approval",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798581223966,
+      "tag": "0023_world_holds",
+      "breakpoints": true
     }
   ]
 }

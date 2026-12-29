@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { WorldHome as Home } from "@wanderlust/contracts";
+import type { HeldList, WorldHome as Home } from "@wanderlust/contracts";
 import { Chip, Icon, buttonClasses, type ChipTone } from "@wanderlust/ui";
 import { api, must } from "../../../../../lib/api";
 import { missingWords } from "../../../../../lib/guide";
@@ -7,7 +7,7 @@ import { missingWords } from "../../../../../lib/guide";
 type Tile = { key: string; label: string; href: string; count: string; chip: { tone: ChipTone; text: string } | null };
 
 /** World home's tiles: each area's count and what's missing, for a first campaign (W1; Figma page 1, frame 2). */
-function tiles(h: Home, w: string): Tile[] {
+function tiles(h: Home, w: string, holds: HeldList[]): Tile[] {
   const f = h.facts, b = `/worlds/${w}`;
   const optional = { tone: "muted" as const, text: "Optional" };
   const all: Tile[] = [
@@ -20,7 +20,9 @@ function tiles(h: Home, w: string): Tile[] {
     { key: "items", label: "Items", href: `${b}/items`, count: String(f.items), chip: f.items === 0 ? optional : null },
     { key: "discoveries", label: "Discoveries", href: `${b}/discoveries`, count: String(f.discoveries), chip: f.discoveries === 0 ? optional : null },
   ];
-  return f.ownSystem ? all.filter((t) => t.key === "locations" || t.key === "discoveries") : all;
+  // On a system of the designer's own, what it holds besides is what its World entity says.
+  const own = holds.map((l) => ({ key: `holds-${l.key}`, label: l.label, href: `${b}/holds/${l.key}`, count: String(l.things.length), chip: null }));
+  return f.ownSystem ? [all[0]!, ...own, all.at(-1)!] : all;
 }
 
 /**
@@ -31,7 +33,7 @@ export default async function WorldHome({ params }: { params: Promise<{ w: strin
   const { w } = await params;
   const world = (await api()).world(w);
   // Opening a world starts it, and what its own rules make of that is on the page.
-  const [home, started] = await Promise.all([world.home().then(must), world.start().then(must)]);
+  const [home, started, holds] = await Promise.all([world.home().then(must), world.start().then(must), world.holds.lists().then(must)]);
   const first = home.missing[0] ? missingWords(home.missing[0], w, home.unmapped, home.unlit) : null;
   return (
     <>
@@ -59,7 +61,7 @@ export default async function WorldHome({ params }: { params: Promise<{ w: strin
         </section>
       )}
       <ul aria-label="What's in this world" className="m-0 grid list-none gap-3 p-0 md:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] xl:grid-cols-5">
-        {tiles(home, w).map((t) => (
+        {tiles(home, w, holds).map((t) => (
           <li key={t.key}>
             <Link href={t.href} className="flex h-full flex-col gap-1.5 rounded-[8px] border border-line bg-surface-1 px-4 py-3.5 text-fg no-underline hover:bg-surface-2">
               <span className="text-label text-fg-secondary">{t.label}</span>
