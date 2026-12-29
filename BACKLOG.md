@@ -6,7 +6,7 @@
 
 ## System diagrams · 2026-12-24
 
-**A world holds what your World entity says · 2026-12-29.** Loren: "merge it, and yes, that's the correct approach" (the World entity decides what a world holds). Each field on World that is a list of the designer's own entities, such as `characters`, a List of Character, is a page in every world on that system. There the GM adds, changes and removes them, filling in the fields drawn on the entity, from what it starts as. World's own rules and World home see them. Built on `slice/world-holds`, not merged. It adds a database migration (0023).
+**A world holds what your World entity says · 2026-12-29.** Loren: "merge it, and yes, that's the correct approach" (the World entity decides what a world holds). Each field on World that is a list of the designer's own entities, such as `characters`, a List of Character, is a page in every world on that system. There the GM adds, changes and removes them, filling in the fields drawn on the entity, from what it starts as. World's own rules and World home see them. Merged into local main 2026-12-29 on Loren's "merge it" (`926fe660`), not pushed. It adds a database migration (0023).
 - Fields filled in: Number, Text, Boolean, Dice formula, an enum, lists of those, and maps from an enum to them.
 - Fixed on the way: a starting value under an enum's value kept the capitals it was typed with until the next save, so nothing found it.
 - Known: renaming an enum's value (not a field) leaves what was filled in under the old name unused. A field taken off the system leaves its values kept but unused.
