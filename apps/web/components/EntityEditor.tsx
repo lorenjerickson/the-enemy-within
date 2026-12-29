@@ -1,3 +1,4 @@
+import { byName } from "@wanderlust/contracts";
 import { Fragment, type ReactNode, useEffect, useState } from "react";
 import type { Diagram } from "@wanderlust/contracts";
 import { canBeGrantor, type Card, eventUsers, commandUsers, ruleFor, inherited, partsOf, type Part, type Row, renameEvent, row, setParts, startFields } from "../lib/diagram";
@@ -25,15 +26,14 @@ export function NameInput({ value, label, change, clean = (s) => s }: { value: s
 
 /** What an event carries, by the word for it. A list is chosen first, then what it's of. */
 function PartType({ doc, type, label, list, change }: { doc: Diagram; type: string; label: string; list?: boolean; change: (type: string) => void }) {
-  const names = (kind: string) => doc.cards.filter((c) => c.kind === kind && c.app !== "platform").map((c) => c.name);
+  const names = (kind: string) => doc.cards.filter((c) => c.kind === kind && c.app !== "platform").map((c) => c.name).sort((a, b) => a.localeCompare(b));
   const known: string[] = [...PRIMITIVES, ...names("enum"), ...names("entity")];
   const group = (kind: string, title: string) => names(kind).length > 0 && <optgroup label={title}>{names(kind).map((n) => <option key={n}>{n}</option>)}</optgroup>;
   return (
     <select className="nodrag nopan" aria-label={label} value={list && isList(type) ? "[]" : list && oneOfWords(type) ? "One of" : type} onChange={(e) => change(e.target.value === "[]" ? "Text[]" : e.target.value)}>
       {!known.includes(type) && !(list && (isList(type) || oneOfWords(type))) && <option value={type} disabled>{type || "Choose a type"}</option>}
-      {PRIMITIVES.map((p) => <option key={p}>{p}</option>)}
-      {list && <option value="[]">List of…</option>}
-      {list && <option value="One of" disabled={!names("entity").length}>One of…</option>}
+      {byName([...PRIMITIVES.map((name) => ({ value: name as string, name: name as string })), ...(list ? [{ value: "[]", name: "List of…" }, { value: "One of", name: "One of…" }] : [])])
+        .map((o) => <option key={o.value} value={o.value} disabled={o.value === "One of" && !names("entity").length}>{o.name}</option>)}
       {group("enum", "Enums")}
       {group("entity", "Entities")}
     </select>

@@ -1,3 +1,4 @@
+import { byName } from "@wanderlust/contracts";
 import { BUILT_NAMES, type BuiltIn, carried, isBuiltIn, PLATFORM, withBuiltIns } from "@wanderlust/engine/system/platform";
 import { COMPARISONS, comparisonCalled, isIn } from "@wanderlust/engine/system/comparisons";
 import { answersOf, NO, stepTitle, YES } from "@wanderlust/engine/system/value-steps";
@@ -258,7 +259,7 @@ export const partsOf = (event: Row): Part[] => partsIn(event.type);
 export function isaChoices(doc: Diagram, c: Card): { id: string; name: string }[] {
   const w = doc.wires.find((w) => w.target === c.id), type = (w && doc.cards.find((o) => o.id === w.source)?.rows.find((r) => r.id === w.sourceHandle)?.type) ?? "";
   const from = oneOfWords(type) ?? [type];
-  return [...(from.length > 1 && from.includes(ONE_OF_POSITION.name) ? [ONE_OF_POSITION] : []), ...doc.cards.filter((o) => o.kind === "entity" && o.name !== type && lineage(doc.cards, o).some((k) => from.includes(k.name)))];
+  return byName([...(from.length > 1 && from.includes(ONE_OF_POSITION.name) ? [ONE_OF_POSITION] : []), ...doc.cards.filter((o) => o.kind === "entity" && o.name !== type && lineage(doc.cards, o).some((k) => from.includes(k.name)))]);
 }
 /** Why something can't be connected to one of the steps that take several types, or nothing. */
 export function takenProblem(doc: Diagram, out: Row, t: Card, input: Row, source = doc.cards.find((c) => c.rows.includes(out))): string | undefined {
@@ -289,7 +290,7 @@ export const inherited = (doc: Diagram, card: Card) => lineage(doc.cards, card).
 /** The events it handles because what it's a kind of does. */
 export const handledAbove = (doc: Diagram, card: Card) => lineage(doc.cards, card).slice(1).reverse().flatMap((from) => from.rows.filter((r) => r.group === "Handles").map((r) => ({ from, r })));
 /** What an entity can be a kind of: anything but itself and its own kinds. */
-export const parentChoices = (doc: Diagram, card: Card) => doc.cards.filter((c) => c.kind === "entity" && c.app !== PLATFORM && !lineage(doc.cards, c).includes(card));
+export const parentChoices = (doc: Diagram, card: Card) => byName(doc.cards.filter((c) => c.kind === "entity" && c.app !== PLATFORM && !lineage(doc.cards, c).includes(card)));
 /** The rules that react to an event or publish it, and the entities that handle it without one yet. */
 export const eventUsers = (doc: Diagram, id: string) => [...new Set(doc.cards.flatMap((c) => [
   ...c.rows.filter((r) => r.group === "Handles" && r.event === id).map((r) => (ruleFor(doc, r.id) ? r.name : c.name)),

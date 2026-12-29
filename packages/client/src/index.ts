@@ -589,7 +589,7 @@ export function wanderlustClient(o: ClientOptions) {
       changeExample: (systemId: string, rule: string, n: number, example: Example, revision: number) => call("PUT", `/systems/${id(systemId)}/rules/${id(rule)}/examples/${n}`, RuleView, { example, revision }),
       happen: (systemId: string, body: Happen) => call("POST", `/systems/${id(systemId)}/sandbox/happen`, Happened, body),
     },
-    /** F1: the GM's worlds, campaigns and runs, the last opened first. */
+    /** F1: the GM's worlds, campaigns and runs, by name, the last opened marked. */
     dashboard: () => call("GET", "/dashboard", Dashboard),
     /** F1: tells the server what the screen just opened (for "Last opened"). */
     opened: (o: Opened) => call("PUT", "/me/opened", null, o),

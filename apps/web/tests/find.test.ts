@@ -27,7 +27,7 @@ const fight = doc([
 
 test("any part of a name finds it, whatever the case, with names that start with it first and what holds it last", () => {
   assert.deepEqual(says(fight, "ARMOR"), ["Armor | entity", "Creature | entity, has armor"]);
-  assert.deepEqual(says(fight, "att"), ["Attributes | entity", "attack declared | event, in Creature", "Resolve attack | rule"]);
+  assert.deepEqual(says(fight, "att"), ["attack declared | event, in Creature", "Attributes | entity", "Resolve attack | rule"]);
   assert.deepEqual(says(fight, "agil"), ["Attributes | entity, has agility"]);
   assert.deepEqual(says(fight, "slash"), ["Damage type | enum, has slashing"]);
   assert.deepEqual(says(fight, "action"), ["attack declared | event, in Creature, has action"]);
@@ -39,7 +39,7 @@ test("a step says which rule it's in, and one that no rule reaches says only tha
 });
 test("another model works the same way", () => {
   const library = doc([card("sh", "entity", "Bookshelf", [row("f", "Fields", "books", "Number")]), card("bo", "entity", "Book", [row("g", "Fields", "shelf", "Bookshelf")]), card("ge", "enum", "Genre", [row("v", "Values", "travel")])]);
-  assert.deepEqual(says(library, "book"), ["Bookshelf | entity", "Book | entity"]);
+  assert.deepEqual(says(library, "book"), ["Book | entity", "Bookshelf | entity"]);
   assert.deepEqual(says(library, "shelf"), ["Bookshelf | entity", "Book | entity, has shelf"]);
 });
 test("conditions, filters and the nodes drawn inside them are found, each with where it is", () => {

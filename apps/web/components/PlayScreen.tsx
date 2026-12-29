@@ -1,4 +1,5 @@
 "use client";
+import { alphabetical } from "@wanderlust/contracts";
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { getAccessToken } from "@auth0/nextjs-auth0";
 import { live } from "@wanderlust/client";
@@ -134,7 +135,7 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
     return () => clearInterval(timer);
   }, [gm, status]); // eslint-disable-line react-hooks/exhaustive-deps
   // Players the GM plays for this session; Play as ends for one they no longer play for.
-  const playedFor = gm && status === "in-session" ? (party?.members ?? []).filter((m) => party?.lobby?.who.some((x) => x.userId === m.userId && x.how === "played-for")) : [];
+  const playedFor = gm && status === "in-session" ? alphabetical(party?.members ?? [], (m) => m.player).filter((m) => party?.lobby?.who.some((x) => x.userId === m.userId && x.how === "played-for")) : [];
   useEffect(() => {
     if (playing && !playedFor.some((m) => m.userId === playing.userId)) void playAs(null);
   }, [playedFor.map((m) => m.userId).join(), playing?.userId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -459,12 +460,12 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
           <h2 className="eyebrow">At the table</h2>
           <ul className="plain people">
             <li><span className="avatar amber">GM</span><span><strong>You</strong><small>GM</small></span></li>
-            {spectators.map((s) => <li key={s}><span className="avatar">{initials(s)}</span><span><strong>{s}</strong><small>Spectator</small></span></li>)}
+            {alphabetical(spectators, (s) => s).map((s) => <li key={s}><span className="avatar">{initials(s)}</span><span><strong>{s}</strong><small>Spectator</small></span></li>)}
           </ul>
           {/* F6P2, as the old app's Session tool: the players' attendance, changed during play too, and Play as. */}
           {party && (status === "in-session" ? <Attendance run={run} party={party} manage onDone={setProblem} /> : (
             <ul className="plain people">
-              {party.members.map((m) => (
+              {alphabetical(party.members, (m) => m.player).map((m) => (
                 <li key={m.userId}><span className="avatar teal">{initials(m.player)}</span><span><strong>{m.player}</strong><small>Player · {m.character.name}</small></span></li>
               ))}
             </ul>
@@ -536,7 +537,7 @@ export function PlayScreen({ view, sight: first, party: firstParty, spectators, 
             <label className="play-field">Watch as
               <select value={watch ?? ""} onChange={(e) => void watchAs(e.target.value || null)}>
                 <option value="">Yourself: everything</option>
-                {party.members.map((m) => <option key={m.character.id} value={m.character.id}>{m.character.name}</option>)}
+                {alphabetical(party.members, (m) => m.character.name).map((m) => <option key={m.character.id} value={m.character.id}>{m.character.name}</option>)}
               </select>
             </label>
           )}

@@ -32,3 +32,9 @@ test("a Media field keeps the ids of what's chosen; one with nothing chosen isn'
   assert.deepEqual(typedFrom([one, several], { portrait: "m1", gallery: ["m2", "m1"] }), { portrait: "m1", gallery: ["m2", "m1"] });
   assert.deepEqual(valuesFrom([one, several], { portrait: "", gallery: ["m2", ""] }), { portrait: null, gallery: ["m2"] });
 });
+
+test("what can be picked from several of World's lists is one list by name", () => {
+  const thing = (id: string, name: string) => ({ id, is: "pc", name, what: "pc", revision: 1, values: {}, onMaps: [] }), list = (key: string, ...things: ReturnType<typeof thing>[]): HeldList => ({ key, label: key, can: [], things });
+  const friend = blank("friend", "pick", { from: [{ key: "a", label: "A" }, { key: "b", label: "B" }], of: ["pc"] });
+  assert.deepEqual(picksFor([list("a", thing("1", "Cora"), thing("2", "Tomas")), list("b", thing("3", "annika"), thing("4", "Mira"))], [friend]).friend!.map((x) => x.name), ["annika", "Cora", "Mira", "Tomas"]);
+});

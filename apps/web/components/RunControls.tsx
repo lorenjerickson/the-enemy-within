@@ -1,3 +1,4 @@
+import { alphabetical } from "@wanderlust/contracts";
 import { api, must } from "../lib/api";
 import { liveUrl } from "../lib/scope";
 import { ActionForm } from "./ActionForm";
@@ -42,7 +43,7 @@ export async function Watchers({ w, c, r }: { w: string; c: string; r: string })
         <ActionForm action={admitSpectator.bind(null, run)} className="inline">
           <select name="userId" aria-label="Spectator" required defaultValue="">
             <option value="" disabled>Choose a spectator</option>
-            {could.map((u) => <option key={u.id} value={u.id}>{label(u)}</option>)}
+            {alphabetical(could, label).map((u) => <option key={u.id} value={u.id}>{label(u)}</option>)}
           </select>
           <button type="submit">Let them watch</button>
         </ActionForm>

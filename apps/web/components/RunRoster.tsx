@@ -1,4 +1,5 @@
 "use client";
+import { alphabetical } from "@wanderlust/contracts";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import type { ChangeHealth, Party, RosterEntry, ScopeRef } from "@wanderlust/contracts";
@@ -86,7 +87,7 @@ export function RunParty({ scope, initial }: { scope: ScopeRef; initial: Party }
       <h3>The party</h3>
       {!party.members.length ? <p className="muted">No player has joined this run yet. Players join from their Tavern.</p> : (
         <ul className="plain">
-          {party.members.map((m) => (
+          {alphabetical(party.members, (m) => m.character.name).map((m) => (
             <li key={m.userId}>
               <strong>{m.character.name}</strong> <span className="muted">played by {m.player}</span>{" "}
               <button type="button" className="secondary small" disabled={busy} onClick={() => void takeOut(m)}>Take {m.character.name} out of the run</button>

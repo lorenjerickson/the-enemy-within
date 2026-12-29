@@ -1,3 +1,4 @@
+import { byName } from "@wanderlust/contracts";
 import { useState, type ReactNode } from "react";
 import type { Card } from "../lib/diagram";
 import { findRules, type ListedRule } from "../lib/rule-list";
@@ -15,7 +16,7 @@ export function RuleList({ rules, entities, open, create, more }: {
   const [trigger, setTrigger] = useState("");
   const [handler, setHandler] = useState("");
   const found = findRules(rules, query);
-  const publishers = entities.map((c) => ({ c, events: c.rows.filter((r) => r.group === "Publishes") })).filter((p) => p.events.length);
+  const publishers = entities.map((c) => ({ c, events: byName(c.rows.filter((r) => r.group === "Publishes")) })).filter((p) => p.events.length);
   const source = publishers.find((p) => p.events.some((e) => e.id === trigger))?.c;
   function close() {
     setAdding(false);

@@ -217,7 +217,7 @@ class Discoveries {
     const lists = await this.lists(s, [k]), all = await this.repos.authoring.list(s, k as ArtifactKind);
     const things = k === "thing" ? all.filter((f) => lists.has(String((f.fields as Record<string, unknown>).in))) : all;
     return things.map((f) => ({ kind: k, id: f.id, name: thingName(k, f), where: this.where(f, k, levels, lists) }))
-      .sort((a, b) => `${a.where ?? ""} ${a.name}`.localeCompare(`${b.where ?? ""} ${b.name}`));
+      .sort((a, b) => a.name.localeCompare(b.name) || (a.where ?? "").localeCompare(b.where ?? ""));
   }
   /** The thing with this id, of whichever kind a discovery can be attached to. */
   protected async anything(s: ReadScope, id: string): Promise<FoldedArtifact | undefined> {

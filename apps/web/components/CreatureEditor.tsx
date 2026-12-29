@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { NEW_CREATURE, type Action, type Character, type Creature, type CreatureFields, type Effect, type EquipSlot, type Item, type MediaAsset, type Gear, type Profession, type Rank, type ScopeRef } from "@wanderlust/contracts";
+import { alphabetical, NEW_CREATURE, type Action, type Character, type Creature, type CreatureFields, type Effect, type EquipSlot, type Item, type MediaAsset, type Gear, type Profession, type Rank, type ScopeRef } from "@wanderlust/contracts";
 import { creatureLine } from "@wanderlust/engine/creatureCard";
 import { isDiceFormula } from "@wanderlust/engine/itemTypes";
 import { formatSpeed } from "@wanderlust/engine/speed";
@@ -267,7 +267,7 @@ export function CreatureEditor({ scope, base, url, initial, images: given, items
                       <Field id="creature-name" label="Name" required><Input value={form.name} onChange={(e) => set("name", e.target.value)} maxLength={120} autoFocus={!initial} /></Field>
                       <Field id="creature-type" label="Type">
                         <Select value={form.type} onChange={(e) => set("type", e.target.value as CreatureFields["type"])}>
-                          {Object.entries(CREATURE_TYPES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                          {alphabetical(Object.entries(CREATURE_TYPES), ([, l]) => l).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                         </Select>
                       </Field>
                     </div>

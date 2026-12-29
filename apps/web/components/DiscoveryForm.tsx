@@ -3,7 +3,7 @@ import { createContext, useContext, useState, useTransition } from "react";
 import { Button, Chip, Field, Input, Section, Select, TabbedEditor, Textarea } from "@wanderlust/ui";
 import { useRouter } from "next/navigation";
 import {
-  ATTACHABLE, ATTACHABLE_LABELS, DEADLINE_UNITS, DEFAULT_RECIPIENT, GRANT_LABELS, PATH_KINDS, PATH_LABELS, type Path, type PathKind, RECIPIENTS, RECIPIENT_LABELS, VERACITIES,
+  alphabetical, byName, ATTACHABLE, ATTACHABLE_LABELS, DEADLINE_UNITS, DEFAULT_RECIPIENT, GRANT_LABELS, PATH_KINDS, PATH_LABELS, type Path, type PathKind, RECIPIENTS, RECIPIENT_LABELS, VERACITIES,
   type Attachable, type AttachableThing, type AttachedName, type Discovery, type DeadlineUnit, type Grant, type GrantKind, type ScopeRef, type Veracity,
 } from "@wanderlust/contracts";
 import { REVEAL_HOWS, REVEAL_HOW_LABELS, type Reveal, type RevealHow, type RunCheck } from "@wanderlust/contracts";
@@ -38,7 +38,7 @@ const named = (o: { name: string; where: string | null }) => (o.where ? `${o.nam
 
 /** What there is here for a discovery to be about: Turn of the Century's own kinds aren't in a world on a system of the designer's own, and only that has things in World's lists. */
 const CENTURY: Attachable[] = ["item", "creature", "character"];
-const kindsHere = (ownSystem: boolean) => ATTACHABLE.filter((k) => (ownSystem ? !CENTURY.includes(k) : k !== "thing"));
+const kindsHere = (ownSystem: boolean) => alphabetical(ATTACHABLE.filter((k) => (ownSystem ? !CENTURY.includes(k) : k !== "thing")), (k) => ATTACHABLE_LABELS[k]);
 const Kinds = createContext<readonly Attachable[]>(ATTACHABLE);
 
 export function DiscoveryForm({ ownSystem = false, ...props }: Parameters<typeof Discovering>[0] & { ownSystem?: boolean }) {
@@ -254,7 +254,7 @@ function GrantsEditor({ scope, grants, names, choices, onChange }: {
       <p className={ROW}>
         <Select className="w-auto!" aria-label="Kind of grant" value={adding} onChange={(e) => setAdding(e.target.value as GrantKind | "")}>
           <option value="">Choose what it gives</option>
-          {(Object.keys(GRANT_LABELS) as GrantKind[]).map((k) => <option key={k} value={k}>{GRANT_LABELS[k]}</option>)}
+          {alphabetical(Object.keys(GRANT_LABELS) as GrantKind[], (k) => GRANT_LABELS[k]).map((k) => <option key={k} value={k}>{GRANT_LABELS[k]}</option>)}
         </Select>
         <Button disabled={!adding || !blankGrant(adding, choices)} onClick={() => { const g = adding && blankGrant(adding, choices); if (g) onChange([...grants, g]); setAdding(""); }}>Add</Button>
         {adding && !blankGrant(adding, choices) && <span className={MUTED}>{missing[adding]}</span>}
@@ -301,7 +301,7 @@ function GrantFields({ scope, g, names, choices, onChange }: { scope: ScopeRef; 
         <>
           <p className={ROW}>
             <label className={TICK}>Place <Select className="w-auto!" value={key} onChange={(e) => { const [kind, id] = e.target.value.split(":"); onChange({ ...g, place: { kind: kind as "location" | "level", id: id! }, area: kind === "level" ? g.area : null }); }}>
-              {choices.places.map((x) => <option key={x.id} value={`${x.kind}:${x.id}`}>{x.name}</option>)}
+              {byName(choices.places).map((x) => <option key={x.id} value={`${x.kind}:${x.id}`}>{x.name}</option>)}
             </Select></label>
             {g.place.kind === "level" && (
               <label className={TICK}><input type="checkbox" checked={!!g.area} onChange={(e) => onChange({ ...g, area: e.target.checked ? { a: { x: 0, y: 0 }, b: { x: 10, y: 10 } } : null })} /> Only part of it</label>
@@ -471,7 +471,7 @@ function PathsEditor({ scope, paths, names, choices, triggers, onChange }: {
       <p className={ROW}>
         <Select className="w-auto!" aria-label="Way it's revealed" value={adding} onChange={(e) => setAdding(e.target.value as PathKind | "")}>
           <option value="">Choose a way it&apos;s revealed</option>
-          {PATH_KINDS.map((k) => <option key={k} value={k} disabled={(k === "objective" && !choices.objectives.length) || ((k === "possession" || k === "equipping") && !choices.items.length)}>{PATH_LABELS[k]}</option>)}
+          {alphabetical(PATH_KINDS, (k) => PATH_LABELS[k]).map((k) => <option key={k} value={k} disabled={(k === "objective" && !choices.objectives.length) || ((k === "possession" || k === "equipping") && !choices.items.length)}>{PATH_LABELS[k]}</option>)}
         </Select>
         <Button disabled={!adding} onClick={() => { if (adding) onChange([...paths, blankPath(adding, choices)]); setAdding(""); }}>Add</Button>
       </p>

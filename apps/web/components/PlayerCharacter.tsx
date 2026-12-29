@@ -1,4 +1,5 @@
 "use client";
+import { alphabetical } from "@wanderlust/contracts";
 import { useState, useTransition } from "react";
 import type { ChangeMyCharacter, EquipSlot, Gear, MakeOptions, MyCharacter, MyRuns, Party } from "@wanderlust/contracts";
 import { changeMyCharacter, joinRun, leaveRun } from "../app/players-actions";
@@ -202,7 +203,7 @@ export function MyRunsPanel({ w, c, initial, party, approved = true }: { w: stri
       {inRun && party && (
         <>
           <h3>The party in {inRun.name}</h3>
-          <ul className="plain">{party.members.map((m) => <li key={m.userId}>{m.character.name} <span className="muted">played by {m.player}</span></li>)}</ul>
+          <ul className="plain">{alphabetical(party.members, (m) => m.character.name).map((m) => <li key={m.userId}>{m.character.name} <span className="muted">played by {m.player}</span></li>)}</ul>
         </>
       )}
       {note && <p role="alert">{note}</p>}

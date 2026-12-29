@@ -1,4 +1,5 @@
 "use client";
+import { alphabetical, byName } from "@wanderlust/contracts";
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -106,7 +107,7 @@ export function RuleEditor({ systemId, start, view, justSaved, preset }: { syste
             When {start.phrase}
             {creatures.length > 1 && (<>, about
               <select aria-label="Which character it's about" className={select} value={s.who} onChange={(e) => set({ who: e.target.value })}>
-                {creatures.map((r) => <option key={r.name} value={r.name}>the {words(r.name)}</option>)}
+                {byName(creatures).map((r) => <option key={r.name} value={r.name}>the {words(r.name)}</option>)}
               </select></>
             )},
           </p>
@@ -115,7 +116,7 @@ export function RuleEditor({ systemId, start, view, justSaved, preset }: { syste
               <>
                 if the
                 <select aria-label="If: what it carries" className={select} value={onList.name} onChange={(e) => set({ if: listIf(listFields.find((f) => f.name === e.target.value)!) })}>
-                  {listFields.map((f) => <option key={f.name} value={f.name}>{words(f.name)}</option>)}
+                  {byName(listFields).map((f) => <option key={f.name} value={f.name}>{words(f.name)}</option>)}
                 </select>
                 <select aria-label="If: is or is not" className={select} value={s.if.is} onChange={(e) => set({ if: { ...s.if!, is: e.target.value as never } })}>
                   <option value="is">is</option><option value="isNot">is not</option>
@@ -149,7 +150,7 @@ export function RuleEditor({ systemId, start, view, justSaved, preset }: { syste
             </select>
             <OperandPick label="Then: by how much" value={s.change.amount} scope={start.scope} onChange={(amount) => set({ change: { ...s.change, amount } })} />
             <select aria-label="Then: which value" className={select} value={s.change.value} onChange={(e) => set({ change: { ...s.change, value: e.target.value } })}>
-              {start.scope.holds.map((h) => <option key={h} value={h}>{nice(h)}</option>)}
+              {alphabetical(start.scope.holds, nice).map((h) => <option key={h} value={h}>{nice(h)}</option>)}
             </select>
           </p>
           <label className="flex flex-col gap-1">
@@ -421,7 +422,7 @@ export function Sandbox({ systemId, start: first, events, defaults, kinds, prese
         <div className="flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1 text-small text-fg">What happens
             <select className={select} value={start.when} onChange={(e) => choose(e.target.value)}>
-              {events.map((e) => <option key={e.name} value={e.name}>{e.phrase}</option>)}
+              {alphabetical(events, (e) => e.phrase).map((e) => <option key={e.name} value={e.name}>{e.phrase}</option>)}
             </select></label>
           {creatures.map((r) => (
             <label key={r.name} className="flex flex-col gap-1 text-small text-fg">{nice(r.name)}

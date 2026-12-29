@@ -317,7 +317,7 @@ export class RunCharactersController {
       const h = health.get(c.id) ?? null;
       return { id: c.id, name: c.fields.name, card: c.card, origin: c.origin, healthDice: c.sheet.health, health: h, down: h ? system.isDown(h) : false };
     });
-    entries.sort((a, b) => Number(a.down) - Number(b.down) || a.name.localeCompare(b.name));
+    entries.sort((a, b) => a.name.localeCompare(b.name));
     return { characters: entries, rollsHealth: system.rollsHealth() };
   }
 

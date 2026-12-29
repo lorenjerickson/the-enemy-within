@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put, Req } from "@nestjs/common";
-import { CreateInvitation, CreateWorld, InviteWatcher, Rename, Role, type Invitation as InvitationView, type Me, type UserRow, type Users } from "@wanderlust/contracts";
+import { alphabetical, CreateInvitation, CreateWorld, InviteWatcher, Rename, Role, type Invitation as InvitationView, type Me, type UserRow, type Users } from "@wanderlust/contracts";
 import { TURN_OF_THE_CENTURY, type UserId } from "@wanderlust/domain";
 import {
   grantRefusal, has, notFound, refused, revokeRefusal, suggestSecondAdmin,
@@ -118,7 +118,7 @@ export class UsersController {
   @Get()
   async list(): Promise<Users> {
     const all = await this.repos.accounts.list();
-    return { users: all.map(row), suggestSecondAdmin: suggestSecondAdmin(all.filter((a) => has(a, "admin")).length) };
+    return { users: alphabetical(all, (a) => a.name ?? a.email).map(row), suggestSecondAdmin: suggestSecondAdmin(all.filter((a) => has(a, "admin")).length) };
   }
 
   @Put(":u/roles/:role")

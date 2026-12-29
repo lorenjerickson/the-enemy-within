@@ -1,5 +1,6 @@
 "use client";
 
+import { alphabetical } from "@wanderlust/contracts";
 import type { Party, RunAddress } from "@wanderlust/contracts";
 import { setAttendance } from "../app/run-actions";
 import { attendanceButtons, presenceState } from "../lib/sessionWords";
@@ -13,7 +14,7 @@ export function Attendance({ run, party, manage, onDone }: { run: RunAddress; pa
   if (!party.members.length) return <p className="muted">No players&apos; characters are in this run yet.</p>;
   return (
     <ul className="plain lobby-players">
-      {party.members.map((m) => {
+      {alphabetical(party.members, (m) => m.player).map((m) => {
         const how = party.lobby?.who.find((x) => x.userId === m.userId)?.how ?? null;
         const here = party.present.includes(m.userId);
         const set = async (to: "played-for" | "kept-out" | null) => {

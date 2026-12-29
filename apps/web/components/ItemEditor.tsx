@@ -1,4 +1,5 @@
 "use client";
+import { alphabetical } from "@wanderlust/contracts";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { Action, Effect, Item, ItemFields, MediaAsset, ScopeRef } from "@wanderlust/contracts";
@@ -180,7 +181,7 @@ export function ItemEditor({ scope, base, url, initial, images: given, effects =
                       <Field id="item-name" label="Name" required><Input value={form.name} onChange={(e) => set("name", e.target.value)} maxLength={120} autoFocus={!initial} /></Field>
                       <Field id="item-type" label="Type">
                         <Select value={form.type} onChange={(e) => set("type", e.target.value as ItemFields["type"])}>
-                          {Object.entries(TYPES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                          {alphabetical(Object.entries(TYPES), ([, l]) => l).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                         </Select>
                       </Field>
                     </div>

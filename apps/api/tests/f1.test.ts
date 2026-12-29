@@ -81,7 +81,7 @@ test(`${where}: a campaign's update: the preview names the conflict, the update 
   }
 });
 
-test(`${where}: renaming and the dashboard: worlds, campaigns and runs, the last opened first and marked`, async () => {
+test(`${where}: renaming and the dashboard: worlds, campaigns and runs by name, the last opened marked`, async () => {
   const t = await world();
   try {
     const second = (await t.call(`/worlds/${t.w}/campaigns`, t.loren, { method: "POST", json: { name: "Another story" } })).body.id as string;
@@ -93,9 +93,9 @@ test(`${where}: renaming and the dashboard: worlds, campaigns and runs, the last
     assert.equal((await t.call(F1_ROUTES.opened(), t.loren, { method: "PUT", json: { worldId: t.w, campaignId: t.c, runId: run.id } })).status, 204);
     const d: Dashboard = (await t.call(F1_ROUTES.dashboard(), t.loren)).body;
     assert.equal(d.worlds[0]!.name, "Valdris Reborn");
-    assert.deepEqual(d.worlds[0]!.campaigns.map((c) => [c.name, c.lastOpened]), [["The Enemy Within", true], ["Another story", false]]);
-    assert.deepEqual(d.worlds[0]!.campaigns[0]!.runs.map((r) => [r.name, r.status, r.pinnedVersion, r.lastOpened]), [["Tuesday group", "not-started", 1, true]]);
-    assert.equal(d.worlds[0]!.campaigns[1]!.id, second);
+    assert.deepEqual(d.worlds[0]!.campaigns.map((c) => [c.name, c.lastOpened]), [["Another story", false], ["The Enemy Within", true]]);
+    assert.deepEqual(d.worlds[0]!.campaigns[1]!.runs.map((r) => [r.name, r.status, r.pinnedVersion, r.lastOpened]), [["Tuesday group", "not-started", 1, true]]);
+    assert.equal(d.worlds[0]!.campaigns[0]!.id, second);
 
     await t.repos.accounts.create("ash@example.test", ["gm"]);
     const ash = await t.token("email|ash", "ash@example.test");

@@ -1,4 +1,5 @@
 "use client";
+import { byName } from "@wanderlust/contracts";
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { GiveCommand, LiveView, RunAddress } from "@wanderlust/contracts";
 import { giveCommand, liveOf } from "../app/run-actions";
@@ -24,7 +25,7 @@ export function LiveCommands({ run, playing, token, changed }: { run: RunAddress
     void liveOf(run, playing).then((v) => { if (v && mine === asked.current) setView(v); });
   }, [changed, playing]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const t = token && view?.things.find((x) => x.token === token); if (t) setPick(t.id); }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
-  const here = view?.things.filter((t) => (t.id === "instance" && (t.values.length || t.commands.length)) || (t.id === "world" && t.commands.length)) ?? [], rest = view?.things.filter((t) => !here.includes(t) && (t.values.length || t.commands.length)) ?? [], picked = rest.find((t) => t.id === pick);
+  const here = view?.things.filter((t) => (t.id === "instance" && (t.values.length || t.commands.length)) || (t.id === "world" && t.commands.length)) ?? [], rest = byName(view?.things ?? []).filter((t) => !here.includes(t) && (t.values.length || t.commands.length)), picked = rest.find((t) => t.id === pick);
   if (!view || (!here.length && !rest.length && !view.problems.length)) return null;
   async function send(on: string, command: string, given: Given) {
     setBusy(true); setSaid(null);
@@ -37,7 +38,7 @@ export function LiveCommands({ run, playing, token, changed }: { run: RunAddress
     const now = open?.on === t.id ? t.commands.find((c) => c.id === open.id) : undefined;
     const set = (name: string, v: Given[string]) => setOpen((o) => o && { ...o, given: { ...o.given, [name]: v } });
     return <>
-      {t.commands.length > 0 && <div className="play-tiles">{t.commands.map((c) => <button key={c.id} type="button" className={`play-tile${now === c ? " on" : ""}`} aria-pressed={now === c} disabled={busy}
+      {t.commands.length > 0 && <div className="play-tiles">{byName(t.commands).map((c) => <button key={c.id} type="button" className={`play-tile${now === c ? " on" : ""}`} aria-pressed={now === c} disabled={busy}
         onClick={() => { setSaid(null); if (!c.asks.length) void send(t.id, c.id, {}); else setOpen(now === c ? null : { on: t.id, id: c.id, given: startsWith(c, pick || null) }); }}><strong>{c.name}</strong></button>)}</div>}
       {now && open && <form className="play-actions" aria-label={now.name} onSubmit={(e) => { e.preventDefault(); if (ready(now, open.given)) void send(t.id, now.id, open.given); }}>
         {now.asks.map((a) => a.problem ? <p key={a.name} className="small muted">{a.label}: {a.problem}</p> : a.many ? <fieldset key={a.name}><legend>{a.label}</legend>

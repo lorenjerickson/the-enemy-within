@@ -1,3 +1,4 @@
+import { byName } from "@wanderlust/contracts";
 import { Body, Controller, Get, HttpCode, Inject, Post, Put, Query, Req } from "@nestjs/common";
 import { z } from "zod";
 import {
@@ -25,14 +26,12 @@ const versionView = (v: PublishedVersion): CampaignVersion =>
 const previewView = (from: PublishedVersion | null, to: PublishedVersion, c: Comparison): RebasePreview =>
   ({ from: from?.number ?? null, to: to.number, changes: c.changes, conflicts: c.conflicts });
 const versionNumber = (to: unknown) => z.coerce.number().int().positive().parse(to);
-const byOpenedThenName = <T extends { lastOpened: boolean; name: string }>(xs: T[]) =>
-  xs.sort((a, b) => Number(b.lastOpened) - Number(a.lastOpened) || a.name.localeCompare(b.name));
 
 @Controller()
 export class DashboardController {
   constructor(@Inject(REPOS) private readonly repos: Repos) {}
 
-  /** The GM's worlds, each with its campaigns, each with its runs; at each level the last opened first. */
+  /** The GM's worlds, each with its campaigns, each with its runs; at each level by name, with the last opened marked. */
   @Get("dashboard")
   async dashboard(@Req() req: unknown): Promise<Dashboard> {
     const user = signed(req).account.id;
@@ -49,15 +48,15 @@ export class DashboardController {
         const numberOf = (id: string | null) => versions.find((v) => v.id === id)?.number ?? null;
         campaigns.push({
           id: c.id, name: c.name, pinnedVersion: c.pinnedWorldVersionNumber, latestVersion: latestWorld, lastOpened: last.campaignId === c.id,
-          runs: byOpenedThenName(listing.map((r) => ({
+          runs: byName(listing.map((r) => ({
             id: r.id, name: r.name, status: r.state.status, lastOpened: last.runId === r.id,
             pinnedVersion: numberOf(pins.find((p) => p.id === r.id)?.pinnedCampaignVersionId ?? null), latestVersion: versions[0]?.number ?? null,
           }))),
         });
       }
-      out.push({ id: w.id, name: w.name, lastOpened: last.worldId === w.id, campaigns: byOpenedThenName(campaigns) });
+      out.push({ id: w.id, name: w.name, lastOpened: last.worldId === w.id, campaigns: byName(campaigns) });
     }
-    return { worlds: byOpenedThenName(out) };
+    return { worlds: byName(out) };
   }
 
   /** The screens say what they opened; only levels the user can open as GM are kept. */

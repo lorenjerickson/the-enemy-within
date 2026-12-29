@@ -8,7 +8,7 @@ import { z } from "zod";
 const Count = z.number().int().nonnegative();
 const Field = z.object({ name: z.string(), type: z.string() });
 
-/** GET /systems/mine: one of my systems, newest first. */
+/** GET /systems/mine: one of my systems, by name. */
 export const MySystem = z.object({
   id: z.string(),
   name: z.string(),

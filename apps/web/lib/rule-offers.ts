@@ -1,3 +1,4 @@
+import { alphabetical, byName } from "@wanderlust/contracts";
 import type { SystemView } from "@wanderlust/contracts";
 import { shapes, type Card } from "./diagram";
 import { COMMANDS, stepTitle } from "@wanderlust/engine/system/value-steps";
@@ -13,7 +14,7 @@ const flow = (from: string, to: string) => [from, to && "→ " + to].filter(Bool
 
 /** Everything a rule can use, by group, with what's looked for: what it can do first, then what every canvas has. */
 export function ruleOffers(system: Pick<SystemView, "conditions" | "filters" | "formulas">, cards: Card[], query = ""): [string, RuleOffer[]][] {
-  const q = query.trim().toLowerCase(), byName = <T extends { name: string }>(xs: T[]) => [...xs].sort((a, b) => a.name.localeCompare(b.name));
+  const q = query.trim().toLowerCase();
   const pieces = (kind: Kind) => byName(piecesOf(system, kind)).map((p): RuleOffer => ({ key: kind + ":" + p.id, group: heading(kind), label: p.name, piece: { kind, of: p }, hint: flow(p.inputs.map((i) => i.name).join(", "), "output" in p ? p.output.name : "result") }));
   const all: RuleOffer[] = [
     ...cards.filter((c) => c.kind === "enum").map((c) => ({ key: "enum:" + c.id, group: "Enums", label: c.name || "Untitled", hint: c.rows.map((r) => r.name).join(", "), enum: c })),
@@ -23,5 +24,5 @@ export function ruleOffers(system: Pick<SystemView, "conditions" | "filters" | "
   ];
   const out = new Map<string, RuleOffer[]>();
   for (const o of all) if ([o.label, o.hint, o.group, o.also ?? ""].some((s) => s.toLowerCase().includes(q))) out.set(o.group, [...(out.get(o.group) ?? []), o]);
-  return [...out];
+  return [...out].map(([group, of]) => [group, alphabetical(of, (o) => o.label)]);
 }

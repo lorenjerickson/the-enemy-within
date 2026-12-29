@@ -4,7 +4,7 @@ import { api, must } from "../../../../lib/api";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** The Worlds destination (U3; Figma Worlds · Collection): the GM's worlds as cards, the last opened first; Create world. */
+/** The Worlds destination (U3; Figma Worlds · Collection): the GM's worlds as cards, by name, the last opened marked; Create world. */
 export default async function Worlds() {
   const { worlds } = await must(await (await api()).dashboard());
   const create = <Link href="/worlds/new" className={buttonClasses("primary")}>Create world</Link>;

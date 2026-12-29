@@ -1,3 +1,4 @@
+import { byName } from "@wanderlust/contracts";
 import type { SystemView } from "@wanderlust/contracts";
 import type { Diagram } from "@wanderlust/contracts/diagram";
 import { contextFor, shownNode, type Kind } from "./condition-graph.ts";
@@ -39,7 +40,7 @@ export function findable(doc: Diagram, system: Pick<SystemView, "conditions" | "
   return [...domain, ...events, ...rules, ...pieces, ...steps, ...nodes];
 }
 
-/** What matches: names that start with it, then names with it in them, then what holds something of that name. */
+/** What matches: names that start with it, then names with it in them, then what holds something of that name; each of those by name. */
 export function find(entries: Entry[], query: string): Found[] {
   const q = query.trim().toLowerCase();
   if (!q) return [];
@@ -49,5 +50,5 @@ export function find(entries: Entry[], query: string): Found[] {
     else if (names.some(has)) ranks[1]!.push(e);
     else { const i = holds.findIndex(has); if (i >= 0) ranks[2]!.push({ ...e, what: `${e.what}, has ${holds[i]}`, ...(within ? { facet: within[i] } : {}) }); }
   }
-  return ranks.flat();
+  return ranks.flatMap(byName);
 }

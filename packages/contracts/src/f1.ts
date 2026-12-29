@@ -66,7 +66,7 @@ export type RebasePreview = z.infer<typeof RebasePreview>;
 export const RunPin = z.object({ pinnedVersion: Number_.nullable(), latestVersion: Number_.nullable() });
 export type RunPin = z.infer<typeof RunPin>;
 
-// ── the dashboard (A6): worlds, their campaigns, their runs, the last opened first ──
+// ── the dashboard (A6): worlds, their campaigns, their runs, by name, the last opened marked ──
 
 /** PUT /me/opened: the world, campaign or run just opened (the screens send it as they open one). */
 export const Opened = z.object({ worldId: Id, campaignId: Id.nullable(), runId: Id.nullable() });
@@ -78,7 +78,7 @@ export const DashboardCampaign = CampaignCard.extend({ lastOpened: z.boolean(), 
 export type DashboardCampaign = z.infer<typeof DashboardCampaign>;
 export const DashboardWorld = z.object({ id: Id, name: z.string(), lastOpened: z.boolean(), campaigns: z.array(DashboardCampaign) });
 export type DashboardWorld = z.infer<typeof DashboardWorld>;
-/** GET /dashboard: the GM's worlds; at each level the last opened first, then by name. */
+/** GET /dashboard: the GM's worlds; at each level by name, the last opened marked. */
 export const Dashboard = z.object({ worlds: z.array(DashboardWorld) });
 export type Dashboard = z.infer<typeof Dashboard>;
 

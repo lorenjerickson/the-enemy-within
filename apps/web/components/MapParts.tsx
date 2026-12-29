@@ -1,6 +1,6 @@
 "use client";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { CLIP_MODE_LABELS, type Ambient, type ClipMode, type ControlEdge, type EffectLook, type Light, type LightKind, type MapControl, type MapEffect, type MapNote, type AreaShape, type Hazard, type MapTrigger, type Terrain, type TerrainTrait, type Moment, type StepDo, TRAIT_LABELS, MOMENT_LABELS, WHOM_LABELS, STEP_LABELS, STEP_TARGET, type DiscoverySpot, type PartyStart, type Placement, type Sound, type Structure, type Tile } from "@wanderlust/contracts";
+import { alphabetical, byName, CLIP_MODE_LABELS, type Ambient, type ClipMode, type ControlEdge, type EffectLook, type Light, type LightKind, type MapControl, type MapEffect, type MapNote, type AreaShape, type Hazard, type MapTrigger, type Terrain, type TerrainTrait, type Moment, type StepDo, TRAIT_LABELS, MOMENT_LABELS, WHOM_LABELS, STEP_LABELS, STEP_TARGET, type DiscoverySpot, type PartyStart, type Placement, type Sound, type Structure, type Tile } from "@wanderlust/contracts";
 import { blockers, brightnessOf, lightBase, lightNowAt, litArea } from "@wanderlust/engine/structureLines";
 import { flickers, lightNow, type LightEffect } from "@wanderlust/engine/flicker";
 import type { Point } from "@wanderlust/engine/mapScale";
@@ -292,7 +292,7 @@ export function PartsPanel({ can, tool, onTool, images, parts, chosen, onChoose,
           {tool?.kind === "effect" && (
             <p className="actions">
               <label className="inline">Look <select value={tool.look} onChange={(e) => onTool({ kind: "effect", look: e.target.value as EffectLook })}>
-                {LOOKS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                {alphabetical(LOOKS, ([, l]) => l).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </select></label>
               <button type="button" className="secondary" onClick={() => onWholeMap(tool.look)}>Over the whole map</button>
               <span className="muted">Or drag out the area it covers. Choose one to drag it somewhere else, or size it from its corner dot.</span>
@@ -364,7 +364,7 @@ export function PartsPanel({ can, tool, onTool, images, parts, chosen, onChoose,
               <TextField label="Name" value={e.fields.name} placeholder="for scripts, like Cellar fog" onCommit={(s) => onChange("effect", e.id, { name: s })} />
               <p className="actions">
                 <label className="inline">Look <select value={e.fields.look} onChange={(x) => onChange("effect", e.id, { look: x.target.value })}>
-                  {LOOKS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  {alphabetical(LOOKS, ([, l]) => l).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select></label>
                 <label className="inline">Intensity: {Math.round(e.fields.intensity * 100)}%
                   <input type="range" min={0} max={100} defaultValue={Math.round(e.fields.intensity * 100)} key={e.revision}
@@ -683,7 +683,7 @@ export function SpotsPanel({ can, tool, onTool, parts, discoveries, placedElsewh
       )}
       {parts.spots.length === 0 ? <p className="muted">None on this level yet.</p> : (
         <ul className="structure-list">
-          {parts.spots.map((p) => (
+          {alphabetical(parts.spots, (p) => p.of ?? "A discovery").map((p) => (
             <li key={p.id} className={is(p.id) ? "picked" : undefined} onClick={() => { if (!is(p.id)) onChoose({ kind: "spot", id: p.id }); }}>
               <span><strong>{p.of ?? "A discovery"}</strong></span>
               {is(p.id) && (
@@ -740,7 +740,7 @@ export function PlacementsPanel({ can, tool, onTool, cast, ownSystem, parts, cho
               {group("character", "The world's characters", false)}
               {campaign && group("character", "This campaign's characters", true)}
               {group("creature", "Creatures")}
-              {[...new Set(cast.flatMap((c) => c.list ?? []))].map((l) => <Fragment key={l}>{group("thing", l)}</Fragment>)}
+              {alphabetical(new Set(cast.flatMap((c) => c.list ?? [])), (l) => l).map((l) => <Fragment key={l}>{group("thing", l)}</Fragment>)}
             </select></label>
             <button type="button" className={tool?.kind === "placement" ? "" : "secondary"} disabled={!picked} onClick={() => picked && onTool({ kind: "placement", of: { kind: picked.kind, id: picked.id } })}>Place</button>
             <button type="button" className={tool?.kind === "party" ? "" : "secondary"} disabled={parts.partyStart.length > 0} onClick={() => onTool({ kind: "party" })}>The party&apos;s start</button>
@@ -758,7 +758,7 @@ export function PlacementsPanel({ can, tool, onTool, cast, ownSystem, parts, cho
       <h4>Placements</h4>
       {parts.placements.length === 0 ? <p className="muted">None yet.</p> : (
         <ul className="structure-list">
-          {parts.placements.map((p) => item("placement", p.id, p.origin,
+          {alphabetical(parts.placements, (p) => p.fields.name || p.of || "Someone").map((p) => item("placement", p.id, p.origin,
             <><strong>{p.fields.name || p.of || "Someone"}</strong>{p.fields.name && p.of ? <span className="muted"> ({p.of})</span> : null}</>,
             <TextField label="Name" value={p.fields.name} placeholder={`like ${p.of ?? "Guard"} 2`} onCommit={(x) => onChange("placement", p.id, { name: x })} />,
           ))}
@@ -987,12 +987,12 @@ export function AreasPanel({ can, tool, onTool, parts, targets, chosen, onChoose
                   return (
                     <li key={i}>
                       <select value={st.do} aria-label={`Outcome ${i + 1}`} onChange={(e) => { const d = e.target.value as StepDo; const t = STEP_TARGET[d] === STEP_TARGET[st.do] ? st.target : targetsOf(d)[0]?.id ?? null; steps(f.steps.map((y, j) => (j === i ? { do: d, target: STEP_TARGET[d] ? t : null } : y))); }}>
-                        {Object.entries(STEP_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                        {alphabetical(Object.entries(STEP_LABELS), ([, l]) => l).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                       </select>
                       {STEP_TARGET[st.do] && (options.length
                         ? <select value={st.target ?? ""} aria-label={`What outcome ${i + 1} acts on`} onChange={(e) => steps(f.steps.map((y, j) => (j === i ? { ...y, target: e.target.value } : y)))}>
                             {!st.target && <option value="">(choose)</option>}
-                            {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                            {byName(options).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
                           </select>
                         : <span className="muted">None on this level yet.</span>)}
                       {i > 0 && <button type="button" className="secondary" aria-label="Earlier" onClick={() => steps(f.steps.map((y, j) => (j === i - 1 ? f.steps[i]! : j === i ? f.steps[i - 1]! : y)))}>↑</button>}

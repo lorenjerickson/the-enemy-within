@@ -20,3 +20,7 @@ test("a rule's list has every condition, filter and formula, the enums and the s
     [["Conditions: Is down"], ["Formulae: Reach"], ["Enums: Weather"], ["Commands: Change Value"], ["Commands: Change Value"], ["Compare: Greater than"], []]);
   assert.ok(!found("").some((x) => /Steps: (Condition|Effect|Enum)$/.test(x)), "what stands for one of the others isn't offered twice");
 });
+
+test("each group of a rule's list is by name", () => {
+  for (const [group, list] of ruleOffers(system, cards)) assert.deepEqual(list.map((o) => o.label), list.map((o) => o.label).sort((a, b) => a.localeCompare(b)), group);
+});

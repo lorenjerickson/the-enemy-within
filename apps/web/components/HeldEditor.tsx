@@ -1,4 +1,5 @@
 "use client";
+import { byName } from "@wanderlust/contracts";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { HeldBlank, HeldList, HeldThing, MediaAsset } from "@wanderlust/contracts";
@@ -65,7 +66,7 @@ export function HeldEditor({ worldId, here, list, of, initial, picks, media, pic
   const [loaded, setLoaded] = useState(initial);
   const [typed, setTyped] = useState<Typed>(() => typedFrom(of.blanks, initial?.values ?? {}));
   const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
-  const [assets, setAssets] = useState(media), library = { worldId, assets, added: (a: MediaAsset) => setAssets((all) => [a, ...all]) };
+  const [assets, setAssets] = useState(media), library = { worldId, assets, added: (a: MediaAsset) => setAssets((all) => byName([a, ...all])) };
   const [busy, start] = useTransition();
   const dirty = !loaded || JSON.stringify(typed) !== JSON.stringify(typedFrom(of.blanks, loaded.values));
   const set = (key: string) => (v: Typed[string]) => { setNote(null); setTyped((t) => ({ ...t, [key]: v })); };

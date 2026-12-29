@@ -10,7 +10,7 @@ import { SPINE_TITLE, spineSteps } from "../../../lib/guide";
 
 const ROLE_LABEL: Record<string, string> = { admin: "Admin", gm: "GM", player: "Player", spectator: "Spectator" };
 
-/** Home (G2; F1's dashboard): who you are, your roles, your worlds with their campaigns and runs, the last opened first. */
+/** Home (G2; F1's dashboard): who you are, your roles, your worlds with their campaigns and runs, by name, the last opened marked. */
 export default async function Home() {
   const client = await api();
   const me = await must(await client.me());

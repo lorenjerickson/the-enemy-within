@@ -1,3 +1,4 @@
+import { byName } from "@wanderlust/contracts";
 import { Controller, Get, Inject, Req } from "@nestjs/common";
 import type { SharedSystem, WorldHome, WorldLists } from "@wanderlust/contracts";
 import { worldListsOf } from "@wanderlust/engine/system/designer";
@@ -16,9 +17,9 @@ export const SHARED_SYSTEMS: SharedSystem[] = [
   { id: theSystem.id, name: theSystem.name, line: "Investigation and peril at the turn of the 1900s." },
 ];
 
-/** The systems someone can play a world on: the shared ones, then their own. */
+/** The systems someone can play a world on: the shared ones and their own. */
 export async function playable(repos: Repos, me: UserId): Promise<SharedSystem[]> {
-  return [...SHARED_SYSTEMS, ...(await repos.systems.mine(me)).map((s) => ({ id: s.id, name: s.name, line: "Your own system, as you last saved it." }))];
+  return byName([...SHARED_SYSTEMS, ...(await repos.systems.mine(me)).map((s) => ({ id: s.id, name: s.name, line: "Your own system, as you last saved it." }))]);
 }
 
 /** A shared system's id or one of their own, or a 400 naming the shared ones. */

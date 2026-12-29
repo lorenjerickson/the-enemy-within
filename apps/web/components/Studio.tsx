@@ -1,4 +1,5 @@
 "use client";
+import { alphabetical, byName } from "@wanderlust/contracts";
 import { fieldLabel } from "../lib/field-labels";
 import { Fragment, useState, useEffect, useMemo, useRef, useLayoutEffect, type ReactNode } from "react";
 import {
@@ -183,7 +184,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
           <span>on a map</span>
           {editing ? <select className="nodrag nopan" aria-label={"What " + c.name + " is on a map"} value={c.stands ?? ""} onChange={(e) => { const is = e.target.value as Stands | ""; change(c.id, (x, d) => standAs(d, x, is || undefined)); }}>
             <option value="">Nothing on it</option>
-            {(Object.keys(STANDS) as Stands[]).map((k) => <option key={k} value={k}>{STANDS[k]}</option>)}
+            {alphabetical(Object.keys(STANDS) as Stands[], (k) => STANDS[k]).map((k) => <option key={k} value={k}>{STANDS[k]}</option>)}
           </select> : <b>{STANDS[c.stands!]}</b>}
         </div>
       )}
@@ -191,8 +192,8 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
         <select className="nodrag nopan sg-choose" aria-label="Event to publish" value={c.publish ? c.publish.entity + "|" + c.publish.event : ""}
           onChange={(e) => { const [owner, event] = e.target.value.split("|"); publish(c.id, owner, event); }}>
           <option value="" disabled>Choose an event…</option>
-          {doc.cards.filter((o) => o.kind === "entity").map((o) => {
-            const events = o.rows.filter((r) => r.group === "Publishes");
+          {byName(doc.cards.filter((o) => o.kind === "entity")).map((o) => {
+            const events = byName(o.rows.filter((r) => r.group === "Publishes"));
             return events.length ? <optgroup key={o.id} label={o.name}>
               {events.map((r) => <option key={r.id} value={o.id + "|" + r.id}>{o.name} · {r.name}</option>)}
             </optgroup> : null;
@@ -201,12 +202,12 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
       )}
       {c.operation === "Create" && <select className="nodrag nopan sg-choose" aria-label="What it creates" value={c.isa ?? ""} onChange={(e) => { const isa = e.target.value; change(c.id, (x) => { x.isa = isa; }); }}>
         <option value="" disabled>Choose an entity…</option>
-        {doc.cards.filter((o) => o.kind === "entity" && !isBuiltIn(o)).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+        {byName(doc.cards.filter((o) => o.kind === "entity" && !isBuiltIn(o))).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
       </select>}
       {c.operation === "Give command" && <select className="nodrag nopan sg-choose" aria-label="Command to give" value={c.command ? c.command.entity + "|" + c.command.command : ""}
         onChange={(e) => { const [owner, id] = e.target.value.split("|"); change(c.id, (x, d) => { const o = d.cards.find((k) => k.id === owner)!; setCommand(d, x, o, o.rows.find((r) => r.id === id)!); }); }}>
         <option value="" disabled>Choose a command…</option>
-        {doc.cards.filter((o) => o.kind === "entity" && o.app !== PLATFORM && o.rows.some((r) => r.group === "Commands")).map((o) => <optgroup key={o.id} label={o.name}>{o.rows.filter((r) => r.group === "Commands").map((r) => <option key={r.id} value={o.id + "|" + r.id}>{o.name} · {r.name}</option>)}</optgroup>)}
+        {byName(doc.cards.filter((o) => o.kind === "entity" && o.app !== PLATFORM && o.rows.some((r) => r.group === "Commands"))).map((o) => <optgroup key={o.id} label={o.name}>{byName(o.rows.filter((r) => r.group === "Commands")).map((r) => <option key={r.id} value={o.id + "|" + r.id}>{o.name} · {r.name}</option>)}</optgroup>)}
       </select>}
       {c.operation === "Refuse" && <input className="nodrag nopan sg-choose" aria-label="Why it's refused" placeholder="Why, in words…" maxLength={100} value={typeof c.said === "string" ? c.said : ""} onChange={(e) => { const said = e.target.value; change(c.id, (x) => { if (said) x.said = said; else delete x.said; }); }} />}
       {c.inclusive && <div className="sg-status sg-inclusive">or equal to</div>}
@@ -888,7 +889,7 @@ function Editor({ system }: { system: SystemView }) {
           {rules === "all" ? "Focus selection" : "Show all for wiring"}
         </button>
       )}
-      {doc.cards
+      {byName(doc.cards)
         .filter((c) => c.kind === "entity" && c.name.toLowerCase().includes(query.toLowerCase()))
         .map((c) => (
           <div key={c.id}>
@@ -896,7 +897,7 @@ function Editor({ system }: { system: SystemView }) {
               ◇ {c.name}
             </button>
             {rules &&
-              c.rows
+              byName(c.rows)
                 .filter((r) => r.group === "Handles" && ruleFor(doc, r.id))
                 .map((r) => (
                   <button key={r.id} onClick={() => ruleOf(r.id)}>
@@ -939,7 +940,7 @@ function Editor({ system }: { system: SystemView }) {
           <input aria-label="Search entities" placeholder="Search entities…" value={query} onChange={(e) => search(e.target.value)} />
           {entityList(query)}
           <small>Enums</small>
-          {doc.cards
+          {byName(doc.cards)
             .filter((c) => c.kind === "enum" && c.name.toLowerCase().includes(query.toLowerCase()))
             .map((c) => (
               <button key={c.id} aria-pressed={selected === c.id} onClick={() => focus(c.id)}>≡ {c.name || "Untitled"}</button>
@@ -948,13 +949,13 @@ function Editor({ system }: { system: SystemView }) {
           {offered.length > 0 && (
             <select aria-label="Show a system list" value="" onChange={(e) => addEnum(offered.find((l) => l.id === e.target.value))}>
               <option value="" disabled>Show a system list…</option>
-              {offered.map((l) => <option key={l.id} value={l.id}>{l.name}{l.editable ? "" : " (locked)"}</option>)}
+              {byName(offered).map((l) => <option key={l.id} value={l.id}>{l.name}{l.editable ? "" : " (locked)"}</option>)}
             </select>
           )}
           {trapExample}
         </>
         {listing ? <>
-          <RuleList rules={listRules(doc, system, base)} entities={doc.cards.filter((c) => c.kind === "entity")} open={openRule} create={newRule} more={(query) => <PieceList doc={doc} system={system} query={query} open={(kind, id) => enter({ kind, id })} />} />
+          <RuleList rules={listRules(doc, system, base)} entities={byName(doc.cards.filter((c) => c.kind === "entity"))} open={openRule} create={newRule} more={(query) => <PieceList doc={doc} system={system} query={query} open={(kind, id) => enter({ kind, id })} />} />
           {trapExample}
         </> : <>
           <input aria-label="Search nodes" placeholder="Search nodes…" value={wanted} onChange={(e) => want(e.target.value)} />
@@ -977,7 +978,7 @@ function Editor({ system }: { system: SystemView }) {
           <a href={base + "/lists"}>Lists</a>
           <a href={base + "/kinds/character"}>Character & measurements</a>
           <a href={base + "/sandbox"}>Existing sandbox</a>
-          {system.written.map((r) => (
+          {byName(system.written).map((r) => (
             <a key={r.id} href={base + "/rules/" + encodeURIComponent(r.id)}>
               {r.name} ↗
             </a>
@@ -1312,7 +1313,7 @@ function Inspector({
           "Signal",
           "Any",
           ...doc.cards.filter((c) => c.kind === "entity").map((c) => c.name),
-        ].map((name, i) => (
+        ].sort((a, b) => a.localeCompare(b)).map((name, i) => (
           <option key={i}>{name}</option>
         ))}
       </datalist>

@@ -1,16 +1,21 @@
+import { byName } from "@wanderlust/contracts";
 import type { Diagram } from "@wanderlust/contracts";
 import type { FieldType, PlainType } from "@wanderlust/contracts/diagram";
 import type { Row } from "../lib/diagram";
 import { MEDIA, ONE_OF_POSITION, PRIMITIVES, mapType, matchChoices, setFieldType } from "../lib/field-types";
 
 type Change = (fn: (row: Row, doc: Diagram) => void) => void;
-const cards = (doc: Diagram, kind: "enum" | "entity") => doc.cards.filter((c) => c.kind === kind && c.app !== "platform");
+const cards = (doc: Diagram, kind: "enum" | "entity") => byName(doc.cards.filter((c) => c.kind === kind && c.app !== "platform"));
 
 function TypeSelect({ doc, type, words = "", label, more = [], change }: {
   doc: Diagram; type?: FieldType; words?: string; label: string; /** The types that hold others, or a condition, where they can be chosen. */ more?: ("map" | "list" | "oneOf" | "condition")[]; change: (kind: string, id: string) => void;
 }) {
   const plain = [...PRIMITIVES, MEDIA], primitive = plain.find((p) => p === (type?.kind === "primitive" ? type.name : type ? "" : words));
   const value = type && "id" in type ? type.kind + ":" + type.id : type && type.kind !== "primitive" ? type.kind + ":" : primitive ? "primitive:" + primitive : "";
+  const holder = (kind: (typeof more)[number]) => ({
+    map: { name: cards(doc, "enum").length ? "Map" : "Map (add an enum for its keys first)", off: !cards(doc, "enum").length }, list: { name: "List of…", off: false },
+    oneOf: { name: "One of…", off: !cards(doc, "entity").length }, condition: { name: "Condition", off: false },
+  })[kind];
   const group = (kind: "enum" | "entity", title: string) => cards(doc, kind).length > 0 && <optgroup label={title}>
     {cards(doc, kind).map((c) => <option key={c.id} value={kind + ":" + c.id}>{c.name || "Untitled"}</option>)}
   </optgroup>;
@@ -21,11 +26,8 @@ function TypeSelect({ doc, type, words = "", label, more = [], change }: {
     }}>
       {/* A type typed before the picker stays as written until another is chosen. */}
       {!value && <option value="" disabled>{words || "Choose a type"}</option>}
-      {plain.map((p) => <option key={p} value={"primitive:" + p}>{p}</option>)}
-      {more.includes("map") && <option value="map:" disabled={!cards(doc, "enum").length}>{cards(doc, "enum").length ? "Map" : "Map (add an enum for its keys first)"}</option>}
-      {more.includes("list") && <option value="list:">List of…</option>}
-      {more.includes("oneOf") && <option value="oneOf:" disabled={!cards(doc, "entity").length}>One of…</option>}
-      {more.includes("condition") && <option value="condition:">Condition</option>}
+      {byName([...plain.map((name) => ({ value: "primitive:" + name, name, off: false })), ...more.map((kind) => ({ value: kind + ":", ...holder(kind) }))])
+        .map((o) => <option key={o.value} value={o.value} disabled={o.off}>{o.name}</option>)}
       {group("enum", "Enums")}
       {group("entity", "Entities")}
     </select>
@@ -58,7 +60,7 @@ export function MapParts({ doc, row, change }: { doc: Diagram; row: Row; change:
       <select className="nodrag nopan" aria-label={"Key must match · " + row.name} value={t.match ?? ""}
         onChange={(e) => { const match = e.target.value; change((r, d) => setFieldType(d, r, { kind: "map", key: t.key, value: t.value, ...(match ? { match } : {}) })); }}>
         <option value="">Nothing</option>
-        {matches.map((m) => <option key={m.id} value={m.id}>{holds}’s {m.name}</option>)}
+        {byName(matches).map((m) => <option key={m.id} value={m.id}>{holds}’s {m.name}</option>)}
       </select></label>}
   </>;
 }
@@ -83,11 +85,11 @@ type Choice = { id: string; name: string };
 export function ChoiceRows({ of, all, label, set }: { of: Choice[]; all: Choice[]; label: string; set: (of: string[]) => void }) {
   const ids = of.map((o) => o.id);
   return <>
-    {of.map((o) => <div key={o.id} className="sg-choice"><span>{o.name}</span>
+    {byName(of).map((o) => <div key={o.id} className="sg-choice"><span>{o.name}</span>
       <button type="button" className="nodrag" aria-label={`${label} can't be ${o.name}`} onClick={() => set(ids.filter((x) => x !== o.id))}>×</button></div>)}
     <div className="sg-choice"><select className="nodrag nopan" aria-label={"Add a choice · " + label} value="" onChange={(e) => set([...ids, e.target.value])}>
       <option value="" disabled>{of.length < 2 ? "Choose at least two…" : "Add another…"}</option>
-      {all.filter((c) => !ids.includes(c.id)).map((c) => <option key={c.id} value={c.id}>{c.name || "Untitled"}</option>)}
+      {byName(all.filter((c) => !ids.includes(c.id))).map((c) => <option key={c.id} value={c.id}>{c.name || "Untitled"}</option>)}
     </select></div>
   </>;
 }

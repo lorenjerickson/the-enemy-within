@@ -75,7 +75,7 @@ export const MediaAsset = z.object({
 });
 export type MediaAsset = z.infer<typeof MediaAsset>;
 
-/** GET /worlds/:w/media?kind=&use= : the world's library, newest first. */
+/** GET /worlds/:w/media?kind=&use= : the world's library, by name. */
 export const MediaFilter = z.object({ kind: MediaKind.optional(), use: MediaUse.optional() });
 export type MediaFilter = z.infer<typeof MediaFilter>;
 export const MediaList = z.object({ assets: z.array(MediaAsset) });

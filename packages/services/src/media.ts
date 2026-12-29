@@ -55,12 +55,12 @@ const UUIDS = /([0-9a-f]{8})-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi
  *  hold an identity (D14a) and a UUID in a name reads as noise anyway. */
 export const displayName = (name: string) => name.replace(UUIDS, "$1");
 
-/** The world's ready assets, newest first, filtered by kind and use. */
+/** The world's ready assets, by name, filtered by kind and use. */
 export async function listMedia(authoring: Authoring, media: MediaRepository, scope: Scope, f: { kind?: MediaKind; use?: MediaUse } = {}): Promise<MediaRecord[]> {
   const [all, states] = await Promise.all([authoring.list(scope as WorldScope, "media"), media.states(scope)]);
   return all.flatMap((a) => { const st = states.get(a.id); return st?.status === "ready" ? [record(scope, a, st)] : []; })
     .filter((m) => (!f.kind || m.kind === f.kind) && (!f.use || m.use === f.use))
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
+    .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }
 
 /** One asset (pending ones only for the world's GM, who began it); undefined if the scope doesn't see it. */

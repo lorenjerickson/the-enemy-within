@@ -64,7 +64,7 @@ export function mediaStoreContract(make: MakeMedia) {
     assert.equal((await lib.register(world, m.id)).status, "ready", "registering twice is harmless");
   });
 
-  test("the library filters by kind and use, newest first; rename and change of use", async () => {
+  test("the library filters by kind and use, by name; rename and change of use", async () => {
     const { lib, objects, world } = await setUp();
     const add = async (n: Partial<MediaFields>) => {
       const m = await lib.begin(world, { ...png, ...n });

@@ -1,3 +1,4 @@
+import { byName } from "@wanderlust/contracts";
 import type { HeldBlank, HeldList, HeldValue } from "@wanderlust/contracts";
 
 /** What a form holds while it's filled in: each control's own words, one for each in a list or under each key. */
@@ -26,7 +27,7 @@ export const valuesFrom = (blanks: HeldBlank[], typed: Typed): Record<string, He
 
 /** What can be picked for each field that picks: what World's lists have of it. */
 export const picksFor = (lists: HeldList[], blanks: HeldBlank[]): Record<string, { id: string; name: string }[]> =>
-  Object.fromEntries(blanks.filter((b) => b.type === "pick").map((b) => [b.key, lists.filter((l) => b.from.some((f) => f.key === l.key)).flatMap((l) => l.things).filter((t) => b.of.includes(t.is)).map((t) => ({ id: t.id, name: t.name }))]));
+  Object.fromEntries(blanks.filter((b) => b.type === "pick").map((b) => [b.key, byName(lists.filter((l) => b.from.some((f) => f.key === l.key)).flatMap((l) => l.things).filter((t) => b.of.includes(t.is))).map((t) => ({ id: t.id, name: t.name }))]));
 /** Everything that has this one picked, and in which field. */
 export const pickedBy = (lists: HeldList[], id: string): string[] =>
   lists.flatMap((l) => l.things.flatMap((t) => (l.can.find((c) => c.id === t.is)?.blanks ?? []).filter((b) => b.type === "pick" && [t.values[b.key]].flatMap((v) => (v && typeof v === "object" ? Object.values(v) : [v])).includes(id)).map((b) => `${t.name} (${b.label})`)));

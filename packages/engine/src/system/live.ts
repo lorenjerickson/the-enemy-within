@@ -121,7 +121,7 @@ export function carries(b: object, c: Command, things: Thing[]): Carry[] {
     const type = c.roles[name]?.kind ?? c.fields[name]!;
     const many = /^list<(.*)>$/.exec(type)?.[1], one = many ?? type, values = sys.lists?.[one]?.values, each = oneOf(one) ?? [one];
     const options = one === "bool" ? [{ id: "true", name: "Yes" }, { id: "false", name: "No" }] : Array.isArray(values) ? values.map((v) => ({ id: String(v), name: nice(asWords(String(v))) }))
-      : things.filter((t) => each.some((e) => isOf(sys, t, e))).map((t) => ({ id: idOf(t), name: callIt(b, t) }));
+      : things.filter((t) => each.some((e) => isOf(sys, t, e))).map((t) => ({ id: idOf(t), name: callIt(b, t) })).sort((x, y) => x.name.localeCompare(y.name));
     const typed = one === "int" ? "number" as const : one === "text" || one === "dice" ? "text" as const : null, label = nice(asWords(name));
     return { name, label, many: !!many, type: typed, options, problem: typed || options.length || many ? null : `There's no ${label.toLowerCase()} to choose.` };
   });

@@ -1,4 +1,5 @@
 "use client";
+import { byName } from "@wanderlust/contracts";
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -72,7 +73,7 @@ function FieldDraft({ d, set, kinds, self, idPrefix }: { d: Draft; set: (d: Draf
         <select aria-label="Type" className={select} value={d.type} onChange={(e) => set({ ...d, type: e.target.value })}>
           {TYPES.map(([t, w]) => <option key={t} value={t}>{w}</option>)}
           <optgroup label="A link to another kind">
-            {kinds.filter((k) => k.id !== self).map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
+            {byName(kinds.filter((k) => k.id !== self)).map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
           </optgroup>
         </select></label>
       {d.type === "enum" && <Field id={`${idPrefix}-values`} label="Its choices, with commas" className="w-56"><Input id={`${idPrefix}-values`} value={d.values} onChange={(e) => set({ ...d, values: e.target.value })} placeholder="faint, clear, dire" autoComplete="off" /></Field>}
@@ -232,7 +233,7 @@ export function KindEvents({ system, kind: id, platform }: { system: SystemView;
               <span key={i} className="flex flex-wrap items-end gap-2">
                 <label className="flex flex-col gap-1.5 text-label text-fg-secondary">Kind
                   <select aria-label={`Kind of the one taking part (${i + 1})`} className={select} value={o.kind} onChange={(x) => setDraft({ ...draft, others: draft.others.map((y, j) => (j === i ? { ...y, kind: x.target.value, role: y.role === y.kind ? x.target.value : y.role } : y)) })}>
-                    {view.kinds.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
+                    {byName(view.kinds).map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
                   </select></label>
                 <Field id={`event-role-${i}`} label="Called" className="w-40"><Input id={`event-role-${i}`} value={o.role} onChange={(x) => setDraft({ ...draft, others: draft.others.map((y, j) => (j === i ? { ...y, role: x.target.value } : y)) })} maxLength={30} autoComplete="off" /></Field>
                 <IconButton icon="trash" label={`Remove the ${words(o.role) || "one taking part"}`} onClick={() => setDraft({ ...draft, others: draft.others.filter((_, j) => j !== i) })} />

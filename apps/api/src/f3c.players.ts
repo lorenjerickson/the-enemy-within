@@ -1,3 +1,4 @@
+import { alphabetical } from "@wanderlust/contracts";
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Req } from "@nestjs/common";
 import {
   ChangeMyCharacter, InvitePlayer, MakeCharacter, RollHealth, type HistoryEntry, type OwnFields, type CampaignPlayer, type CampaignPlayers, type EquipSlot, type HealthRoll, type InvitedPlayer,
@@ -59,7 +60,7 @@ export class CampaignPlayersController {
   private async view(s: CampaignScope, rows: CampaignPlayerRow[]) {
     const accounts = await Promise.all(rows.map((p) => this.repos.accounts.byId(p.userId)));
     const names = new Map((await this.repos.authoring.list(s, "character")).map((c) => [c.id as string, String(c.fields.name)]));
-    return rows.map((p, i) => ({ ...playerView(this.settings.appBaseUrl, s.campaignId, p, accounts[i]), characterName: p.characterId ? names.get(p.characterId) ?? null : null }));
+    return alphabetical(rows.map((p, i) => ({ ...playerView(this.settings.appBaseUrl, s.campaignId, p, accounts[i]), characterName: p.characterId ? names.get(p.characterId) ?? null : null })), (p) => p.name ?? p.email);
   }
 
   @Get()

@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Inject, Param, Patch, Post, Put, Query, Req } from "@nestjs/common";
-import { SaveFilter, SaveFormula, TryFilter, type FilterResult, RemoveCondition, SaveCondition, TryCondition, type ConditionResult, SaveDiagram, type Diagram, AddKind, CreateSystem, Example as ExampleBody, SaveEvent, SetFields, SetPhrase, Happen, RenameSystem, SaveExample, SaveRule, SetAttributes, SetListValues, SetMeasurement, SetTokenSpace, type Happened, type MySystem, type RuleStart, type RuleView, type StartingPoint, type SystemView } from "@wanderlust/contracts";
+import { byName, SaveFilter, SaveFormula, TryFilter, type FilterResult, RemoveCondition, SaveCondition, TryCondition, type ConditionResult, SaveDiagram, type Diagram, AddKind, CreateSystem, Example as ExampleBody, SaveEvent, SetFields, SetPhrase, Happen, RenameSystem, SaveExample, SaveRule, SetAttributes, SetListValues, SetMeasurement, SetTokenSpace, type Happened, type MySystem, type RuleStart, type RuleView, type StartingPoint, type SystemView } from "@wanderlust/contracts";
 import type { Bundle } from "@wanderlust/engine/system/interpreter";
 import { turnOfTheCentury } from "@wanderlust/engine/system/bundles";
 import {
@@ -52,17 +52,17 @@ export class MySystemsController {
 
   @Get("mine")
   async mine(@Req() req: unknown): Promise<MySystem[]> {
-    return (await this.repos.systems.mine(signed(req).account.id)).map((s) => {
+    return byName(await this.repos.systems.mine(signed(req).account.id)).map((s) => {
       const b = s.bundle as unknown as Bundle;
       return { id: s.id, name: s.name, startedFrom: s.startedFrom, attributes: attributesOf(b).length, rules: domainOf(b).counts.rules, updatedAt: s.updatedAt.toISOString() };
     });
   }
 
-  /** Any system I have access to: the shared ones, then my own. */
+  /** Any system I have access to: the shared ones and my own. */
   @Get("starting-points")
   async startingPoints(@Req() req: unknown): Promise<StartingPoint[]> {
     const mine = await this.repos.systems.mine(signed(req).account.id);
-    return [...SHARED_SYSTEMS.map((s) => ({ ...s, mine: false })), ...mine.map((s) => ({ id: s.id, name: s.name, line: s.startedFrom ? `Mine, started from ${s.startedFrom.name}.` : "Mine.", mine: true }))];
+    return byName([...SHARED_SYSTEMS.map((s) => ({ ...s, mine: false })), ...mine.map((s) => ({ id: s.id, name: s.name, line: s.startedFrom ? `Mine, started from ${s.startedFrom.name}.` : "Mine.", mine: true }))]);
   }
 
   @Post()

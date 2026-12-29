@@ -1,3 +1,4 @@
+import { alphabetical } from "@wanderlust/contracts";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Background, Handle, MarkerType, Position, ReactFlow, ReactFlowProvider, useNodesInitialized, useReactFlow, useUpdateNodeInternals, type Connection, type Dimensions, type Node, type NodeProps } from "@xyflow/react";
 import type { ConditionDraft, ConditionResult, FilterDraft, FilterResult, FormulaDraft, SystemView } from "@wanderlust/contracts";
@@ -180,7 +181,7 @@ function Composer({ kind, system, revision, piece, placed, close, saved, doc, st
       return { own: <section className="sg-pick nodrag nopan nowheel"><select aria-label="Entity" value={n.pick ?? ""} disabled={!all.length} onChange={(e) => draw(change(graph, n.id, (x) => ({ ...x, pick: e.target.value || undefined })))}>
         <option value="">{all.length ? "Choose an entity…" : isWire(n.in[0]) ? "This is only ever one entity" : "Connect something first"}</option>
         {n.pick && !all.includes(n.pick) && <option value={n.pick}>{cx.names[n.pick] ?? n.pick}</option>}
-        {all.map((id) => <option key={id} value={id}>{cx.names[id] ?? id}</option>)}
+        {alphabetical(all, (id) => cx.names[id] ?? id).map((id) => <option key={id} value={id}>{cx.names[id] ?? id}</option>)}
       </select></section> };
     }
     if (n.kind === "constant") return { own: <section className="sg-pick nodrag nopan nowheel"><ConstantValue kind={n.words ? "text" : typeof n.value === "boolean" ? "yesno" : "amount"} value={n.value as number | string | boolean} change={(kind, value) => draw(change(graph, n.id, (x) => ({ ...x, value, words: kind === "text" || undefined })))} /></section> };
@@ -365,7 +366,7 @@ function AddInput({ types, add }: { types: { id: string; label: string }[]; add:
   return (
     <section className="sg-add nodrag nopan nowheel">
       <input aria-label="New input name" value={name} maxLength={30} placeholder="Add an input…" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") go(); }} />
-      <select aria-label="New input type" value={type} onChange={(e) => setType(e.target.value)}><option value="">Type…</option>{types.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select>
+      <select aria-label="New input type" value={type} onChange={(e) => setType(e.target.value)}><option value="">Type…</option>{alphabetical(types, (t) => t.label).map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select>
       <button disabled={!ready} onClick={go}>Add</button>
     </section>
   );
@@ -380,7 +381,7 @@ function ReadProperty({ node: n, type, cx, change }: { node: GraphNode; type: st
         <select aria-label="Property" value={path} disabled={!of.length} onChange={(e) => change(split(e.target.value))}>
           <option value="">{of.length ? "Choose a property…" : "Connect something first"}</option>
           {path && !of.some((p) => p.path.join(".") === path) && <option value={path}>{pathAt(cx, type, n.path)?.label ?? n.path!.join(" · ")}</option>}
-          {of.map((p) => <option key={p.path.join(".")} value={p.path.join(".")}>{p.label}</option>)}
+          {alphabetical(of, (p) => p.label).map((p) => <option key={p.path.join(".")} value={p.path.join(".")}>{p.label}</option>)}
         </select>
       ) : <input aria-label="Property" value={path} maxLength={60} placeholder="Name of the property" onChange={(e) => change(e.target.value.replace(/[^\w.]/g, "").split(".").filter((p, i, all) => p || i === all.length - 1).slice(0, 6))} />}
     </section>

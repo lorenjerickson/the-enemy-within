@@ -1,3 +1,4 @@
+import { alphabetical } from "@wanderlust/contracts";
 import type { ConditionDraft, ConditionGraph, ConditionVocabulary } from "@wanderlust/contracts";
 import { mapOf, oneOf } from "@wanderlust/engine/system/maps";
 import { COMPARISONS, comparisonOf, isIn, isInclusive } from "@wanderlust/engine/system/comparisons";
@@ -41,9 +42,9 @@ export function offers(words: ConditionVocabulary, self?: string, query = ""): [
   const blocks = words.blocks.filter((b) => b.fn !== self && !b.rolls).map((b): Offer => ({ key: b.fn, group: GROUPS[b.group], label: b.label, ...(handed.get(b.fn)?.also ? { also: handed.get(b.fn)!.also } : {}),
     hint: (b.inputs.map((i) => i.name).join(", ") || "no inputs") + (b.gives === "any" ? "" : " → " + typeName(b.gives, words.types)), node: { kind: "call", fn: b.fn, in: b.inputs.map(() => open) } }));
   const out = new Map<string, Offer[]>();
-  for (const o of [...own, ...enums, ...blocks.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group) || a.label.localeCompare(b.label))])
+  for (const o of [...own, ...enums, ...blocks.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group))])
     if ([o.label, o.hint, o.group, o.also ?? ""].some((s) => s.toLowerCase().includes(q))) out.set(o.group, [...(out.get(o.group) ?? []), o]);
-  return [...out];
+  return [...out].map(([group, of]) => [group, alphabetical(of, (o) => o.label)]);
 }
 
 const TYPES: Record<string, string> = { int: "Number", amount: "Number or Dice formula", bool: "Yes or no", text: "Text", diceFormula: "Dice formula", position: "Position", any: "Any", creature: "Creature", hazard: "Area", item: "Item", speeds: "Speeds", other: "Value" };

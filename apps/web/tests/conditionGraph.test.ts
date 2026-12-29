@@ -147,7 +147,7 @@ test("Constant is found by its name, number and value, and gives the kind that's
 });
 
 test("the six comparisons are found by what they're called, and Compare is gone; operands come only from wires and are passed on", () => {
-  const found = (q: string) => offers(words, undefined, q).flatMap(([, l]) => l.map((o) => o.label)), six = ["Greater than", "Less than", "Equal to", "Not equal to", "In", "Not in"];
+  const found = (q: string) => offers(words, undefined, q).flatMap(([, l]) => l.map((o) => o.label)), six = ["Equal to", "Greater than", "In", "Less than", "Not equal to", "Not in"];
   assert.deepEqual([found("compare"), found("equals"), found(">"), found("more than")], [six, ["Equal to", "Not equal to"], ["Greater than"], ["Greater than"]]);
   let g = draftOf().graph as Graph, one: string, two: string, zero: string, yes: string;
   ({ graph: g, id: zero } = addNode(g, pick("Constant"), { x: 0, y: 0 }));

@@ -1,3 +1,4 @@
+import { alphabetical } from "@wanderlust/contracts";
 import type { Diagram } from "@wanderlust/contracts";
 import { type Card, row } from "../lib/diagram";
 import { choiceFor, propertyChoices, propertySource, samePath } from "../lib/properties";
@@ -8,7 +9,7 @@ export function PropertyPicker({ card, doc, edit }: {
   edit: (fn: (c: Card, d: Diagram) => void) => void;
 }) {
   const { root, source, port } = propertySource(doc, card);
-  const choices = propertyChoices(doc, card);
+  const choices = alphabetical(propertyChoices(doc, card), (o) => o.label);
   const outputs = card.rows.filter((r) => r.group === "Outputs");
   const unresolved = outputs.filter((r) => !choiceFor(r, choices));
   function remove(id: string) {

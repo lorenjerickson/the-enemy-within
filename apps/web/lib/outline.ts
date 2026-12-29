@@ -1,3 +1,4 @@
+import { alphabetical } from "@wanderlust/contracts";
 /** What the outline needs of a canvas: its nodes, and its connections in the direction they're drawn. */
 export type OutlineNode = { id: string; title: string; detail?: string };
 export type OutlineLink = { source: string; target: string; label?: string };
@@ -33,7 +34,7 @@ export function outlineOf(nodes: OutlineNode[], links: OutlineLink[]) {
     const keep = new Set(nodes.map((n) => n.id).filter(kept)), rows: OutlineRow[] = [];
     let more = false;
     (function visit(ids: [string, string[]][], depth: number, above: string[], parent?: string) {
-      for (const [id, via] of ids) {
+      for (const [id, via] of alphabetical(ids, ([x]) => byId.get(x)!.title)) {
         if (!keep.has(id)) continue;
         if (rows.length >= limit) { more = true; return; }
         const key = (parent ?? "") + "/" + id, repeats = above.includes(id), below = [...children.get(id)!].filter(([c]) => keep.has(c));

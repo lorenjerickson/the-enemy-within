@@ -1,6 +1,6 @@
 "use client";
-import { createContext, useContext, type ReactNode } from "react";
-import type { WorldLists } from "@wanderlust/contracts";
+import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { alphabetical, type WorldLists } from "@wanderlust/contracts";
 import { DAMAGE_TYPES, DURATION_UNITS } from "@wanderlust/engine/actions";
 import { MODIFIER_TARGET_GROUPS } from "@wanderlust/engine/modifiers";
 import { TOKEN_FEET } from "../lib/guide";
@@ -16,7 +16,10 @@ const Lists = createContext<WorldLists>(FALLBACK);
 
 /** V3b: what the GM's editors choose from, from the world's system (damage types, durations, what modifiers change). */
 export function SystemListsProvider({ lists, children }: { lists: WorldLists | null; children: ReactNode }) {
-  return <Lists.Provider value={lists ?? FALLBACK}>{children}</Lists.Provider>;
+  const of = lists ?? FALLBACK;
+  // What modifiers change is shown by name in each of its groups.
+  const shown = useMemo(() => ({ ...of, modifierTargets: of.modifierTargets.map(([group, opts]): typeof of.modifierTargets[number] => [group, alphabetical(opts, ([, label]) => label)]) }), [of]);
+  return <Lists.Provider value={shown}>{children}</Lists.Provider>;
 }
 export const useSystemLists = () => useContext(Lists);
 /** V4a: one token's space and its unit, from the world's system (the map's scale step asks for it). Unset reads the platform's 5 ft only where no world is known. */

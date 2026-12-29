@@ -1,4 +1,5 @@
 "use client";
+import { byName } from "@wanderlust/contracts";
 import { useEffect, useState } from "react";
 import type { AskedRoll, MyRolls, RollDone, RunAddress, Sight } from "@wanderlust/contracts";
 import { useSystemLists } from "./SystemLists";
@@ -158,7 +159,7 @@ export function RollAsk({ run, who, asked, onAsked }: { run: RunAddress; who: { 
       {who.length ? (
         <div className="play-ask-form">
           <select aria-label="Who rolls" value={character || who[0]!.id} onChange={(e) => setCharacter(e.target.value)}>
-            {who.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+            {byName(who).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
           </select>
           <select aria-label="Check or save" value={kind} onChange={(e) => setKind(e.target.value as "check" | "save")}>
             <option value="check">Check</option>

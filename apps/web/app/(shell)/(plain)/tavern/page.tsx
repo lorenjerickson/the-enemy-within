@@ -1,3 +1,4 @@
+import { alphabetical } from "@wanderlust/contracts";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { api, must } from "../../../../lib/api";
@@ -19,7 +20,7 @@ export default async function Tavern() {
     const picture = mine.character?.sheet.image ? options.images.find((i) => i.id === mine.character!.sheet.image)?.url ?? null : null;
     return { m, mine, picture };
   }));
-  const made = rows.filter((r) => r.mine.character);
+  const made = alphabetical(rows.filter((r) => r.mine.character), (r) => r.mine.character!.fields.name);
   const toMake = rows.filter((r) => !r.mine.character);
   return (
     <main>

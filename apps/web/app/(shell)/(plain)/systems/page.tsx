@@ -4,7 +4,7 @@ import { api, must } from "../../../../lib/api";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** V1: Systems, for a system designer: my systems as cards, newest first; New system. */
+/** V1: Systems, for a system designer: my systems as cards, by name; New system. */
 export default async function Systems() {
   const mine = await must(await (await api()).designer.mine());
   const create = <Link href="/systems/new" className={buttonClasses("primary")}>New system</Link>;

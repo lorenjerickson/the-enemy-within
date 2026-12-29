@@ -1,3 +1,4 @@
+import { byName } from "@wanderlust/contracts";
 import { useState } from "react";
 import { boostTarget, diagramEffect } from "@wanderlust/contracts/diagram";
 import { TimeUnit } from "@wanderlust/contracts/f2a";
@@ -31,7 +32,7 @@ export function EffectLibrary({ definitions, query = "", place, save }: {
     <section className="sg-library">
       <small>Effects</small>
       {definitions.length > 0 && <p>Drag or click to add a shared Effect source.</p>}
-      {definitions.filter((d) => d.name.toLowerCase().includes(query.trim().toLowerCase())).map((d) => (
+      {byName(definitions).filter((d) => d.name.toLowerCase().includes(query.trim().toLowerCase())).map((d) => (
         <div key={d.id} className="sg-definition">
           <button draggable onClick={() => place(d)} onDragStart={(e) => {
             e.dataTransfer.setData(effectMime, d.id);
