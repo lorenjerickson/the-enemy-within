@@ -14,6 +14,8 @@ export type GuideStep<K extends string = string> = { key: K; status: StepStatus;
 export type WorldFacts = {
   /** The world names a system (GP1). */
   hasSystem: boolean;
+  /** It's a system of the designer's own, not Turn of the Century: whatever's about the game comes from their model, so nothing here asks for Turn of the Century's creatures, items or professions. */
+  ownSystem: boolean;
   locations: number;
   /** Locations with no map yet: no level with a map image and its scale (W2). */
   locationsWithoutMap: number;
@@ -28,11 +30,13 @@ export type WorldFacts = {
 };
 
 /** The facts of a world that doesn't exist yet (New world, before it's created). */
-export const NO_WORLD: WorldFacts = { hasSystem: false, locations: 0, locationsWithoutMap: 0, locationsLit: 0, charactersAndCreatures: 0, characterCreation: 0, items: 0, discoveries: 0 };
+export const NO_WORLD: WorldFacts = { hasSystem: false, ownSystem: false, locations: 0, locationsWithoutMap: 0, locationsLit: 0, charactersAndCreatures: 0, characterCreation: 0, items: 0, discoveries: 0 };
 
 /** "Build a world"'s steps, in Figma's order (page 1, frames 1 and 2). */
 export const BUILD_A_WORLD = ["system", "location", "illumination", "inhabitants", "items", "lore", "characterCreation"] as const;
 export type BuildAWorldStep = (typeof BUILD_A_WORLD)[number];
+/** The steps about Turn of the Century's own things. */
+const CENTURY_STEPS: readonly BuildAWorldStep[] = ["inhabitants", "items", "characterCreation"];
 
 /** The spine's steps, 0 to 5. */
 export const SPINE = ["table", "system", "world", "campaign", "seat", "sessionZero"] as const;
@@ -71,7 +75,7 @@ export function worldGuide(w: WorldFacts): GuideStep<BuildAWorldStep>[] {
     lore: w.discoveries > 0,
     characterCreation: w.characterCreation > 0,
   };
-  return progress(BUILD_A_WORLD.map((key) => ({ key, done: done[key], optional: key === "items" || key === "lore" })));
+  return progress(BUILD_A_WORLD.filter((key) => !w.ownSystem || !CENTURY_STEPS.includes(key)).map((key) => ({ key, done: done[key], optional: key === "items" || key === "lore" })));
 }
 
 /** A world is built for a first campaign when every step that isn't optional is done (the spine, step 2). */
@@ -100,6 +104,7 @@ export function worldMissing(w: WorldFacts): WorldMissing[] {
   if (w.locations === 0) out.push("location");
   else if (w.locationsWithoutMap === w.locations) out.push("map"); // none of them has a map yet
   else if (w.locationsLit === 0) out.push("lighting"); // W2: a map, but no light on it yet
+  if (w.ownSystem) return out;
   if (w.charactersAndCreatures === 0) out.push("inhabitants");
   if (w.characterCreation === 0) out.push("characterCreation");
   return out;

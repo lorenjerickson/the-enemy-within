@@ -17,6 +17,7 @@ export const WorldHome = z.object({
   system: z.object({ id: z.string(), name: z.string() }),
   facts: z.object({
     hasSystem: z.boolean(),
+    ownSystem: z.boolean(),
     locations: Count,
     locationsWithoutMap: Count,
     locationsLit: Count,

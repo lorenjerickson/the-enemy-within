@@ -36,3 +36,7 @@ test("the app bar: Home for everyone, Setup for those who manage, Worlds for GMs
   assert.deepEqual(destinations(["admin"], "/users").map((d) => [d.label, d.current]), [["Home", false], ["Setup", true]]);
   assert.deepEqual(destinations(["gm"], "/worlds/w/items").map((d) => [d.label, d.current]), [["Home", false], ["Setup", false], ["Worlds", true]]);
 });
+
+test("a world on a system of the designer's own has only the app's own areas, not Turn of the Century's", () => {
+  assert.deepEqual(worldNav("w1", true).map((i) => i.label), ["Atlas", "Discoveries", "Objectives", "Media", "Campaigns"]);
+});

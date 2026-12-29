@@ -10,7 +10,7 @@ type Tile = { key: string; label: string; href: string; count: string; chip: { t
 function tiles(h: Home, w: string): Tile[] {
   const f = h.facts, b = `/worlds/${w}`;
   const optional = { tone: "muted" as const, text: "Optional" };
-  return [
+  const all: Tile[] = [
     { key: "locations", label: "Locations", href: `${b}/maps`, count: String(f.locations),
       chip: f.locations === 0 ? { tone: "amber", text: "None yet" } : f.locationsWithoutMap === f.locations ? { tone: "amber", text: "No map yet" } : null },
     { key: "inhabitants", label: "Characters and creatures", href: `${b}/characters`, count: String(f.charactersAndCreatures),
@@ -20,6 +20,7 @@ function tiles(h: Home, w: string): Tile[] {
     { key: "items", label: "Items", href: `${b}/items`, count: String(f.items), chip: f.items === 0 ? optional : null },
     { key: "discoveries", label: "Discoveries", href: `${b}/discoveries`, count: String(f.discoveries), chip: f.discoveries === 0 ? optional : null },
   ];
+  return f.ownSystem ? all.filter((t) => t.key === "locations" || t.key === "discoveries") : all;
 }
 
 /**

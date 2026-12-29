@@ -67,6 +67,7 @@ export class WorldHomeController {
     const system = await systemOf(this.repos, s);
     const facts: WorldFacts = {
       hasSystem: !!world.systemId,
+      ownSystem: world.systemId !== theSystem.id,
       locations: locations.length,
       locationsWithoutMap: locations.filter((l) => !mapLevel.has(l.id)).length,
       locationsLit: litLocations.size,

@@ -11,10 +11,13 @@ const item = (key: string, label: string, icon: IconName, base: string, paths: s
   ...(tabs ? { tabs: tabs.map(([l, p]) => ({ label: l, href: `${base}/${p}` })) } : {}),
 });
 
+/** The areas that hold Turn of the Century's own things: not in a world on a system of the designer's own. */
+const CENTURY = ["bestiary", "items", "characters", "professions", "effects", "rules"];
+
 /** A world's navigation: Atlas, Bestiary, Items, Characters, Professions, Effects, Rules, Discoveries, Objectives, Media, Campaigns. */
-export function worldNav(w: string): Item[] {
+export function worldNav(w: string, ownSystem = false): Item[] {
   const b = `/worlds/${w}`;
-  return [
+  const all = [
     item("atlas", "Atlas", "map", b, ["maps"]),
     item("bestiary", "Bestiary", "ghost", b, ["creatures"]),
     item("items", "Items", "box", b, ["items"]),
@@ -28,6 +31,7 @@ export function worldNav(w: string): Item[] {
     item("media", "Media", "image", b, ["media"]),
     item("campaigns", "Campaigns", "book", b, ["campaigns"]),
   ];
+  return ownSystem ? all.filter((i) => !CENTURY.includes(i.key)) : all;
 }
 
 /** A campaign's navigation: its own areas, Players and Runs. */

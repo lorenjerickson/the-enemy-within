@@ -6,6 +6,12 @@
 
 ## System diagrams · 2026-12-24
 
+**A world on your own system has no Turn of the Century pages.** Loren, 2026-12-29: "none of the surrounding plumbing in world, campaign and run use the same system model. So from here forward we will work top-down, complete the integration of system and world, then system and campaign, then system and run"; asked whether the pages should go before their replacements exist: "agreed". Built on `slice/own-system-worlds`, not merged. In a world on any system but Turn of the Century, Bestiary, Items, Characters, Professions, Effects and Rules are gone from the navigation, their addresses give "not found", and World home and its guide don't ask for them. What such a world already holds is kept, out of sight. Worlds on Turn of the Century are as they were.
+
+- Known: a system copied from Turn of the Century counts as the designer's own, so its worlds lose the pages too. The map editor and Discoveries still offer the world's creatures, items and rolls.
+- Not built: pages for the system's own entities (next: Character); campaigns and runs, which still have the old pages.
+- Not checked: Loren's own worlds.
+
 **A yes or no gives true and false.** Loren, 2026-12-29: "it would be nice to be able to invert the the value of any boolean output, when the output is singular you could just but true and false outputs, i had to use both greater than and less than to emit the correct events"; "build it". Built on `slice/true-false`, merged into local main 2026-12-29 on Loren's "merge it" (`e3022a38`), not pushed. The six comparisons, All of, At least one of, None of, At least one item, Every item, No item, Is a, Is set, own Conditions, and Formulae that give a yes or no have two outputs, `true` and `false`, on a rule and on the Condition, Filter and Formula canvases. False is yes whenever true isn't, also when something it asks about is missing. On a rule, with false connected, it's decided once, so what true does can't make false happen too.
 
 - How it works: a drawing from before gets `false` when it's opened, stored at its next save; what was connected stays on true, which keeps its stored name (`result`, `is`, `is set`). In a formula, false is `not_(...)`, so it reads back as that output and not as a None of.

@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { start } from "./drawing.ts";
 import { NEW_CREATURE } from "@wanderlust/contracts";
 import { TURN_OF_THE_CENTURY } from "@wanderlust/domain";
 import { freshDatabase } from "@wanderlust/db/fresh";
@@ -48,7 +49,7 @@ for (const [where, stores] of [
       assert.deepEqual(lists.body.modifierTargets.map((g: [string]) => g[0]), ["Attributes", "Skills", "Combat", "Rolls", "Movement"]);
       // V4a: the map's scale step asks for one token's space, from the world's system (Turn of the Century: 5 ft).
       assert.deepEqual(lists.body.measurement, { measures: "imperial", unit: "ft", weightUnit: "lb", tokenSpace: 5 });
-      assert.deepEqual(home.body.facts, { hasSystem: true, locations: 0, locationsWithoutMap: 0, locationsLit: 0, charactersAndCreatures: 0, characterCreation: 0, items: 0, discoveries: 0 });
+      assert.deepEqual(home.body.facts, { hasSystem: true, ownSystem: false, locations: 0, locationsWithoutMap: 0, locationsLit: 0, charactersAndCreatures: 0, characterCreation: 0, items: 0, discoveries: 0 });
       assert.deepEqual(home.body.missing, ["location", "inhabitants", "characterCreation"], "a new world: no locations yet, first");
 
       const ward = (await t.call(`${at}/locations`, loren, { method: "POST", json: { fields: { name: "Harbour Ward", description: "", parent: null } } })).body;
@@ -89,3 +90,11 @@ for (const [where, stores] of [
     }
   });
 }
+
+test("World home says when the world is on a system of the designer's own, and then asks only for a place", async () => {
+  const s = await start();
+  try {
+    const w = (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body, home = (await s.t.call(`/worlds/${w.id}/home`, s.gm)).body;
+    assert.deepEqual([home.facts.ownSystem, home.system.name, home.missing], [true, "From nothing", ["location"]]);
+  } finally { await s.t.app.close(); }
+});

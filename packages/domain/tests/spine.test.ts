@@ -73,3 +73,10 @@ test("W2: a measured map with no light yet: \"Add illumination\" is current, and
   assert.equal(statuses(worldGuide({ ...mapped, locationsLit: 1 })).illumination, "done");
   assert.ok(!worldMissing({ ...fresh, locations: 1, locationsWithoutMap: 1 }).includes("lighting"), "no map, no lighting asked for yet");
 });
+
+test("a world on a system of the designer's own isn't asked for Turn of the Century's creatures, items or professions", () => {
+  const own = { ...fresh, ownSystem: true }, lit = { ...own, locations: 1, locationsLit: 1 };
+  assert.deepEqual(worldGuide(own).map((s) => s.key), ["system", "location", "illumination", "lore"]);
+  assert.deepEqual([worldMissing(own), worldMissing({ ...own, locations: 1 }), worldMissing(lit)], [["location"], ["lighting"], []]);
+  assert.ok(worldBuilt(lit) && !worldBuilt({ ...lit, ownSystem: false }));
+});

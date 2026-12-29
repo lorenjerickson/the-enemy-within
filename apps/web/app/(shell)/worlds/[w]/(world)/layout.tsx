@@ -13,7 +13,7 @@ import { BUILD_A_WORLD_TITLE, missingWords, worldPart, worldSteps } from "../../
 export default async function WorldArea({ children, params }: { children: ReactNode; params: Promise<{ w: string }> }) {
   const { w } = await params;
   const p = await place(w);
-  const items = worldNav(w);
+  const items = worldNav(w, p.ownSystem);
   const world = (await api()).world(w);
   const [counts, home] = await Promise.all([world.counts(), world.home()]);
   // W1: the guide "Build a world", from what the world holds; Continue goes to the first missing thing.
