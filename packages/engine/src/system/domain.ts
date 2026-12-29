@@ -7,10 +7,11 @@ import type { Bundle, Command } from "./interpreter.ts";
 import { fieldsOf, lineage, onMap, POSITION, startingWith, startsInside } from "./kinds.ts";
 import { eachOf, mapOf, oneOf, oneOfWords, partsIn } from "./maps.ts";
 import { aThing, keyOf } from "./phrases.ts";
+import { PLATFORM } from "./platform.ts";
 
 type FieldType = { kind: string; id?: string; name?: string; /** A map's. */ key?: string; value?: FieldType; match?: string; /** The entities it can be one of, or what a list is of. */ of?: string[] | FieldType };
 type Row = { id: string; name: string; type: string; group: string; ref?: string; event?: string; comes?: Comes; lasts?: string; inUse?: true; grantor?: true; fieldType?: FieldType };
-type Card = { id: string; name: string; kind: string; kindOf?: string; stands?: Stands; values?: Record<string, unknown>; list?: string; publish?: { entity: string; event: string }; rows: Row[] };
+type Card = { id: string; name: string; kind: string; app?: string; kindOf?: string; stands?: Stands; values?: Record<string, unknown>; list?: string; publish?: { entity: string; event: string }; rows: Row[] };
 type Field = { type: string; name?: string; row?: string; link?: true; many?: true; /** What it holds is in use: its actions are for whoever has it. */ inUse?: true; /** On an action: it's what granted it. */ grantor?: true; /** In a map of things: the thing's field that has to be the key it's under. */ match?: string };
 /** Which tokens on a map an entity is. */
 type Stands = "characters" | "creatures" | "all" | "hazards" | "triggers";
@@ -57,6 +58,7 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
     if (!name) problems.push("An entity needs a name.");
     else if (names.has(plain(name))) problems.push(`There's already an entity called ${name}.`);
     names.add(plain(name));
+    if (c.app === PLATFORM) continue; // the app's own: no rule takes one or makes one
     if (kinds[c.id] && !kinds[c.id]!.drawn) { // it came with the system
       if (c.kindOf) kinds[c.id]!.kindOf = c.kindOf; else delete kinds[c.id]!.kindOf;
       if (c.stands) kinds[c.id]!.stands = c.stands; else delete kinds[c.id]!.stands;
@@ -160,7 +162,7 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
   }
   // A command is known by its row too. One that carries something the system doesn't have yet stays only a drawing.
   const commands: Record<string, Command> = {};
-  for (const c of entities) for (const r of c.rows) if (r.group === "Commands") {
+  for (const c of entities) if (c.app !== PLATFORM) for (const r of c.rows) if (r.group === "Commands") { // the app does what Platform's say
     const parts = partsIn(r.type).map((p) => ({ name: p.name, key: keyOf(p.name), is: typeOf(p.type) }));
     if (!r.name.trim()) problems.push(`${c.name}: a command needs a name.`);
     const twice = parts.find((p, i) => p.key && parts.findIndex((q) => q.key === p.key) !== i);

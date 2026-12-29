@@ -88,8 +88,9 @@ const card = z.object({
   kind: z.enum(["entity", "step", "enum"]),
   // The entity this one is a kind of: it has everything that one has, and goes wherever that one is taken.
   kindOf: key.optional(),
-  // Which of the app's own things this entity is, if the system has one for it.
-  app: z.enum(["world", "campaign", "instance", "player"]).optional(),
+  // Platform is in every system: where the app and the system meet. The others are which of the app's own things an entity
+  // is, in systems from before Platform.
+  app: z.enum(["platform", "world", "campaign", "instance", "player"]).optional(),
   // What this entity is on a map: a token of a player's character, of any other creature, or both; or the hazards or the
   // triggers the GM puts there.
   stands: z.enum(["characters", "creatures", "all", "hazards", "triggers"]).optional(),

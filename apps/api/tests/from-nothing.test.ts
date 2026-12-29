@@ -37,7 +37,7 @@ const justWentDown = { name: "Just went down", examples: [], inputs: [{ id: "cre
     { id: "now", kind: "compare", op: "<=", x: 300, y: 0, in: [{ from: "health" }, { value: 0 }] }, { id: "was", kind: "compare", op: ">", x: 300, y: 200, in: [{ from: "inputs", port: "before" }, { value: 0 }] },
     { id: "both", kind: "all", x: 600, y: 0, in: [{ from: "now" }, { from: "was" }] }, { id: "result", kind: "result", x: 900, y: 0, in: [{ from: "both" }] }] } };
 
-test("a new system has nothing in it: nothing of the app's own is added, now or when it's saved, whatever its entities are called", async () => {
+test("a new system has only Platform in it: nothing else is added, now or when it's saved, whatever its entities are called", async () => {
   const s = await start();
   try {
     const empty = (v: any) => assert.deepEqual([v.kinds, v.attributes, v.enums, v.conditions, v.filters, v.formulas, v.rules, v.written], [[], [], [], [], [], [], [], []]);
@@ -49,7 +49,7 @@ test("a new system has nothing in it: nothing of the app's own is added, now or 
     await s.draw(doc([creature([], "Player"), { ...creature([], "World"), id: "c2" }]));
     const names = (v: any) => v.kinds.map((k: any) => `${k.id} ${k.name}: ${k.fields.map((f: any) => f.name).join(" ")}`);
     assert.deepEqual(names(await s.ok(`/systems/${s.sys.id}`)), ["c1 Player: ", "c2 World: "]);
-    assert.ok(s.sys.diagram.cards.every((c: any) => !c.app));
+    assert.deepEqual(s.sys.diagram.cards.map((c: any) => [c.name, c.app]), [["Player", undefined], ["World", undefined], ["Platform", "platform"]]);
     empty(await s.draw(doc([])));
     empty(await s.ok(`/systems/${s.sys.id}`));
   } finally { await s.t.app.close(); }
@@ -115,7 +115,7 @@ test("a system from before keeps the app's four until they're taken off, and the
     const old = [["world", "World"], ["campaign", "Campaign"], ["instance", "Campaign Instance"], ["player", "Player"]].map(([app, name]) => ({ id: "app-" + app, name, app, kind: "entity", ...at,
       rows: app === "world" ? [port("o", "Fields", "owner", "Player", { app: true, fieldType: { kind: "entity", id: "app-player" } })] : [] }));
     await s.draw(doc(old));
-    assert.equal((await s.ok(`/systems/${s.sys.id}`)).diagram.cards.length, 4);
+    assert.equal((await s.ok(`/systems/${s.sys.id}`)).diagram.cards.length, 5);
     const { rows: [owner], ...world } = old[0]! as any;
     await s.draw(doc([{ ...world, rows: [] }, { ...old[3], name: "User" }]));
     assert.ok(owner);

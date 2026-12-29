@@ -4,6 +4,7 @@
  * Conditions: a system's named yes/no tests (Loren, 2026-12-24). Each one is a formula of the system, so what the
  * designer edits is what the rules run; `condition` on the formula adds its name, its inputs' types and its examples.
  */
+import { PLATFORM } from "./platform.ts";
 import { turnOfTheCentury } from "./bundles.ts";
 import { TooBig, contextOf, formulaOf, graphOf, graphProblems, layoutOf, picksOf, sameGraph, typeOf, withLayout, type Block, type Graph, type Layout, type Picks } from "./condition-graph.ts";
 import { numbered, tidy } from "../numbers.ts";
@@ -301,7 +302,8 @@ export function inputsOf(b: Bundle, sig: string): Input[] {
 }
 
 const parentOf = (b: Bundle, id: string) => (b as unknown as { kinds?: Record<string, { kindOf?: string }> }).kinds?.[id]?.kindOf;
-const drawnCards = (b: Bundle) => (b as { diagram?: Drawing }).diagram?.cards ?? [];
+/** What's drawn that's the system's own: Platform is the app's. */
+const drawnCards = (b: Bundle) => ((b as { diagram?: Drawing }).diagram?.cards ?? []).filter((c) => (c as { app?: string }).app !== PLATFORM);
 export function vocabularyOf(b: Bundle) {
   const paths = pathsOf(b), enums = enumsOf(b).map((e) => ({ id: e.id, name: e.name, values: e.values.map((v) => v.value) }));
   const own = [...domainOf(b).kinds.map((k) => k.id), ...drawnCards(b).filter((c) => c.kind === "entity").map((c) => c.id), ...enums.map((e) => e.id)];

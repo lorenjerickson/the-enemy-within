@@ -1,0 +1,49 @@
+import { Controller, HttpCode, Inject, Post, Req } from "@nestjs/common";
+import type { WorldStarted } from "@wanderlust/contracts";
+import { callIt, named, reached, valuesOf, whatIs } from "@wanderlust/engine/system/live";
+import type { Thing } from "@wanderlust/engine/system/on-the-map";
+import { picked } from "@wanderlust/engine/system/platform";
+import type { WorldScope } from "@wanderlust/services";
+import { signed } from "./auth/guard.ts";
+import { REPOS, type Repos } from "./deps.ts";
+import { systemOf, type PlayedSystem } from "./system.ts";
+
+type Someone = { id: string; name: string };
+/**
+ * Starts a world: it's there, as the entity the system says a world is, with everyone in it as the entity a user is, and
+ * its own rules hear that it's ready. This happens each time a world is opened, and nothing of it is kept: what the rules
+ * make has the same id every time, so what changes later in a run finds it again.
+ */
+export function startWorld(system: PlayedSystem, name: string, gm: Someone, others: Someone[] = []): { world?: Thing; users: Map<string, Thing>; problem: string | null } {
+  const diagram = (system.bundle as { diagram?: { cards: object[] } }).diagram, [is, whose] = [picked(diagram, "World"), picked(diagram, "User")];
+  const make = (entity: string, id: string, called: string) => named({ ...system.starts(entity), $is: entity, name: called } as Thing, id);
+  const fresh = () => ({ ...(is ? { world: make(is, "world", name) } : {}), users: new Map(whose ? [gm, ...others].map((u) => [u.id, make(whose, "user:" + u.id, u.name)]) : []) });
+  const made = fresh() as { world?: Thing; users: Map<string, Thing> };
+  if (!made.world) return { ...made, problem: null };
+  const known = new Set(reached([made.world, ...made.users.values()])), problem = system.worldReady(made.world, made.users.get(gm.id) ?? null);
+  if (problem) return { ...(fresh() as typeof made), problem };
+  // What the rules made is known by where the world holds it.
+  const seen = new Set<unknown>();
+  const go = (v: unknown, at: string) => {
+    if (!v || typeof v !== "object" || seen.has(v)) return;
+    seen.add(v);
+    if ((v as Thing).$id && !known.has(v as Thing)) (v as Thing).$id = at;
+    for (const [k, x] of Object.entries(v)) if (!k.startsWith("$")) go(x, `${known.has(v as Thing) ? (v as Thing).$id : at}/${k}`);
+  };
+  for (const t of [made.world, ...made.users.values()]) go(t, t.$id as string);
+  return { ...made, problem: null };
+}
+
+@Controller("worlds/:w/start")
+export class StartWorldController {
+  constructor(@Inject(REPOS) private readonly repos: Repos) {}
+
+  /** The world's GM opens it: what it is once its rules have heard it's ready, or why they couldn't finish. */
+  @Post()
+  @HttpCode(200)
+  async start(@Req() req: unknown): Promise<WorldStarted> {
+    const s = signed(req).scope as WorldScope, [world, system] = await Promise.all([this.repos.scopes.world(s), systemOf(this.repos, s)]);
+    const gm = await this.repos.accounts.byId(world.gmUserId), { world: thing, problem } = startWorld(system, world.name, { id: world.gmUserId, name: gm?.name ?? "The GM" });
+    return { world: thing ? { name: callIt(system.bundle, thing), what: whatIs(system.bundle, thing), values: valuesOf(system.bundle, thing) } : null, problem };
+  }
+}

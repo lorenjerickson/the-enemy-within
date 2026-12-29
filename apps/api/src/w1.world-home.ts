@@ -6,6 +6,7 @@ import { invalid, type FoldedLink, type WorldScope } from "@wanderlust/services"
 import { signed } from "./auth/guard.ts";
 import { REPOS, type Repos } from "./deps.ts";
 import { systemOf, theSystem } from "./system.ts";
+import { StartWorldController } from "./worlds.start.ts";
 
 /**
  * W1 (docs/figma-journeys.md, the first code slice): the shared systems a new world is played on, and World home.
@@ -95,4 +96,4 @@ export class WorldListsController {
   }
 }
 
-export const W1_CONTROLLERS = [SystemsController, WorldHomeController, WorldListsController];
+export const W1_CONTROLLERS = [SystemsController, WorldHomeController, WorldListsController, StartWorldController];

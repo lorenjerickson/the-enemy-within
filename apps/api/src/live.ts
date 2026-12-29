@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Inject, Post, Query, Req } from "@nestjs/common";
 import { GiveCommand, type LiveView } from "@wanderlust/contracts";
 import type { RunEvent } from "@wanderlust/engine/run";
+import { startWorld } from "./worlds.start.ts";
 import { appEntityOf, type AppEntity } from "@wanderlust/engine/system/app-entities";
 import { callIt, carries, commandsFor, difference, given as giving, holds, Live, named, reached, snapshot, valuesOf, whatIs } from "@wanderlust/engine/system/live";
 import { markHeld, setValue, whereHeld, type Thing } from "@wanderlust/engine/system/on-the-map";
@@ -41,8 +42,13 @@ export async function stateOf(repos: Repos, scope: RunScope) {
   const gmName = (await repos.accounts.byId(world.gmUserId)), players = new Map<string, Thing>();
   const player = (user: string, name: string) => { const p = root("player", playerId(user), { name }); if (p) players.set(user, p); return p; };
   const gm = player(world.gmUserId, gmName?.name ?? "The GM"), others = party.members.filter((m) => m.userId !== world.gmUserId).flatMap((m) => player(m.userId, m.player) ?? []);
-  const w = root("world", "world", { name: world.name, owner: gm }), c = root("campaign", "campaign", { name: campaign.name, world: w });
-  const instance = root("instance", "instance", { campaign: c, gm, players: others });
+  // The world, as the system says one is, and everyone in it: started again each time, before what the run's log says.
+  const started = startWorld(system, world.name, { id: world.gmUserId, name: gmName?.name ?? "The GM" }, party.members.filter((m) => m.userId !== world.gmUserId).map((m) => ({ id: m.userId, name: m.player })));
+  roots.push(...(started.world ? [started.world] : []), ...started.users.values());
+  for (const [id, u] of started.users) players.set(id, u);
+  const w = started.world ?? root("world", "world", { name: world.name, owner: gm }), c = root("campaign", "campaign", { name: campaign.name, world: w });
+  // What a command on the game itself is given to: the world, or what an older system has for it.
+  const instance = root("instance", "instance", { campaign: c, gm, players: others }) ?? started.world;
   const live = new Live(tokens, roots);
   for (const { event: e } of await repos.runs.read({ ...scope, as: "gm" } as RunScope)) {
     if (e.type === "ValueSet" && tokens.has(e.token)) setValue(tokens.get(e.token)!, e.path, e.value, e.to);

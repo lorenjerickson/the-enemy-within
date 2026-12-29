@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode, useEffect, useState } from "react";
 import type { Diagram } from "@wanderlust/contracts";
-import { canBeGrantor, type Card, eventUsers, commandUsers, ruleFor, inherited, partsOf, type Part, type Row, renameEvent, row, setParts, startFields } from "../lib/diagram";
+import { canBeGrantor, type Card, eventUsers, commandUsers, ruleFor, inherited, partsOf, type Part, type Row, renameEvent, row, pick, setParts, startFields } from "../lib/diagram";
+import { picked, PICKS } from "@wanderlust/engine/system/platform";
 import { matchUsers, ONE_OF_POSITION, PRIMITIVES } from "../lib/field-types";
 import { actionEventOf } from "@wanderlust/contracts/diagram";
 import { oneOfWords } from "@wanderlust/engine/system/maps";
@@ -24,7 +25,7 @@ export function NameInput({ value, label, change, clean = (s) => s }: { value: s
 
 /** What an event carries, by the word for it. A list is chosen first, then what it's of. */
 function PartType({ doc, type, label, list, change }: { doc: Diagram; type: string; label: string; list?: boolean; change: (type: string) => void }) {
-  const names = (kind: string) => doc.cards.filter((c) => c.kind === kind).map((c) => c.name);
+  const names = (kind: string) => doc.cards.filter((c) => c.kind === kind && c.app !== "platform").map((c) => c.name);
   const known: string[] = [...PRIMITIVES, ...names("enum"), ...names("entity")];
   const group = (kind: string, title: string) => names(kind).length > 0 && <optgroup label={title}>{names(kind).map((n) => <option key={n}>{n}</option>)}</optgroup>;
   return (
@@ -71,6 +72,17 @@ function ValueInput({ value, label, open, change }: { value: string; label: stri
     onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setText(value); }} />;
 }
 
+/** Which of the system's entities a user, a system and a world are, chosen on Platform. */
+export function PlatformPick({ doc, row, edit }: { doc: Diagram; row: Row; edit: Edit }) {
+  const of = PICKS.find((p) => p.field === row.id);
+  if (!of) return null;
+  const now = picked(doc, of.what), others = PICKS.filter((p) => p !== of).map((p) => picked(doc, p.what));
+  return <select className="nodrag nopan sg-pick" aria-label={"Which entity is " + of.what} value={now ?? ""} onChange={(e) => { const id = e.target.value || undefined; edit((_, d) => pick(d, of, id)); }}>
+    <option value="">{of.what}: choose yours…</option>
+    {doc.cards.filter((c) => c.kind === "entity" && c.app !== "platform" && !others.includes(c.id)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+  </select>;
+}
+
 /** An entity's fields, or its events and what each carries, changed on its own node. */
 export function EntityRows({ card, group, doc, edit, say, port, draw, drop }: { card: Card; group: "Fields" | "Publishes" | "Commands"; doc: Diagram; edit: Edit; say: (words: string) => void; port: (r: Row) => ReactNode; /** Opens what a command does, or takes it away with that. */ draw?: (id: string) => void; drop?: (id: string) => void }) {
   const at = (c: Card, id: string) => c.rows.find((r) => r.id === id)!;
@@ -114,7 +126,7 @@ export function EntityRows({ card, group, doc, edit, say, port, draw, drop }: { 
               </div>
               {isList(p.type) && <label className="sg-map-part sg-part"><span>of</span>
                 <PartType doc={doc} type={p.type.slice(0, -2)} label={r.name + " list of · " + p.name} change={(of) => parts(r, all.map((x, n) => (n === i ? { ...x, type: of + "[]" } : x)))} /></label>}
-              {oneOfWords(p.type) && <ChoiceRows of={oneOfWords(p.type)!.map((id) => ({ id, name: id }))} all={[ONE_OF_POSITION, ...doc.cards.filter((c) => c.kind === "entity")].map((c) => ({ id: c.name, name: c.name }))} label={p.name}
+              {oneOfWords(p.type) && <ChoiceRows of={oneOfWords(p.type)!.map((id) => ({ id, name: id }))} all={[ONE_OF_POSITION, ...doc.cards.filter((c) => c.kind === "entity" && c.app !== "platform")].map((c) => ({ id: c.name, name: c.name }))} label={p.name}
                 set={(of) => parts(r, all.map((x, n) => (n === i ? { ...x, type: "One of " + of.join(", ") } : x)))} />}
               </Fragment>
             ))}

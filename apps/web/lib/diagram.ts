@@ -1,3 +1,4 @@
+import { type Picking, picked, PICKS, PLATFORM, WORLD_READY } from "@wanderlust/engine/system/platform";
 import { COMPARISONS, comparisonCalled, isIn } from "@wanderlust/engine/system/comparisons";
 import { stepTitle, YES } from "@wanderlust/engine/system/value-steps";
 import { isValueStep, typeValueStep, valueStepProblem } from "./value-steps";
@@ -227,7 +228,7 @@ export function setCommand(doc: Diagram, card: Card, owner: Card, command: Row) 
 export function implement(doc: Diagram, owner: Card, command: Row): Card {
   const had = ruleFor(doc, command.id);
   if (had) return had;
-  const player = doc.cards.find((c) => c.app === "player")?.name ?? "Any";
+  const user = picked(doc, "User"), player = doc.cards.find((c) => (user ? c.id === user : c.app === "player"))?.name ?? "Any";
   const card: Card = { ...entity(command.name, owner.position.x + 405, owner.position.y, [row("Inputs", "command", "Command"), row("Inputs", "available when", "Boolean"), row("Outputs", "player", player), row("Outputs", "self", owner.name), ...ports("Outputs", command.type), row("Outputs", "triggered", "Signal")]), kind: "step", operation: "Implementation", rule: command.id };
   doc.cards.push(card);
   return card;
@@ -277,7 +278,7 @@ export const inherited = (doc: Diagram, card: Card) => lineage(doc.cards, card).
 /** The events it handles because what it's a kind of does. */
 export const handledAbove = (doc: Diagram, card: Card) => lineage(doc.cards, card).slice(1).reverse().flatMap((from) => from.rows.filter((r) => r.group === "Handles").map((r) => ({ from, r })));
 /** What an entity can be a kind of: anything but itself and its own kinds. */
-export const parentChoices = (doc: Diagram, card: Card) => doc.cards.filter((c) => c.kind === "entity" && !lineage(doc.cards, c).includes(card));
+export const parentChoices = (doc: Diagram, card: Card) => doc.cards.filter((c) => c.kind === "entity" && c.app !== PLATFORM && !lineage(doc.cards, c).includes(card));
 /** The rules that react to an event or publish it, and the entities that handle it without one yet. */
 export const eventUsers = (doc: Diagram, id: string) => [...new Set(doc.cards.flatMap((c) => [
   ...c.rows.filter((r) => r.group === "Handles" && r.event === id).map((r) => (ruleFor(doc, r.id) ? r.name : c.name)),
@@ -318,6 +319,28 @@ export function setParts(doc: Diagram, event: Row, parts: Part[]) {
 export function renameEvent(doc: Diagram, event: Row, name: string) {
   event.name = name;
   for (const c of doc.cards) if (c.publish?.event === event.id || c.command?.command === event.id || (event.group === "Commands" && c.rule === event.id)) c.name = name;
+}
+/** Which of the system's entities a user, a system or a world is; or none yet. */
+export function pick(doc: Diagram, { field, what }: Picking, id: string | undefined) {
+  const fields = doc.cards.find((c) => c.app === PLATFORM)!.rows, r = fields.find((x) => x.id === field)!, old = doc.cards.find((c) => c.id === picked(doc, what))?.name;
+  if (id) r.fieldType = { kind: "list", of: { kind: "entity", id } }; else delete r.fieldType;
+  // Who gives a command is a user.
+  if (what === "User") for (const c of doc.cards) if (c.operation === "Implementation") for (const x of c.rows) if (x.group === "Outputs" && x.name === "player" && (x.type === "Any" || x.type === old || doc.cards.some((o) => o.app === "player" && o.name === x.type))) x.type = doc.cards.find((o) => o.id === id)?.name ?? "Any";
+  syncPlatform(doc);
+}
+/** What Platform's fields, event and commands say, by the entities chosen now. The event carries only what's been chosen. */
+function syncPlatform(doc: Diagram) {
+  const card = doc.cards.find((c) => c.app === PLATFORM);
+  if (!card) return;
+  const at = (id: string) => card.rows.find((r) => r.id === id)!, called = (what: Picking["what"]) => doc.cards.find((c) => c.id === picked(doc, what))?.name;
+  for (const { field, what } of PICKS) at(field).type = called(what) ? "List of " + called(what) : what + "[]";
+  const user = picked(doc, "User"), admin = at("platform-admin"), [u, s, w] = [called("User"), called("System"), called("World")];
+  admin.type = u ?? "User";
+  if (user) admin.fieldType = { kind: "entity", id: user }; else delete admin.fieldType;
+  at("platform-createWorld").type = `system:${s ?? "System"}, gmUser:${u ?? "User"}`;
+  at("platform-startWorld").type = `world:${w ?? "World"}`;
+  const ready = at(WORLD_READY), carries = [...(w ? [{ name: "world", type: w }] : []), ...(u ? [{ name: "gmUser", type: u }] : [])];
+  if (ready.type !== carries.map((p) => p.name + ":" + p.type).join(", ")) setParts(doc, ready, carries);
 }
 /** Renames an entity or enum, and the word for it everywhere on the canvas. */
 export function renameCard(doc: Diagram, card: Card, name: string) {
@@ -381,6 +404,7 @@ export function prune(doc: Diagram) {
   const exists = (id: string, port: string) => doc.cards.some((c) => c.id === id && c.rows.some((r) => r.id === port));
   doc.wires = doc.wires.filter((w) => exists(w.source, w.sourceHandle) && exists(w.target, w.targetHandle));
   syncFieldTypes(doc);
+  syncPlatform(doc);
   // What an entity starts with goes with the fields, keys and entities it's about, and so does what's in use.
   for (const c of doc.cards) {
     for (const r of c.rows) { if (r.inUse && !canBeInUse(r)) delete r.inUse; if (r.grantor && !canBeGrantor(doc, c, r)) delete r.grantor; }

@@ -4,7 +4,7 @@ import type { Row } from "../lib/diagram";
 import { ONE_OF_POSITION, PRIMITIVES, mapType, matchChoices, setFieldType } from "../lib/field-types";
 
 type Change = (fn: (row: Row, doc: Diagram) => void) => void;
-const cards = (doc: Diagram, kind: "enum" | "entity") => doc.cards.filter((c) => c.kind === kind);
+const cards = (doc: Diagram, kind: "enum" | "entity") => doc.cards.filter((c) => c.kind === kind && c.app !== "platform");
 
 function TypeSelect({ doc, type, words = "", label, more = [], change }: {
   doc: Diagram; type?: FieldType; words?: string; label: string; /** The types that hold others, or a condition, where they can be chosen. */ more?: ("map" | "list" | "oneOf" | "condition")[]; change: (kind: string, id: string) => void;

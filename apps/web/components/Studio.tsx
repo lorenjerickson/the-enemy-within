@@ -23,7 +23,8 @@ import { readView, restoreView, sectionKey, toggleAll, toggleSection, writeView,
 import { updateMeasurements } from "../lib/node-measurements";
 import { kindLines, listWords, matchWords, removalProblem, removeCard, typeLines, typeTargets } from "../lib/field-types";
 import { EnumNote, EnumRows } from "./EnumEditor";
-import { StartValues, EntityRows, NameInput } from "./EntityEditor";
+import { StartValues, EntityRows, NameInput, PlatformPick } from "./EntityEditor";
+import { PLATFORM, withPlatform } from "@wanderlust/engine/system/platform";
 import { CanvasControls } from "./CanvasControls";
 import { OnlyConnected, useOnlyConnected } from "./OnlyConnected";
 import { DiagramOutline, reveal } from "./DiagramOutline";
@@ -144,7 +145,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
   /** An event an entity handles: its name, who publishes it and what it carries. */
   const handled = (r: Row) => { const of = doc.cards.find((o) => o.id === r.ref), e = of?.rows.find((x) => x.id === r.event); return e && <><b>ϟ {e.name}</b><div className="sg-muted">from {of!.name}</div>{e.type && <div className="sg-muted">{listWords(e.type)}</div>}</>; };
   // An entity is changed on its own node while it's chosen on the domain canvas.
-  const editing = selected && !rules && c.kind === "entity";
+  const editing = selected && !rules && c.kind === "entity" && c.app !== PLATFORM;
   const listing = selected && !rules && c.kind === "enum" && (!list || list.editable);
   /** The events some entity handles. */
   const said = rules ? [] : subscriptions(doc), heard = new Set(said.map((w) => w.sourceHandle)), toChosen = new Set(said.filter((w) => w.target === chosen).map((w) => w.sourceHandle));
@@ -197,7 +198,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
       {c.operation === "Give command" && <select className="nodrag nopan sg-choose" aria-label="Command to give" value={c.command ? c.command.entity + "|" + c.command.command : ""}
         onChange={(e) => { const [owner, id] = e.target.value.split("|"); change(c.id, (x, d) => { const o = d.cards.find((k) => k.id === owner)!; setCommand(d, x, o, o.rows.find((r) => r.id === id)!); }); }}>
         <option value="" disabled>Choose a command…</option>
-        {doc.cards.filter((o) => o.kind === "entity" && o.rows.some((r) => r.group === "Commands")).map((o) => <optgroup key={o.id} label={o.name}>{o.rows.filter((r) => r.group === "Commands").map((r) => <option key={r.id} value={o.id + "|" + r.id}>{o.name} · {r.name}</option>)}</optgroup>)}
+        {doc.cards.filter((o) => o.kind === "entity" && o.app !== PLATFORM && o.rows.some((r) => r.group === "Commands")).map((o) => <optgroup key={o.id} label={o.name}>{o.rows.filter((r) => r.group === "Commands").map((r) => <option key={r.id} value={o.id + "|" + r.id}>{o.name} · {r.name}</option>)}</optgroup>)}
       </select>}
       {c.operation === "Refuse" && <input className="nodrag nopan sg-choose" aria-label="Why it's refused" placeholder="Why, in words…" maxLength={100} value={typeof c.said === "string" ? c.said : ""} onChange={(e) => { const said = e.target.value; change(c.id, (x) => { if (said) x.said = said; else delete x.said; }); }} />}
       {c.inclusive && <div className="sg-status sg-inclusive">or equal to</div>}
@@ -215,7 +216,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
       {open && <button type="button" className="nodrag nopan sg-open" aria-label={"Open " + c.name} onClick={(e) => { e.stopPropagation(); open(); }}>Open ↗</button>}
       {status && <div className={"sg-status" + (status.runs ? " runs" : "")}>{status.words}</div>}
       {(c.effectId || c.action) && <div className="sg-action">{actionDetail(doc, c)}</div>}
-      {c.operation === IF_ELSE ? <Cases card={c} edit={(fn) => change(c.id, fn)} target={target} source={source} /> : (c.kind === "entity" ? groups : c.kind === "enum" ? ["Values"] : ["Inputs", "Outputs"]).filter(shows).map((g) => {
+      {c.operation === IF_ELSE ? <Cases card={c} edit={(fn) => change(c.id, fn)} target={target} source={source} /> : (c.kind === "entity" ? groups : c.kind === "enum" ? ["Values"] : ["Inputs", "Outputs"]).filter(shows).filter((g) => c.app !== PLATFORM || c.rows.some((r) => r.group === g)).map((g) => {
         const rows = c.rows.filter((r) => r.group === g);
         const got = rules || c.kind !== "entity" ? [] : g === "Handles" ? handledAbove(doc, c) : inherited(doc, c).filter((x) => x.r.group === g);
         const count = slots && (g === "Inputs" || g === "Outputs") ? slots[g] : 0;
@@ -276,6 +277,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                     </b>}
                     {origin && <div className="sg-muted">{origin}</div>}
                     {g === "Fields" && matchWords(doc, r) && <div className="sg-muted">{matchWords(doc, r)}</div>}
+                    {c.app === PLATFORM && !rules && <PlatformPick doc={doc} row={r} edit={(fn) => change(c.id, fn)} />}
                     {g === "Fields" && r.grantor && <div className="sg-muted">what grants it</div>}
                     {(g === "Publishes" || g === "Commands") && r.type && <div className="sg-muted">{listWords(r.type)}</div>}
                     {event && (
@@ -354,8 +356,8 @@ const NONE: Facet[] = [];
 const ruleMime = "application/x-wanderlust-rule-node";
 /** What the canvas starts from. `doc` isn't what's `saved` when unsaved edits were brought back. */
 function starting(system: SystemView): { doc: Diagram; saved: Diagram; tab: string; found?: Found; view: StudioView } {
-  const saved = withHandled(system.diagram ? unifyFields(system.diagram) : fromSystem(system)), kept = open(system.id, system.revision, saved);
-  kept.doc = withHandled(kept.doc);
+  const saved = withPlatform(withHandled(system.diagram ? unifyFields(system.diagram) : fromSystem(system))), kept = open(system.id, system.revision, saved);
+  kept.doc = withPlatform(withHandled(kept.doc));
   return { ...kept, saved, view: restoreView(readView(system.id), kept.doc, system.revision) };
 }
 export default function Studio({ system }: { system: SystemView }) {
@@ -574,6 +576,7 @@ function Editor({ system }: { system: SystemView }) {
     const out = s.rows.find((r) => r.id === a),
       input = t.rows.find((r) => r.id === b);
     if (t.kind === "enum") return say("Choose the enum as a field's type in the panel.");
+    if (t.app === PLATFORM) return say(`${t.name} is the app’s own, so nothing goes to it. Drag worldReady from it to your World.`);
     if (!rules && b === "entity" && (a === "grant" || out?.group === "Grants")) {
       const no = grant(d, s, t, out);
       if (no) return say(no);
@@ -1127,7 +1130,7 @@ function Inspector({
   return (
     <>
       {card.kind === "enum" && <EnumNote list={list} base={base} />}
-      {card.kind === "entity" && <p>Change its name, fields, events and commands on the block.</p>}
+      {card.kind === "entity" && (card.app === PLATFORM ? <p>Where the app and your system meet. Choose which of your entities is a User, a System and a World. When someone opens a world, the app starts it: your World is there, and {card.name} publishes worldReady for it to handle.</p> : <p>Change its name, fields, events and commands on the block.</p>)}
       {card.kind !== "enum" && card.kind !== "entity" && !isPiece(card) && !card.conditionId && !card.effectId && !card.action && card.operation !== "Publish event" && <label>
         {card.rule ? "Rule name" : card.kind === "step" ? "Step detail" : "Name"}
         <input
@@ -1201,7 +1204,7 @@ function Inspector({
         card.operation === "Is a" ? <p>Connect something and choose an entity on the block. “is” says whether it’s one. “as” gives it as that entity; what needs it happens only when it is one.</p> :
         card.operation === "Constant" ? <p>Choose what it is on the block, then type it: a number, dice such as 1d6 + 2, text, or a yes or no.</p> :
         card.operation === "Read property" ? <PropertyPicker card={card} doc={doc} edit={edit} /> :
-        (card.kind === "entity" ? (["Relationships", "Handles"] as const) : card.kind === "enum" ? [] : (["Inputs", "Outputs"] as const)).map((g) => (
+        (card.app === PLATFORM ? [] : card.kind === "entity" ? (["Relationships", "Handles"] as const) : card.kind === "enum" ? [] : (["Inputs", "Outputs"] as const)).map((g) => (
         <div key={g}>
           <small>{g}</small>
           {card.rows
@@ -1305,8 +1308,8 @@ function Inspector({
           <option key={i}>{name}</option>
         ))}
       </datalist>
-      {card.app && <p>The app fills in {card.name} while it’s played, where a field says so.</p>}
-      {!card.rule && (
+      {card.app && card.app !== PLATFORM && <p>The app fills in {card.name} while it’s played, where a field says so.</p>}
+      {!card.rule && card.app !== PLATFORM && (
         <button
           className="sg-delete"
           onClick={() => {

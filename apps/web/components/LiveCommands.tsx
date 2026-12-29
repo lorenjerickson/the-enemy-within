@@ -24,7 +24,7 @@ export function LiveCommands({ run, playing, token, changed }: { run: RunAddress
     void liveOf(run, playing).then((v) => { if (v && mine === asked.current) setView(v); });
   }, [changed, playing]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const t = token && view?.things.find((x) => x.token === token); if (t) setPick(t.id); }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
-  const here = view?.things.find((t) => t.id === "instance"), rest = view?.things.filter((t) => t !== here && (t.values.length || t.commands.length)) ?? [], picked = rest.find((t) => t.id === pick);
+  const here = view?.things.find((t) => t.id === "instance") ?? view?.things.find((t) => t.id === "world" && t.commands.length), rest = view?.things.filter((t) => t !== here && (t.values.length || t.commands.length)) ?? [], picked = rest.find((t) => t.id === pick);
   if (!view || (!here?.commands.length && !rest.length)) return null;
   async function send(on: string, command: string, given: Given) {
     setBusy(true); setSaid(null);

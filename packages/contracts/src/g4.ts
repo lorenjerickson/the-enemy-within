@@ -344,6 +344,9 @@ export const LiveView = z.object({ things: z.array(z.object({ id: z.string(), to
   values: z.array(z.object({ name: z.string(), words: z.string() })),
   commands: z.array(z.object({ id: z.string(), name: z.string(), asks: z.array(z.object({ name: z.string(), label: z.string(), many: z.boolean(), type: z.enum(["number", "text"]).nullable(), options: z.array(z.object({ id: z.string(), name: z.string() })), problem: z.string().nullable() })) })) })) });
 export type LiveView = z.infer<typeof LiveView>;
+/** A world that was just started: what it holds now, when the system says what a world is; and why its rules couldn't finish. */
+export const WorldStarted = z.object({ world: z.object({ name: z.string(), what: z.string(), values: z.array(z.object({ name: z.string(), words: z.string() })) }).nullable(), problem: z.string().nullable() });
+export type WorldStarted = z.infer<typeof WorldStarted>;
 export const GiveCommand = z.object({ on: z.string().min(1).max(200), command: z.string().min(1).max(200), given: z.record(z.string(), z.union([z.number().finite(), z.string().max(2000), z.array(z.string().max(200)).max(200)])) });
 export type GiveCommand = z.infer<typeof GiveCommand>;
 /** A player declares one of the system's events: what was given for each thing it asks. */

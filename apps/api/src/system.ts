@@ -1,3 +1,4 @@
+import { WORLD_READY } from "@wanderlust/engine/system/platform";
 import { Controller, Get } from "@nestjs/common";
 import { eventWords, fold, measurementOf } from "@wanderlust/engine/system/designer";
 import type { SystemSummary } from "@wanderlust/contracts";
@@ -192,6 +193,20 @@ export function systemFrom(bundle: Bundle) {
     starts: (entity: string) => startsAs(bundle, entity),
     /** Whether this can be asked of this thing by this player now. */
     available: sys.available,
+    /** The world is there and its rules hear it, with whoever runs it. Why they couldn't finish, or nothing: then nothing of it counts. */
+    worldReady(world: Thing, gmUser: Thing | null): string | null {
+      const event = (bundle.events as Record<string, { roles: Record<string, unknown> }>)[WORLD_READY];
+      if (!event) return null;
+      try {
+        const run = sys.handle({ type: WORLD_READY, world, ...("gmUser" in event.roles ? { gmUser } : {}) }, {}, { hears: "carried" });
+        if (run.rejected) return run.rejected.say;
+        if (run.awaits || run.events.some((e) => e.type === "DiceRolled")) return "Nothing can be rolled while a world starts.";
+        return run.events.some((e) => ["MoveAsked", "InterruptAsked", "OrderAsked"].includes(e.type)) ? "Nothing can be moved, interrupted or put in order while a world starts." : null;
+      } catch (e) {
+        if (e instanceof TooDeep) return e.message;
+        throw e;
+      }
+    },
     /** A command, and everything it leads to: only what's carried is there for a rule. Refused, none of it happens. */
     command(id: string, self_: Thing, player_: Thing | null, carried: Record<string, unknown>, came: Came = {}) {
       try {

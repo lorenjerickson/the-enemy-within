@@ -28,7 +28,9 @@ function tiles(h: Home, w: string): Tile[] {
  */
 export default async function WorldHome({ params }: { params: Promise<{ w: string }> }) {
   const { w } = await params;
-  const home = await must(await (await api()).world(w).home());
+  const world = (await api()).world(w);
+  // Opening a world starts it, and what its own rules make of that is on the page.
+  const [home, started] = await Promise.all([world.home().then(must), world.start().then(must)]);
   const first = home.missing[0] ? missingWords(home.missing[0], w, home.unmapped, home.unlit) : null;
   return (
     <>
@@ -36,6 +38,15 @@ export default async function WorldHome({ params }: { params: Promise<{ w: strin
         <h1 className="m-0 text-display text-fg">{home.name}</h1>
         <p className="m-0 text-small text-fg-secondary">Played on {home.system.name}</p>
       </header>
+      {started.world && (started.world.values.length > 0 || started.problem) && (
+        <section aria-label={started.world.what} className="flex flex-col gap-2 rounded-[8px] border border-line bg-surface-1 px-5 py-4">
+          <h2 className="m-0 text-body-strong text-fg">{started.world.what}</h2>
+          {started.problem && <p role="alert" className="m-0 text-small text-fg">It couldn’t get ready: {started.problem}</p>}
+          <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-small">
+            {started.world.values.map((v) => <div key={v.name} className="contents"><dt className="text-fg-secondary">{v.name}</dt><dd className="m-0 text-fg">{v.words}</dd></div>)}
+          </dl>
+        </section>
+      )}
       {first && (
         <section aria-label="What's missing first" className="flex items-center gap-4 rounded-[8px] border border-amber bg-amber-tint px-5 py-4">
           <Icon name="map" />
