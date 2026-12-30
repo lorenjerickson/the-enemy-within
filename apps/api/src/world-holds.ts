@@ -141,7 +141,8 @@ export class WorldHoldsController {
   @Needs({ changes: true })
   async add(@Req() req: unknown, @Body() body: unknown): Promise<HeldThing> {
     const h = CreateHeld.parse(body), s = this.scope(req), [system, all] = await Promise.all([systemOf(this.repos, s), heldIn(this.repos, s)]);
-    if (typeof h.in !== "string") return this.madeIn(s, system, all, h.in, { is: h.is, values: h.values });
+    if (typeof h.in !== "string") return h.from ? this.copyIn(s, system, all, h.in, h.from, h) : this.madeIn(s, system, all, h.in, { is: h.is, values: h.values });
+    if (h.from) throw invalid("A copy is made in a field of something, not in one of the world's lists.");
     const at = h.in, list = worldLists(system.bundle).find((l) => l.key === at);
     if (!list) throw invalid("The world's system has no such list on its World.");
     if (!list.can.some((c) => c.id === h.is)) throw invalid(`${list.label} can't have one of those.`);
@@ -171,6 +172,23 @@ export class WorldHoldsController {
       throw e;
     }
     return made;
+  }
+  /** A copy of a template in a field of another thing, but for these values: as when it's chosen there, then changed. */
+  private async copyIn(s: WorldScope, system: PlayedSystem, all: Kept[], at: { thing: string | null; field: string; under: string | null }, from: string, h: Pick<Held, "is" | "values">): Promise<HeldThing> {
+    const owner = all.find((x) => x.id === at.thing), of = all.find((x) => x.id === from), b = owner && blanksOf(system.bundle, owner.is).find((x) => x.key === at.field);
+    if (!owner || !of) throw notFound();
+    if (of.is !== h.is || !isTemplate(system.bundle, of.is)) throw invalid("That isn't a template of one of those.");
+    if (b?.type !== "pick" || !b.many) throw invalid("There's no field with several of those to put a copy in.");
+    const bad = cantFill(system.bundle, h.is, h.values);
+    if (bad) throw invalid(bad);
+    const had = (filledIn(system.bundle, owner.is, owner.values, all)[b.key] as string[] | null) ?? [], now = await this.saved(s, system, all, owner.id, owner.revision, { ...owner.values, [b.key]: [...had, from] });
+    const held = await heldIn(this.repos, s), copy = held.find((x) => x.id === (now.values[b.key] as string[]).at(-1))!;
+    try {
+      return await this.saved(s, system, held, copy.id, copy.revision, { ...copy.values, ...h.values });
+    } catch (e) {
+      await this.saved(s, system, held, owner.id, now.revision, { ...owner.values, [b.key]: had });
+      throw e;
+    }
   }
   private async unmake(s: WorldScope, things: { id: string; revision: number }[]) {
     for (const x of things) {

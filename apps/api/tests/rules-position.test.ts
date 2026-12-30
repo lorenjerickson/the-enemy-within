@@ -60,3 +60,14 @@ test("a rule and a condition read an area's shape, sizes and position; what an a
     assert.deepEqual([await send({ shape: "circle", radius: 20, position: spot(0, 0) }), await send({ shape: "circle", radius: 20 }), await send({ shape: "line", length: 5, position: spot(0, 0) }), await send()], [[[5, 20, "circle"]], [], [], []]);
   } finally { await s.t.app.close(); }
 });
+
+test("a rule reads how long a line is", async () => {
+  const s = await start();
+  try {
+    const model = [entity("wall", "Wall", [plain("w1", "run", "Line"), event("hit", "is hit", "wall:Wall"), event("falls", "falls", "wall:Wall, feet:Number, along:Position[]"), handles("h", "Fall", "wall", "hit")])], part = (part: string) => ({ root: "wall", owner: "wall", field: "w1", part });
+    await s.draw(diagram([...model, handler("on", "h", [["wall", "Wall"]]), read("r", "Wall", ["length", "Number", part("length")], ["points", "Position[]", part("points")]), publish("p", "wall", "falls", [["wall", "Wall"], ["feet", "Number"], ["along", "Position[]"]])], wired("on.triggered > p.when", "on.wall > p.wall", "on.wall > r.source", "r.length > p.feet", "r.points > p.along")));
+    assert.deepEqual(s.problems(), [null]);
+    const run = { $is: "line", length: 5, points: [spot(0, 0), spot(3, 4)] }, sent = async (wall: object) => (await s.send({ type: "hit", wall: { $is: "wall", ...wall } })).events.slice(1).map((e) => [e.feet, e.along]);
+    assert.deepEqual([await sent({ run }), await sent({})], [[[5, run.points]], []]);
+  } finally { await s.t.app.close(); }
+});

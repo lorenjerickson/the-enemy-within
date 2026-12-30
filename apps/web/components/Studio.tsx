@@ -293,6 +293,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                     {origin && <div className="sg-muted">{origin}</div>}
                     {g === "Fields" && matchWords(doc, r) && <div className="sg-muted">{matchWords(doc, r)}</div>}
                     {g === "Fields" && r.grantor && <div className="sg-muted">what grants it</div>}
+                    {g === "Fields" && r.opens && <div className="sg-muted">opens its line</div>}
                     {(g === "Publishes" || g === "Commands") && r.type && <div className="sg-muted">{listWords(r.type)}</div>}
                     {event && (
                       <button

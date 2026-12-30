@@ -3,6 +3,7 @@ import { test } from "node:test";
 import type { HeldAsks, HeldBlank, HeldList } from "@wanderlust/contracts";
 import { downOf, far, roundLength } from "../lib/level-scale";
 import { cornersOf, dragged, gripsOf, pulled } from "../lib/level-areas";
+import { bent, cornersAndMiddles, halfway, joined, shifted, snapped } from "../lib/level-lines";
 import { boardOf, within } from "../lib/level-board";
 import { savedAs, givesFor, goesToo, nameIn, wayTo, pickedBy, picksFor, typedFrom, valuesFrom } from "../lib/held.ts";
 
@@ -130,4 +131,34 @@ test("something with an area is put on a level by drawing it, in the shape it st
   const b = boardOf([{ key: "*", label: "", can, things: [level, t("a", "Terrain", { area: here }), t("b", "Terrain", { area: { ...here, x: null, y: null } }), t("c", "Mud", { area: { ...here, length: null } })] }], can, level);
   assert.deepEqual(b.tools.map((x) => [x.name, x.key, x.area, x.what]), [["Terrain", "area", "", null], ["Mud", "area", "circle", null]]);
   assert.deepEqual(b.placed.map((x) => [x.name, x.at, x.area]), [["Terrain", { x: 1, y: 2 }, here], ["Terrain", null, undefined], ["Mud", null, undefined]]);
+});
+
+test("a line is filled in as its points, and is one from two of them", () => {
+  const at = [blank("run", "line")], points = [{ x: 1, y: 2 }, { x: 3, y: 0 }];
+  assert.deepEqual([typedFrom(at, { run: { points } }), typedFrom(at, {})], [{ run: ["1", "2", "3", "0"] }, { run: [] }]);
+  assert.deepEqual([["1", "2", "3", "0"], ["1", "2", "3", ""], ["1", "2", "", "", "3", "0"], []].map((t) => valuesFrom(at, { run: t }).run), [{ points }, null, { points }, null]);
+});
+
+test("a wall meets another at its corner or along it, turns corners, and stays on the picture", () => {
+  const wall = [{ x: 0, y: 0 }, { x: 20, y: 0 }, { x: 20, y: 10 }];
+  assert.deepEqual([snapped({ x: 19, y: 1 }, [wall], 2), snapped({ x: 8, y: 1.5 }, [wall], 2), snapped({ x: 8, y: 3 }, [wall], 2), snapped({ x: 1.26, y: 3 }, [], 2)], [{ x: 20, y: 0 }, { x: 8, y: 0 }, { x: 8, y: 3 }, { x: 1.3, y: 3 }]);
+  assert.deepEqual(cornersAndMiddles(wall).map((g) => [g.grip, g.at.x, g.at.y]), [["between 0", 10, 0], ["between 1", 20, 5], ["corner 0", 0, 0], ["corner 1", 20, 0], ["corner 2", 20, 10]]);
+  assert.deepEqual([bent(wall, "between 0", { x: 10, y: 5 }), bent(wall, "corner 2", { x: 30, y: 9 }), bent(wall, "corner 1", wall[2]!)], [[wall[0], { x: 10, y: 5 }, wall[1], wall[2]], [wall[0], wall[1], { x: 30, y: 9 }], [wall[0], wall[2]]]);
+  assert.deepEqual(bent(wall.slice(0, 2), "corner 1", wall[0]!), wall.slice(0, 2), "two points stay two");
+  assert.deepEqual([joined([wall[0]!, wall[0]!, wall[1]!]).length, halfway(wall), shifted(wall, { x: -5, y: 95 }, 100, 80)], [2, { x: 15, y: 0 }, [{ x: 0, y: 70 }, { x: 20, y: 70 }, { x: 20, y: 80 }]]);
+});
+
+test("each kind of line on a level is told apart, and a field for any kind of structure offers each that's drawn", () => {
+  const t = (id: string, is: string, values: object) => ({ id, in: "*", is, what: is, name: is, revision: 1, values, onMaps: [] }) as never as HeldList["things"][number], run = blank("run", "line"), kind = (id: string, ...blanks: HeldBlank[]) => ({ id, name: id, onMap: false, blanks });
+  const can = [kind("level", blank("structures", "pick", { of: ["Structure", "Wall", "Door"], many: true, place: "placed" })), kind("Structure", blank("name", "text")), kind("Wall", run), kind("Door", run)], points = [{ x: 1, y: 2 }, { x: 3, y: 2 }], level = t("street", "level", { structures: ["d", "w"] });
+  const b = boardOf([{ key: "*", label: "", can, things: [level, t("d", "Door", { run: { points } }), t("w", "Wall", { run: null })] }], can, level);
+  assert.deepEqual([b.tools.map((x) => [x.name, x.line, x.tone]), b.placed.map((x) => [x.name, x.at, x.line, x.tone])], [[["Wall", true, 0], ["Door", true, 1]], [["Door", points[0], points, 1], ["Wall", null, undefined, undefined]]]);
+});
+
+test("something can be drawn as a copy of the world's templates of it, at their size if they have one; a door is open while its field says so", () => {
+  const t = (id: string, where: string, is: string, more = {}) => ({ id, in: where, is, what: is, name: id, revision: 1, values: {}, onMaps: [], ...more }) as HeldList["things"][number], kind = (id: string, ...blanks: HeldBlank[]) => ({ id, name: id, onMap: false, blanks });
+  const can = [kind("level", blank("structures", "pick", { of: ["Door", "Blast"], many: true, place: "placed" })), kind("Door", blank("run", "line"), blank("locked", "yes-no"), blank("open", "yes-no", { opens: true })), kind("Blast", blank("area", "area"))], points = [{ x: 1, y: 2 }, { x: 3, y: 2 }], run = { points };
+  const level = t("Street", "*", "level", { values: { structures: ["a", "b"] } }), big = { shape: "circle", radius: 20, x: null, y: null, facing: 0 };
+  const b = boardOf([{ key: "*", label: "", can, things: [level, t("Oak", "s", "Door", { template: true }), t("Iron", "s", "Door", { template: true }), t("a", "*", "Door", { template: true, values: { run, open: true, locked: false } }), t("b", "*", "Door", { template: true, values: { run, open: false, locked: true } }), t("Fire", "s", "Blast", { template: true, values: { area: big } }), t("Cone", "s", "Blast", { template: true, values: { area: { ...big, shape: "cone", radius: undefined, length: 5 } } })] }], can, level);
+  assert.deepEqual([b.tools.map((x) => x.copies), b.placed.map((x) => x.open)], [[[{ id: "Iron", name: "Iron" }, { id: "Oak", name: "Oak" }], [{ id: "Cone", name: "Cone", area: "cone" }, { id: "Fire", name: "Fire", area: "circle", stamp: big }]], [true, undefined]]);
 });

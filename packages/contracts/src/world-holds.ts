@@ -7,15 +7,20 @@ const Plain = z.union([z.string().max(4000), z.number(), z.boolean()]).nullable(
 const Given = z.record(z.string().max(40), Plain);
 export const HeldCondition = z.union([z.object({ condition: z.string().max(60), with: Given }).strict(), z.object({ drawn: ConditionDraft, with: Given }).strict()]);
 export type HeldCondition = z.infer<typeof HeldCondition>;
-/** What's in a field: one value, a list of them, one under each key, a condition, or nothing. */
-export const HeldValue = z.union([Plain, HeldCondition, z.array(Plain), z.record(z.string(), Plain)]);
+/** Points on a map, joined up in order. */
+export const HeldLine = z.object({ points: z.array(z.object({ x: z.number(), y: z.number() }).strict()).max(200) }).strict();
+export type HeldLine = z.infer<typeof HeldLine>;
+/** What's in a field: one value, a list of them, one under each key, a condition, a line, or nothing. */
+export const HeldValue = z.union([Plain, HeldCondition, HeldLine, z.array(Plain), z.record(z.string(), Plain)]);
 export type HeldValue = z.infer<typeof HeldValue>;
 export const HeldBlank = z.object({
   key: z.string(), label: z.string(),
   /** Null when it holds something that can't be filled in here; `holds` says what. */
-  type: z.enum(["number", "text", "yes-no", "dice", "choice", "pick", "media", "condition", "position", "area"]).nullable(), holds: z.string(),
+  type: z.enum(["number", "text", "yes-no", "dice", "choice", "pick", "media", "condition", "position", "area", "line"]).nullable(), holds: z.string(),
   /** One of the app's own, which the app gives a condition's input by itself. */
   app: z.string().optional(),
+  /** While it's yes, the line this is on a map as is open. */
+  opens: z.literal(true).optional(),
   /** What the engine reads it for: a location's levels, or a level's picture, how far across that is, and what's placed on it. */
   place: z.enum(["levels", "picture", "scale", "placed"]).optional(),
   /** A `pick` is the id of one of the world's things that's one of these entities; `from`, which of World's lists have some. `media` is the id of something in the world's media library. */
@@ -33,7 +38,7 @@ export const WorldsOwn = z.object({ own: z.object({ of: z.object({ id: z.string(
 export type WorldsOwn = z.infer<typeof WorldsOwn>;
 
 /** Where one is made: in one of World's lists, or in a field of another thing, or of the world itself when `thing` is null; `under`, when the field has one for each key. */
-export const CreateHeld = z.object({ in: z.union([z.string(), z.object({ thing: z.string().nullable(), field: z.string(), under: z.string().nullable() }).strict()]), is: z.string(), values: z.record(z.string(), HeldValue) }).strict();
+export const CreateHeld = z.object({ in: z.union([z.string(), z.object({ thing: z.string().nullable(), field: z.string(), under: z.string().nullable() }).strict()]), is: z.string(), values: z.record(z.string(), HeldValue), /** In a field of another thing: a copy of this template, but for these values. */ from: z.string().optional() }).strict();
 export type CreateHeld = z.infer<typeof CreateHeld>;
 export const ChangeHeld = z.object({ values: z.record(z.string(), HeldValue) }).strict();
 export type ChangeHeld = z.infer<typeof ChangeHeld>;

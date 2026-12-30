@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { Declarable, Diagram } from "@wanderlust/contracts";
 import { askWords, nextAsk, typedValue } from "../lib/declare";
-import { onMapFrom, putOnMap, setTemplate, templateFrom } from "../lib/diagram";
+import { canOpen, onMapFrom, putOnMap, setTemplate, templateFrom } from "../lib/diagram";
 
 const ask = (name: string, more: Partial<Declarable["asks"][number]> = {}) => ({ name, label: name, token: false, spot: false, options: [], type: null, ...more });
 
@@ -41,4 +41,10 @@ test("a kind of a template is one until it says it isn't, and only what differs 
   assert.equal("template" in pc, false);
   setTemplate(doc, beast, false);
   assert.equal("template" in beast, false);
+});
+
+test("only a yes or no of something with a line, or with a kind that has one, can say it's open", () => {
+  const r = (id: string, name: string) => ({ id, group: "Fields", name: id, type: name, fieldType: { kind: "primitive", name } }), card = (id: string, rows: object[], more = {}) => ({ id, name: id, kind: "entity", position: { x: 0, y: 0 }, rows, ...more }) as never as Diagram["cards"][number];
+  const made = card("Structure", [r("shut", "Boolean")]), door = card("Door", [r("run", "Line"), r("open", "Boolean"), r("width", "Number")], { kindOf: "Structure" }), item = card("Item", [r("worn", "Boolean")]), doc = { cards: [made, door, item], edges: [] } as never as Diagram;
+  assert.deepEqual([made, door, item].flatMap((c) => c.rows.map((x) => [x.id, canOpen(doc, c, x)])), [["shut", true], ["run", false], ["open", true], ["width", false], ["worn", false]]);
 });

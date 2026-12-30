@@ -11,9 +11,9 @@ import { aThing, keyOf } from "./phrases.ts";
 import { PLATFORM } from "./platform.ts";
 
 type FieldType = { kind: string; id?: string; name?: string; /** A map's. */ key?: string; value?: FieldType; match?: string; /** The entities it can be one of, or what a list is of. */ of?: string[] | FieldType };
-type Row = { id: string; name: string; type: string; group: string; ref?: string; event?: string; comes?: Comes; lasts?: string; inUse?: true; grantor?: true; fieldType?: FieldType };
+type Row = { id: string; name: string; type: string; group: string; ref?: string; event?: string; comes?: Comes; lasts?: string; inUse?: true; grantor?: true; opens?: true; fieldType?: FieldType };
 type Card = { id: string; name: string; kind: string; app?: string; kindOf?: string; onMap?: boolean; template?: boolean; stands?: Stands; values?: Record<string, unknown>; list?: string; publish?: { entity: string; event: string }; rows: Row[] };
-type Field = { type: string; name?: string; row?: string; link?: true; many?: true; /** What it holds is in use: its actions are for whoever has it. */ inUse?: true; /** On an action: it's what granted it. */ grantor?: true; /** In a map of things: the thing's field that has to be the key it's under. */ match?: string };
+type Field = { type: string; name?: string; row?: string; link?: true; many?: true; /** What it holds is in use: its actions are for whoever has it. */ inUse?: true; /** On an action: it's what granted it. */ grantor?: true; /** While it's yes, the line it's on a map as is open. */ opens?: true; /** In a map of things: the thing's field that has to be the key it's under. */ match?: string };
 /** Which tokens on a map an entity is. */
 type Stands = "characters" | "creatures" | "all" | "hazards" | "triggers";
 type Comes = "declared" | "moved" | "second" | "completes" | "enters" | "leaves" | "inside" | "used" | "unused" | "encounter";
@@ -27,7 +27,7 @@ type Said = {
   uses: (kind: string, field?: string) => string[];
 };
 
-const WORDS: Record<string, string> = { Number: "int", Text: "text", Boolean: "bool", "Dice formula": "diceFormula", Position: "position", Area: "area", Media: "media" };
+const WORDS: Record<string, string> = { Number: "int", Text: "text", Boolean: "bool", "Dice formula": "diceFormula", Position: "position", Area: "area", Line: "line", Media: "media" };
 const CANVAS = Object.fromEntries(Object.entries(WORDS).map(([a, b]) => [b, a]));
 const plain = (s: string) => s.trim().toLowerCase();
 const and = (xs: string[]) => [...new Set(xs)].join(" and ");
@@ -76,7 +76,7 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
       if (fields[key]) { problems.push(`${name} already has ${r.name}.`); continue; }
       const t = r.fieldType, link = r.group === "Relationships";
       const type = link ? r.ref : typed(t, r.type);
-      fields[key] = { type: type ?? "any", name: r.name, row: r.id, ...(r.inUse ? { inUse: true } : {}), ...(r.grantor ? { grantor: true } : {}), ...(link && type ? { link: true } : {}), ...(link && r.type.endsWith("[]") ? { many: true } : {}) };
+      fields[key] = { type: type ?? "any", name: r.name, row: r.id, ...(r.inUse ? { inUse: true } : {}), ...(r.grantor ? { grantor: true } : {}), ...(r.opens ? { opens: true } : {}), ...(link && type ? { link: true } : {}), ...(link && r.type.endsWith("[]") ? { many: true } : {}) };
     }
     const grants = c.rows.flatMap((r) => (r.group === "Grants" && r.ref ? [r.ref] : []));
     kinds[c.id] = { name, mine: true, drawn: true, ...(grants.length ? { grants } : {}), ...(c.kindOf ? { kindOf: c.kindOf } : {}), ...map(c), fields };

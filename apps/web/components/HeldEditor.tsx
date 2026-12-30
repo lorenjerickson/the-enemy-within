@@ -92,6 +92,22 @@ function Reach({ id, b, unit, typed, set }: { id: string; b: HeldBlank; unit: st
   );
 }
 
+/** A line's points, in the order they're joined up. */
+function Points({ b, unit, typed, set }: { b: HeldBlank; unit: string; typed: string[]; set: (v: string[]) => void }) {
+  const points = Array.from({ length: typed.length / 2 }, (_, i) => i);
+  return (
+    <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+      <legend className="mb-1.5 p-0 text-label text-fg-secondary">{b.label}</legend>
+      {points.map((i) => <div key={i} className="flex items-center gap-2">
+        {(["across", "down"] as const).map((words, k) => <label key={words} className="flex min-w-0 flex-1 items-center gap-1.5 text-small text-fg-muted"><Input type="number" step="any" aria-label={`${b.label}, point ${i + 1}, ${words}`} value={typed[i * 2 + k] ?? ""} onChange={(e) => set(typed.with(i * 2 + k, e.target.value))} /><span className="shrink-0">{unit} {words}</span></label>)}
+        <Button type="button" kind="ghost" aria-label={`Remove point ${i + 1} of ${b.label}`} onClick={() => set(typed.toSpliced(i * 2, 2))}>×</Button>
+      </div>)}
+      <div><Button type="button" onClick={() => set([...typed, "", ""])}>Add a point</Button></div>
+      {points.length === 1 && <p className="m-0 text-small text-fg-muted">It takes two points to make a line.</p>}
+    </fieldset>
+  );
+}
+
 /** Where something is: how far across the picture and how far down, or nowhere. */
 function Where({ b, unit, typed, set }: { b: HeldBlank; unit: string; typed: Record<string, string>; set: (v: Record<string, string>) => void }) {
   return (
@@ -172,6 +188,7 @@ export function HeldEditor({ worldId, here, list, into = null, of, initial, pick
             const id = `held-${b.key}`, can = picks[b.key] ?? [];
             if (!b.type) return <div key={b.key} className="flex flex-col gap-1.5"><span className="text-label text-fg-secondary">{b.label}</span><p className="m-0 text-small text-fg-muted">{about(b)}</p></div>;
             if (b.type === "condition") return <ConditionField key={b.key} id={id} b={b} of={of} thing={loaded?.name ?? `New ${of.name}`} asking={asking!} media={library} value={typed[b.key] as TypedAsk} set={set(b.key)} />;
+            if (b.type === "line") return <Points key={b.key} b={b} unit={unit} typed={typed[b.key] as string[]} set={set(b.key)} />;
             if (b.type === "area") return <Reach key={b.key} id={id} b={b} unit={unit} typed={typed[b.key] as Record<string, string>} set={set(b.key)} />;
             if (b.type === "position") return <Where key={b.key} b={b} unit={unit} typed={typed[b.key] as Record<string, string>} set={set(b.key)} />;
             if (b.keys || b.many) return <div key={b.key} className="flex flex-col gap-1.5"><Several b={b} ways={ways} picks={can} media={library} id={id} typed={typed[b.key] as string[]} set={set(b.key)} /></div>;

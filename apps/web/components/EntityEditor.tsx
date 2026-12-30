@@ -1,7 +1,7 @@
 import { byName } from "@wanderlust/contracts";
 import { Fragment, type ReactNode, useEffect, useState } from "react";
 import type { Diagram } from "@wanderlust/contracts";
-import { canBeGrantor, type Card, eventUsers, commandUsers, ruleFor, inherited, partsOf, type Part, type Row, renameEvent, row, setParts, startFields } from "../lib/diagram";
+import { canBeGrantor, canOpen, type Card, eventUsers, commandUsers, ruleFor, inherited, partsOf, type Part, type Row, renameEvent, row, setParts, startFields } from "../lib/diagram";
 import { isAppRow, placeField } from "@wanderlust/engine/system/platform";
 import { listWords, matchUsers, ONE_OF_POSITION, PRIMITIVES } from "../lib/field-types";
 import { actionEventOf } from "@wanderlust/contracts/diagram";
@@ -108,6 +108,8 @@ export function EntityRows({ card, group, doc, edit, say, port, draw, drop }: { 
           {r.app && <small className="sg-app-row">The app fills this in. Change it and it’s yours.</small>}
           {canBeGrantor(doc, card, r) && <label className="sg-check sg-part sg-in-use"><input type="checkbox" className="nodrag nopan" aria-label={"What grants it · " + r.name} checked={!!r.grantor}
             onChange={(e) => { const on = e.target.checked; edit((c) => { const x = at(c, r.id); if (on) x.grantor = true; else delete x.grantor; }); }} /> what grants it: nobody is asked</label>}
+          {canOpen(doc, card, r) && <label className="sg-check sg-part sg-in-use"><input type="checkbox" className="nodrag nopan" aria-label={"Opens its line · " + r.name} checked={!!r.opens}
+            onChange={(e) => { const on = e.target.checked; edit((c) => { const x = at(c, r.id); if (on) x.opens = true; else delete x.opens; }); }} /> while it’s yes, its line is drawn open</label>}
           {group !== "Fields" && <>
             {partsOf(r).map((p, i, all) => (
               <Fragment key={i}><div className={"sg-edit-row sg-part" + (p.name.length > SHORT_NAME || (!isList(p.type) && !oneOfWords(p.type) && p.type.length > SHORT) ? " sg-long" : "")}>

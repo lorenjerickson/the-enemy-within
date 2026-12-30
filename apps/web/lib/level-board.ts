@@ -1,33 +1,39 @@
 import type { HeldBlank, HeldList, HeldThing, HeldValue } from "@wanderlust/contracts";
 import { type Drawn, areaIn, drawnIn } from "./level-areas";
-import type { Shape } from "@wanderlust/engine/system/area";
+import { type Area, type Shape, sizesOf } from "@wanderlust/engine/system/area";
+import { lineIn } from "./level-lines";
 import { nameIn, picksFor, type Choice } from "./held";
 
 export type Spot = { x: number; y: number };
-/** What can be put on a level: one of an entity that has a position or an area, in a field of the level's. `key`: which field of its that is; `area`, the shape it starts as, or "" when that's still to be chosen, and nothing when it's only at a spot. `what`: its one field that says what's there, and what that can be. */
-export type Tool = { field: string; is: string; name: string; key: string; area?: Shape | ""; what: { key: string; label: string; choices: Choice[] } | null };
-/** Something that's put on it: `at` is null when it has no position, so it isn't on the picture; `area` is all it takes up, when it has one. */
-export type Placed = { thing: HeldThing; name: string; key: string; at: Spot | null; area?: Drawn };
+/** What can be put on a level: one of an entity that has a position, an area or a line, in a field of the level's. `key`: which field of its that is; `area`, the shape it starts as, or "" when that's still to be chosen, and nothing when it hasn't one; `line`, that it's drawn as one. `tone`: which of the level's kinds of line it is, to tell them apart. `what`: its one field that says what's there, and what that can be. */
+export type Tool = { field: string; is: string; name: string; key: string; area?: Shape | ""; line?: true; tone?: number; /** The area it has already, all its sizes said: it only has to go somewhere. */ stamp?: Area; /** The world's templates of it, that one can be a copy of. */ copies: { id: string; name: string; area?: Shape; stamp?: Area }[]; what: { key: string; label: string; choices: Choice[] } | null };
+/** Something that's put on it: `at` is null when it has no position, so it isn't on the picture; `area` is all it takes up, when it has one, and `line` its points. */
+export type Placed = { thing: HeldThing; name: string; key: string; at: Spot | null; area?: Drawn; line?: Spot[]; tone?: number; /** Its line is open now. */ open?: true };
 export type Board = { id: string; tools: Tool[]; placed: Placed[] };
 
 type Can = HeldList["can"][number];
 const spotOf = (v: HeldValue | undefined): Spot | null => { const { x, y } = (v ?? {}) as Partial<Spot>; return typeof v === "object" && typeof x === "number" && typeof y === "number" ? { x, y } : null; };
-/** The one field that says what's there, when there's just one that could. Something with an area is there itself. */
-export const whatIn = (blanks: HeldBlank[]): HeldBlank | undefined => { const ones = blanks.filter((b) => b.type === "pick" && !b.many && !b.keys); return ones.length === 1 && !blanks.some((b) => b.type === "area") ? ones[0] : undefined; };
+/** The one field that says what's there, when there's just one that could. Something with an area or a line is there itself. */
+export const whatIn = (blanks: HeldBlank[]): HeldBlank | undefined => { const ones = blanks.filter((b) => b.type === "pick" && !b.many && !b.keys); return ones.length === 1 && !blanks.some((b) => b.type === "area" || b.type === "line") ? ones[0] : undefined; };
 /** What's on a level and what can be put there, from everything the world has. */
 export function boardOf(lists: HeldList[], can: Can[], level: HeldThing): Board {
   const all = new Map(lists.flatMap((l) => l.things.map((t) => [t.id, t] as const))), of = (is: string) => can.find((c) => c.id === is), fields = (of(level.is)?.blanks ?? []).filter((b) => b.place === "placed");
-  const spot = (c: Can | undefined) => c?.blanks.find((b) => b.type === "area") ?? c?.blanks.find((b) => b.type === "position");
+  const spot = (c: Can | undefined) => c?.blanks.find((b) => b.type === "area") ?? c?.blanks.find((b) => b.type === "line") ?? c?.blanks.find((b) => b.type === "position");
+  const lines = [...new Set(fields.flatMap((b) => b.of))].filter((is) => spot(of(is))?.type === "line"), tone = (is: string) => (lines.includes(is) ? { line: true as const, tone: lines.indexOf(is) } : {});
+  /** What an area is before it's anywhere: its shape, and itself when it's as big as it'll be. */
+  const before = (v: HeldValue | undefined) => { const a = areaIn(v); return a ? { area: a.shape, ...(sizesOf(a.shape).every((k) => a[k] != null) ? { stamp: a } : {}) } : {}; };
+  // Those the world has to copy from: not what's another thing's own.
+  const templates = (is: string, key: string) => (all.size ? [...all.values()] : []).filter((t) => t.is === is && t.template && t.in !== "*").map((t) => ({ id: t.id, name: t.name, ...before(t.values[key]) })).sort((a, b) => a.name.localeCompare(b.name));
   const tools = fields.flatMap((b) => b.of.flatMap((is): Tool[] => {
     const c = of(is), position = spot(c), what = c && whatIn(c.blanks), full = !b.many && !b.keys && !!level.values[b.key];
-    return !c || !position || b.keys || full ? [] : [{ field: b.key, is, name: c.name, key: position.key, ...(position.type === "area" ? { area: areaIn(position.starts)?.shape ?? ("" as const) } : {}), what: what ? { key: what.key, label: what.label, choices: picksFor(lists, [what])[what.key]! } : null }];
+    return !c || !position || b.keys || full ? [] : [{ field: b.key, is, name: c.name, key: position.key, ...(position.type === "area" ? { area: "" as const, ...before(position.starts) } : tone(is)), copies: b.many ? templates(is, position.key) : [], what: what ? { key: what.key, label: what.label, choices: picksFor(lists, [what])[what.key]! } : null }];
   }));
   const placed = fields.flatMap((b) => { const v = level.values[b.key]; return v && typeof v === "object" ? Object.values(v) : [v]; }).flatMap((id): Placed[] => {
     const thing = all.get(String(id)), position = spot(thing && of(thing.is));
     if (!thing || !position) return [];
-    const area = position.type === "area" ? drawnIn(thing.values[position.key]) : null, name = nameIn(lists, thing);
+    const line = position.type === "line" ? lineIn(thing.values[position.key]) : null, area = position.type === "area" ? drawnIn(thing.values[position.key]) : null, name = nameIn(lists, thing);
     // It's on this level, so that needn't be said.
-    return [{ thing, name: name === `${thing.name} (${level.name})` ? thing.name : name, key: position.key, ...(area ? { area, at: { x: area.x, y: area.y } } : { at: position.type === "area" ? null : spotOf(thing.values[position.key]) }) }];
+    return [{ thing, name: name === `${thing.name} (${level.name})` ? thing.name : name, key: position.key, ...(line ? { line, at: line[0]!, tone: lines.indexOf(thing.is), ...(of(thing.is)!.blanks.some((b) => b.opens && (thing.values[b.key] ?? b.starts) === true) ? { open: true as const } : {}) } : area ? { area, at: { x: area.x, y: area.y } } : { at: position.type !== "position" ? null : spotOf(thing.values[position.key]) }) }];
   });
   return { id: level.id, tools, placed };
 }

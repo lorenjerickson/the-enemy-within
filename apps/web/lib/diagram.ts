@@ -76,7 +76,7 @@ export const shapes: Record<string, [string, string]> = {
   End: ["when:Signal", ""],
 };
 /** The system's own words for a type, as the canvas names it. An event is about a creature, whatever kind of one it is. */
-const TYPE_NAMES: Record<string, string> = { int: "Number", text: "Text", bool: "Boolean", diceFormula: "Dice formula", position: "Position", area: "Area", character: "Creature", creature: "Creature" };
+const TYPE_NAMES: Record<string, string> = { int: "Number", text: "Text", bool: "Boolean", diceFormula: "Dice formula", position: "Position", area: "Area", line: "Line", character: "Creature", creature: "Creature" };
 export function ports(group: "Inputs" | "Outputs", spec: string) {
   return partsIn(spec).map(({ name, type }) => row(group, name, TYPE_NAMES[type] ?? (type || "Any")));
 }
@@ -152,7 +152,7 @@ export function fromSystem(sys: Pick<SystemView, "kinds" | "attributes"> & Parti
     }
   // The system's own words for a type become the canvas's, and the lists its fields use are drawn beside them.
   const doc: Diagram = { version: 1, cards, wires: [] };
-  const primitives: Record<string, (typeof PRIMITIVES)[number] | "Media"> = { media: "Media", int: "Number", text: "Text", bool: "Boolean", diceFormula: "Dice formula", position: "Position", area: "Area" };
+  const primitives: Record<string, (typeof PRIMITIVES)[number] | "Media"> = { media: "Media", int: "Number", text: "Text", bool: "Boolean", diceFormula: "Dice formula", position: "Position", area: "Area", line: "Line" };
   let y = 0;
   for (const r of cards.flatMap((c) => c.rows)) {
     if (r.group !== "Fields") continue;
@@ -421,7 +421,7 @@ export function prune(doc: Diagram) {
   syncOwn(doc);
   // What an entity starts with goes with the fields, keys and entities it's about, and so does what's in use.
   for (const c of doc.cards) {
-    for (const r of c.rows) { if (r.inUse && !canBeInUse(r)) delete r.inUse; if (r.grantor && !canBeGrantor(doc, c, r)) delete r.grantor; }
+    for (const r of c.rows) { if (r.inUse && !canBeInUse(r)) delete r.inUse; if (r.grantor && !canBeGrantor(doc, c, r)) delete r.grantor; if (r.opens && !canOpen(doc, c, r)) delete r.opens; }
     if (!c.values) continue;
     const fields = startFields(doc, c);
     c.values = Object.fromEntries(Object.entries(c.values).filter(([k, v]) => canStart(fields.find((f) => f.key === k), v)));
@@ -871,6 +871,9 @@ const canStart = (f: Start | undefined, v: unknown) => !!f?.typed && (f.choices 
 export const canBeInUse = (r: Row) => typeUses(r.fieldType).some((u) => u.kind === "entity");
 /** Whether a field of an action can be what granted it. */
 export const canBeGrantor = (doc: Diagram, c: Card, r: Row) => r.group === "Fields" && (r.fieldType?.kind === "entity" || r.fieldType?.kind === "oneOf") && !!actionEventOf(doc.cards, c);
+const isPlainType = (r: Row, name: string) => r.group === "Fields" && r.fieldType?.kind === "primitive" && r.fieldType.name === name;
+/** Whether a field can say that a line on a map is open: a yes or no, of something that is one or that a kind of it is. */
+export const canOpen = (doc: Diagram, c: Card, r: Row) => (isPlainType(r, "Boolean") || (r.group === "Fields" && !r.fieldType && r.type === "Boolean")) && [...lineage(doc.cards, c), ...doc.cards.filter((x) => lineage(doc.cards, x).includes(c))].some((x) => x.rows.some((y) => isPlainType(y, "Line")));
 /** Wires an entity to an action it grants, or says why not. */
 export function grant(doc: Diagram, card: Card, action: Card, moved?: Row): string | undefined {
   if (action.kind !== "entity") return "Only an entity can be granted.";

@@ -6,6 +6,10 @@
 
 ## System diagrams · 2026-12-24
 
+**Walls, doors and windows on a level.** Loren: "on to walls doors, and windows", "it would be nice if a door could represent it's open state visually", and "I just checked the template box on map structure". Line is a field type beside Position and Area: two or more joined points. On a level the GM clicks from corner to corner, snapping to other lines, then moves, adds or merges corners. A Boolean field of something with a line can be marked "while it's yes, its line is drawn open" on the canvas; a closed line is solid, an open one shows its ends and a faint dash. When the world has templates of what's being added, the GM chooses a new one or a copy of one, then draws it. A template's area that has all its sizes is placed with one click. Built on `slice/lines`, not merged.
+- Next: blocking, opening and light, from the model's own fields.
+- Known: a door lies over its wall and doesn't cut it. Nothing is blocked by a line yet. A level transition isn't shown on the level it goes to.
+
 **Areas on a level.** Loren: "make sure you consider the Shape Type enum I already modeled, fine to replace it but area must provide equivalence", then cones of any length and width, no outline shape, and a line for tripwires. Area is a field type beside Position: a rectangle, cone, line or circle with its own sizes, a facing, and a position once it's somewhere. An entity can start with a shape and sizes. A rule's Read property and a condition read its shape, sizes, facing and position. On a level the GM chooses a shape and drags to draw it, then moves, turns and resizes it, or types the numbers. Merged into local main 2026-12-29 on Loren's "merge it please" (`4e68dd84`), not pushed.
 - Next: a Trigger's own area, inside a Hazard, drawn on the same picture; then a type for walls, doors and windows.
 - Known: a rule reads the shape as Text, not as an enum. No rule can ask yet whether something is inside an area. Things on a level with no name of their own are all called by their entity's name.

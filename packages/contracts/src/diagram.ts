@@ -5,7 +5,7 @@ const label = z.string().max(160);
 const point = z.object({ x: z.number(), y: z.number() });
 // What a field holds, by identity. The row's `type` keeps the words, so older drafts and wires read as before.
 const plainType = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("primitive"), name: z.enum(["Number", "Text", "Boolean", "Dice formula", "Position", "Area", "Media"]) }),
+  z.object({ kind: z.literal("primitive"), name: z.enum(["Number", "Text", "Boolean", "Dice formula", "Position", "Area", "Line", "Media"]) }),
   z.object({ kind: z.literal("enum"), id: key }),
   z.object({ kind: z.literal("entity"), id: key }),
 ]);
@@ -47,6 +47,8 @@ const row = z.object({
   inUse: z.literal(true).optional(),
   // On an action: this field is what granted it, so nobody is asked for it.
   grantor: z.literal(true).optional(),
+  // A yes or no of something that's a line on a map: while it's yes, the line is open.
+  opens: z.literal(true).optional(),
   property: z.object({ root: key, via: key.optional(), owner: key, field: key, part: key.optional() }).optional(),
 });
 const definition = z.object({
@@ -334,6 +336,7 @@ function typeProblem(doc: Diagram): string | undefined {
       if (t && (c.kind !== "entity" || r.group !== "Fields")) return "Only an entity's field has a chosen type.";
       const held = t?.kind === "list" ? t.of : t;
       if (r.grantor && t?.kind !== "entity" && t?.kind !== "oneOf") return `${c.name}'s ${r.name} can't be what grants it: choose an entity.`;
+      if (r.opens && !(t?.kind === "primitive" && t.name === "Boolean")) return `${c.name}'s ${r.name} can't say whether it's open: choose Boolean.`;
       if (r.inUse && !typeUses(t).some((u) => u.kind === "entity")) return `${c.name}'s ${r.name} doesn't hold anything that can be equipped.`;
       if (held?.kind === "oneOf" && new Set(held.of).size < 2) return `${c.name}'s ${r.name} is one of several entities: choose at least two.`;
       if (typeUses(t).some((u) => cards.get(u.id)?.kind !== u.kind)) return `${c.name}'s ${r.name} has a type that's no longer on the canvas.`;

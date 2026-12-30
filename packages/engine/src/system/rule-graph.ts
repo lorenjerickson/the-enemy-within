@@ -11,6 +11,7 @@ import { comparisonCalled, isIn } from "./comparisons.ts";
 import { isDice } from "../dice.ts";
 import { numbered, type RoundTo } from "../numbers.ts";
 import { AREA_PARTS } from "./area.ts";
+import { LINE_PARTS } from "./line.ts";
 import { lineage, onAMap, PLACE, POSITION } from "./kinds.ts";
 import { mapInWords, oneOfWords } from "./maps.ts";
 import { changedEvent } from "./platform.ts";
@@ -220,8 +221,8 @@ export function drawnRules(b: object): DrawnRule[] {
             }
             const read = [from_, ...[out.property.via, out.property.field].flatMap((r) => (r ? [keyFor(r, from)] : []))].join(".");
             if (out.property.part) {
-              // One of an area's own: what needs it doesn't happen when there's no area, or it hasn't one.
-              if (!AREA_PARTS.some(([k]) => k === out.property!.part)) throw new Draft(from, `Choose what ${title(from)} reads again.`);
+              // One of an area's own, or a line's: what needs it doesn't happen when there's none, or it hasn't one.
+              if (![...AREA_PARTS, ...LINE_PARTS].some(([k]) => k === out.property!.part)) throw new Draft(from, `Choose what ${title(from)} reads again.`);
               needs.guards.push(`${read} != none`, `${read}.${out.property.part} != none`);
               return `${read}.${out.property.part}`;
             }

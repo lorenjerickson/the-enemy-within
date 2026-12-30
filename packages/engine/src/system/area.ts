@@ -17,8 +17,8 @@ export type RulesArea = { $is: "area"; shape: Shape; length?: number; width?: nu
 
 /** What a rule can read of an area, and what each is. */
 export const AREA_PARTS = [["shape", "text"], ["length", "int"], ["width", "int"], ["radius", "int"], ["facing", "int"], ["position", "position"]] as const;
-/** Whether what a thing's field holds says what it is without being a thing itself: a position, or an area. */
-export const isPlain = (is: unknown): boolean => is === "position" || is === "area";
+/** Whether what a thing's field holds says what it is without being a thing itself: a position, an area or a line. */
+export const isPlain = (is: unknown): boolean => is === "position" || is === "area" || is === "line";
 
 export const isShape = (x: unknown): x is Shape => typeof x === "string" && Object.hasOwn(SHAPES, x);
 export const sizesOf = (shape: Shape): readonly Size[] => SHAPES[shape];

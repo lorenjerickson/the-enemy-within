@@ -187,3 +187,10 @@ test("an area is a shape with its own sizes, any of them long or short; the rule
   const things = inLists(p, [one("a", "spells", "spell", { reach: { ...cone, x: 3, y: 4, facing: 90 } }), one("b", "spells", "fireball", {}), one("c", "spells", "fireball", { reach: null })])[0]!.things.map((t) => t.thing.reach);
   assert.deepEqual(things, [{ $is: "area", shape: "cone", length: 60, width: 5, facing: 90, position: { $is: "position", x: 3, y: 4 } }, { $is: "area", shape: "circle", radius: 20, facing: 0 }, undefined]);
 });
+
+test("a line is two points or more; the rules get it with how long it is", () => {
+  const p = { kinds: { world: { name: "World", drawn: true, fields: { walls: { type: "wall[]", name: "walls" } } }, wall: { name: "Wall", drawn: true, fields: { run: { type: "line", name: "run" } } } }, lists: {}, diagram: { cards: [{ id: "world", app: "world", name: "World", kind: "entity", rows: [] }] } };
+  const points = [{ x: 0, y: 0 }, { x: 3, y: 4 }, { x: 3, y: 10 }];
+  assert.deepEqual([{ points }, null, { points: points.slice(0, 1) }, { points: [{ x: 1 }, { x: 2 }] }, "wall"].map((run) => cantFill(p, "wall", { run } as never)), [undefined, undefined, "Run has to have two points or more.", ...Array(2).fill("Run has to be points, each so far across and so far down.")]);
+  assert.deepEqual(inLists(p, [one("a", "walls", "wall", { run: { points } })])[0]!.things[0]!.thing.run, { $is: "line", length: 11, points: points.map((x) => ({ $is: "position", ...x })) });
+});
