@@ -6,7 +6,7 @@
 
 ## System diagrams · 2026-12-24
 
-**A campaign has its own copy of the world (2026-12-30).** Loren: "campaigns should work from a copy of the world, so those kinds of changes should be possible without affecting the world used by other campaigns, or instances of the same campaign". A campaign starts from the world's latest published version. Its GM can change, add or remove what the world holds, and the world's own fields, and only that campaign sees it. The update rule is as it was: nothing comes in until the GM presses Update, and the campaign's version wins. Built on `slice/campaign-copy`, not merged.
+**A campaign has its own copy of the world (2026-12-30).** Loren: "campaigns should work from a copy of the world, so those kinds of changes should be possible without affecting the world used by other campaigns, or instances of the same campaign". A campaign starts from the world's latest published version. Its GM can change, add or remove what the world holds, and the world's own fields, and only that campaign sees it. The update rule is as it was: nothing comes in until the GM presses Update, and the campaign's version wins. Merged into local main 2026-12-30 on Loren's "merge it, then on to campaigns" (`85b3fee2`), not pushed.
 
 - Known: runs still read the world itself, not their campaign's copy. A thing changed in a campaign isn't marked as changed and can't be put back to the world's version. A picture a campaign uses can't be removed from the world's media.
 - Next: runs start from a published version of their campaign. Then the Campaign entity's own fields and lists.
