@@ -6,7 +6,7 @@
 
 ## System diagrams · 2026-12-24
 
-**A thing is made where it lives.** Loren: "loosening the rule is okay, that was always the intent, create a thing where it lives." Any field or relationship that holds one of the system's entities, on World or on a thing in it, now lets the GM make a new one there or pick one the world has. World needs no list of it. Made in a field, it goes in World's list of its entity when there is one; otherwise it's found by following what has it. Removing a thing takes what lives only in it, and says so first. A relationship to many is now read as many when a world is filled in; before it was taken as one, or not offered as one of World's lists. Built on `slice/where-it-lives`, not merged.
+**A thing is made where it lives.** Loren: "loosening the rule is okay, that was always the intent, create a thing where it lives." Any field or relationship that holds one of the system's entities, on World or on a thing in it, now lets the GM make a new one there or pick one the world has. World needs no list of it. Made in a field, it goes in World's list of its entity when there is one; otherwise it's found by following what has it. Removing a thing takes what lives only in it, and says so first. A relationship to many is now read as many when a world is filled in; before it was taken as one, or not offered as one of World's lists. Merged into local main 2026-12-29 on Loren's "merge it" (`4d442d26`), not pushed.
 
 - Known: a thing taken out of the only place that had it stays in the world and can be picked again, but no page lists it.
 - Known: a thing in none of World's lists can't be placed on the app's own maps yet.
