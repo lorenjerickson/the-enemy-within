@@ -1,7 +1,7 @@
 import type { Diagram } from "@wanderlust/contracts/diagram";
 
 /** The parts of a node on the domain canvas that can be shown or hidden: everything but its name and what it's a kind of. */
-export const FACETS = { Fields: "Fields", Relationships: "Relationships", Grants: "Grants", Publishes: "Publishes", Handles: "Handles", Commands: "Commands", Starts: "Starts with", Map: "On a map", Values: "Values" } as const;
+export const FACETS = { Fields: "Fields", Relationships: "Relationships", Grants: "Granted Actions", Publishes: "Publishes", Handles: "Handles", Commands: "Commands", Starts: "Starts with", Map: "On a map", Values: "Values" } as const;
 export type Facet = keyof typeof FACETS;
 export const everyFacet = Object.keys(FACETS) as Facet[];
 

@@ -48,7 +48,7 @@ import type { Kind } from "../lib/condition-graph";
 import type { Place } from "../lib/find";
 import { CanvasSearch } from "./CanvasSearch";
 import { FacetFilter } from "./FacetFilter";
-import { everyFacet, facetsOf, readHidden, type Facet, wiresShown, writeHidden } from "../lib/facets";
+import { everyFacet, FACETS, facetsOf, readHidden, type Facet, wiresShown, writeHidden } from "../lib/facets";
 import { ConstantValue } from "./ConstantValue";
 import { RoundWay } from "./RoundWay";
 import { comparisonCalled } from "@wanderlust/engine/system/comparisons";
@@ -108,6 +108,9 @@ import { portUnder, blocksOf, handledAbove, handleEvent, stopHandling, subscript
   renameCard,
   withOwn,
 } from "../lib/diagram";
+
+/** What a part of a node is called on it. */
+const called = (group: string) => FACETS[group as Facet] ?? group;
 type Data = {
   collapsed: string[];
   /** The system's list an enum draws, once it's saved. */
@@ -242,7 +245,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                 <button
                   type="button"
                   className="nodrag nopan"
-                  aria-label={g + " (" + (rows.length + got.length) + ") for " + title}
+                  aria-label={called(g) + " (" + (rows.length + got.length) + ") for " + title}
                   aria-expanded={!folded}
                   onKeyDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
@@ -251,7 +254,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                   }}
                 >
                   <span aria-hidden="true">{folded ? "▸" : "▾"}</span>
-                  {g} <span>{rows.length + got.length}</span>
+                  {called(g)} <span>{rows.length + got.length}</span>
                 </button>
                 {ports.map((r, i) => (
                   <Handle key={r.id} type="source" position={Position.Right} id={r.id}
@@ -318,7 +321,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
             {!folded && ((rules && !focused && g === "Handles") || (!rules && (g === "Relationships" || g === "Grants")) ? (
               <div className="sg-row sg-slot">
                 {rules ? target("new") : source(g === "Grants" ? "grant" : "new")}
-                {rules ? "Drop event here" : g === "Grants" ? "Drag to an entity to grant it" : "Drag to an entity"}
+                {rules ? "Drop event here" : g === "Grants" ? "Drag to an action to grant it" : "Drag to an entity"}
               </div>
             ) : (
               !rows.length && !got.length && <i>None</i>
@@ -1095,7 +1098,7 @@ function Editor({ system }: { system: SystemView }) {
             ? "Add steps, conditions, filters and formulae from the left. Connect triggered to what the rule does, and connect what the event carries to each input."
             : rules
             ? "Drag a published event to an empty Handles port. Name the rule, then connect its outputs to step inputs."
-            : "Drag from Relationships to another entity. Name the relationship and choose One or Many here. Drag from Grants to an entity to grant it. Whatever an entity’s own fields hold gives it its actions too, but not what’s inside that, and not a creature’s own. An event is a name and what it carries. Drag it to every entity that handles it; its rule can come later, from Handles. A command is something a person or a rule can ask of it; draw what it does from its line. Fields, events and what each event carries are changed on the block."}
+            : "Drag from Relationships to another entity. Name the relationship and choose One or Many here. Drag from Granted Actions to an action to grant it. Whatever an entity’s own fields hold gives it its actions too, but not what’s inside that, and not a creature’s own. An event is a name and what it carries. Drag it to every entity that handles it; its rule can come later, from Handles. A command is something a person or a rule can ask of it; draw what it does from its line. Fields, events and what each event carries are changed on the block."}
         </p>
         <p>Entities, events, enums, Conditions, Filters and Formulae are the system’s own, so changing them here changes the system: the canvas saves itself a moment after each change. A rule that says “Runs in play” is what worlds on this system play by, from the moment it’s saved, in place of the system’s own rule with the same name and event. One marked “Draft” doesn’t run yet, and says why.</p>
       </aside>

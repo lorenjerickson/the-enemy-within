@@ -6,6 +6,9 @@
 
 ## System diagrams · 2026-12-24
 
+**Grants is called Granted Actions.** Loren, 2026-12-29: "make the label Granted Actions and you've got a deal". The part of an entity on the domain canvas, its filter and the guide; what's stored keeps its name. Built on `slice/granted-actions`, not merged.
+- Known: Loren may push back on it later: "there's no way to model an action on the canvas right now".
+
 **"Can be on a map" is a checkbox.** Loren, 2026-12-29: ""on a map" values don't make sense", then "yes, a checkbox makes sense". Any number of entities can have it, and a kind of one has it too. It replaces choosing which of a run's tokens or areas an entity stands in for. Merged into local main 2026-12-29 on Loren's "merge it" (`8e69b8c5`), not pushed.
 - Known: a drawing that already made that choice keeps it for its runs, and its entity is ticked; unticking sets it aside and ticking brings it back. Nothing sets it any more: in a system that never did, a run's tokens are the one entity that's ticked, and nothing when several are. Which entity a hazard or a trigger is can't be chosen in a new system. Both go when system and run are integrated.
 
