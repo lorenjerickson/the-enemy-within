@@ -18,11 +18,12 @@ import { goes } from "./lives-in.ts";
 import { holdsIn, badField, eachOf, mapOf, oneOf } from "./maps.ts";
 import { areaProblem, forRules, isArea, sizesOf, type RulesArea } from "./area.ts";
 import { isColor, LIGHT_FROM_TO, type Does, type EffectField, type LightField } from "./light.ts";
+import { KIND_DOES } from "./lights-built-in.ts";
 import { type Line, lineForRules, lineProblem } from "./line.ts";
 import { placeable, startsAs, type Thing } from "./on-the-map.ts";
 import { asWords, nice } from "./phrases.ts";
 import { isCondition, known, SELF, type Asked, type HeldCondition } from "./held-conditions.ts";
-import { type BuiltIn, type PlaceField, builtIn, isBuiltIn, isPlace, placeField } from "./platform.ts";
+import { type BuiltIn, type PlaceField, builtIn, isBuiltIn, isMade, isPlace, placeField } from "./platform.ts";
 
 type Plain = string | number | boolean;
 /** What's in a field: one value, a list of them, one under each key, or nothing. */
@@ -45,11 +46,11 @@ export type Blank = {
   keyed?: string; stopsArea?: true;
   /** What a light on a level, or the level, has it for. */
   light?: LightField;
-  /** What an effect on a light has it for, and what each of its values does to one. */
-  effect?: EffectField; does?: Record<string, Does>;
+  /** What an effect on a light has it for. */
+  effect?: EffectField;
 };
 /** One of World's lists, and the entities that can go in it. */
-export type WorldList = { key: string; label: string; can: { id: string; name: string; /** It can be put on a map. */ onMap: boolean }[] };
+export type WorldList = { key: string; label: string; can: { id: string; name: string; /** It can be put on a map. */ onMap: boolean; /** What it does to a light that has it. */ does?: Does; /** Only its kinds do anything, so one is made of those. */ general?: true }[] };
 /** One of the things in it, as it's kept. */
 export type Held = { id: string; in: string; is: string; values: Record<string, unknown> };
 
@@ -66,12 +67,13 @@ export const LIVES = "*";
 export const isPicked = (b: { type: Blank["type"] }) => b.type === "pick" || b.type === "media";
 const called = (f: { name?: string }, key: string) => nice(f.name?.trim() || asWords(key));
 
-/** The entities every system has because the app has them: what's one of those isn't the world's to hold. Locations and levels are. */
-const appsOwn = (b: System) => new Set((b.diagram?.cards ?? []).filter((c) => isBuiltIn(c) && !isPlace(c)).map((c) => c.id));
+/** The entities every system has because the app has them: what's one of those isn't the world's to hold. Those the GM makes are. */
+const appsOwn = (b: System) => new Set((b.diagram?.cards ?? []).filter((c) => isBuiltIn(c) && !isMade(c)).map((c) => c.id));
 const isKindOf = (b: System, k: string, of: string) => lineage((x) => b.kinds?.[x]?.kindOf, k).includes(of);
 /** Whether a field has things in it: one, or some in its list or map. */
 const hasThings = (v: unknown): boolean => !!v && typeof v === "object" && ("$is" in v || Object.values(v).some((x) => x && typeof x === "object" && "$is" in x));
 
+const canBe = (bundle: object, id: string, name?: string) => { const does = doesTo(bundle, id); return { id, name: name ?? id, onMap: placeable(bundle, id), ...(does ? { does } : {}), ...((bundle as System).diagram?.cards.find((c) => c.id === id)?.app === "lightEffect" ? { general: true as const } : {}) }; };
 /** The lists World has of the designer's own entities, in the order they're drawn. */
 export function worldLists(bundle: object): WorldList[] {
   const b = bundle as System, kinds = b.kinds ?? {}, world = builtIn(b.diagram, "world")?.id;
@@ -80,7 +82,7 @@ export function worldLists(bundle: object): WorldList[] {
   return Object.entries(fieldsOf(kinds, world)).flatMap(([key, f]) => {
     const each = eachOf(holdsIn(f)), of = each === undefined ? [] : (oneOf(each) ?? [each]).filter((id) => kinds[id] && !app.has(id));
     const can = [...new Set([...of, ...Object.keys(kinds).filter((k) => of.some((o) => isKindOf(b, k, o)))])];
-    return can.length ? [{ key, label: called(f, key), can: can.map((id) => ({ id, name: kinds[id]!.name ?? id, onMap: placeable(bundle, id) })) }] : [];
+    return can.length ? [{ key, label: called(f, key), can: can.map((id) => canBe(bundle, id, kinds[id]!.name)) }] : [];
   });
 }
 
@@ -92,11 +94,8 @@ export function worldsOwn(bundle: object): { id: string; name: string; blanks: B
   return { id: world.id, name: kind.name ?? "World", blanks: blanksOf(bundle, world.id).filter((x) => !not.has(x.key)) };
 }
 
-/** What a field says about an effect on a light, while it's still of a type that can. */
-const effectOf = (f: { effect?: EffectField; does?: Record<string, Does> }, b: Blank): { effect?: EffectField; does?: Record<string, Does> } => {
-  const is = f.effect, fits = is === "does" ? b.type === "choice" : is === "colors" ? b.type === "color" : is === "steady" ? b.type === "yes-no" : b.type === "number";
-  return is && fits && !b.keys && (!b.many || is === "colors") ? { effect: is, ...(is === "does" ? { does: f.does ?? {} } : {}) } : {};
-};
+/** What an effect does to the light that has it, when it's a kind of one the engine knows. */
+export const doesTo = (bundle: object, entity: string): Does | undefined => { const b = bundle as System; for (const k of lineage((x) => b.kinds?.[x]?.kindOf, entity)) { const does = KIND_DOES[b.diagram?.cards.find((c) => c.id === k)?.app ?? ""]; if (does) return does; } return undefined; };
 /** The rows the engine reads of Location and Level, and for what. */
 const placeRows = (b: System) => new Map((b.diagram?.cards ?? []).filter(isPlace).flatMap((c) => (c.rows ?? []).flatMap((r): [string, PlaceField][] => { const is = placeField(c, r as never); return is ? [[r.id, is]] : []; })));
 
@@ -106,7 +105,7 @@ export function blanksOf(bundle: object, entity: string): Blank[] {
   const hasSpot = (id: string) => Object.values(fieldsOf(kinds, id)).some((f) => ["position", "area", "line"].includes(f.type));
   return Object.entries(fieldsOf(kinds, entity)).map(([key, f]) => {
     const x = blank(key, called(f, key), holdsIn(f), starts[key]), place = f.row ? places.get(f.row) : undefined;
-    return { ...x, ...((f as { opens?: true }).opens && x.type === "yes-no" ? { opens: true as const } : {}), ...((f as { light?: LightField }).light && !x.many && !x.keys && ["number", "color"].includes(x.type!) ? { light: (f as { light?: LightField }).light } : {}), ...effectOf(f as Blank, x), ...(x.type === "yes-no" && x.keys ? { keyed: mapOf(holdsIn(f))!.key, ...((f as { stopsArea?: true }).stopsArea ? { stopsArea: true as const } : {}) } : {}), ...(place ? { place } : isLevel && x.type === "pick" && x.of.some(hasSpot) ? { place: "placed" as const } : {}) };
+    return { ...x, ...((f as { opens?: true }).opens && x.type === "yes-no" ? { opens: true as const } : {}), ...((f as { light?: LightField }).light && !x.many && !x.keys && ["number", "color"].includes(x.type!) ? { light: (f as { light?: LightField }).light } : {}), ...((f as { effect?: EffectField }).effect ? { effect: (f as { effect?: EffectField }).effect } : {}), ...(x.type === "yes-no" && x.keys ? { keyed: mapOf(holdsIn(f))!.key, ...((f as { stopsArea?: true }).stopsArea ? { stopsArea: true as const } : {}) } : {}), ...(place ? { place } : isLevel && x.type === "pick" && x.of.some(hasSpot) ? { place: "placed" as const } : {}) };
   });
 }
 /** What an input of a condition is given, by its type: a value, one of World's things, or one of the app's own that the app gives it. */
@@ -243,7 +242,7 @@ export function inNone<H extends Held>(bundle: object, held: H[]): H[] {
 /** The entities of the designer's own, each as one of World's lists would have it: what a thing in none of them can be. */
 export function ownEntities(bundle: object): WorldList["can"] {
   const b = bundle as System, app = appsOwn(b);
-  return Object.entries(b.kinds ?? {}).filter(([id, k]) => k.drawn && !app.has(id)).map(([id, k]) => ({ id, name: k.name ?? id, onMap: placeable(bundle, id) }));
+  return Object.entries(b.kinds ?? {}).filter(([id, k]) => k.drawn && !app.has(id)).map(([id, k]) => canBe(bundle, id, k.name));
 }
 /** What goes when one is removed, by id, itself first. */
 export const goesWith = (bundle: object, held: Held[], id: string): string[] =>

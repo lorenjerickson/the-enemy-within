@@ -26,7 +26,8 @@ import { updateMeasurements } from "../lib/node-measurements";
 import { kindLines, listWords, linesFrom, matchWords, removalProblem, removeCard, typeLines, typeTargets } from "../lib/field-types";
 import { EnumNote, EnumRows } from "./EnumEditor";
 import { StartValues, EntityRows, NameInput } from "./EntityEditor";
-import { isBuiltIn, isPlace, PLATFORM } from "@wanderlust/engine/system/platform";
+import { KIND_DOES } from "@wanderlust/engine/system/lights-built-in";
+import { isBuiltIn, isMade, isPlace, PLATFORM } from "@wanderlust/engine/system/platform";
 import { CanvasControls } from "./CanvasControls";
 import { OnlyConnected, useOnlyConnected } from "./OnlyConnected";
 import { DiagramOutline, reveal, revealNew, spotBeside } from "./DiagramOutline";
@@ -66,7 +67,7 @@ import { choiceFor, editableDiagram, propertyChoices, propertySource } from "../
 import { isMany, relationshipLabel, setRelationshipTarget } from "../lib/relationships";
 import { saveDiagram } from "../app/diagram-actions";
 import { autoSaver, PAUSE } from "../lib/auto-save";
-import { EFFECT_WORDS, LIGHT_WORDS, portUnder, blocksOf, handledAbove, handleEvent, stopHandling, subscriptions, grant, addRule, ruleFor, putOnMap, onMapFrom, setTemplate, templateFrom,
+import { portUnder, blocksOf, handledAbove, handleEvent, stopHandling, subscriptions, grant, addRule, ruleFor, putOnMap, onMapFrom, setTemplate, templateFrom,
   type Card,
   type Row,
   ruleShown,
@@ -177,7 +178,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
       {!rules && c.kind === "entity" && (editing || c.kindOf) && (
         <div className="sg-kind">
           <span>a kind of</span>
-          {editing ? <select className="nodrag nopan" aria-label={c.name + " is a kind of"} value={c.kindOf ?? ""} onChange={(e) => { const id = e.target.value; change(c.id, (x) => { if (id) x.kindOf = id; else delete x.kindOf; }); }}>
+          {editing && !KIND_DOES[c.app ?? ""] ? <select className="nodrag nopan" aria-label={c.name + " is a kind of"} value={c.kindOf ?? ""} onChange={(e) => { const id = e.target.value; change(c.id, (x) => { if (id) x.kindOf = id; else delete x.kindOf; }); }}>
             <option value="">Nothing else</option>
             {parentChoices(doc, c).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           </select> : <b>{doc.cards.find((o) => o.id === c.kindOf)?.name}</b>}
@@ -189,7 +190,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
           {editing ? <label className="nodrag nopan"><input type="checkbox" checked={!!mapped || canBeOnMap(c)} disabled={!!mapped} onChange={(e) => { const can = e.target.checked; change(c.id, (x) => putOnMap(x, can)); }} /><span>Can be on a map{mapped && `, because ${mapped.name} can`}</span></label> : <span>Can be on a map</span>}
         </div>
       )}
-      {!rules && c.kind === "entity" && ((editing && !isBuiltIn(c)) || (c.template && !copied) || copied) && (
+      {!rules && c.kind === "entity" && ((editing && (!isBuiltIn(c) || (isMade(c) && !isPlace(c)))) || (c.template && !copied) || copied) && (
         <div className="sg-kind">
           {editing ? <label className="nodrag nopan"><input type="checkbox" checked={c.template ?? !!copied} onChange={(e) => { const on = e.target.checked; change(c.id, (x) => setTemplate(doc, x, on)); }} /><span>Template: choosing one makes a copy{copied && (c.template === false ? `. ${copied.name} is one, this isn’t` : `, as ${copied.name} is one`)}</span></label> : <span>{c.template === false ? `Not a template, though ${copied?.name} is one` : "Template"}</span>}
         </div>
@@ -295,8 +296,6 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                     {g === "Fields" && r.grantor && <div className="sg-muted">what grants it</div>}
                     {g === "Fields" && r.opens && <div className="sg-muted">opens its line</div>}
                     {g === "Fields" && r.stopsArea && <div className="sg-muted">what stops its area</div>}
-                    {g === "Fields" && r.light && <div className="sg-muted">{LIGHT_WORDS[r.light]}</div>}
-                    {g === "Fields" && r.effect && <div className="sg-muted">{EFFECT_WORDS[r.effect]}</div>}
                     {(g === "Publishes" || g === "Commands") && r.type && <div className="sg-muted">{listWords(r.type)}</div>}
                     {event && (
                       <button
@@ -1149,7 +1148,7 @@ function Inspector({
   return (
     <>
       {card.kind === "enum" && <EnumNote list={list} base={base} />}
-      {card.kind === "entity" && (card.app === PLATFORM ? <p>Where the app and your system meet. When someone opens a world, {card.name} publishes worldReady for World to handle.</p> : isPlace(card) ? <p>Every system has {card.name}, because the engine draws levels and measures on them. Add what you like to it on the block. Its name stays, and so do the fields the engine reads.</p> : isBuiltIn(card) ? <p>Every system has {card.name}, because the app does. Add fields, events and commands to it on the block. Its name stays, and so does what the app fills in.</p> : <p>Change its name, fields, events and commands on the block.</p>)}
+      {card.kind === "entity" && (card.app === PLATFORM ? <p>Where the app and your system meet. When someone opens a world, {card.name} publishes worldReady for World to handle.</p> : isPlace(card) ? <p>Every system has {card.name}, because the engine draws levels and measures on them. Add what you like to it on the block. Its name stays, and so do the fields the engine reads.</p> : isMade(card) ? <p>Every system has {card.name}, because the engine draws light. Add what you like to it on the block, or make a kind of your own of it. Its name stays, and so do the fields the engine reads.</p> : isBuiltIn(card) ? <p>Every system has {card.name}, because the app does. Add fields, events and commands to it on the block. Its name stays, and so does what the app fills in.</p> : <p>Change its name, fields, events and commands on the block.</p>)}
       {card.kind !== "enum" && card.kind !== "entity" && !isPiece(card) && !card.conditionId && !card.effectId && !card.action && card.operation !== "Publish event" && <label>
         {card.rule ? "Rule name" : card.kind === "step" ? "Step detail" : "Name"}
         <input

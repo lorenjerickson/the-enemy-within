@@ -25,10 +25,10 @@ export function boardOf(lists: HeldList[], can: Can[], level: HeldThing): Board 
   const lines = [...new Set(fields.flatMap((b) => b.of))].filter((is) => spot(of(is))?.type === "line"), tone = (is: string) => (lines.includes(is) ? { line: true as const, tone: lines.indexOf(is) } : {});
   /** What an area is before it's anywhere: its shape, and itself when it's as big as it'll be. */
   const before = (v: HeldValue | undefined) => { const a = areaIn(v); return a ? { area: a.shape, ...(sizesOf(a.shape).every((k) => a[k] != null) ? { stamp: a } : {}) } : {}; };
-  /** The effects a light has, in the order it has them: those that say what they do. */
+  /** The effects a light has, in the order it has them: those of a kind that does something. */
   const effectsOf = (blanks: HeldBlank[], values: HeldThing["values"]): Effect[] => blanks.filter((b) => b.type === "pick").flatMap((b) => { const v = values[b.key]; return v && typeof v === "object" ? Object.values(v) : [v]; }).flatMap((id) => {
     const thing = all.get(String(id)), says = of(thing?.is ?? "")?.blanks.filter((b) => b.effect) ?? [], at = (is: HeldBlank["effect"]) => { const b = says.find((x) => x.effect === is); return b && (thing!.values[b.key] ?? b.starts); };
-    const does = says.find((b) => b.effect === "does")?.does?.[String(at("does"))], number = (is: "rate" | "amount" | "takes") => { const n = at(is); return typeof n === "number" ? { [is]: n } : {}; }, colors = [at("colors")].flat().filter((c) => typeof c === "string");
+    const does = of(thing?.is ?? "")?.does, number = (is: "rate" | "amount" | "takes") => { const n = at(is); return typeof n === "number" ? { [is]: n } : {}; }, colors = [at("colors")].flat().filter((c) => typeof c === "string");
     return does ? [{ does, ...number("rate"), ...number("amount"), ...number("takes"), ...(colors.length ? { colors } : {}), ...(at("steady") === true ? { steady: true } : {}) }] : [];
   });
   /** What a field says about light, for whatever says something about it. */

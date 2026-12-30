@@ -6,6 +6,11 @@
 
 ## System diagrams · 2026-12-24
 
+**Lights and light effects come built in.** Loren: "when I've said \"add that to the platform\" I meant include that as built-ins that the platform provides to every world, this mapping is hard to follow and getting tedious", and "what about declaring these as entities that specialize Light Effect?". Every system now has Light (area, color, fallOff, effects), Light Effect (speed, steady) and its kinds Flicker, Color Change, Toggle, Range Change and Falloff Change, each with only its own settings; Level has lights and illuminationLevel. One a designer had drawn under those names is that one, with its fields and values. The tick boxes that said what a field was for on a light are gone. Built on `slice/built-in-lights`, not merged.
+
+- Known: a thing made as a plain Light Effect does nothing; make one of its kinds. The kinds are placed above the drawing, not beside Light Effect.
+- Next: the same for Map Structure, Door, Window, Wall, Level Transition, Hazard and Blocking Type, so that "while it's yes, its line is drawn open" and "what stops its area" go too.
+
 **Light effects move on the level's picture.** Loren: "i don't want to have to come back to light effects, do it all now". On the canvas an enum field of something a light has can be marked as what it does to the light, with a choice for each value: dims it, changes its color, turns it off and on, changes its reach, changes its fade. Number fields can be marked as changes a second, how much, and seconds a change; a List of Color as the colors it changes to; a Boolean as a steady beat. Without those fields each effect has a usual look. Lights hold still for people who ask their computer for less motion. Merged into local main 2026-12-29 on Loren's "merge it" (`028bd0d6`), not pushed.
 
 - Known: a color effect needs at least one color to show. Effects without a name field are all listed by their entity's name. The mark shows only once the light itself has its color or fade marked.

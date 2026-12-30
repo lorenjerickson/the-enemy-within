@@ -25,9 +25,8 @@ export const HeldBlank = z.object({
   keyed: z.string().optional(), stopsArea: z.literal(true).optional(),
   /** What a light on a level, or the level, has it for. */
   light: z.enum(["fades", "color", "without"]).optional(),
-  /** What an effect on a light has it for, and what each of its values does to one. */
-  effect: z.enum(["does", "rate", "amount", "takes", "colors", "steady"]).optional(),
-  does: z.record(z.string(), z.enum(["dims", "color", "off", "reach", "fades"])).optional(),
+  /** What an effect on a light has it for. */
+  effect: z.enum(["rate", "amount", "takes", "colors", "steady"]).optional(),
   /** What the engine reads it for: a location's levels, or a level's picture, how far across that is, and what's placed on it. */
   place: z.enum(["levels", "picture", "scale", "placed"]).optional(),
   /** A `pick` is the id of one of the world's things that's one of these entities; `from`, which of World's lists have some. `media` is the id of something in the world's media library. */
@@ -37,7 +36,7 @@ export const HeldBlank = z.object({
 export type HeldBlank = z.infer<typeof HeldBlank>;
 export const HeldThing = z.object({ id: z.string(), /** Which of World's lists it's in; "*" when it was made in another thing's field. */ in: z.string(), is: z.string(), what: z.string(), name: z.string(), revision: z.number().int(), values: z.record(z.string(), HeldValue), /** It's of an entity that's copied when it's chosen. */ template: z.literal(true).optional(), /** What it's a copy of. */ source: z.object({ id: z.string(), name: z.string() }).optional(), /** The maps it's placed on. */ onMaps: z.array(z.string()) });
 export type HeldThing = z.infer<typeof HeldThing>;
-export const HeldList = z.object({ key: z.string(), label: z.string(), can: z.array(z.object({ id: z.string(), name: z.string(), /** It can be put on a map. */ onMap: z.boolean(), blanks: z.array(HeldBlank) })), things: z.array(HeldThing) });
+export const HeldList = z.object({ key: z.string(), label: z.string(), can: z.array(z.object({ id: z.string(), name: z.string(), /** It can be put on a map. */ onMap: z.boolean(), /** What it does to a light that has it. */ does: z.enum(["dims", "color", "off", "reach", "fades"]).optional(), /** Only its kinds do anything, so one is made of those. */ general: z.literal(true).optional(), blanks: z.array(HeldBlank) })), things: z.array(HeldThing) });
 export type HeldList = z.infer<typeof HeldList>;
 
 /** World's own fields and what's in them; nothing in a world whose system has no World of its own. Its revision is 0 until it's first saved. */

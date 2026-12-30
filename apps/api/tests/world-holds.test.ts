@@ -251,7 +251,7 @@ test("Location and Level are there without being drawn: a level is at one locati
     const street = await make({ in: { thing: town.id, field: "levels", under: null }, is: level, values: { name: "Street", scale: 120 } });
     assert.equal(street.status, 201, JSON.stringify(street.body));
     const loose = (await s.t.call(at + "/loose", s.gm)).body;
-    assert.deepEqual([loose.can.find((c: any) => c.id === level).blanks.map((b: any) => [b.label, b.type, b.place]), loose.can.find((c: any) => c.id === place).blanks.map((b: any) => [b.label, b.place])], [[["Picture", "media", "picture"], ["Scale", "number", "scale"], ["Name", "text", undefined]], [["Levels", "levels"], ["Name", undefined]]]);
+    assert.deepEqual([loose.can.find((c: any) => c.id === level).blanks.map((b: any) => [b.label, b.type, b.place]), loose.can.find((c: any) => c.id === place).blanks.map((b: any) => [b.label, b.place])], [[["Picture", "media", "picture"], ["Scale", "number", "scale"], ["IlluminationLevel", "number", undefined], ["Lights", "pick", "placed"], ["Name", "text", undefined]], [["Levels", "levels"], ["Name", undefined]]]);
     for (const [t, values, why] of [[fort, { name: "Fort", levels: [street.body.id] }, "Street is already a level of Town."], [street.body, { name: "Street", scale: 0 }, "Scale has to be more than 0."]] as const) {
       const r = await change(t, values);
       assert.deepEqual([r.status, r.body.message], [400, why]);
@@ -409,12 +409,12 @@ test("a hazard says what stops its area and a structure what it blocks, by the s
 test("a color is kept as text like #ffd27f, so a Text field made one keeps it; what a field says about light has its own range", async () => {
   const s = await start();
   try {
-    const drawn = (dye: string) => { const d = withBuiltIns(diagram([entity("lamp", "Lamp", [plain("l-area", "area", "Area"), plain("l-dye", "dye", dye), { ...plain("l-fall", "fall off", "Number"), light: "fades" } as never, { ...plain("l-color", "color", "Color"), light: "color" } as never])])) as any; d.cards.find((c: any) => c.id === "lamp").values = { "l-color": "#ff0000" }; d.cards.find((c: any) => c.app === "world").rows.push({ id: "w-l", group: "Relationships", name: "lamps", ref: "lamp", type: "Lamp[]" }); return d; };
+    const drawn = (dye: string) => { const d = withBuiltIns(diagram([entity("lamp", "Light", [plain("l-area", "area", "Area"), plain("l-dye", "dye", dye), plain("l-fall", "fall off", "Number"), plain("l-color", "color", "Color")])])) as any; d.cards.find((c: any) => c.id === "lamp").values = { "l-color": "#ff0000" }; d.cards.find((c: any) => c.app === "world").rows.push({ id: "w-l", group: "Relationships", name: "lamps", ref: "lamp", type: "Lamp[]" }); return d; };
     await s.draw(drawn("Text"));
     const at = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id + "/holds", all = async () => (await s.t.call(at, s.gm)).body.find((l: any) => l.key === "lamps"), make = (values: object) => s.t.call(at, s.gm, { method: "POST", json: { in: "lamps", is: "lamp", values } });
     const a = await make({ dye: "#ffd27f" }), b = await make({ dye: "sort of red" });
     assert.deepEqual([a.status, b.status], [201, 201]);
-    assert.deepEqual((await all()).can[0].blanks.map((x: any) => [x.key, x.type, x.light, x.starts]).slice(1), [["dye", "text", undefined, null], ["fallOff", "number", "fades", null], ["color", "color", "color", "#ff0000"]]);
+    assert.deepEqual((await all()).can[0].blanks.map((x: any) => [x.key, x.type, x.light, x.starts]).slice(1), [["dye", "text", undefined, null], ["fallOff", "number", "fades", null], ["color", "color", "color", "#ff0000"], ["effects", "pick", undefined, null]]);
     await s.draw(drawn("Color"));
     assert.deepEqual((await all()).things.map((x: any) => x.values.dye), ["#ffd27f", null]);
     for (const [values, why] of [[{ color: "red" }, /color, like #ffd27f/], [{ fallOff: 25 }, /from 0 to 24/], [{ fallOff: -1 }, /from 0 to 24/]] as const) { const r = await make(values); assert.equal(r.status, 400); assert.match(r.body.message, why); }
@@ -422,17 +422,17 @@ test("a color is kept as text like #ffd27f, so a Text field made one keeps it; w
   } finally { await s.t.app.close(); }
 });
 
-test("an effect on a light says what each of its types does by whatever it's called now, and its numbers have their range", async () => {
+test("an effect on a light is one of the kinds every system has, or a kind of one, each with its own fields; its numbers have their range", async () => {
   const s = await start();
   try {
-    const drawn = (first: string) => { const d = withBuiltIns(diagram([entity("lamp", "Lamp", [plain("l-area", "area", "Area"), { ...plain("l-color", "color", "Color"), light: "color" } as never, listOf("l-e", "effects", "effect", "Effect")]), entity("effect", "Effect", [{ id: "e-type", group: "Fields", name: "type", type: "Kinds", fieldType: { kind: "enum", id: "kinds" }, effect: "does", does: { "v-f": "dims", "v-t": "off" } } as never, { ...plain("e-speed", "speed", "Number"), effect: "rate" } as never, { id: "e-c", group: "Fields", name: "colors", type: "List of Color", fieldType: { kind: "list", of: { kind: "primitive", name: "Color" } }, effect: "colors" } as never]), { id: "kinds", name: "Kinds", kind: "enum", list: "kinds", position: { x: 0, y: 0 }, rows: [["v-f", first], ["v-t", "toggle"]].map(([id, name]) => ({ id, group: "Values", name, type: "" })) } as never])) as any; d.cards.find((c: any) => c.app === "world").rows.push({ id: "w-e", group: "Relationships", name: "effects", ref: "effect", type: "Effect[]" }); return d; };
-    await s.draw(drawn("flicker"));
-    const at = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id + "/holds", type = async () => (await s.t.call(at, s.gm)).body.find((l: any) => l.key === "effects").can[0].blanks, make = (values: object) => s.t.call(at, s.gm, { method: "POST", json: { in: "effects", is: "effect", values } });
-    assert.deepEqual((await type()).map((b: any) => [b.key, b.type, b.many, b.effect, b.does]), [["type", "choice", false, "does", { flicker: "dims", toggle: "off" }], ["speed", "number", false, "rate", undefined], ["colors", "color", true, "colors", undefined]]);
-    assert.equal((await make({ type: "flicker", speed: 20, colors: ["#ff0000", "#00ff00"] })).status, 201);
-    for (const values of [{ speed: 21 }, { colors: ["#ff0000", "blue"] }]) assert.equal((await make(values)).status, 400);
-    await s.draw(drawn("shimmer"));
-    const now = (await type())[0];
-    assert.deepEqual(now.does, { [now.choices[0]]: "dims", toggle: "off" });
+    const d = withBuiltIns(diagram([{ ...entity("candle", "Candle", [text("c-n", "name")]), kindOf: "app-flicker" } as never])) as any;
+    d.cards.find((c: any) => c.app === "world").rows.push({ id: "w-e", group: "Relationships", name: "effects", ref: "app-lightEffect", type: "Light Effect[]" });
+    await s.draw(d);
+    assert.deepEqual(s.problems().filter(Boolean), []);
+    const at = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id + "/holds", list = (await s.t.call(at, s.gm)).body.find((l: any) => l.key === "effects"), make = (is: string, values: object) => s.t.call(at, s.gm, { method: "POST", json: { in: "effects", is, values } });
+    assert.deepEqual(Object.fromEntries(list.can.map((c: any) => [c.name, [c.does, ...c.blanks.map((b: any) => b.key)]])), { "Light Effect": [undefined, "speed", "steady"], Flicker: ["dims", "speed", "steady", "strength"], "Color Change": ["color", "speed", "steady", "colors", "duration"], Toggle: ["off", "speed", "steady", "duration"], "Range Change": ["reach", "speed", "steady", "strength"], "Falloff Change": ["fades", "speed", "steady", "strength"], Candle: ["dims", "speed", "steady", "strength", "name"] });
+    assert.equal((await make("app-colorChange", { speed: 20, colors: ["#ff0000", "#00ff00"] })).status, 201);
+    assert.equal((await make("candle", { strength: 1, name: "Wick" })).status, 201);
+    for (const [is, values] of [["candle", { speed: 21 }], ["app-colorChange", { colors: ["#ff0000", "blue"] }], ["app-flicker", { colors: ["#ff0000"] }]] as const) assert.equal((await make(is, values)).status, 400);
   } finally { await s.t.app.close(); }
 });

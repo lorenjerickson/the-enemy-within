@@ -19,7 +19,7 @@ export default async function WorldThingPage({ params, searchParams }: { params:
   if (thing && thing.in !== "*") redirect(own && thing.id === own.thing.id ? `${p.base}/fields` : `${p.base}/holds/${thing.in}/${thing.id}`);
   const holder = thing ? undefined : owner ? things.find((t) => t.id === owner) : things.find((t) => own && t.id === (own.thing.id || "world")), b = holder && (owner ? blanksFor(holder.is) : own!.of.blanks).find((x) => x.key === field);
   if (!thing && b?.type !== "pick") notFound();
-  const kinds = b ? can.filter((c) => b.of.includes(c.id)).sort((x, y) => x.name.localeCompare(y.name)) : [], of = can.find((c) => c.id === (thing ? thing.is : kinds.length === 1 ? kinds[0]!.id : kinds.some((k) => k.id === is) ? is : undefined));
+  const kinds = b ? can.filter((c) => b.of.includes(c.id) && !c.general).sort((x, y) => x.name.localeCompare(y.name)) : [], of = can.find((c) => c.id === (thing ? thing.is : kinds.length === 1 ? kinds[0]!.id : kinds.some((k) => k.id === is) ? is : undefined));
   const way = thing ? wayTo(all, thing.id) : [...wayTo(all, holder!.id), holder!], back = way.at(-1);
   const [ask, media] = of ? await Promise.all([asking(w, of.blanks, all), of.blanks.some((x) => x.type === "media" || x.type === "condition") ? worldMedia(w) : []]) : [null, []];
   // A level's page has what's on it; with one of those open, its fields are beside the picture in place of the level's.

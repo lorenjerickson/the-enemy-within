@@ -4,9 +4,11 @@
  * run its campaign. The designer adds what they like to them, and can't rename them or take them off. Opening a world tells
  * it it's ready, and a run is told of each character that joins it, and that something in it has changed. What anything in the game is stays the designer's.
  * Location and Level are too, because the engine draws levels and measures on them. The world has as many as the GM makes: the
- * engine only relies on a location's levels, and a level's picture and how far across that is.
+ * engine only relies on a location's levels, and a level's picture and how far across that is. So are lights and what moves
+ * them (lights-built-in.ts).
  */
 import { canBeOnMap, onlyOnMap } from "./kinds.ts";
+import { isLit, LIT_NAMES, type Lit, putLights } from "./lights-built-in.ts";
 type Type = { kind: string; id?: string; name?: string; of?: { kind: string; id?: string } | string[] };
 type Row = { id: string; group: string; name: string; type: string; fieldType?: Type; event?: string; app?: true; ref?: string; comes?: string };
 type Card = { id: string; name: string; kind: string; app?: string; kindOf?: string; onMap?: boolean; stands?: string; position: { x: number; y: number }; rows: Row[]; publish?: { event: string }; mutation?: { field?: string } };
@@ -25,15 +27,17 @@ const BUILT: { is: BuiltIn; name: string; mark?: string; was: string[]; knows?: 
   { is: "run", name: "Run", mark: "instance", was: ["run", "campaign instance"], knows: "campaign", held: "platform-campaignInstances" },
 ];
 /** What each is called. */
-export const BUILT_NAMES = { ...Object.fromEntries(BUILT.map((b) => [b.is, b.name])), location: "Location", level: "Level" } as Record<BuiltIn | Place, string>;
+export const BUILT_NAMES = { ...Object.fromEntries(BUILT.map((b) => [b.is, b.name])), location: "Location", level: "Level", ...LIT_NAMES } as Record<BuiltIn | Place | Lit, string>;
 export const isPlace = (c: { app?: string }): boolean => c.app === "location" || c.app === "level";
-export const isBuiltIn = (c: { app?: string }): boolean => c.app === PLATFORM || isPlace(c) || BUILT.some((b) => b.is === c.app);
+/** One of the app's own that the GM makes, and that a designer can have kinds of. */
+export const isMade = (c: { app?: string }): boolean => isPlace(c) || isLit(c);
+export const isBuiltIn = (c: { app?: string }): boolean => c.app === PLATFORM || isMade(c) || BUILT.some((b) => b.is === c.app);
 /** What the engine reads a field of a location or a level for, if it does. */
-export const placeField = (c: { app?: string }, r: { app?: true; group: string; fieldType?: { kind: string; name?: string } }): PlaceField | undefined =>
-  !r.app || r.group !== "Fields" ? undefined : c.app === "location" ? "levels" : c.app !== "level" ? undefined : r.fieldType?.name === "Media" ? "picture" : "scale";
+export const placeField = (c: { app?: string }, r: { app?: true; group: string; light?: string; fieldType?: { kind: string; name?: string } }): PlaceField | undefined =>
+  !r.app || r.group !== "Fields" ? undefined : c.app === "location" ? "levels" : c.app !== "level" ? undefined : r.fieldType?.name === "Media" ? "picture" : r.fieldType?.name === "Number" && !r.light ? "scale" : undefined;
 const of = (is: string | undefined) => BUILT.find((b) => b.is === is);
 /** What the app put on one of them: it stays as it is. */
-export const isAppRow = (c: { app?: string }, r: { app?: true; name: string; group: string }): boolean => !!r.app && isBuiltIn(c) && (r.group === "Publishes" || of(c.app)?.knows === r.name || !!placeField(c, r));
+export const isAppRow = (c: { app?: string }, r: { app?: true; name: string; group: string }): boolean => !!r.app && isBuiltIn(c) && (r.group === "Publishes" || of(c.app)?.knows === r.name || isMade(c));
 
 const JOINED = "characterJoined", CHANGED = "stateChanged", plain = (s: string) => s.trim().toLowerCase(), bare = (s: string) => plain(s).replace(/[^a-z]/g, "");
 /** The entity a system from before said it was, on its Platform. */
@@ -79,7 +83,7 @@ function putPlaces(cards: Card[], at: { x: number; y: number }, inPlay: (c: Card
   const media = (r: Row) => r.fieldType?.name === "Media", scale = (r: Row) => r.fieldType?.name === "Number" && plain(r.name) === "scale";
   keep(location, "levels", (r) => many(r, level), ["levels", "map levels", "levels of it"], { type: "List of " + level.name, fieldType: { kind: "list", of: { kind: "entity", id: level.id } } });
   keep(level, "picture", media, ["picture", "map picture", "picture of it"], { type: "Media", fieldType: { kind: "primitive", name: "Media" } });
-  keep(level, "scale", (r) => scale(r) || (!!r.app && r.fieldType?.name === "Number"), ["scale", "map scale", "scale of it"], { type: "Number", fieldType: { kind: "primitive", name: "Number" } });
+  keep(level, "scale", (r) => scale(r) || (!!r.app && !(r as { light?: string }).light && r.fieldType?.name === "Number"), ["scale", "map scale", "scale of it"], { type: "Number", fieldType: { kind: "primitive", name: "Number" } });
 }
 const words = (parts: { name: string; type: string }[]) => parts.map((p) => p.name + ":" + p.type).join(", ");
 
@@ -92,7 +96,7 @@ export function withBuiltIns<D extends { cards: object[] }>(diagram: D): D {
   const before = JSON.stringify(diagram.cards), cards = structuredClone(diagram.cards) as Card[];
   const granted = new Set(cards.flatMap((c) => c.rows.filter((r) => r.group === "Grants").map((r) => r.ref))), inPlay = (c: Card) => canBeOnMap(c) || granted.has(c.id) || c.rows.some((r) => r.comes);
   const taken = (name: string, by?: Card) => cards.some((c) => c !== by && c.kind !== "step" && plain(c.name) === plain(name)), free = (name: string) => { let n = name; for (let i = 2; taken(n); i++) n = name + " " + i; return n; };
-  const at = cards.filter((c) => c.kind !== "step").map((c) => c.position), left = Math.min(0, ...at.map((p) => p.x)), top = at.length ? Math.min(...at.map((p) => p.y)) - 620 : 0;
+  const at = cards.filter((c) => c.kind !== "step").map((c) => c.position), left = Math.min(0, ...at.map((p) => p.x)), top = at.length ? Math.min(...at.map((p) => p.y)) - 760 : 0;
   const joined = joinedEvent(diagram);
   const found = BUILT.map((b) => chosen(cards, b.held) ?? cards.find((c) => c.app === b.is) ?? (b.is === "run" ? cards.find((c) => c.app === b.mark) : undefined)
     ?? b.was.flatMap((w) => cards.filter((c) => c.kind === "entity" && (!c.app || c.app === b.mark) && !inPlay(c) && plain(c.name) === w))[0] ?? cards.find((c) => b.mark && c.app === b.mark));
@@ -111,6 +115,7 @@ export function withBuiltIns<D extends { cards: object[] }>(diagram: D): D {
     else if (had.app || ((had.ref === to.id || had.fieldType?.id === to.id) && !cards.some((c) => c.mutation?.field === had.id))) card.rows[card.rows.indexOf(had)] = row;
   }
   putPlaces(cards, { x: left + BUILT.length * 390, y: top }, inPlay, taken);
+  putLights(cards as never, { x: left + (BUILT.length + 2) * 390, y: top }, taken, (c) => granted.has(c.id) || c.rows.some((r) => r.comes));
   const run = the("run"), said = run.rows.find((r) => r.group === "Publishes" && (r.id === joined || plain(r.name) === plain(JOINED)));
   if (said) Object.assign(said, { name: JOINED, app: true }); else run.rows.push({ id: "app-run-" + JOINED, group: "Publishes", name: JOINED, type: "", app: true });
   // One the designer drew for this before the app had it is that one, by any spelling of its name.

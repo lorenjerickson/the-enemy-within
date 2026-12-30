@@ -13,8 +13,10 @@ const holding = (name: string, card: Card, more = {}) => ({ ...row("Fields", nam
 
 test("a new system has them all, connected, and nothing else", () => {
   const doc = of();
-  assert.deepEqual(doc.cards.map((c) => c.name), ["User", "System", "World", "Campaign", "Run", "Location", "Level", "Platform"]);
-  assert.deepEqual([the(doc, "user"), the(doc, "system"), the(doc, "world"), the(doc, "campaign"), the(doc, "run"), the(doc, "location"), the(doc, "level")].map(says), [[], [], ["system: System"], ["world: World"], ["campaign: Campaign", "characterJoined: run:Run", "stateChanged: run:Run"], ["levels: List of Level"], ["picture: Media", "scale: Number"]]);
+  assert.deepEqual(doc.cards.map((c) => c.name), ["User", "System", "World", "Campaign", "Run", "Location", "Level", "Light", "Light Effect", "Flicker", "Color Change", "Toggle", "Range Change", "Falloff Change", "Platform"]);
+  assert.deepEqual([the(doc, "user"), the(doc, "system"), the(doc, "world"), the(doc, "campaign"), the(doc, "run"), the(doc, "location"), the(doc, "level")].map(says), [[], [], ["system: System"], ["world: World"], ["campaign: Campaign", "characterJoined: run:Run", "stateChanged: run:Run"], ["levels: List of Level"], ["picture: Media", "scale: Number", "illuminationLevel: Number", "lights: List of Light"]]);
+  assert.deepEqual(["light", "lightEffect", "flicker", "colorChange", "toggle", "rangeChange", "falloffChange"].map((is) => says(the(doc, is))), [["area: Area", "color: Color", "fallOff: Number", "effects: List of Light Effect"], ["speed: Number", "steady: Boolean"], ["strength: Number"], ["colors: List of Color", "duration: Number"], ["duration: Number"], ["strength: Number"], ["strength: Number"]]);
+  assert.ok(doc.cards.filter((c) => c.kindOf).every((c) => c.kindOf === the(doc, "lightEffect").id));
   assert.deepEqual(says(the(doc, "platform")), ["users: List of User", "admin: User", "systems: List of System", "worlds: List of World", "worldReady: world:World, gmUser:User", "createWorld: system:System, gmUser:User", "startWorld: world:World"]);
   assert.equal(withOwn(doc), doc);
   for (const c of doc.cards) assert.match(removalProblem(doc, c)!, /is the app’s own, so it can’t be removed/);
@@ -34,8 +36,26 @@ test("a Location and a Map Level drawn already are those, and the fields the eng
   const level = entity("Map Level", 0, 0, [typed("name", "Text"), typed("backgroundImage", "Media"), typed("scale", "Number")]), map = entity("Map", 0, 0, [{ ...row("Relationships", "levels", "Map Level[]"), ref: level.id } as never]), place = entity("Location", 0, 0, [typed("name", "Text"), { ...row("Relationships", "floors", "Map Level[]"), ref: level.id } as never]);
   const doc = of([level, map, place]), l = the(doc, "level"), at = the(doc, "location");
   assert.deepEqual([l.id, l.name, at.id], [level.id, "Level", place.id]);
-  assert.deepEqual([says(l), says(at), says(doc.cards.find((c) => c.id === map.id)!)], [["name: Text", "backgroundImage: Media", "scale: Number"], ["name: Text", "floors: List of Level"], ["levels: Level[]"]]);
-  assert.deepEqual([l.rows.map((r) => isAppRow(l, r)), at.rows.map((r) => isAppRow(at, r)), l.rows.map((r) => r.id)], [[false, true, true], [false, true], level.rows.map((r) => r.id)]);
+  assert.deepEqual([says(l), says(at), says(doc.cards.find((c) => c.id === map.id)!)], [["name: Text", "backgroundImage: Media", "scale: Number", "illuminationLevel: Number", "lights: List of Light"], ["name: Text", "floors: List of Level"], ["levels: Level[]"]]);
+  assert.deepEqual([l.rows.map((r) => isAppRow(l, r)), at.rows.map((r) => isAppRow(at, r)), l.rows.map((r) => r.id)], [[false, true, true, true, true], [false, true], [...level.rows.map((r) => r.id), "app-level-illumination", "app-level-lights"]]);
+  assert.equal(withOwn(doc), doc);
+});
+
+test("a Light and a Light Effect drawn already are those, with the fields the engine reads by the names they had; what they said they were for is gone", () => {
+  const typed = (name: string, type: string, more = {}) => ({ ...row("Fields", name, type), fieldType: { kind: "primitive", name: type }, ...more }) as never, many = (name: string, to: Card) => ({ ...row("Relationships", name, to.name + "[]"), ref: to.id }) as never;
+  const effect = { ...entity("Light Effect", 0, 0, [typed("type", "Text", { effect: "does", does: { a: "dims" } }), typed("name", "Text")]), template: true }, light = { ...entity("Light", 0, 0, [typed("area", "Area"), typed("color", "Color", { light: "color" }), typed("fallOff", "Number"), typed("reach", "Number"), many("effect", effect)]), onMap: true };
+  const level = entity("Level", 0, 0, [typed("illuminationLevel", "Number", { light: "without" }), typed("scale", "Number"), typed("backgroundColor", "Color"), many("lights", light)]), place = entity("Location", 0, 0, [many("levels", level)]);
+  const doc = of([effect, light, level, place]), l = the(doc, "light"), e = the(doc, "lightEffect"), at = the(doc, "level");
+  assert.deepEqual([l.id, e.id, l.onMap, e.template], [light.id, effect.id, true, true]);
+  assert.deepEqual([l, e, at].map((c) => c.rows.map((r) => `${r.name}: ${r.type}${isAppRow(c, r) ? " *" : ""}`)), [["area: Area *", "color: Color *", "fallOff: Number *", "reach: Number", "effect: List of Light Effect *"], ["type: Text", "name: Text", "speed: Number *", "steady: Boolean *"], ["illuminationLevel: Number *", "scale: Number *", "backgroundColor: Color", "lights: List of Light *", "picture: Media *"]]);
+  assert.deepEqual([l.rows.slice(0, 5).map((r) => r.id), e.rows[0]!.effect, "does" in e.rows[0]!, the(doc, "flicker").kindOf], [light.rows.map((r) => r.id), undefined, false, effect.id]);
+  assert.equal(withOwn(doc), doc);
+});
+
+test("an action called Light isn't one, and a kind of the designer's own under Flicker is still a kind of Light Effect", () => {
+  const cast = entity("Light", 0, 0, [{ ...row("Publishes", "lasting"), comes: "second" } as never]), doc = of([cast]);
+  assert.deepEqual([doc.cards.find((c) => c.id === cast.id)!.app, the(doc, "light").name], [undefined, "Map Light"]);
+  doc.cards.push({ ...entity("Candle", 0, 0), kindOf: the(doc, "flicker").id });
   assert.equal(withOwn(doc), doc);
 });
 

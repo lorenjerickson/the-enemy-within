@@ -36,7 +36,7 @@ export const litAt = (a: Area & Spot, p: Spot, fades: number = FALLOFF_K, cut: S
 export const DOES = ["dims", "color", "off", "reach", "fades"] as const;
 export type Does = (typeof DOES)[number];
 /** What the engine reads a field of an effect for. */
-export type EffectField = "does" | "rate" | "amount" | "takes" | "colors" | "steady";
+export type EffectField = "rate" | "amount" | "takes" | "colors" | "steady";
 /** `rate`: how many times a second it changes; `amount`: how much, 0 to 1; `takes`: how many seconds each change takes; `colors`: what it changes to; `steady`: in a beat, and not at random. */
 export type Effect = { does: Does; rate?: number; amount?: number; takes?: number; colors?: string[]; steady?: boolean };
 /** How each is when its effect doesn't say. */

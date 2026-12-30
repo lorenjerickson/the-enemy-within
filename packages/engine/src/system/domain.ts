@@ -5,16 +5,16 @@
  */
 import type { Bundle, Command } from "./interpreter.ts";
 import { isShape } from "./area.ts";
-import { isColor, type Does, type EffectField, type LightField } from "./light.ts";
+import { isColor, type EffectField, type LightField } from "./light.ts";
 import { canBeOnMap, fieldsOf, lineage, onMap, POSITION, startingWith, startsInside } from "./kinds.ts";
 import { eachOf, mapOf, oneOf, oneOfWords, partsIn } from "./maps.ts";
 import { aThing, keyOf } from "./phrases.ts";
 import { PLATFORM } from "./platform.ts";
 
 type FieldType = { kind: string; id?: string; name?: string; /** A map's. */ key?: string; value?: FieldType; match?: string; /** The entities it can be one of, or what a list is of. */ of?: string[] | FieldType };
-type Row = { id: string; name: string; type: string; group: string; ref?: string; event?: string; comes?: Comes; lasts?: string; inUse?: true; grantor?: true; opens?: true; stopsArea?: true; light?: LightField; effect?: EffectField; does?: Record<string, Does>; fieldType?: FieldType };
+type Row = { id: string; name: string; type: string; group: string; ref?: string; event?: string; comes?: Comes; lasts?: string; inUse?: true; grantor?: true; opens?: true; stopsArea?: true; light?: LightField; effect?: EffectField; fieldType?: FieldType };
 type Card = { id: string; name: string; kind: string; app?: string; kindOf?: string; onMap?: boolean; template?: boolean; stands?: Stands; values?: Record<string, unknown>; list?: string; publish?: { entity: string; event: string }; rows: Row[] };
-type Field = { type: string; name?: string; row?: string; link?: true; many?: true; /** What it holds is in use: its actions are for whoever has it. */ inUse?: true; /** On an action: it's what granted it. */ grantor?: true; /** While it's yes, the line it's on a map as is open. */ opens?: true; /** What it says yes to stops the area of what has it, where a line on the map says yes to it too. */ stopsArea?: true; /** What a light on a level, or the level, has it for. */ light?: LightField; /** What an effect on a light has it for, and what each of its values does to one. */ effect?: EffectField; does?: Record<string, Does>; /** In a map of things: the thing's field that has to be the key it's under. */ match?: string };
+type Field = { type: string; name?: string; row?: string; link?: true; many?: true; /** What it holds is in use: its actions are for whoever has it. */ inUse?: true; /** On an action: it's what granted it. */ grantor?: true; /** While it's yes, the line it's on a map as is open. */ opens?: true; /** What it says yes to stops the area of what has it, where a line on the map says yes to it too. */ stopsArea?: true; /** What a light on a level, or the level, has it for. */ light?: LightField; /** What an effect on a light has it for. */ effect?: EffectField; /** In a map of things: the thing's field that has to be the key it's under. */ match?: string };
 /** Which tokens on a map an entity is. */
 type Stands = "characters" | "creatures" | "all" | "hazards" | "triggers";
 type Comes = "declared" | "moved" | "second" | "completes" | "enters" | "leaves" | "inside" | "used" | "unused" | "encounter";
@@ -91,11 +91,6 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
     const name = list?.rows.find((x) => x.id === row)?.name, all = (out as unknown as { lists?: Record<string, { values?: unknown[] }> }).lists?.[list?.list ?? ""]?.values;
     return name === undefined ? undefined : (Array.isArray(all) ? all : []).map(String).find((x) => plain(x) === plain(name)) ?? name;
   };
-  // What each value does to a light, by the value as its list has it.
-  for (const c of entities) if (kinds[c.id]?.drawn) for (const r of c.rows) {
-    const f = r.does && Object.values(kinds[c.id]!.fields!).find((x) => x.row === r.id), list = cards.find((x) => x.id === r.fieldType?.id);
-    if (f) f.does = Object.fromEntries(Object.entries(r.does!).flatMap(([id, does]) => { const w = word(list, id); return w === undefined ? [] : [[w, does]]; }));
-  }
   // What an entity's fields start as, by the word each field is read by. One of another type than its field is now isn't kept.
   for (const c of entities) if (kinds[c.id]?.drawn) {
     const fields = Object.entries(fieldsOf(kinds, c.id)), values: Record<string, unknown> = {};
