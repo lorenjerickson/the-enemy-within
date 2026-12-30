@@ -23,6 +23,8 @@ export const HeldBlank = z.object({
   opens: z.literal(true).optional(),
   /** A field with a yes or no for each value of an enum: which enum, and whether it says what stops the area of what has it. A line stops that when it says yes to one of the same. */
   keyed: z.string().optional(), stopsArea: z.literal(true).optional(),
+  /** The area of what has it stops what this says yes to, at its edge. */
+  ground: z.literal(true).optional(),
   /** What stops this area besides what its thing says does, each an enum and one of its values. */
   stoppedBy: z.array(z.string()).optional(),
   /** What a light on a level, or the level, has it for. */

@@ -30,6 +30,9 @@ export function stopping(lines: Barrier[]): Side[] {
   return lines.filter((l) => l.stops).flatMap((l) => through.filter((o) => long(o.line) <= long(l.line) + ALONG).flatMap((o) => sides(o.line)).reduce((left, o) => left.flatMap((s) => without(s, o)), sides(l.line)));
 }
 
+/** The sides of ground that stops it, given its corners, or its middle and how far it goes when it's round. What's in it gets no farther than its edge, and what isn't doesn't get in. */
+export const around = (edge: Spot[] | { x: number; y: number; radius: number }): Side[] => { const all = Array.isArray(edge) ? edge : Array.from({ length: 48 }, (_, i) => ({ x: edge.x + edge.radius * Math.cos((i * Math.PI) / 24), y: edge.y + edge.radius * Math.sin((i * Math.PI) / 24) })); return all.map((p, i) => [p, all[(i + 1) % all.length]!]); };
+
 /** How far along a ray it meets a side, if it does. One right where the ray starts is behind it. */
 function meets(from: Spot, x: number, y: number, [a, b]: Side): number | null {
   const sx = b.x - a.x, sy = b.y - a.y, across = x * sy - y * sx;

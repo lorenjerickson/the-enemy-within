@@ -1,12 +1,12 @@
 /**
- * What's built on a level and what's a danger there, in every system because the engine draws them: what each blocks, and
+ * What's built on a level, what its ground is and what's a danger there, in every system because the engine draws them: what each blocks, and
  * what stops a hazard, are a yes or no for each Blocking Type, so that a line stops an area when both say yes to the same.
  * What they start as is how Loren modelled them (2026-12-29).
  */
 import { type Card, holdsOne, maker, plainType, type Reads } from "./made-built-in.ts";
 
-export type Built = "blockingType" | "mapStructure" | "door" | "window" | "wall" | "levelTransition" | "hazard";
-export const STRUCTURE_NAMES: Record<Built, string> = { blockingType: "Blocking Type", mapStructure: "Map Structure", door: "Door", window: "Window", wall: "Wall", levelTransition: "Level Transition", hazard: "Hazard" };
+export type Built = "blockingType" | "mapStructure" | "door" | "window" | "wall" | "levelTransition" | "hazard" | "terrain";
+export const STRUCTURE_NAMES: Record<Built, string> = { blockingType: "Blocking Type", mapStructure: "Map Structure", door: "Door", window: "Window", wall: "Wall", levelTransition: "Level Transition", hazard: "Hazard", terrain: "Terrain" };
 export const STRUCTURE_KINDS = ["door", "window", "wall", "levelTransition"];
 const BLOCKING = ["movement", "vision", "hearing", "smell", "light"];
 const yesNo = (name: string, starts: boolean, more: Partial<Reads> = {}): Reads => ({ id: name, name, is: plainType("Boolean"), starts: { "": starts }, ...more });
@@ -18,7 +18,7 @@ export function putStructures(cards: Card[], level: Card, ...how: [at: { x: numb
   const by = { type: `Map of ${types.name} to Boolean`, fieldType: { kind: "map", key: types.id, value: { kind: "primitive", name: "Boolean" } } };
   const made = get("mapStructure", STRUCTURE_NAMES.mapStructure, { template: true }).card;
   read(made, { id: "blocks", name: "blocks", is: by, had: /^blocking$/, starts: each(() => true) });
-  const [door, window, wall, stairs] = STRUCTURE_KINDS.map((is) => get(is, STRUCTURE_NAMES[is as Built], {}, made)), hazard = get("hazard", STRUCTURE_NAMES.hazard).card;
+  const [door, window, wall, stairs] = STRUCTURE_KINDS.map((is) => get(is, STRUCTURE_NAMES[is as Built], {}, made)), hazard = get("hazard", STRUCTURE_NAMES.hazard).card, terrain = get("terrain", STRUCTURE_NAMES.terrain).card;
   // Where each is: its own line, or what the designer gave it or what it's a kind of.
   for (const { card } of [door!, window!, wall!, stairs!]) if (card.rows.some((r) => r.app && r.fieldType?.name === "Line") || !up(card).some((c) => c.rows.some((r) => ["Line", "Area", "Position"].includes(r.fieldType?.name ?? "")))) read(card, { id: "line", name: "line", is: plainType("Line"), had: /./ });
     else { const own = card.rows.find((r) => r.fieldType?.name === "Line"); if (own) own.app = true; }
@@ -29,5 +29,8 @@ export function putStructures(cards: Card[], level: Card, ...how: [at: { x: numb
   read(stairs!.card, yesNo("bidirectional", true, { marks: { leads: "both" } }));
   read(hazard, { id: "area", name: "area", is: plainType("Area"), had: /./ });
   read(hazard, { id: "blockedBy", name: "blockedBy", is: by, marks: { stopsArea: true } });
-  list(level, "structures", made); list(level, "hazards", hazard);
+  // Ground stops nothing until it says so.
+  read(terrain, { id: "area", name: "area", is: plainType("Area"), had: /./ });
+  read(terrain, { id: "blocks", name: "blocks", is: by, had: /^blocking$/, marks: { ground: true }, starts: each(() => false) });
+  list(level, "structures", made); list(level, "hazards", hazard); list(level, "terrain", terrain);
 }

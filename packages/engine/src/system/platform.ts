@@ -121,7 +121,7 @@ export function withBuiltIns<D extends { cards: object[] }>(diagram: D): D {
   putLights(cards as never, level, { x: left + (BUILT.length + 2) * 390, y: top }, taken, mine);
   putStructures(cards as never, level, { x: left, y: top - 760 }, taken, mine);
   // Before the engine had these, a designer said on their own fields what each was for. Its own say it now.
-  for (const c of cards) for (const r of c.rows as (Row & { light?: string; effect?: string; does?: unknown; opens?: true; stopsArea?: true; leads?: string })[]) { if (!r.app) { delete r.light; delete r.effect; delete r.opens; delete r.stopsArea; delete r.leads; } delete r.does; }
+  for (const c of cards) for (const r of c.rows as (Row & { light?: string; effect?: string; does?: unknown; opens?: true; stopsArea?: true; leads?: string; ground?: true })[]) { if (!r.app) { delete r.light; delete r.effect; delete r.opens; delete r.stopsArea; delete r.leads; delete r.ground; } delete r.does; }
   const run = the("run"), said = run.rows.find((r) => r.group === "Publishes" && (r.id === joined || plain(r.name) === plain(JOINED)));
   if (said) Object.assign(said, { name: JOINED, app: true }); else run.rows.push({ id: "app-run-" + JOINED, group: "Publishes", name: JOINED, type: "", app: true });
   // One the designer drew for this before the app had it is that one, by any spelling of its name.

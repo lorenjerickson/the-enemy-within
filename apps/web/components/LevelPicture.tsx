@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import type { Shape } from "@wanderlust/engine/system/area";
-import { reached, stopping } from "@wanderlust/engine/system/reach";
+import { around, reached, stopping } from "@wanderlust/engine/system/reach";
 import { type Drawn, type Grip, cornersOf, dragged, gripsOf, middleOf, pulled } from "../lib/level-areas";
 import { bent, cornersAndMiddles, halfway, joined, shifted, snapped } from "../lib/level-lines";
 import { type Light, type Spot, within } from "../lib/level-board";
@@ -11,7 +11,7 @@ import { LevelLight } from "./LevelLight";
 import { useMapView, ZoomControls } from "./W2Location";
 
 /** Something on the level, where its position says it is, or all that its area takes up. */
-export type Mark = { id: string; name: string; at: Spot; area?: Drawn; line?: Spot[]; /** How its line is told from others. */ tone?: number; /** There's a way through it. */ open?: boolean; /** What stops its area, and what its line stops. */ stoppedBy?: string[]; blocks?: string[]; /** It lights the level. */ light?: Light; /** Its name isn't its own, so a line does without until it's open. */ unnamed?: boolean; /** The level it leads to; null while it isn't said. */ leads?: string | null };
+export type Mark = { id: string; name: string; at: Spot; area?: Drawn; line?: Spot[]; /** How its line is told from others. */ tone?: number; /** There's a way through it. */ open?: boolean; /** What stops its area, and what its line stops. */ stoppedBy?: string[]; blocks?: string[]; /** It's what the ground is here: what it blocks stops at its edge. */ ground?: boolean; /** It lights the level. */ light?: Light; /** Its name isn't its own, so a line does without until it's open. */ unnamed?: boolean; /** The level it leads to; null while it isn't said. */ leads?: string | null };
 const calledOn = (m: Mark) => (m.leads ? (m.unnamed ? `To ${m.leads}` : `${m.name}, to ${m.leads}`) : m.name);
 /** A colour for each kind of line there is on a level, over again when there are more. */
 export const TONES = [{ stroke: "stroke-fg", swatch: "bg-fg" }, { stroke: "stroke-teal", swatch: "bg-teal" }, { stroke: "stroke-amber", swatch: "bg-amber" }, { stroke: "stroke-success", swatch: "bg-success" }, { stroke: "stroke-danger", swatch: "bg-danger" }];
@@ -29,8 +29,8 @@ function Joined({ points, px, className, wide = 5, open }: { points: Spot[]; px:
     {[[points[0]!, points[1]!], [points.at(-1)!, points.at(-2)!]].map(([end, on], i) => { const far = Math.hypot(on!.x - end!.x, on!.y - end!.y) || 1, x = (on!.x - end!.x) / far, y = (on!.y - end!.y) / far, w = 9 * px; return <line key={i} x1={end!.x - y * w} y1={end!.y + x * w} x2={end!.x + y * w} y2={end!.y - x * w} strokeWidth={wide * px} strokeLinecap="round" className={className} />; })}
   </> : <polyline {...one} strokeWidth={wide * px} className={className} />}</>;
 }
-/** As far as an area gets before a line on the level stops it; null when it's all of itself. */
-const cutOff = (area: Drawn, by: string[] | undefined, marks: Mark[]): Spot[] | null => (by?.length ? reached(area, stopping(marks.flatMap((m) => (m.line ? [{ line: m.line, stops: !!m.blocks?.some((b) => by.includes(b)) }] : [])))) : null);
+/** As far as an area gets before a line on the level, or the edge of its ground, stops it; null when it's all of itself. */
+const cutOff = (area: Drawn, by: string[] | undefined, marks: Mark[]): Spot[] | null => (by?.length ? reached(area, stopping(marks.flatMap((m) => (m.line ? [{ line: m.line, stops: !!m.blocks?.some((b) => by.includes(b)) }] : []))).concat(marks.flatMap((m) => (m.ground && m.area && m.blocks?.some((b) => by.includes(b)) ? around(m.area.shape === "circle" ? { x: m.area.x, y: m.area.y, radius: m.area.radius! } : cornersOf(m.area)) : [])))) : null);
 /** The outline of an area, or of what it reaches, and for a line, room around it to take hold of. */
 function Outline({ area, px, className, cut, color }: { area: Drawn; px: number; className: string; /** Its own, in place of the class's. */ color?: string; cut?: Spot[] | null }) {
   if (!cut && area.shape === "circle") return <circle cx={area.x} cy={area.y} r={area.radius!} strokeWidth={3 * px} style={{ stroke: color }} className={className} />;
@@ -141,14 +141,14 @@ export function LevelPicture({ url, across, unit, marks = [], chosen = null, pla
           onPointerDown={down} onPointerMove={over} onPointerUp={up} onPointerCancel={() => { drag.current = null; setCarried(null); setDrawing(null); }}>
           {now && <image href={now.url} width={W} height={H} preserveAspectRatio="none" />}
           {ready && <LevelLight lights={lights} without={without ?? 1} width={W} height={H} />}
-          {ready && !!px && [...all].sort((a, b) => Number(!!a.line) - Number(!!b.line) || sizeOf(b) - sizeOf(a) || Number(!a.area) - Number(!b.area)).map((m) => {
+          {ready && !!px && [...all].sort((a, b) => Number(!!a.line) - Number(!!b.line) || Number(!!b.ground) - Number(!!a.ground) || sizeOf(b) - sizeOf(a) || Number(!a.area) - Number(!b.area)).map((m) => {
             const on = m.id === chosen, mid = m.line ? halfway(m.line) : m.area ? middleOf(m.area) : m.at;
             return (
-              <g key={m.id} data-mark={m.id} role="button" tabIndex={0} aria-label={`${calledOn(m)}, ${m.open ? "open, " : ""}${m.line ? `line of ${m.line.length} points from ` : m.area ? `${m.area.shape}, ${cuts.has(m.id) ? "cut off by a line, " : ""}` : ""}${far(m.at.x, unit)} across and ${far(m.at.y, unit)} down`} aria-pressed={on} onKeyDown={markKey(m)}
+              <g key={m.id} data-mark={m.id} role="button" tabIndex={0} aria-label={`${calledOn(m)}, ${m.open ? "open, " : ""}${m.line ? `line of ${m.line.length} points from ` : m.area ? `${m.area.shape}, ${cuts.has(m.id) ? "cut off, " : ""}` : ""}${far(m.at.x, unit)} across and ${far(m.at.y, unit)} down`} aria-pressed={on} onKeyDown={markKey(m)}
                 className={`focus-visible:outline-none [&:focus-visible_.mark]:stroke-fg ${placing ? "pointer-events-none" : "cursor-pointer"}`}>
                 {m.line && <Joined points={m.line} px={px} open={m.open} wide={on ? 7 : 5} className={`mark ${toneOf(m.tone).stroke}`} />}
                 {m.area && on && cuts.has(m.id) && <g strokeDasharray={`${4 * px} ${6 * px}`} opacity={0.6} className="pointer-events-none"><Outline area={m.area} px={px / 2} className="fill-none stroke-fg" /></g>}
-                {m.area && <Outline area={m.area} cut={cuts.get(m.id)} px={px} color={m.light && !on && m.light.color ? `${m.light.color}80` : undefined} className={`mark ${m.area.shape === "line" ? "fill-none" : m.light ? "fill-transparent" : on ? "fill-amber/35" : "fill-amber/20"} ${on ? "stroke-fg" : m.light ? "stroke-amber/50" : "stroke-amber"}`} />}
+                {m.area && <Outline area={m.area} cut={cuts.get(m.id)} px={px} color={m.light && !on && m.light.color ? `${m.light.color}80` : undefined} className={`mark ${m.area.shape === "line" ? "fill-none" : m.light ? "fill-transparent" : m.ground ? (on ? "fill-fg/25" : "fill-fg/15") : on ? "fill-amber/35" : "fill-amber/20"} ${on ? "stroke-fg" : m.light ? "stroke-amber/50" : m.ground ? "stroke-fg/60" : "stroke-amber"}`} />}
                 <g transform={`translate(${mid.x} ${mid.y}) scale(${px})`}>
                   {!m.area && !m.line && <circle r={13} strokeWidth={3} className={`mark ${on ? "fill-amber stroke-fg" : "fill-surface-1 stroke-amber"}`} />}
                   {!m.area && !m.line && <text textAnchor="middle" dominantBaseline="central" fontSize={12} fontWeight={700} className={on ? "fill-canvas" : "fill-fg"}>{m.name.trim().slice(0, 1).toUpperCase()}</text>}

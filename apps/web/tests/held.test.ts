@@ -190,3 +190,10 @@ test("a light's effects are what its things of each kind say, in order, and one 
   const level = t("street", "level", { lights: ["a", "b"] }), b = boardOf([{ key: "*", label: "", can, things: [level, t("a", "Lamp", { area, effects: ["p", "o", "f"] }), t("b", "Lamp", { area, effects: [] }), t("f", "Flame", {}), t("o", "Effect", {}), t("p", "Party", { speed: 1, colors: ["#00ff00"], beat: true })] }], can, level);
   assert.deepEqual(b.placed.map((x) => x.light), [{ effects: [{ does: "color", rate: 1, colors: ["#00ff00"], steady: true }, { does: "dims", rate: 4 }] }, {}]);
 });
+
+test("ground on a level says what it stops, by the field that's for that alone, and is told from what's a danger there", () => {
+  const t = (id: string, is: string, values: object) => ({ id, in: "*", is, what: is, name: id, revision: 1, values, onMaps: [] }) as never as HeldList["things"][number], area = { shape: "circle", radius: 5, x: 1, y: 1, facing: 0 }, keys = ["light", "movement"];
+  const can = [{ id: "level", name: "level", onMap: false, blanks: [blank("has", "pick", { of: ["Ground", "Gas"], many: true, place: "placed" })] }, { id: "Ground", name: "Ground", onMap: false, blanks: [blank("area", "area"), blank("blocks", "yes-no", { keys, keyed: "blocking", ground: true, starts: { light: false } }), blank("other", "yes-no", { keys, keyed: "blocking", starts: { movement: true } })] }, { id: "Gas", name: "Gas", onMap: false, blanks: [blank("area", "area"), blank("other", "yes-no", { keys, keyed: "blocking", starts: { light: true } })] }];
+  const level = t("street", "level", { has: ["mud", "fog", "gas"] }), b = boardOf([{ key: "*", label: "", can, things: [level, t("mud", "Ground", { area }), t("fog", "Ground", { area, blocks: { light: true } }), t("gas", "Gas", { area })] }], can, level);
+  assert.deepEqual(b.placed.map((x) => [x.ground, x.blocks]), [[true, []], [true, ["blocking/light"]], [undefined, undefined]]);
+});

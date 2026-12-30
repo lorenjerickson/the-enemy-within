@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { reached, stopping } from "../src/system/reach.ts";
+import { around, reached, stopping } from "../src/system/reach.ts";
 import type { Area } from "../src/system/area.ts";
 
 const at = (x: number, y: number) => ({ x, y }), line = (...p: [number, number][]) => p.map(([x, y]) => at(x, y));
@@ -50,4 +50,13 @@ test("each shape is stopped its own way", () => {
 test("one that's on a wall goes both ways from it", () => {
   const wall = line([0, -50], [0, 50]);
   assert.equal(reached(circle(20), stopping([{ line: wall, stops: true }])), null);
+});
+
+test("ground stops it at its edge, from outside and from within, and only the ground does: a door along it opens nothing", () => {
+  const rock = around([at(10, -5), at(20, -5), at(20, 5), at(10, 5)]), cut = reached(circle(30), rock)!;
+  assert.deepEqual([inside(at(5, 0), cut), inside(at(15, 0), cut), inside(at(25, 0), cut), inside(at(0, 25), cut)], [true, false, false, true]);
+  assert.ok(Math.abs(size(reached(circle(30, 15, 0), rock)!) - 100) < 0.01, "in it, it fills it");
+  const pool = around({ x: 0, y: 0, radius: 5 });
+  assert.equal(pool.length, 48);
+  assert.deepEqual(round(reached({ shape: "line", length: 30, x: -20, y: 0, facing: 0 }, pool)), [[-20, 0], [-5, 0]]);
 });
