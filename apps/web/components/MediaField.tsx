@@ -33,7 +33,7 @@ export function MediaField({ worldId, label, value, set, assets, added }: { worl
   return (
     <div role="group" aria-label={label} className="flex flex-wrap items-start gap-4">
       <span className={`grid w-40 place-items-center overflow-hidden rounded-[8px] bg-surface-2 text-small text-fg-muted ${chosen?.kind === "audio" ? "" : "aspect-square"}`}>{chosen ? <MediaPreview a={chosen} /> : "Nothing chosen"}</span>
-      <span className="flex min-w-0 flex-1 flex-col gap-2">
+      <span className="flex min-w-[190px] flex-1 flex-col gap-2">
         {chosen && <span className="text-body text-fg-secondary">{chosen.name}</span>}
         <span className="flex flex-wrap gap-2">
           <Button type="button" disabled={!!doing} onClick={() => chooser.current?.showModal()}>Choose from media</Button>

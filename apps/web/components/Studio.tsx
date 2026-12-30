@@ -179,7 +179,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
       {!rules && c.kind === "entity" && (editing || c.kindOf) && (
         <div className="sg-kind">
           <span>a kind of</span>
-          {editing && !KIND_DOES[c.app ?? ""] && !STRUCTURE_KINDS.includes(c.app ?? "") ? <select className="nodrag nopan" aria-label={c.name + " is a kind of"} value={c.kindOf ?? ""} onChange={(e) => { const id = e.target.value; change(c.id, (x) => { if (id) x.kindOf = id; else delete x.kindOf; }); }}>
+          {editing && !KIND_DOES[c.app ?? ""] && !STRUCTURE_KINDS.some((k) => k === c.app) ? <select className="nodrag nopan" aria-label={c.name + " is a kind of"} value={c.kindOf ?? ""} onChange={(e) => { const id = e.target.value; change(c.id, (x) => { if (id) x.kindOf = id; else delete x.kindOf; }); }}>
             <option value="">Nothing else</option>
             {parentChoices(doc, c).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           </select> : <b>{doc.cards.find((o) => o.id === c.kindOf)?.name}</b>}

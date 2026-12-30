@@ -21,6 +21,8 @@ export const HeldBlank = z.object({
   app: z.string().optional(),
   /** While it's yes, the line this is on a map as is open. */
   opens: z.literal(true).optional(),
+  /** On a door or a window: whether it can be opened at all, or whether it's locked. */
+  shuts: z.enum(["openable", "locked"]).optional(),
   /** A field with a yes or no for each value of an enum: which enum, and whether it says what stops the area of what has it. A line stops that when it says yes to one of the same. */
   keyed: z.string().optional(), stopsArea: z.literal(true).optional(),
   /** The area of what has it stops what this says yes to, at its edge. */
@@ -44,7 +46,7 @@ export const HeldBlank = z.object({
 export type HeldBlank = z.infer<typeof HeldBlank>;
 export const HeldThing = z.object({ id: z.string(), /** Which of World's lists it's in; "*" when it was made in another thing's field. */ in: z.string(), is: z.string(), what: z.string(), name: z.string(), revision: z.number().int(), values: z.record(z.string(), HeldValue), /** It's of an entity that's copied when it's chosen. */ template: z.literal(true).optional(), /** What it's a copy of. */ source: z.object({ id: z.string(), name: z.string() }).optional(), /** The maps it's placed on. */ onMaps: z.array(z.string()) });
 export type HeldThing = z.infer<typeof HeldThing>;
-export const HeldList = z.object({ key: z.string(), label: z.string(), /** It's the characters every world and campaign has. */ characters: z.literal(true).optional(), can: z.array(z.object({ id: z.string(), name: z.string(), /** It can be put on a map. */ onMap: z.boolean(), /** What it does to a light that has it. */ does: z.enum(["dims", "color", "off", "reach", "fades"]).optional(), /** Only its kinds do anything, so one is made of those. */ general: z.literal(true).optional(), blanks: z.array(HeldBlank) })), things: z.array(HeldThing) });
+export const HeldList = z.object({ key: z.string(), label: z.string(), /** It's the characters every world and campaign has. */ characters: z.literal(true).optional(), can: z.array(z.object({ id: z.string(), name: z.string(), /** It can be put on a map. */ onMap: z.boolean(), /** Which of what's built on a level it is, or is a kind of. */ structure: z.enum(["door", "window", "wall", "levelTransition"]).optional(), /** What it does to a light that has it. */ does: z.enum(["dims", "color", "off", "reach", "fades"]).optional(), /** Only its kinds do anything, so one is made of those. */ general: z.literal(true).optional(), blanks: z.array(HeldBlank) })), things: z.array(HeldThing) });
 export type HeldList = z.infer<typeof HeldList>;
 
 /** World's own fields and what's in them; nothing in a world whose system has no World of its own. Its revision is 0 until it's first saved. */

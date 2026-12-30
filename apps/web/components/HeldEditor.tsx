@@ -42,7 +42,7 @@ export function Control({ b, picks, media, value, set, ...rest }: { b: HeldBlank
 }
 
 /** Going to one of the world's things, and making a new one where it lives. */
-type Ways = { open: (id: string) => void; make: (b: HeldBlank, under: string | null) => void };
+type Ways = { /** `b`: the field it's in. A location's level opens as its map. */ open: (id: string, b?: HeldBlank) => void; make: (b: HeldBlank, under: string | null) => void };
 const newOne = (b: HeldBlank) => (b.of.length === 1 ? `New ${b.holds}` : "New…");
 
 /** A field, or one key of it, that holds one thing: a new one made there, or one that's there already. */
@@ -52,7 +52,7 @@ function One({ id, label, b, under, ways, picks, media, value, set }: { id: stri
   return (
     <div className="flex items-end gap-2">
       <Field id={id} label={label} className="grow"><Control b={b} picks={picks} media={media} value={value} set={set} /></Field>
-      {value ? <Button type="button" aria-label={`Open ${label}`} onClick={() => ways.open(value)}>Open</Button> : make}
+      {value ? <Button type="button" aria-label={`Open ${label}`} onClick={() => ways.open(value, b)}>Open</Button> : make}
     </div>
   );
 }
@@ -90,7 +90,7 @@ function Several({ b, ways, picks, media, id, typed, set }: { b: HeldBlank; ways
           {(typed as string[]).map((v, i) => (
             <div key={i} className="flex items-center gap-2">
               <Control aria-label={`${b.label} ${i + 1}`} b={b} picks={picks} media={media} value={v} set={(x) => set((typed as string[]).map((y, n) => (n === i ? x : y)))} />
-              {b.type === "pick" && v && <Button type="button" kind="ghost" aria-label={`Open ${b.label} ${i + 1}`} onClick={() => ways.open(v)}>Open</Button>}
+              {b.type === "pick" && v && <Button type="button" kind="ghost" aria-label={`Open ${b.label} ${i + 1}`} onClick={() => ways.open(v, b)}>Open</Button>}
               <Button type="button" kind="ghost" aria-label={`${picks.find((p) => p.id === v)?.own ? "Remove" : "Take out"} ${b.label} ${i + 1}`} onClick={() => set((typed as string[]).filter((_, n) => n !== i))}>{picks.find((p) => p.id === v)?.own ? "Remove" : "Take out"}</Button>
             </div>
           ))}
@@ -181,7 +181,7 @@ export function HeldEditor({ scope, here, list, into = null, of, initial, picks,
     setNote({ text: "Saved." });
   });
   const things = `${homeOf(scope)}/things`, on = (to: (saved: HeldThing, sent: HeldThing["values"]) => string) => (dirty ? save(to) : router.push(to(loaded!, loaded!.values)));
-  const ways: Ways = { open: (id) => on((t, sent) => `${things}/${savedAs(id, sent, t.values)}`), make: (b, under) => on(({ id }) => `${things}/new?${new URLSearchParams({ ...(list === null ? (campaign ? { in: "campaign" } : {}) : { in: id }), field: b.key, ...(under === null ? {} : { under }) })}`) };
+  const ways: Ways = { open: (id, b) => on((t, sent) => `${things}/${savedAs(id, sent, t.values)}${b?.place === "levels" ? "/map" : ""}`), make: (b, under) => on(({ id }) => `${things}/new?${new URLSearchParams({ ...(list === null ? (campaign ? { in: "campaign" } : {}) : { in: id }), field: b.key, ...(under === null ? {} : { under }) })}`) };
   const remove = async () => {
     if (!loaded || !(await confirm({ title: `Remove ${loaded.name}?`, message: `${pickedBy.length ? `It’s picked in ${pickedBy.join(", ")}, and won’t be any more. ` : ""}${loaded.onMaps.length ? `It’s on the map of ${loaded.onMaps.join(" and ")}, and comes off it. ` : ""}${goes.length ? `What’s only in it goes too: ${goes.join(", ")}. ` : ""}It stays in published versions.`, confirm: "Remove", danger: true }))) return;
     start(async () => {
@@ -217,6 +217,8 @@ export function HeldEditor({ scope, here, list, into = null, of, initial, picks,
           {!of.blanks.length && <p className="m-0 text-small text-fg-secondary">{of.name} has no fields in the system yet.</p>}
           {of.blanks.map((b) => {
             if (leaves && b.leads === "from") return <div key={b.key} className="flex flex-col gap-1.5"><span className="text-label text-fg-secondary">{b.label}</span><p className="m-0 text-body text-fg">{leaves.name}, the level it’s on</p></div>;
+            // Those are drawn, changed and removed on the map.
+            if (board?.drawn.includes(b.key)) return null;
             const id = `held-${b.key}`, can = picks[b.key] ?? [];
             if (!b.type) return <div key={b.key} className="flex flex-col gap-1.5"><span className="text-label text-fg-secondary">{b.label}</span><p className="m-0 text-small text-fg-muted">{about(b)}</p></div>;
             if (b.type === "condition") return <ConditionField key={b.key} id={id} b={b} of={of} thing={loaded?.name ?? `New ${of.name}`} asking={asking!} media={library} value={typed[b.key] as TypedAsk} set={set(b.key)} />;

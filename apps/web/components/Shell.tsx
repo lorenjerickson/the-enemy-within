@@ -139,6 +139,9 @@ export function onPath(patterns: string[] | undefined, path: string): boolean {
 }
 
 /** A level's secondary navigation (desktop), and its items for the mobile menu; the current item from the URL. */
+/** What isn't there on these pages: a map being made has the whole view, with only what makes it (Loren's Contextual and Focused). */
+export function NotOn({ paths, children }: { paths: string[]; children: ReactNode }) { return onPath(paths, usePathname()) ? null : children; }
+
 export function AreaNav({ label, title, subtitle, back, items, counts, tags, hideOn }: Area & { subtitle?: string; counts?: Record<string, number>; tags?: Record<string, string>; hideOn?: string[] }) {
   const path = usePathname();
   const { setArea } = useContext(ShellContext);

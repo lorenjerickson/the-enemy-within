@@ -27,6 +27,7 @@ import { asWords, nice } from "./phrases.ts";
 import type { PartyField } from "./start-built-in.ts";
 import type { LeadsField } from "./transitions.ts";
 import { isCondition, known, SELF, type Asked, type HeldCondition } from "./held-conditions.ts";
+import { type Structure, STRUCTURE_KINDS } from "./structures-built-in.ts";
 import { type BuiltIn, type PlaceField, builtIn, isBuiltIn, isMade, isPlace, placeField } from "./platform.ts";
 
 type Plain = string | number | boolean;
@@ -46,6 +47,8 @@ export type Blank = {
   place?: PlaceField | "placed";
   /** While it's yes, the line this is on a map as is open. */
   opens?: true;
+  /** On a door or a window: whether it can be opened at all, or whether it's locked. */
+  shuts?: "openable" | "locked";
   /** A field with a yes or no for each value of an enum: which enum, and whether it says what stops the area of what has it. */
   keyed?: string; stopsArea?: true; /** Its area stops what this says yes to, at its edge. */ ground?: true;
   /** What stops this area besides what its thing says does: a light is stopped by what stops light. Each is an enum and one of its values. */
@@ -60,11 +63,11 @@ export type Blank = {
   party?: PartyField;
 };
 /** One of World's lists, and the entities that can go in it. */
-export type WorldList = { key: string; label: string; /** The field it is, of World or of Campaign. */ field: string; of: Own; /** It's the characters every world and campaign has. */ characters?: true; can: { id: string; name: string; /** It can be put on a map. */ onMap: boolean; /** What it does to a light that has it. */ does?: Does; /** Only its kinds do anything, so one is made of those. */ general?: true }[] };
+export type WorldList = { key: string; label: string; /** The field it is, of World or of Campaign. */ field: string; of: Own; /** It's the characters every world and campaign has. */ characters?: true; can: { id: string; name: string; /** It can be put on a map. */ onMap: boolean; /** Which of what's built on a level it is, or is a kind of. */ structure?: Structure; /** What it does to a light that has it. */ does?: Does; /** Only its kinds do anything, so one is made of those. */ general?: true }[] };
 /** One of the things in it, as it's kept. */
 export type Held = { id: string; in: string; is: string; values: Record<string, unknown> };
 
-type System = { kinds?: Record<string, { name?: string; kindOf?: string; drawn?: boolean; fields?: Record<string, { type: string; name?: string; row?: string; many?: true }> }>; lists?: Record<string, { name?: string; values?: unknown }>; diagram?: { cards: { id: string; app?: string; list?: string; rows?: { id: string }[] }[] } };
+type System = { kinds?: Record<string, { name?: string; kindOf?: string; drawn?: boolean; fields?: Record<string, { type: string; name?: string; row?: string; many?: true }> }>; lists?: Record<string, { name?: string; values?: unknown }>; diagram?: { cards: { id: string; app?: string; list?: string; rows?: { id: string; name?: string; app?: true }[] }[] } };
 const TYPES: Record<string, Blank["type"]> = { int: "number", text: "text", bool: "yes-no", diceFormula: "dice", media: "media", condition: "condition", position: "position", area: "area", line: "line", color: "color" };
 /** What's in the world's media library, among what the world holds: what a Media field is picked from. */
 export const LIBRARY = "media";
@@ -96,7 +99,7 @@ export function inCampaign<B extends object>(bundle: B): B {
   return campaigns.get(bundle) as B;
 }
 const whose = (bundle: object): Own[] => ((bundle as { inCampaign?: true }).inCampaign ? [CAMPAIGNS_OWN, WORLDS_OWN] : [WORLDS_OWN]);
-const canBe = (bundle: object, id: string, name?: string) => { const does = doesTo(bundle, id); return { id, name: name ?? id, onMap: placeable(bundle, id), ...(does ? { does } : {}), ...((bundle as System).diagram?.cards.find((c) => c.id === id)?.app === "lightEffect" || isBare(bundle as System, id) ? { general: true as const } : {}) }; };
+const canBe = (bundle: object, id: string, name?: string) => { const does = doesTo(bundle, id), structure = lineage((x) => (bundle as System).kinds?.[x]?.kindOf, id).flatMap((k) => { const is = (bundle as System).diagram?.cards.find((c) => c.id === k)?.app; return STRUCTURE_KINDS.includes(is as Structure) ? [is as Structure] : []; })[0]; return { id, name: name ?? id, onMap: placeable(bundle, id), ...(does ? { does } : {}), ...(structure ? { structure } : {}), ...((bundle as System).diagram?.cards.find((c) => c.id === id)?.app === "lightEffect" || isBare(bundle as System, id) ? { general: true as const } : {}) }; };
 /** The lists World has of the designer's own entities, in the order they're drawn; in a campaign, Campaign's first. */
 export const worldLists = (bundle: object): WorldList[] => whose(bundle).flatMap((own) => listsOf(bundle, own));
 function listsOf(bundle: object, own: Own): WorldList[] {
@@ -124,6 +127,9 @@ export const doesTo = (bundle: object, entity: string): Does | undefined => { co
 /** The rows the engine reads of Location and Level, and for what. */
 const placeRows = (b: System) => new Map((b.diagram?.cards ?? []).filter(isPlace).flatMap((c) => (c.rows ?? []).flatMap((r): [string, PlaceField][] => { const is = placeField(c, r as never); return is ? [[r.id, is]] : []; })));
 
+/** The rows of a door and a window that say whether it can be opened and whether it's locked. */
+const shutRows = (b: System) => new Map((b.diagram?.cards ?? []).filter((c) => c.app === "door" || c.app === "window").flatMap((c) => (c.rows ?? []).flatMap((r): [string, "openable" | "locked"][] => { const is = r.name?.trim().toLowerCase(); return r.app && (is === "openable" || is === "locked") ? [[r.id, is]] : []; })));
+
 /** What stops light, as a line on a map says it. */
 function lightIs(b: System): string[] {
   const list = b.diagram?.cards.find((c) => c.app === "blockingType")?.list, all = list && b.lists?.[list]?.values;
@@ -131,11 +137,11 @@ function lightIs(b: System): string[] {
 }
 /** What there is to fill in for one of these, each with what it starts as. */
 export function blanksOf(bundle: object, entity: string): Blank[] {
-  const b = bundle as System, kinds = b.kinds ?? {}, starts = startsAs(bundle, entity), blank = blanksIn(bundle), places = placeRows(b), level = builtIn(b.diagram as never, "level")?.id, isLevel = !!level && isKindOf(b, entity, level), light = builtIn(b.diagram as never, "light")?.id, stops = light && isKindOf(b, entity, light) ? lightIs(b) : [];
+  const b = bundle as System, kinds = b.kinds ?? {}, starts = startsAs(bundle, entity), blank = blanksIn(bundle), places = placeRows(b), shuts = shutRows(b), level = builtIn(b.diagram as never, "level")?.id, isLevel = !!level && isKindOf(b, entity, level), light = builtIn(b.diagram as never, "light")?.id, stops = light && isKindOf(b, entity, light) ? lightIs(b) : [];
   const hasSpot = (id: string) => Object.values(fieldsOf(kinds, id)).some((f) => ["position", "area", "line"].includes(f.type));
   return Object.entries(fieldsOf(kinds, entity)).map(([key, f]) => {
     const x = blank(key, called(f, key), holdsIn(f), starts[key]), place = f.row ? places.get(f.row) : undefined;
-    return { ...x, ...((f as { opens?: true }).opens && x.type === "yes-no" ? { opens: true as const } : {}), ...((f as { light?: LightField }).light && !x.many && !x.keys && ["number", "color"].includes(x.type!) ? { light: (f as { light?: LightField }).light } : {}), ...((f as { effect?: EffectField }).effect ? { effect: (f as { effect?: EffectField }).effect } : {}), ...((f as { leads?: LeadsField }).leads ? { leads: (f as { leads?: LeadsField }).leads } : {}), ...((f as { party?: PartyField }).party ? { party: (f as { party?: PartyField }).party } : {}), ...(x.type === "yes-no" && x.keys ? { keyed: mapOf(holdsIn(f))!.key, ...((f as { stopsArea?: true }).stopsArea ? { stopsArea: true as const } : {}), ...((f as { ground?: true }).ground ? { ground: true as const } : {}) } : {}), ...(x.type === "area" && stops.length ? { stoppedBy: stops } : {}), ...(place ? { place } : isLevel && x.type === "pick" && x.of.some(hasSpot) ? { place: "placed" as const } : {}) };
+    return { ...x, ...((f as { opens?: true }).opens && x.type === "yes-no" ? { opens: true as const } : {}), ...(f.row && shuts.has(f.row) && x.type === "yes-no" ? { shuts: shuts.get(f.row)! } : {}), ...((f as { light?: LightField }).light && !x.many && !x.keys && ["number", "color"].includes(x.type!) ? { light: (f as { light?: LightField }).light } : {}), ...((f as { effect?: EffectField }).effect ? { effect: (f as { effect?: EffectField }).effect } : {}), ...((f as { leads?: LeadsField }).leads ? { leads: (f as { leads?: LeadsField }).leads } : {}), ...((f as { party?: PartyField }).party ? { party: (f as { party?: PartyField }).party } : {}), ...(x.type === "yes-no" && x.keys ? { keyed: mapOf(holdsIn(f))!.key, ...((f as { stopsArea?: true }).stopsArea ? { stopsArea: true as const } : {}), ...((f as { ground?: true }).ground ? { ground: true as const } : {}) } : {}), ...(x.type === "area" && stops.length ? { stoppedBy: stops } : {}), ...(place ? { place } : isLevel && x.type === "pick" && x.of.some(hasSpot) ? { place: "placed" as const } : {}) };
   });
 }
 /** What an input of a condition is given, by its type: a value, one of World's things, or one of the app's own that the app gives it. */

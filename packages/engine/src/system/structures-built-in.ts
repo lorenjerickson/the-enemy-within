@@ -7,7 +7,8 @@ import { type Card, holdsOne, maker, plainType, type Reads } from "./made-built-
 
 export type Built = "blockingType" | "mapStructure" | "door" | "window" | "wall" | "levelTransition" | "hazard" | "terrain";
 export const STRUCTURE_NAMES: Record<Built, string> = { blockingType: "Blocking Type", mapStructure: "Map Structure", door: "Door", window: "Window", wall: "Wall", levelTransition: "Level Transition", hazard: "Hazard", terrain: "Terrain" };
-export const STRUCTURE_KINDS = ["door", "window", "wall", "levelTransition"];
+export const STRUCTURE_KINDS = ["door", "window", "wall", "levelTransition"] as const;
+export type Structure = (typeof STRUCTURE_KINDS)[number];
 const BLOCKING = ["movement", "vision", "hearing", "smell", "light"];
 const yesNo = (name: string, starts: boolean, more: Partial<Reads> = {}): Reads => ({ id: name, name, is: plainType("Boolean"), starts: { "": starts }, ...more });
 

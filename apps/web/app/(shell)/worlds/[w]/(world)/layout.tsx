@@ -5,7 +5,7 @@ import { api, must } from "../../../../../lib/api";
 import { place } from "../../../../../lib/scope";
 import { worldNav } from "../../../../../lib/nav";
 import { RenameButton } from "../../../../../components/F1Controls";
-import { AreaBody, AreaHeader, AreaNav } from "../../../../../components/Shell";
+import { AreaBody, AreaHeader, AreaNav, NotOn } from "../../../../../components/Shell";
 import { Guide } from "../../../../../components/Guide";
 import { BUILD_A_WORLD_TITLE, missingWords, worldPart, worldSteps } from "../../../../../lib/guide";
 
@@ -20,7 +20,7 @@ export default async function WorldArea({ children, params }: { children: ReactN
   // W1–W2: the spine's views, laid out as Figma's frames: without the world's navigation and header; Location's
   // map edge to edge.
   const spine = [`/worlds/${w}`, `/worlds/${w}/maps/new`];
-  const flush = [`/worlds/${w}/maps/*`, `/worlds/${w}/maps/levels/*/scale`, `/worlds/${w}/maps/levels/*/edit`];
+  const flush = [`/worlds/${w}/maps/*`, `/worlds/${w}/maps/levels/*/scale`, `/worlds/${w}/maps/levels/*/edit`, `/worlds/${w}/things/*/map`];
   const next = home.ok && home.value.missing[0] ? missingWords(home.value.missing[0], w, home.value.unmapped, home.value.unlit) : null;
   return (
     <>
@@ -35,8 +35,8 @@ export default async function WorldArea({ children, params }: { children: ReactN
       {children}
     </AreaBody>
     {home.ok && (
-      <Guide title={BUILD_A_WORLD_TITLE} part={worldPart} steps={worldSteps(home.value.facts)}
-        action={next ? <Link href={next.href} className={buttonClasses("primary")}>Continue</Link> : undefined} />
+      <NotOn paths={[`/worlds/${w}/things/*/map`]}><Guide title={BUILD_A_WORLD_TITLE} part={worldPart} steps={worldSteps(home.value.facts)}
+        action={next ? <Link href={next.href} className={buttonClasses("primary")}>Continue</Link> : undefined} /></NotOn>
     )}
     </>
   );

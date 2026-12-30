@@ -406,6 +406,8 @@ test("structures, hazards and what they block are in every system: a hazard says
     const all = ["movement", "vision", "hearing", "smell", "light", "magic"], yes = (name: string) => Object.entries(blank(name, "blocks").starts).filter(([, v]) => v).map(([k]) => k);
     assert.deepEqual([blank("Wall", "blocks").keys, yes("Wall"), yes("Window"), can.filter((c) => c.general).map((c) => c.name).sort()], [all, all.slice(0, 5), ["movement", "smell"], ["Light Effect", "Map Structure"]]);
     assert.deepEqual(["openable", "open", "locked"].map((k) => [blank("Door", k).starts, blank("Window", k).starts]), [[true, false], [false, false], [false, false]]);
+    // What's built on a level says which it is, and a door and a window which of theirs are read for being opened and locked.
+    assert.deepEqual([can.filter((c) => c.structure).map((c) => [c.name, c.structure]).sort(), ["openable", "open", "locked"].map((k) => [blank("Door", k).shuts, blank("Window", k).shuts])], [[["Door", "door"], ["Level Transition", "levelTransition"], ["Wall", "wall"], ["Window", "window"]], [["openable", "openable"], [undefined, undefined], ["locked", "locked"]]]);
     const { keyed } = blank("Wall", "blocks");
     assert.deepEqual([blank("Hazard", "blockedBy").stopsArea, blank("Hazard", "blockedBy").keyed, blank("Hazard", "area").stoppedBy, blank("Light", "area").stoppedBy], [true, keyed, undefined, [`${keyed}/light`]]);
     assert.deepEqual(blank("Level", "structures").place + blank("Level", "hazards").place, "placedplaced");
