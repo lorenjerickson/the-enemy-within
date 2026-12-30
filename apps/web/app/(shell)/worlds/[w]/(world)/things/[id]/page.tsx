@@ -23,12 +23,14 @@ export default async function WorldThingPage({ params, searchParams }: { params:
   const way = thing ? wayTo(all, thing.id) : [...wayTo(all, holder!.id), holder!], back = way.at(-1);
   const [ask, media] = of ? await Promise.all([asking(w, of.blanks, all), of.blanks.some((x) => x.type === "media" || x.type === "condition") ? worldMedia(w) : []]) : [null, []];
   // A level's page has what's on it; with one of those open, its fields are beside the picture in place of the level's.
-  const board = thing && of?.blanks.some((x) => x.place === "picture") ? boardOf(all, can, thing) : null, spot = board && on ? board.placed.find((x) => x.thing.id === on) : undefined;
+  const board = thing && of?.blanks.some((x) => x.place === "picture") ? boardOf(all, can, thing, (picture) => media.find((m) => m.id === picture)?.url ?? null) : null, spot = board && on ? board.placed.find((x) => x.thing.id === on) : undefined;
   if (board && on && !spot) redirect(page(thing!));
   const beside = spot && await (async () => {
     const own = can.find((c) => c.id === spot.thing.is)!, key = whatIn(own.blanks)?.key, what = key ? things.find((t) => t.id === spot.thing.values[key]) : undefined, shows = what ?? spot.thing, kind = all.flatMap((l) => l.can).find((c) => c.id === shows.is)!;
     return { shows, kind, more: !!what && own.blanks.length > 2, ask: await asking(w, kind.blanks, all), media: kind.blanks.some((x) => x.type === "media" || x.type === "condition") ? await worldMedia(w) : [] };
   })();
+  /** A way to another level leaves from the one it's on. */
+  const leaves = (c: { blanks: { leads?: string }[] }, on: { id: string; is: string; name: string }) => (c.blanks.some((x) => x.leads) && blanksFor(on.is).some((x) => x.place === "picture") ? { id: on.id, name: on.name } : null);
   const value = (place: string) => { const x = of?.blanks.find((y) => y.place === place); return x && thing ? thing.values[x.key] : null; };
   const query = (kind: string) => new URLSearchParams({ ...(owner ? { in: owner } : {}), field: field!, ...(under ? { under } : {}), is: kind });
   return (
@@ -41,9 +43,9 @@ export default async function WorldThingPage({ params, searchParams }: { params:
       {thing?.source && <p className="m-0 text-small text-fg-secondary">Made from <Link href={`${p.base}/things/${thing.source.id}`} className="text-fg">{thing.source.name}</Link>. Changing one doesn’t change the other.</p>}
       {beside ? (
         <LevelBeside worldId={w} here={page(thing!)} level={thing!.name} board={board!} spot={spot!} name={beside.shows.name} more={beside.more} url={media.find((m) => m.id === value("picture"))?.url ?? null} across={Number(value("scale")) || null}
-          editor={{ worldId: w, here: page(thing!), list: "*", of: beside.kind, initial: beside.shows, picks: picksFor(all, beside.kind.blanks, beside.shows.id), media: beside.media, asking: beside.ask, pickedBy: [] }} />
+          editor={{ worldId: w, here: page(thing!), list: "*", of: beside.kind, initial: beside.shows, leaves: beside.shows === spot!.thing ? leaves(beside.kind, thing!) : null, picks: picksFor(all, beside.kind.blanks, beside.shows.id), media: beside.media, asking: beside.ask, pickedBy: [] }} />
       ) : of ? <HeldEditor board={board} key={thing?.id ?? `new-${owner}-${field}-${of.id}`} worldId={w} here={back ? page(back) : p.base} list="*" into={thing ? null : { thing: owner ?? null, field: field!, under: under ?? null }} of={of} initial={thing} picks={picksFor(all, of.blanks, thing?.id)} media={media} asking={ask}
-        pickedBy={thing ? pickedBy(all, thing.id) : []} goes={thing ? goesToo(all, thing.id).map((t) => nameIn(all, t)) : []} />
+        pickedBy={thing ? pickedBy(all, thing.id) : []} leaves={back ? leaves(of, back) : null} goes={thing ? goesToo(all, thing.id).map((t) => nameIn(all, t)) : []} />
         : <div className="flex flex-wrap gap-2">{kinds.map((c) => <Link key={c.id} href={`${p.base}/things/new?${query(c.id)}`} className={buttonClasses()}>{c.name}</Link>)}</div>}
     </section>
   );

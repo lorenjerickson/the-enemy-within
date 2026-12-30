@@ -6,6 +6,10 @@
 
 ## System diagrams · 2026-12-24
 
+**Level transitions lead somewhere** (Loren, 2026-12-30: "if the transition is bi-directional then map the transition back to the closest transition back"). One that goes both ways comes out at the nearest both-ways one on the other level that leads back. When there's none, both levels say the way back is missing and offer to add it at the same position, moved only as far as keeps it on that picture. One way lands at the same position, and the landing spot is on the other level's picture. `from` is the level it's on, filled in by itself. Built on `slice/level-transitions`, not merged.
+- Known: nobody goes through one yet, since runs don't use levels. A one-way that leads back doesn't count as a way back. `bidirectional` left open means yes.
+- Next: terrain.
+
 **Structures and hazards come built in.** Loren: "I meant include that as built-ins that the platform provides to every world, this mapping is hard to follow and getting tedious". Every system now has Blocking Type (movement, vision, hearing, smell, light), Map Structure (blocks) and its kinds Door and Window (line, openable, open, locked), Wall (line) and Level Transition (line, from, to, bidirectional), and Hazard (area, blockedBy), starting as Loren modelled them; Level has structures and hazards. One a designer had drawn under those names is that one, with its fields and starting values, unless it's a kind of something else. The last map tick boxes, "its line is drawn open" and "what stops its area", are gone. A light is stopped by whatever stops light, with no field for it. Merged into local main 2026-12-30 on Loren's "merge it, then transitions" (`034a8501`), not pushed.
 
 - Known: openable, locked, from, to and bidirectional are there but nothing goes by them yet. An area on something that isn't a Hazard or a Light isn't stopped by anything.

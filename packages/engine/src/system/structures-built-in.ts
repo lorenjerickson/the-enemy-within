@@ -25,8 +25,8 @@ export function putStructures(cards: Card[], level: Card, ...how: [at: { x: numb
   for (const [{ card }, opens] of [[door!, true], [window!, false]] as const) for (const f of [yesNo("openable", opens), yesNo("open", false, { marks: { opens: true } }), yesNo("locked", false)]) read(card, f);
   const row = made.rows.find((r) => r.app && r.fieldType?.key === types.id);
   if (window!.made && row) window!.card.values = { ...window!.card.values, ...Object.fromEntries(Object.entries(each((n) => ["movement", "smell"].includes(n))).map(([k, v]) => [row.id + k, v])) };
-  for (const name of ["from", "to"]) read(stairs!.card, { id: name, name, is: holdsOne(level) });
-  read(stairs!.card, yesNo("bidirectional", true));
+  for (const name of ["from", "to"] as const) read(stairs!.card, { id: name, name, is: holdsOne(level), marks: { leads: name } });
+  read(stairs!.card, yesNo("bidirectional", true, { marks: { leads: "both" } }));
   read(hazard, { id: "area", name: "area", is: plainType("Area"), had: /./ });
   read(hazard, { id: "blockedBy", name: "blockedBy", is: by, marks: { stopsArea: true } });
   list(level, "structures", made); list(level, "hazards", hazard);

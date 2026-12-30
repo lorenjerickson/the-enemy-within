@@ -881,11 +881,12 @@ export function readsFor(c: Card, r: Row): string {
   if (c.app === "level" && held) return "The engine draws these on the level.";
   const reads: Record<string, string> = {
     mapStructure: "What it stops while it isn’t open.", "door line": "Where it is on the level.", "window line": "Where it is on the level.", "wall line": "Where it is on the level.", "levelTransition line": "Where it is on the level.",
-    openable: "Whether it can be opened.", locked: "Whether it’s locked.", "levelTransition level": "The level at this end.", bidirectional: "Whether it goes both ways.", "hazard area": "How far it reaches.",
+    openable: "Whether it can be opened.", locked: "Whether it’s locked.", "hazard area": "How far it reaches.",
   };
+  if (r.leads) return { from: "The level it’s on. It’s filled in by itself.", to: "The level it leads to.", both: "Both ways: it comes out at the nearest one there that leads back. One way: at the same position." }[r.leads];
   if (r.opens) return "While it’s yes, its line is drawn open and stops nothing.";
   if (r.stopsArea) return "What stops its area: a structure that stops any of the same.";
-  const said = reads[c.app + (r.fieldType?.kind === "entity" ? " level" : isPlainType(r, "Line") ? " line" : isPlainType(r, "Area") ? " area" : "")] ?? (["door", "window", "levelTransition"].includes(c.app ?? "") ? reads[r.name.trim().toLowerCase()] : undefined);
+  const said = reads[c.app + (r.fieldType?.kind === "entity" ? " level" : isPlainType(r, "Line") ? " line" : isPlainType(r, "Area") ? " area" : "")] ?? (["door", "window"].includes(c.app ?? "") ? reads[r.name.trim().toLowerCase()] : undefined);
   return said ?? (c.app === "light" ? (held ? "What moves or changes its light." : "Where its light falls.") : "The app fills this in.");
 }
 /** Wires an entity to an action it grants, or says why not. */

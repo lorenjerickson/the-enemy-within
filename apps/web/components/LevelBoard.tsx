@@ -8,6 +8,9 @@ import { isShape, type Shape } from "@wanderlust/engine/system/area";
 import { kept as areaKept, SHAPE_NAMES } from "../lib/level-areas";
 import { type Board, type Placed, type Spot, type Tool } from "../lib/level-board";
 import type { Keep } from "./HeldEditor";
+import { fitted, type Back } from "../lib/level-ways";
+import { downOf } from "../lib/level-scale";
+import { LevelWays } from "./LevelWays";
 import { type Mark, LevelPicture, toneOf } from "./LevelPicture";
 
 const DRAW: Record<Shape, string> = { rectangle: "Now drag from one corner to the other.", circle: "Now drag from its middle to its edge.", cone: "Now drag from its point to its far end.", line: "Now drag from one end to the other." };
@@ -29,7 +32,7 @@ export function LevelBoard({ worldId, board, chosen = null, beside, url, across,
   const stop = () => { setTool(null); setWhat(""); setShape(""); setFrom(""); setNote(null); };
   const place = (at: Spot | HeldValue) => tool && !busy && start(async () => {
     if (!(await keep())) return;
-    const r = await addHeld(worldId, { in: { thing: board!.id, field: tool.field, under: null }, is: tool.is, ...(from ? { from } : {}), values: { [tool.key]: at, ...(tool.what && what ? { [tool.what.key]: what } : {}) } });
+    const r = await addHeld(worldId, { in: { thing: board!.id, field: tool.field, under: null }, is: tool.is, ...(from ? { from } : {}), values: { ...tool.says, [tool.key]: at, ...(tool.what && what ? { [tool.what.key]: what } : {}) } });
     if (!r.ok) return setNote(r.message);
     stop();
     open(r.value.id);
@@ -49,10 +52,19 @@ export function LevelBoard({ worldId, board, chosen = null, beside, url, across,
       setNote(r.message);
     });
   };
+  /** Puts the way back where the way here is, or as near as it fits on that picture, and opens it there to be moved. */
+  const addBack = (b: Back) => !busy && start(async () => {
+    if (!(await keep())) return;
+    setNote(null);
+    const size = b.url ? await new Promise<{ width: number; height: number } | null>((done) => { const i = new Image(); i.onload = () => done({ width: i.naturalWidth, height: i.naturalHeight }); i.onerror = () => done(null); i.src = b.url!; }) : null;
+    const r = await addHeld(worldId, { in: b.in, is: b.is, values: size && b.across ? fitted(b, b.across, downOf(b.across, size)) : b.values });
+    if (!r.ok) return setNote(r.message);
+    router.push(`/worlds/${worldId}/things/${b.in.thing}?on=${r.value.id}`);
+  });
   const off = placed.filter((p) => !p.at), choose = !!tool?.what && !what, shapes = !!tool && tool.area !== undefined && !shape && !stamp;
   return (
     <div className="flex flex-col gap-2" aria-busy={busy}>
-      <LevelPicture without={without === undefined ? board?.without : without} url={url} across={across} unit={unit} marks={placed.flatMap((p) => (p.at ? [{ id: p.thing.id, name: p.name, at: p.at, area: p.area, line: p.line, tone: p.tone, open: p.open, stoppedBy: p.stoppedBy, blocks: p.blocks, light: p.light, unnamed: p.name === p.thing.what }] : []))} chosen={chosen} placing={!tool || choose || shapes ? null : tool.line ? "joined" : stamp ? "spot" : shape || "spot"} tone={tool?.tone} stoppedBy={copy?.stoppedBy ?? tool?.stoppedBy} place={(at) => place(stamp ? areaKept({ ...stamp, ...at }) : at)} draw={(area) => place(areaKept(area))} join={(points) => place({ points })} change={change}
+      <LevelPicture lands={board?.ways.coming.filter((c) => !c.back)} without={without === undefined ? board?.without : without} url={url} across={across} unit={unit} marks={placed.flatMap((p) => (p.at ? [{ id: p.thing.id, name: p.name, at: p.at, area: p.area, line: p.line, tone: p.tone, open: p.open, stoppedBy: p.stoppedBy, blocks: p.blocks, light: p.light, unnamed: p.name === p.thing.what, leads: p.leads }] : []))} chosen={chosen} placing={!tool || choose || shapes ? null : tool.line ? "joined" : stamp ? "spot" : shape || "spot"} tone={tool?.tone} stoppedBy={copy?.stoppedBy ?? tool?.stoppedBy} place={(at) => place(stamp ? areaKept({ ...stamp, ...at }) : at)} draw={(area) => place(areaKept(area))} join={(points) => place({ points })} change={change}
         open={(id) => start(async () => { if (await keep()) open(id); })}>
         {(ready) => board && !!board.tools.length && (
           <div className="flex min-h-9 flex-wrap items-center gap-2">
@@ -76,6 +88,7 @@ export function LevelBoard({ worldId, board, chosen = null, beside, url, across,
           </div>
         )}
       </LevelPicture>
+      {board && <LevelWays level={board.id} ways={board.ways} busy={busy} add={addBack} go={(thing, on) => start(async () => { if (await keep()) router.push(`/worlds/${worldId}/things/${thing}${on ? `?on=${on}` : ""}`); })} />}
       {note && <p role="alert" className="m-0 text-small text-danger">{note}</p>}
       {!!off.length && <p className="m-0 flex flex-wrap items-center gap-2 text-small text-fg-secondary">Not on the picture yet: {off.map((p) => <Button key={p.thing.id} type="button" kind="ghost" onClick={() => open(p.thing.id)}>{p.name}</Button>)}</p>}
     </div>

@@ -138,7 +138,7 @@ function about(b: HeldBlank): string | null {
 
 export type Keep = () => Promise<HeldThing | null>;
 /** One of the things a world holds, or a new one, or (with no `list`) the world itself: the fields its entity has, each by its type. Everything shown is saved. */
-export function HeldEditor({ worldId, here, list, into = null, of, initial, picks, media, asking = null, pickedBy, goes = [], board = null, around }: { worldId: string; here: string; /** What's on a level, once it's one. */ board?: Board | null; /** What it's shown in, when it's beside something; `keep` saves it so that it can be left. */ around?: (form: ReactNode, keep: Keep) => ReactNode; list: string | null; /** Where a new one is made, when that's in a field and not in a list. */ into?: Exclude<CreateHeld["in"], string> | null; of: Pick<HeldList["can"][number], "id" | "name" | "blanks">; initial: HeldThing | null; picks: Record<string, Choice[]>; media: MediaAsset[]; /** What a condition can be, when a field holds one. */ asking?: Asking | null; /** What has this one picked. */ pickedBy: string[]; /** What else goes with it. */ goes?: string[] }) {
+export function HeldEditor({ worldId, here, list, into = null, of, initial, picks, media, asking = null, pickedBy, goes = [], leaves = null, board = null, around }: { worldId: string; here: string; /** What's on a level, once it's one. */ board?: Board | null; /** What it's shown in, when it's beside something; `keep` saves it so that it can be left. */ around?: (form: ReactNode, keep: Keep) => ReactNode; list: string | null; /** Where a new one is made, when that's in a field and not in a list. */ into?: Exclude<CreateHeld["in"], string> | null; of: Pick<HeldList["can"][number], "id" | "name" | "blanks">; initial: HeldThing | null; picks: Record<string, Choice[]>; media: MediaAsset[]; /** What a condition can be, when a field holds one. */ asking?: Asking | null; /** What has this one picked. */ pickedBy: string[]; /** What else goes with it. */ goes?: string[]; /** The level it's on, when it's a way to another. */ leaves?: { id: string; name: string } | null }) {
   const router = useRouter(), confirm = useConfirm(), { unit } = useTokenSpace();
   const [loaded, setLoaded] = useState(initial);
   const [typed, setTyped] = useState<Typed>(() => typedFrom(of.blanks, initial?.values ?? {}));
@@ -148,9 +148,12 @@ export function HeldEditor({ worldId, here, list, into = null, of, initial, pick
   const dirty = !loaded || JSON.stringify(typed) !== JSON.stringify(typedFrom(of.blanks, loaded.values));
   const set = (key: string) => (v: Typed[string]) => { setNote(null); setTyped((t) => ({ ...t, [key]: v })); };
 
+  // It leaves from the level it's on, whatever was said before.
+  const from = leaves && of.blanks.find((b) => b.leads === "from"), filled = () => ({ ...valuesFrom(of.blanks, typed, asking?.asks), ...(from ? { [from.key]: leaves.id } : {}) });
+
   /** Saves what's here, then goes back to where it's listed, or on to `then`. */
   const save = (then?: (saved: HeldThing, sent: HeldThing["values"]) => string) => start(async () => {
-    const values = valuesFrom(of.blanks, typed, asking?.asks), r = list === null ? await saveOwn(worldId, loaded!, values) : loaded ? await saveHeld(worldId, loaded, values) : await addHeld(worldId, { in: into ?? list, is: of.id, values });
+    const values = filled(), r = list === null ? await saveOwn(worldId, loaded!, values) : loaded ? await saveHeld(worldId, loaded, values) : await addHeld(worldId, { in: into ?? list, is: of.id, values });
     if (!r.ok) return setNote({ text: r.message, error: true });
     if (then) return router.push(then(r.value, values));
     if (!loaded) return router.push(here);
@@ -179,7 +182,7 @@ export function HeldEditor({ worldId, here, list, into = null, of, initial, pick
   /** Saves what's here so that it can be left: the thing as it is then, or nothing when it couldn't be. */
   const keep: Keep = async () => {
     if (!dirty || !loaded) return loaded;
-    const r = await saveHeld(worldId, loaded, valuesFrom(of.blanks, typed, asking?.asks));
+    const r = await saveHeld(worldId, loaded, filled());
     if (!r.ok) { setNote({ text: r.message, error: true }); return null; }
     setLoaded(r.value);
     setTyped(typedFrom(of.blanks, r.value.values));
@@ -193,6 +196,7 @@ export function HeldEditor({ worldId, here, list, into = null, of, initial, pick
         <Section title={of.name}>
           {!of.blanks.length && <p className="m-0 text-small text-fg-secondary">{of.name} has no fields in the system yet.</p>}
           {of.blanks.map((b) => {
+            if (leaves && b.leads === "from") return <div key={b.key} className="flex flex-col gap-1.5"><span className="text-label text-fg-secondary">{b.label}</span><p className="m-0 text-body text-fg">{leaves.name}, the level it’s on</p></div>;
             const id = `held-${b.key}`, can = picks[b.key] ?? [];
             if (!b.type) return <div key={b.key} className="flex flex-col gap-1.5"><span className="text-label text-fg-secondary">{b.label}</span><p className="m-0 text-small text-fg-muted">{about(b)}</p></div>;
             if (b.type === "condition") return <ConditionField key={b.key} id={id} b={b} of={of} thing={loaded?.name ?? `New ${of.name}`} asking={asking!} media={library} value={typed[b.key] as TypedAsk} set={set(b.key)} />;
@@ -202,7 +206,7 @@ export function HeldEditor({ worldId, here, list, into = null, of, initial, pick
             if (b.keys || b.many) return <div key={b.key} className="flex flex-col gap-1.5"><Several b={b} ways={ways} picks={can} media={library} id={id} typed={typed[b.key] as string[]} set={set(b.key)} /></div>;
             if (b.type === "media") return <div key={b.key} className="flex flex-col gap-1.5"><span className="text-label text-fg-secondary">{b.label}</span><Control b={b} picks={can} media={library} value={typed[b.key] as string} set={set(b.key)} /></div>;
             if (b.type === "pick") return <One key={b.key} id={id} label={b.label} b={b} under={null} ways={ways} picks={can} media={library} value={typed[b.key] as string} set={set(b.key)} />;
-            return <Field key={b.key} id={id} label={b.label} hint={b.place === "scale" ? `How many ${unit} across the picture is.` : b.light ? LIGHT_HINTS[b.light] : b.effect ? EFFECT_HINTS[b.effect] : undefined}><Control b={b} picks={can} media={library} value={typed[b.key] as string} set={set(b.key)} /></Field>;
+            return <Field key={b.key} id={id} label={b.label} hint={b.place === "scale" ? `How many ${unit} across the picture is.` : b.light ? LIGHT_HINTS[b.light] : b.effect ? EFFECT_HINTS[b.effect] : b.leads === "both" ? "Yes comes out at the nearest one there that leads back, no at the same position. Yes when it’s left open." : undefined}><Control b={b} picks={can} media={library} value={typed[b.key] as string} set={set(b.key)} /></Field>;
           })}
         </Section>
       </fieldset>

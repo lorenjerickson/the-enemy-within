@@ -54,6 +54,8 @@ const row = z.object({
   // What the engine reads a field of its own for, on a light or a level, and on an effect on a light. One that says something it no longer does says nothing.
   light: z.enum(["fades", "color", "without"]).optional().catch(undefined),
   effect: z.enum(["rate", "amount", "takes", "colors", "steady"]).optional().catch(undefined),
+  // What the engine reads a Level Transition's fields for.
+  leads: z.enum(["from", "to", "both"]).optional().catch(undefined),
   property: z.object({ root: key, via: key.optional(), owner: key, field: key, part: key.optional() }).optional(),
 });
 const definition = z.object({

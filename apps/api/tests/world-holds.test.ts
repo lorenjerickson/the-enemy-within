@@ -412,6 +412,26 @@ test("structures, hazards and what they block are in every system: a hazard says
   } finally { await s.t.app.close(); }
 });
 
+test("a way to another level says which it's on, which it leads to and whether it goes both ways; levels that lead to each other are kept, started and taken away one at a time", async () => {
+  const s = await start();
+  try {
+    const d = withBuiltIns(diagram([])) as any, card = (app: string) => d.cards.find((c: any) => c.app === app), [level, stairs] = [card("level").id, card("levelTransition").id];
+    card("world").rows.push({ id: "w-l", group: "Relationships", name: "levels", ref: level, type: "Level[]" }); card("level").rows.push(text("v-name", "name"));
+    await s.draw(d);
+    const w = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id, call = (path: string, method = "GET", json?: object) => s.t.call(w + path, s.gm, { method, ...(json ? { json } : {}) }), loose = async () => (await call("/holds/loose")).body;
+    assert.deepEqual((await loose()).can.find((c: any) => c.id === stairs).blanks.filter((b: any) => b.leads).map((b: any) => [b.key, b.type, b.leads, b.starts]), [["from", "pick", "from", null], ["to", "pick", "to", null], ["bidirectional", "yes-no", "both", true]]);
+    const on = async (name: string) => (await call("/holds", "POST", { in: "levels", is: level, values: { name } })).body, levels = [await on("Street"), await on("Cellar"), await on("Attic"), await on("Crypt")], line = { points: [{ x: 1, y: 1 }, { x: 5, y: 1 }] };
+    const ways: any[] = []; for (const a of levels) for (const b of levels) if (a !== b) { const r = await call("/holds", "POST", { in: { thing: a.id, field: "structures", under: null }, is: stairs, values: { line, from: a.id, to: b.id } }); assert.equal(r.status, 201); ways.push(r.body); }
+    assert.deepEqual([ways[0].values.from, ways[0].values.to, ways[0].values.bidirectional], [levels[0].id, levels[1].id, true]);
+    assert.equal((await call("/start", "POST", {})).body.problem, null);
+    // A level goes with its own ways off it, and nothing of the others.
+    const { revision } = (await call("/holds")).body.find((l: any) => l.key === "levels").things.find((x: any) => x.id === levels[1].id);
+    assert.equal((await s.t.call(`${w}/holds/${levels[1].id}`, s.gm, { method: "DELETE", ifMatch: revision })).status, 204);
+    const left = (await loose()).things.filter((x: any) => x.is === stairs);
+    assert.deepEqual([left.length, left.find((x: any) => x.id === ways[0].id).values.to, (await call("/holds")).body.find((l: any) => l.key === "levels").things.length], [9, null, 3]);
+  } finally { await s.t.app.close(); }
+});
+
 test("a color is kept as text like #ffd27f, so a Text field made one keeps it; what a field says about light has its own range", async () => {
   const s = await start();
   try {
