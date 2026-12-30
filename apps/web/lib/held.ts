@@ -31,21 +31,33 @@ const asked = (asks: HeldAsks | null, c: TypedAsk): HeldCondition | null => c &&
 export const typedFrom = (blanks: HeldBlank[], values: Record<string, HeldValue>): Typed =>
   Object.fromEntries(blanks.filter((b) => b.type).map((b) => {
     const v = b.key in values ? values[b.key]! : b.starts;
-    return [b.key, b.type === "condition" ? asksOf(v) : b.keys ? Object.fromEntries(b.keys.map((k) => [k, words((v as Record<string, Plain> | null)?.[k])])) : b.many ? ((v as Plain[] | null) ?? []).map(words) : words(v as Plain)];
+    return [b.key, b.type === "condition" ? asksOf(v) : b.type === "position" ? { x: words((v as Record<string, Plain> | null)?.x), y: words((v as Record<string, Plain> | null)?.y) } : b.keys ? Object.fromEntries(b.keys.map((k) => [k, words((v as Record<string, Plain> | null)?.[k])])) : b.many ? ((v as Plain[] | null) ?? []).map(words) : words(v as Plain)];
   }));
+/** Where something is, once both are filled in. */
+const spot = ({ x, y }: Record<string, string>): HeldValue => (x?.trim() && y?.trim() ? { x: Number(x), y: Number(y) } : null);
 /** What the form says, as it's saved: everything on it. An empty place in a list isn't in the list. */
 export const valuesFrom = (blanks: HeldBlank[], typed: Typed, asks: HeldAsks | null = null): Record<string, HeldValue> =>
   Object.fromEntries(blanks.filter((b) => b.type).map((b) => {
     const t = typed[b.key];
-    return [b.key, b.type === "condition" ? asked(asks, t as TypedAsk) : b.keys ? Object.fromEntries(b.keys.map((k) => [k, value(b.type, (t as Record<string, string>)[k] ?? "")])) : b.many ? (t as string[]).map((s) => value(b.type, s)).filter((x) => x !== null) : value(b.type, t as string)];
+    return [b.key, b.type === "condition" ? asked(asks, t as TypedAsk) : b.type === "position" ? spot(t as Record<string, string>) : b.keys ? Object.fromEntries(b.keys.map((k) => [k, value(b.type, (t as Record<string, string>)[k] ?? "")])) : b.many ? (t as string[]).map((s) => value(b.type, s)).filter((x) => x !== null) : value(b.type, t as string)];
   }));
 
-/** What a thing is called where it's one of several: by where it is, when it has no name of its own. `lists`: all that the world has. */
-export const nameIn = (lists: HeldList[], t: HeldThing): string => { const by = t.name === t.what || t.name === t.source?.name ? holderOf(lists, t.id) : undefined; return by ? `${t.name} (${by.name})` : t.name; };
+/**
+ * What a thing is called where it's one of several: when it has no name of its own, by what it puts somewhere if that's
+ * what it's for, and by where it is otherwise. `lists`: all that the world has.
+ */
+export const nameIn = (lists: HeldList[], t: HeldThing): string => {
+  if (t.name === t.what) {
+    const blanks = thingsIn(lists).find((x) => x.t.id === t.id)?.blanks ?? [], ones = blanks.filter((b) => b.type === "pick" && !b.many && !b.keys), what = blanks.some((b) => b.type === "position") && ones.length === 1 ? thingsIn(lists).find((x) => x.t.id === t.values[ones[0]!.key])?.t : undefined;
+    if (what && what.id !== t.id) return what.name;
+  } else if (t.name !== t.source?.name) return t.name;
+  const by = holderOf(lists, t.id);
+  return by ? `${t.name} (${by.name})` : t.name;
+};
 const thingsIn = (lists: HeldList[]) => [...new Map(lists.flatMap((l) => l.things.map((t) => [t.id, { t, blanks: l.can.find((c) => c.id === t.is)?.blanks ?? [] }] as const))).values()];
 const pickedIn = (b: HeldBlank, t: HeldThing): unknown[] => (b.type !== "pick" && b.type !== "condition" ? [] : [t.values[b.key]].flatMap((v): unknown[] => (v && typeof v === "object" ? Object.values("with" in v && b.type === "condition" ? (v as HeldCondition).with : v) : [v])));
 /** The first thing that has this one in a field. */
-const holderOf = (lists: HeldList[], id: string): HeldThing | undefined => { const has = (levels: boolean) => thingsIn(lists).find(({ t, blanks }) => blanks.some((b) => b.type === "pick" && (!levels || b.place === "levels") && pickedIn(b, t).includes(id)))?.t; return has(true) ?? has(false); };
+const holderOf = (lists: HeldList[], id: string): HeldThing | undefined => { const has = (levels: boolean) => thingsIn(lists).find(({ t, blanks }) => blanks.some((b) => b.type === "pick" && (!levels || b.place === "levels" || b.place === "placed") && pickedIn(b, t).includes(id)))?.t; return has(true) ?? has(false); };
 /** The way to one from what it lives in, the outermost first. */
 export function wayTo(lists: HeldList[], id: string): HeldThing[] {
   const way: HeldThing[] = [];
@@ -57,19 +69,20 @@ export const goesToo = (lists: HeldList[], id: string): HeldThing[] => {
   const all = thingsIn(lists), out = new Set(goes(new Map(all.map(({ t, blanks }) => [t.id, blanks.flatMap((b) => pickedIn(b, t)).filter((x): x is string => typeof x === "string")])), new Set(all.filter(({ t }) => t.in === "*").map(({ t }) => t.id)), id).slice(1));
   return all.filter(({ t }) => out.has(t.id)).map(({ t }) => t);
 };
-/** Whether a level is at a location other than this one. */
-const atAnother = (lists: HeldList[], id: string, me?: string) => thingsIn(lists).some(({ t, blanks }) => t.id !== me && blanks.some((b) => b.place === "levels" && pickedIn(b, t).includes(id)));
+/** Whether a level is at another location than this, or something placed is on another level. */
+const atAnother = (lists: HeldList[], id: string, me?: string) => thingsIn(lists).some(({ t, blanks }) => t.id !== me && blanks.some((b) => (b.place === "levels" || b.place === "placed") && pickedIn(b, t).includes(id)));
 /** One of the things to pick from; `copy`: picking it makes a copy, and `own`: it's the one that has the field's alone, so it goes when it's taken out. */
 export type Choice = { id: string; name: string; copy?: true; own?: true };
 /**
- * What can be picked for each field that picks: all that the world has of it, for a location's levels only what isn't
- * another's, and of a template what there is to copy and this thing's own. `me`: what has the fields.
+ * What can be picked for each field that picks: all that the world has of it, for a location's levels and what's placed on a
+ * level only what isn't another's, and of a template what there is to copy and this thing's own. `me`: what has the fields.
  */
 export const picksFor = (lists: HeldList[], blanks: HeldBlank[], me?: string): Record<string, Choice[]> => {
   const all = thingsIn(lists), has = (mine: boolean) => new Set(all.filter(({ t }) => (t.id === me) === mine).flatMap(({ t, blanks: its }) => its.filter((b) => b.type === "pick").flatMap((b) => pickedIn(b, t))));
   const [mine, others] = [has(true), has(false)];
   const choice = (b: HeldBlank, t: HeldThing): Choice | undefined => {
-    if (!b.of.includes(t.is) || (b.place === "levels" && atAnother(lists, t.id, me))) return undefined;
+    if (!b.of.includes(t.is) || ((b.place === "levels" || b.place === "placed") && atAnother(lists, t.id, me))) return undefined;
+    if (b.place === "placed" && !t.template) return { id: t.id, name: nameIn(lists, t), ...(mine.has(t.id) ? { own: true as const } : {}) };
     if (!t.template) return { id: t.id, name: nameIn(lists, t) };
     if (t.in === "*" && mine.has(t.id) && !others.has(t.id)) return { id: t.id, name: t.name, own: true };
     return t.source ? undefined : { id: t.id, name: `A copy of ${nameIn(lists, t)}`, copy: true };

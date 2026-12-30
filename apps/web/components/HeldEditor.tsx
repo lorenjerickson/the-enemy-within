@@ -1,6 +1,6 @@
 "use client";
 import { byName } from "@wanderlust/contracts";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import type { CreateHeld, HeldBlank, HeldList, HeldThing, MediaAsset } from "@wanderlust/contracts";
 import { Button, Field, Input, Section, Select } from "@wanderlust/ui";
@@ -9,7 +9,8 @@ import { addHeld, removeHeld, saveHeld, saveOwn } from "../app/holds-actions";
 import { savedAs, typedFrom, valuesFrom, type Choice, type Typed, type TypedAsk } from "../lib/held";
 import { useConfirm } from "./Confirm";
 import { ConditionField, type Asking } from "./ConditionField";
-import { LevelPicture } from "./LevelPicture";
+import type { Board } from "../lib/level-board";
+import { LevelBoard } from "./LevelBoard";
 import { MediaField } from "./MediaField";
 import { useTokenSpace } from "./SystemLists";
 
@@ -71,6 +72,19 @@ function Several({ b, ways, picks, media, id, typed, set }: { b: HeldBlank; ways
   );
 }
 
+/** Where something is: how far across the picture and how far down, or nowhere. */
+function Where({ b, unit, typed, set }: { b: HeldBlank; unit: string; typed: Record<string, string>; set: (v: Record<string, string>) => void }) {
+  return (
+    <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
+      <legend className="mb-1.5 p-0 text-label text-fg-secondary">{b.label}</legend>
+      <div className="flex items-center gap-2">
+        {([["x", "across"], ["y", "down"]] as const).map(([k, words]) => <label key={k} className="flex min-w-0 flex-1 items-center gap-1.5 text-small text-fg-muted"><Input type="number" step="any" aria-label={`${b.label}, ${words}`} value={typed[k] ?? ""} onChange={(e) => set({ ...typed, [k]: e.target.value })} /><span className="shrink-0">{unit} {words}</span></label>)}
+      </div>
+      {!typed.x?.trim() !== !typed.y?.trim() ? <p className="m-0 text-small text-fg-muted">Fill in both, or it isn’t anywhere.</p> : null}
+    </fieldset>
+  );
+}
+
 /** Why a field that holds something can't be filled in. */
 function about(b: HeldBlank): string | null {
   const what = `${b.keys ? "a map to " : b.many ? "a list of " : ""}${b.holds}`;
@@ -78,8 +92,9 @@ function about(b: HeldBlank): string | null {
   return null;
 }
 
+export type Keep = () => Promise<HeldThing | null>;
 /** One of the things a world holds, or a new one, or (with no `list`) the world itself: the fields its entity has, each by its type. Everything shown is saved. */
-export function HeldEditor({ worldId, here, list, into = null, of, initial, picks, media, asking = null, pickedBy, goes = [] }: { worldId: string; here: string; list: string | null; /** Where a new one is made, when that's in a field and not in a list. */ into?: Exclude<CreateHeld["in"], string> | null; of: Pick<HeldList["can"][number], "id" | "name" | "blanks">; initial: HeldThing | null; picks: Record<string, Choice[]>; media: MediaAsset[]; /** What a condition can be, when a field holds one. */ asking?: Asking | null; /** What has this one picked. */ pickedBy: string[]; /** What else goes with it. */ goes?: string[] }) {
+export function HeldEditor({ worldId, here, list, into = null, of, initial, picks, media, asking = null, pickedBy, goes = [], board = null, around }: { worldId: string; here: string; /** What's on a level, once it's one. */ board?: Board | null; /** What it's shown in, when it's beside something; `keep` saves it so that it can be left. */ around?: (form: ReactNode, keep: Keep) => ReactNode; list: string | null; /** Where a new one is made, when that's in a field and not in a list. */ into?: Exclude<CreateHeld["in"], string> | null; of: Pick<HeldList["can"][number], "id" | "name" | "blanks">; initial: HeldThing | null; picks: Record<string, Choice[]>; media: MediaAsset[]; /** What a condition can be, when a field holds one. */ asking?: Asking | null; /** What has this one picked. */ pickedBy: string[]; /** What else goes with it. */ goes?: string[] }) {
   const router = useRouter(), confirm = useConfirm(), { unit } = useTokenSpace();
   const [loaded, setLoaded] = useState(initial);
   const [typed, setTyped] = useState<Typed>(() => typedFrom(of.blanks, initial?.values ?? {}));
@@ -110,6 +125,22 @@ export function HeldEditor({ worldId, here, list, into = null, of, initial, pick
     });
   };
 
+  // Moved on the picture while it's open here: what's here is what it is now.
+  useEffect(() => {
+    if (dirty || !initial || !loaded || initial.revision <= loaded.revision) return;
+    setLoaded(initial);
+    setTyped(typedFrom(of.blanks, initial.values));
+  }, [initial, loaded, dirty, of]);
+
+  /** Saves what's here so that it can be left: the thing as it is then, or nothing when it couldn't be. */
+  const keep: Keep = async () => {
+    if (!dirty || !loaded) return loaded;
+    const r = await saveHeld(worldId, loaded, valuesFrom(of.blanks, typed, asking?.asks));
+    if (!r.ok) { setNote({ text: r.message, error: true }); return null; }
+    setLoaded(r.value);
+    setTyped(typedFrom(of.blanks, r.value.values));
+    return r.value;
+  };
   // A level is seen as it is on the form, saved or not.
   const at = (place: HeldBlank["place"]) => { const b = of.blanks.find((x) => x.place === place); return b ? String(typed[b.key] ?? "") : undefined; }, picture = at("picture");
   const form = (
@@ -121,6 +152,7 @@ export function HeldEditor({ worldId, here, list, into = null, of, initial, pick
             const id = `held-${b.key}`, can = picks[b.key] ?? [];
             if (!b.type) return <div key={b.key} className="flex flex-col gap-1.5"><span className="text-label text-fg-secondary">{b.label}</span><p className="m-0 text-small text-fg-muted">{about(b)}</p></div>;
             if (b.type === "condition") return <ConditionField key={b.key} id={id} b={b} of={of} thing={loaded?.name ?? `New ${of.name}`} asking={asking!} media={library} value={typed[b.key] as TypedAsk} set={set(b.key)} />;
+            if (b.type === "position") return <Where key={b.key} b={b} unit={unit} typed={typed[b.key] as Record<string, string>} set={set(b.key)} />;
             if (b.keys || b.many) return <div key={b.key} className="flex flex-col gap-1.5"><Several b={b} ways={ways} picks={can} media={library} id={id} typed={typed[b.key] as string[]} set={set(b.key)} /></div>;
             if (b.type === "media") return <div key={b.key} className="flex flex-col gap-1.5"><span className="text-label text-fg-secondary">{b.label}</span><Control b={b} picks={can} media={library} value={typed[b.key] as string} set={set(b.key)} /></div>;
             if (b.type === "pick") return <One key={b.key} id={id} label={b.label} b={b} under={null} ways={ways} picks={can} media={library} value={typed[b.key] as string} set={set(b.key)} />;
@@ -130,15 +162,16 @@ export function HeldEditor({ worldId, here, list, into = null, of, initial, pick
       </fieldset>
       <div className="flex items-center justify-end gap-3">
         {note && <span className={note.error ? "text-small text-danger" : "text-small text-success"} role={note.error ? "alert" : "status"}>{note.text}</span>}
-        {loaded && list !== null && <Button type="button" kind="danger" disabled={busy} onClick={remove}>Remove</Button>}
+        {loaded && !around && list !== null && <Button type="button" kind="danger" disabled={busy} onClick={remove}>Remove</Button>}
         <Button kind="primary" type="submit" disabled={busy || !dirty}>{loaded ? "Save" : `Add ${of.name}`}</Button>
       </div>
     </form>
   );
+  if (around) return around(form, keep);
   if (picture === undefined) return form;
   return (
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-      <LevelPicture url={assets.find((a) => a.id === picture)?.url ?? null} across={Number(at("scale")) || null} unit={unit} />
+      <LevelBoard worldId={worldId} board={board} url={assets.find((a) => a.id === picture)?.url ?? null} across={Number(at("scale")) || null} unit={unit} keep={keep} />
       {form}
     </div>
   );

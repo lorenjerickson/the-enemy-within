@@ -300,3 +300,36 @@ test("choosing a template makes a copy that says what it's from: neither changes
     assert.deepEqual([late.status, (await loose()).length], [409, n]);
   } finally { await s.t.app.close(); }
 });
+
+test("a level has what's placed on it: a copy at a spot, on one level, gone with its placement", async () => {
+  const s = await start();
+  try {
+    const drawn = withBuiltIns(diagram([{ ...entity("item", "Item", [text("i-name", "name")]), template: true } as never, entity("clue", "Discovery", [text("c-name", "name")]),
+      entity("spot", "Placement", [{ id: "p-thing", group: "Fields", name: "thing", type: "One of Item, Discovery", fieldType: { kind: "oneOf", of: ["item", "clue"] } } as never, { id: "p-at", group: "Fields", name: "position", type: "Position", fieldType: { kind: "primitive", name: "Position" } } as never])])) as any, card = (app: string) => drawn.cards.find((c: any) => c.app === app);
+    const many = (id: string, name: string, ref: string, of: string) => ({ id, group: "Relationships", name, ref, type: of + "[]" }), level = card("level").id;
+    card("world").rows.push(many("w-items", "items", "item", "Item"), many("w-levels", "levels", level, "Level")); card("level").rows.push(text("v-name", "name"), many("v-placed", "placements", "spot", "Placement"));
+    await s.draw(drawn);
+    const at = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id + "/holds";
+    const make = (json: object) => s.t.call(at, s.gm, { method: "POST", json }), change = (t: any, values: object) => s.t.call(`${at}/${t.id}`, s.gm, { method: "PATCH", ifMatch: t.revision, json: { values } }), loose = async () => (await s.t.call(at + "/loose", s.gm)).body, levels = async () => (await s.t.call(at, s.gm)).body.find((l: any) => l.key === "levels");
+    const chest = (await make({ in: "items", is: "item", values: { name: "Chest" } })).body, [street, yard] = [(await make({ in: "levels", is: level, values: { name: "Street" } })).body, (await make({ in: "levels", is: level, values: { name: "Yard" } })).body];
+    const can = (await loose()).can;
+    assert.deepEqual([can.find((c: any) => c.id === level).blanks.find((b: any) => b.key.includes("placements") || b.label === "Placements").place, can.find((c: any) => c.id === "spot").blanks.map((b: any) => b.type)], ["placed", ["pick", "position"]]);
+    const placed = await make({ in: { thing: street.id, field: "placements", under: null }, is: "spot", values: { thing: chest.id, position: { x: 40, y: 12.5 } } });
+    assert.equal(placed.status, 201, JSON.stringify(placed.body));
+    const its = (await loose()).things.find((t: any) => t.is === "item");
+    assert.deepEqual([placed.body.values, its.source.name], [{ thing: its.id, position: { x: 40, y: 12.5 } }, "Chest"]);
+    // Moved, it's the same chest.
+    const moved = await change(placed.body, { thing: its.id, position: { x: 0, y: 3 } });
+    assert.deepEqual([moved.status, moved.body.values, (await loose()).things.length], [200, { thing: its.id, position: { x: 0, y: 3 } }, 2]);
+    assert.equal((await change(moved.body, { thing: its.id, position: { x: "far", y: 3 } })).status, 400);
+    const two = await change(yard, { name: "Yard", placements: [placed.body.id] });
+    assert.deepEqual([two.status, two.body.message.endsWith("is already on Street.")], [400, true]);
+    // Off the level, it's gone, with the chest that was only there. The one it was copied from isn't.
+    const now = (await levels()).things.find((t: any) => t.id === street.id);
+    assert.equal((await change(now, { name: "Street", placements: [] })).status, 200);
+    assert.deepEqual([(await loose()).things, (await s.t.call(at, s.gm)).body.find((l: any) => l.key === "items").things.map((t: any) => t.name)], [[], ["Chest"]]);
+    const again = (await make({ in: { thing: street.id, field: "placements", under: null }, is: "spot", values: { thing: chest.id, position: { x: 1, y: 1 } } })).body;
+    assert.equal((await s.t.call(`${at}/${again.id}`, s.gm, { method: "DELETE", ifMatch: again.revision })).status, 204);
+    assert.deepEqual([(await loose()).things, (await levels()).things.find((t: any) => t.id === street.id).values.placements], [[], []]);
+  } finally { await s.t.app.close(); }
+});

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { HeldAsks, HeldBlank, HeldList } from "@wanderlust/contracts";
 import { downOf, far, roundLength } from "../lib/level-scale";
+import { boardOf, within } from "../lib/level-board";
 import { savedAs, givesFor, goesToo, nameIn, wayTo, pickedBy, picksFor, typedFrom, valuesFrom } from "../lib/held.ts";
 
 const blank = (key: string, type: HeldBlank["type"], more: Partial<HeldBlank> = {}): HeldBlank => ({ key, label: key, type, holds: "", choices: [], many: false, keys: null, starts: null, from: [], of: [], ...more });
@@ -79,4 +80,22 @@ test("of a template there's what to copy and the thing's own, and once it's save
     t("Sword", "items", "item", { template: true }), t("Own", "*", "item", { template: true, source: { id: "Sword", name: "Sword" } }), t("Bos", "*", "item", { template: true, source: { id: "Sword", name: "Sword" } })] }];
   assert.deepEqual(picksFor(lists, [gear], "Ann").gear, [{ id: "Sword", name: "A copy of Sword", copy: true }, { id: "Own", name: "Own", own: true }]);
   assert.deepEqual([savedAs("Sword", { gear: ["Own", "Sword"] }, { gear: ["Own", "New"] }), savedAs("Sword", { one: "Sword" }, { one: "New" }), savedAs("Own", { gear: ["Own"] }, { gear: ["Own"] })], ["New", "New", "Own"]);
+});
+
+test("a spot is filled in as two numbers, and is nowhere until both are", () => {
+  const at = [blank("at", "position")];
+  assert.deepEqual([typedFrom(at, { at: { x: 4, y: 0 } }), typedFrom(at, {})], [{ at: { x: "4", y: "0" } }, { at: { x: "", y: "" } }]);
+  assert.deepEqual([{ x: "4", y: "0" }, { x: "4", y: "" }].map((v) => valuesFrom(at, { at: v })), [{ at: { x: 4, y: 0 } }, { at: null }]);
+});
+
+test("a level's board has what can be put on it and what's there, called by what it is", () => {
+  const t = (id: string, where: string, is: string, more = {}) => ({ id, in: where, is, what: is, name: id, revision: 1, values: {}, onMaps: [], ...more });
+  const can = [{ id: "level", name: "Level", onMap: false, blanks: [blank("placements", "pick", { of: ["spot"], many: true, place: "placed" }), blank("lights", "pick", { of: ["light"], many: true, place: "placed" }), blank("notes", "pick", { of: ["note"], many: true })] },
+    { id: "spot", name: "Placement", onMap: false, blanks: [blank("thing", "pick", { of: ["item", "clue"] }), blank("position", "position")] }, { id: "light", name: "Light", onMap: false, blanks: [blank("at", "position"), blank("reach", "number")] }, { id: "note", name: "Note", onMap: false, blanks: [] }, { id: "item", name: "Item", onMap: false, blanks: [] }];
+  const spot = (id: string, thing: string | null, position: object | null) => t(id, "*", "spot", { name: "spot", values: { thing, position } }), level = t("Street", "*", "level", { values: { placements: ["p1", "p2"], lights: ["l1"], notes: [] } });
+  const lists: HeldList[] = [{ key: "*", label: "", can, things: [t("Chest", "items", "item", { template: true }), t("Mine", "*", "item", { template: true, name: "Chest", source: { id: "Chest", name: "Chest" } }), spot("p1", "Mine", { x: 3, y: 4 }), spot("p2", null, null), t("l1", "*", "light", { name: "Torch", values: { at: { x: 0, y: 0 } } }), level] }];
+  const b = boardOf(lists, can, level);
+  assert.deepEqual(b.tools.map((x) => [x.name, x.field, x.position, x.what?.choices.map((c) => c.name)]), [["Placement", "placements", "position", ["A copy of Chest"]], ["Light", "lights", "at", undefined]]);
+  assert.deepEqual(b.placed.map((x) => [x.name, x.at]), [["Chest", { x: 3, y: 4 }], ["spot (Street)", null], ["Torch", { x: 0, y: 0 }]]);
+  assert.deepEqual([within({ x: -3, y: 81.26 }, 120, 80), within({ x: 40.26, y: 12.04 }, 120, 80)], [{ x: 0, y: 80 }, { x: 40.3, y: 12 }]);
 });

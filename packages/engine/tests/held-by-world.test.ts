@@ -164,3 +164,11 @@ test("a template is copied when it's chosen, with the templates in it and what's
   assert.deepEqual([leftBy(p, all, had, { ...had, values: { guards: [] } }), leftBy(p, all, had, had)], [["b2", "r2"], []]);
   assert.deepEqual(leftBy(p, [...all], one("crypt", LIVES, "lair", { guards: ["bones"] }), had), [], "one the GM wrote stays");
 });
+
+test("where something is is filled in as how far across and down, and the rules get it as a position; nowhere is nothing", () => {
+  const p = { kinds: { world: { name: "World", drawn: true, fields: { spots: { type: "spot[]", name: "spots" } } }, spot: { name: "Spot", drawn: true, fields: { at: { type: "position", name: "at" }, path: { type: "position[]", name: "path" } } } }, lists: {}, diagram: { cards: [{ id: "world", app: "world", name: "World", kind: "entity", rows: [] }] } };
+  assert.deepEqual(blanksOf(p, "spot").map((x) => [x.key, x.type, x.starts]), [["at", "position", null], ["path", null, null]]);
+  assert.deepEqual([{ at: { x: 3.5, y: 0 } }, { at: null }].map((v) => cantFill(p, "spot", v)), [undefined, undefined]);
+  for (const at of [3, { x: 1 }, { x: 1, y: "2" }, { x: 1, y: 2, z: 3 }]) assert.match(cantFill(p, "spot", { at } as never)!, /^At has to be a spot/);
+  assert.deepEqual(inLists(p, [one("a", "spots", "spot", { at: { x: 3.5, y: 0 } }), one("b", "spots", "spot", { at: null })])[0]!.things.map((t) => t.thing), [{ $id: "thing:a", $is: "spot", at: { $is: "position", x: 3.5, y: 0 } }, { $id: "thing:b", $is: "spot" }]);
+});

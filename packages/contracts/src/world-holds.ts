@@ -13,11 +13,11 @@ export type HeldValue = z.infer<typeof HeldValue>;
 export const HeldBlank = z.object({
   key: z.string(), label: z.string(),
   /** Null when it holds something that can't be filled in here; `holds` says what. */
-  type: z.enum(["number", "text", "yes-no", "dice", "choice", "pick", "media", "condition"]).nullable(), holds: z.string(),
+  type: z.enum(["number", "text", "yes-no", "dice", "choice", "pick", "media", "condition", "position"]).nullable(), holds: z.string(),
   /** One of the app's own, which the app gives a condition's input by itself. */
   app: z.string().optional(),
-  /** What the engine reads it for: a location's levels, or a level's picture and how far across that is. */
-  place: z.enum(["levels", "picture", "scale"]).optional(),
+  /** What the engine reads it for: a location's levels, or a level's picture, how far across that is, and what's placed on it. */
+  place: z.enum(["levels", "picture", "scale", "placed"]).optional(),
   /** A `pick` is the id of one of the world's things that's one of these entities; `from`, which of World's lists have some. `media` is the id of something in the world's media library. */
   from: z.array(z.object({ key: z.string(), label: z.string() })), of: z.array(z.string()),
   choices: z.array(z.string()), many: z.boolean(), keys: z.array(z.string()).nullable(), starts: HeldValue,

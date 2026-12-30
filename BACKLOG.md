@@ -6,6 +6,10 @@
 
 ## System diagrams · 2026-12-24
 
+**Placing things on a level.** Loren: "let's continue with bite 3". A level's page has its picture with what's placed on it. "Add Placement", choose what it is, click where it goes: that makes a placement the level owns, with a copy of the template at that spot, and its fields open beside the picture. Dragging changes the placement's position. Off the level, the placement goes, with a copy that was only in it. What can be placed is any entity with a Position field that the level has a relationship to; a Position field is filled in as how far across and down. Built on `slice/placing`, not merged.
+- Next: a type for shapes, for walls, doors, level transitions, terrain and hazards. Loren's to choose first.
+- Known: changing a level's scale moves what's on it relative to the picture. "Can be on a map" stays until runs use levels.
+
 **Templates: choosing one makes a copy.** Loren: "maybe it would be easier to mark entities that are templates", "minimally a granted item should record its source", and "i don't think that updating placed entity copies should be assumed". An entity is marked Template on the canvas, and so are its kinds. In a world, choosing one of its things in any field makes a copy that belongs to what has the field, with copies of the templates in it and of what's only in it. The copy records its source, and neither changes the other afterwards. A new one made in a field is that thing's own too, and isn't in World's list. Taken out and saved, a copy is gone. What a condition is asked about is the very thing, never a copy. Merged into local main 2026-12-29 on Loren's "merge 2 first tho" (`debf016c`), not pushed.
 
 - Next: placing on a level.
