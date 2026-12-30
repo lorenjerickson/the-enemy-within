@@ -1,3 +1,4 @@
+import { isAppRow } from "@wanderlust/engine/system/platform";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Diagram, SystemView } from "@wanderlust/contracts";
 import { type Card, moveValue, nameValue, removeValue } from "../lib/diagram";
@@ -30,7 +31,7 @@ export function EnumRows({ card, doc, list, edit, say }: { card: Card; doc: Diag
         const users = usedBy(r.name), why = users.length ? `“${r.name}” is used by ${users.join(" and ")}, so it can't be renamed or removed.` : undefined;
         // What the canvas draws follows a value's new name, so that only keeps it from being removed.
         const kept = () => { const drawn = why ? [] : valueUsers(doc, r.id); return why ?? (drawn.length ? `“${r.name}” is used by ${drawn.join(" and ")}, so it can't be removed.` : undefined); };
-        return [...(next === i ? [typing(i)] : []), <div key={r.id} className="sg-enum-value">
+        return [...(next === i ? [typing(i)] : []), isAppRow(card, r) ? <div key={r.id} className="sg-edit-row sg-own"><b>{r.name}</b><span className="sg-muted">in every system</span></div> : <div key={r.id} className="sg-enum-value">
           <ValueName label={"Value " + (i + 1)} value={r.name} locked={why} say={say} done={(text, on) => name(i, text, false, on)} />
           <button type="button" className="nodrag nopan" aria-label={`Move ${r.name} up`} disabled={i === 0} onClick={() => edit((c) => moveValue(c, i, -1))}>↑</button>
           <button type="button" className="nodrag nopan" aria-label={`Move ${r.name} down`} disabled={i === card.rows.length - 1} onClick={() => edit((c) => moveValue(c, i, 1))}>↓</button>

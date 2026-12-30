@@ -421,7 +421,7 @@ export function prune(doc: Diagram) {
   syncOwn(doc);
   // What an entity starts with goes with the fields, keys and entities it's about, and so does what's in use.
   for (const c of doc.cards) {
-    for (const r of c.rows) { if (r.inUse && !canBeInUse(r)) delete r.inUse; if (r.grantor && !canBeGrantor(doc, c, r)) delete r.grantor; if (r.opens && !canOpen(doc, c, r)) delete r.opens; if (r.stopsArea && !canStopArea(doc, c, r)) delete r.stopsArea; }
+    for (const r of c.rows) { if (r.inUse && !canBeInUse(r)) delete r.inUse; if (r.grantor && !canBeGrantor(doc, c, r)) delete r.grantor; }
     if (!c.values) continue;
     const fields = startFields(doc, c);
     c.values = Object.fromEntries(Object.entries(c.values).filter(([k, v]) => canStart(fields.find((f) => f.key === k), v)));
@@ -872,22 +872,22 @@ export const canBeInUse = (r: Row) => typeUses(r.fieldType).some((u) => u.kind =
 /** Whether a field of an action can be what granted it. */
 export const canBeGrantor = (doc: Diagram, c: Card, r: Row) => r.group === "Fields" && (r.fieldType?.kind === "entity" || r.fieldType?.kind === "oneOf") && !!actionEventOf(doc.cards, c);
 const isPlainType = (r: Row, name: string) => r.group === "Fields" && r.fieldType?.kind === "primitive" && r.fieldType.name === name;
-/** Whether a field can say that a line on a map is open: a yes or no, of something that is one or that a kind of it is. */
-export const canOpen = (doc: Diagram, c: Card, r: Row) => (isPlainType(r, "Boolean") || (r.group === "Fields" && !r.fieldType && r.type === "Boolean")) && isOnMapAs(doc, c, "Line");
-/** Whether something has a field of this type on a map, or a kind of it has. */
-const isOnMapAs = (doc: Diagram, c: Card, type: "Line" | "Area") => [...lineage(doc.cards, c), ...doc.cards.filter((x) => lineage(doc.cards, x).includes(c))].some((x) => x.rows.some((y) => isPlainType(y, type)));
 /** What the engine reads one of its own fields for. */
 export function readsFor(c: Card, r: Row): string {
   const place = placeField(c, r), held = r.fieldType?.kind === "list" && r.fieldType.of.kind === "entity";
   if (place) return { levels: "The engine finds its levels here.", picture: "The engine shows this as the level.", scale: "How far across the picture is. The engine measures by it." }[place];
   if (r.light) return { fades: "How fast its light fades, 0 to 24.", color: "The color of its light.", without: "How light it is with no lights on, 0 to 1." }[r.light];
   if (r.effect) return { rate: "How many times a second it changes, 0 to 20.", amount: "How much it changes, 0 to 1.", takes: "How many seconds each change takes.", colors: "The colors it changes to.", steady: "In a steady beat. Otherwise it’s at random." }[r.effect];
-  return c.app === "level" && held ? "The engine lights the level with these." : c.app === "light" ? (held ? "What moves or changes its light." : "Where its light falls.") : "The app fills this in.";
+  if (c.app === "level" && held) return "The engine draws these on the level.";
+  const reads: Record<string, string> = {
+    mapStructure: "What it stops while it isn’t open.", "door line": "Where it is on the level.", "window line": "Where it is on the level.", "wall line": "Where it is on the level.", "levelTransition line": "Where it is on the level.",
+    openable: "Whether it can be opened.", locked: "Whether it’s locked.", "levelTransition level": "The level at this end.", bidirectional: "Whether it goes both ways.", "hazard area": "How far it reaches.",
+  };
+  if (r.opens) return "While it’s yes, its line is drawn open and stops nothing.";
+  if (r.stopsArea) return "What stops its area: a structure that stops any of the same.";
+  const said = reads[c.app + (r.fieldType?.kind === "entity" ? " level" : isPlainType(r, "Line") ? " line" : isPlainType(r, "Area") ? " area" : "")] ?? (["door", "window", "levelTransition"].includes(c.app ?? "") ? reads[r.name.trim().toLowerCase()] : undefined);
+  return said ?? (c.app === "light" ? (held ? "What moves or changes its light." : "Where its light falls.") : "The app fills this in.");
 }
-/** The enum a field has a yes or no for each value of. */
-const yesNoBy = (r: Row) => (r.group === "Fields" && r.fieldType?.kind === "map" && r.fieldType.value.kind === "primitive" && r.fieldType.value.name === "Boolean" ? r.fieldType.key : undefined);
-/** Whether a field can say what stops the area of what has it: a yes or no for each thing that something with a line has a yes or no for too. */
-export const canStopArea = (doc: Diagram, c: Card, r: Row) => { const by = yesNoBy(r); return !!by && isOnMapAs(doc, c, "Area") && !isOnMapAs(doc, c, "Line") && doc.cards.some((x) => x.rows.some((y) => yesNoBy(y) === by) && isOnMapAs(doc, x, "Line")); };
 /** Wires an entity to an action it grants, or says why not. */
 export function grant(doc: Diagram, card: Card, action: Card, moved?: Row): string | undefined {
   if (action.kind !== "entity") return "Only an entity can be granted.";

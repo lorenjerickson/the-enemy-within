@@ -13,10 +13,11 @@ const holding = (name: string, card: Card, more = {}) => ({ ...row("Fields", nam
 
 test("a new system has them all, connected, and nothing else", () => {
   const doc = of();
-  assert.deepEqual(doc.cards.map((c) => c.name), ["User", "System", "World", "Campaign", "Run", "Location", "Level", "Light", "Light Effect", "Flicker", "Color Change", "Toggle", "Range Change", "Falloff Change", "Platform"]);
-  assert.deepEqual([the(doc, "user"), the(doc, "system"), the(doc, "world"), the(doc, "campaign"), the(doc, "run"), the(doc, "location"), the(doc, "level")].map(says), [[], [], ["system: System"], ["world: World"], ["campaign: Campaign", "characterJoined: run:Run", "stateChanged: run:Run"], ["levels: List of Level"], ["picture: Media", "scale: Number", "illuminationLevel: Number", "lights: List of Light"]]);
+  assert.deepEqual(doc.cards.map((c) => c.name), ["User", "System", "World", "Campaign", "Run", "Location", "Level", "Light", "Light Effect", "Flicker", "Color Change", "Toggle", "Range Change", "Falloff Change", "Blocking Type", "Map Structure", "Door", "Window", "Wall", "Level Transition", "Hazard", "Platform"]);
+  assert.deepEqual([the(doc, "user"), the(doc, "system"), the(doc, "world"), the(doc, "campaign"), the(doc, "run"), the(doc, "location"), the(doc, "level")].map(says), [[], [], ["system: System"], ["world: World"], ["campaign: Campaign", "characterJoined: run:Run", "stateChanged: run:Run"], ["levels: List of Level"], ["picture: Media", "scale: Number", "illuminationLevel: Number", "lights: List of Light", "structures: List of Map Structure", "hazards: List of Hazard"]]);
   assert.deepEqual(["light", "lightEffect", "flicker", "colorChange", "toggle", "rangeChange", "falloffChange"].map((is) => says(the(doc, is))), [["area: Area", "color: Color", "fallOff: Number", "effects: List of Light Effect"], ["speed: Number", "steady: Boolean"], ["strength: Number"], ["colors: List of Color", "duration: Number"], ["duration: Number"], ["strength: Number"], ["strength: Number"]]);
-  assert.ok(doc.cards.filter((c) => c.kindOf).every((c) => c.kindOf === the(doc, "lightEffect").id));
+  assert.deepEqual(["blockingType", "mapStructure", "door", "window", "wall", "levelTransition", "hazard"].map((is) => says(the(doc, is))), [["movement: ", "vision: ", "hearing: ", "smell: ", "light: "], ["blocks: Map of Blocking Type to Boolean"], ["line: Line", "openable: Boolean", "open: Boolean", "locked: Boolean"], ["line: Line", "openable: Boolean", "open: Boolean", "locked: Boolean"], ["line: Line"], ["line: Line", "from: Level", "to: Level", "bidirectional: Boolean"], ["area: Area", "blockedBy: Map of Blocking Type to Boolean"]]);
+  assert.ok(doc.cards.filter((c) => c.kindOf).every((c) => c.kindOf === the(doc, ["door", "window", "wall", "levelTransition"].includes(c.app!) ? "mapStructure" : "lightEffect").id));
   assert.deepEqual(says(the(doc, "platform")), ["users: List of User", "admin: User", "systems: List of System", "worlds: List of World", "worldReady: world:World, gmUser:User", "createWorld: system:System, gmUser:User", "startWorld: world:World"]);
   assert.equal(withOwn(doc), doc);
   for (const c of doc.cards) assert.match(removalProblem(doc, c)!, /is the app’s own, so it can’t be removed/);
@@ -36,8 +37,8 @@ test("a Location and a Map Level drawn already are those, and the fields the eng
   const level = entity("Map Level", 0, 0, [typed("name", "Text"), typed("backgroundImage", "Media"), typed("scale", "Number")]), map = entity("Map", 0, 0, [{ ...row("Relationships", "levels", "Map Level[]"), ref: level.id } as never]), place = entity("Location", 0, 0, [typed("name", "Text"), { ...row("Relationships", "floors", "Map Level[]"), ref: level.id } as never]);
   const doc = of([level, map, place]), l = the(doc, "level"), at = the(doc, "location");
   assert.deepEqual([l.id, l.name, at.id], [level.id, "Level", place.id]);
-  assert.deepEqual([says(l), says(at), says(doc.cards.find((c) => c.id === map.id)!)], [["name: Text", "backgroundImage: Media", "scale: Number", "illuminationLevel: Number", "lights: List of Light"], ["name: Text", "floors: List of Level"], ["levels: Level[]"]]);
-  assert.deepEqual([l.rows.map((r) => isAppRow(l, r)), at.rows.map((r) => isAppRow(at, r)), l.rows.map((r) => r.id)], [[false, true, true, true, true], [false, true], [...level.rows.map((r) => r.id), "app-level-illumination", "app-level-lights"]]);
+  assert.deepEqual([says(l), says(at), says(doc.cards.find((c) => c.id === map.id)!)], [["name: Text", "backgroundImage: Media", "scale: Number", "illuminationLevel: Number", "lights: List of Light", "structures: List of Map Structure", "hazards: List of Hazard"], ["name: Text", "floors: List of Level"], ["levels: Level[]"]]);
+  assert.deepEqual([l.rows.map((r) => isAppRow(l, r)), at.rows.map((r) => isAppRow(at, r)), l.rows.map((r) => r.id)], [[false, true, true, true, true, true, true], [false, true], [...level.rows.map((r) => r.id), "app-level-illumination", "app-level-lights", "app-level-structures", "app-level-hazards"]]);
   assert.equal(withOwn(doc), doc);
 });
 
@@ -47,9 +48,24 @@ test("a Light and a Light Effect drawn already are those, with the fields the en
   const level = entity("Level", 0, 0, [typed("illuminationLevel", "Number", { light: "without" }), typed("scale", "Number"), typed("backgroundColor", "Color"), many("lights", light)]), place = entity("Location", 0, 0, [many("levels", level)]);
   const doc = of([effect, light, level, place]), l = the(doc, "light"), e = the(doc, "lightEffect"), at = the(doc, "level");
   assert.deepEqual([l.id, e.id, l.onMap, e.template], [light.id, effect.id, true, true]);
-  assert.deepEqual([l, e, at].map((c) => c.rows.map((r) => `${r.name}: ${r.type}${isAppRow(c, r) ? " *" : ""}`)), [["area: Area *", "color: Color *", "fallOff: Number *", "reach: Number", "effect: List of Light Effect *"], ["type: Text", "name: Text", "speed: Number *", "steady: Boolean *"], ["illuminationLevel: Number *", "scale: Number *", "backgroundColor: Color", "lights: List of Light *", "picture: Media *"]]);
+  assert.deepEqual([l, e, at].map((c) => c.rows.map((r) => `${r.name}: ${r.type}${isAppRow(c, r) ? " *" : ""}`)), [["area: Area *", "color: Color *", "fallOff: Number *", "reach: Number", "effect: List of Light Effect *"], ["type: Text", "name: Text", "speed: Number *", "steady: Boolean *"], ["illuminationLevel: Number *", "scale: Number *", "backgroundColor: Color", "lights: List of Light *", "picture: Media *", "structures: List of Map Structure *", "hazards: List of Hazard *"]]);
   assert.deepEqual([l.rows.slice(0, 5).map((r) => r.id), e.rows[0]!.effect, "does" in e.rows[0]!, the(doc, "flicker").kindOf], [light.rows.map((r) => r.id), undefined, false, effect.id]);
   assert.equal(withOwn(doc), doc);
+});
+
+test("the structures, the hazard and the enum drawn already are those, as they were filled in; a Door that's a kind of something else isn't", () => {
+  const typed = (name: string, type: string, more = {}) => ({ ...row("Fields", name, type), fieldType: { kind: "primitive", name: type }, ...more }) as never, many = (name: string, to: Card) => ({ ...row("Relationships", name, to.name + "[]"), ref: to.id }) as never;
+  const types = { ...entity("Blocking Type", 0, 0, ["movement", "vision", "hearing", "smell", "light"].map((n) => row("Values", n))), kind: "enum" as const }, by = (name: string, more = {}) => ({ ...row("Fields", name, "Map of Blocking Type to Boolean"), fieldType: { kind: "map", key: types.id, value: { kind: "primitive", name: "Boolean" } }, ...more }) as never;
+  const made = { ...entity("Map Structure", 0, 0, [by("blocks"), typed("name", "Text")]), template: true, onMap: true }; made.values = { [`${made.rows[0]!.id}/${types.rows[4]!.id}`]: true };
+  const door = { ...entity("Door", 0, 0, [typed("path", "Line"), typed("openable", "Boolean"), typed("open", "Boolean", { opens: true }), typed("locked", "Boolean")]), kindOf: made.id }, window = { ...entity("Window", 0, 0), kindOf: made.id, values: { [`${made.rows[0]!.id}/${types.rows[4]!.id}`]: false } };
+  const hazard = entity("Hazard", 0, 0, [typed("area", "Area"), by("blockedBy", { stopsArea: true }), { ...row("Publishes", "entered"), comes: "enters" } as never]), level = entity("Level", 0, 0, [many("structures", made), many("hazards", hazard)]), place = entity("Location", 0, 0, [many("levels", level)]);
+  const doc = of([types, made, door, window, hazard, level, place]);
+  assert.deepEqual(["blockingType", "mapStructure", "door", "window", "hazard"].map((is) => the(doc, is).id), [types, made, door, window, hazard].map((c) => c.id));
+  assert.deepEqual([the(doc, "mapStructure"), the(doc, "door"), the(doc, "hazard"), the(doc, "level")].map((c) => c.rows.slice(0, 4).map((r) => r.name + (isAppRow(c, r) ? " *" : ""))), [["blocks *", "name"], ["path *", "openable *", "open *", "locked *"], ["area *", "blockedBy *", "entered"], ["structures *", "hazards *", "picture *", "scale *"]]);
+  assert.deepEqual([the(doc, "mapStructure").values, the(doc, "door").values, Object.entries(the(doc, "window").values!).filter(([k]) => k.includes("/"))], [made.values, undefined, Object.entries(window.values)]);
+  assert.equal(withOwn(doc), doc);
+  const other = entity("Furniture", 0, 0), shut = { ...entity("Door", 0, 0), kindOf: other.id }, both = of([other, shut]);
+  assert.deepEqual([both.cards.find((c) => c.id === shut.id)!.app, the(both, "door").name], [undefined, "Map Door"]);
 });
 
 test("an action called Light isn't one, and a kind of the designer's own under Flicker is still a kind of Light Effect", () => {

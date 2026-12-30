@@ -14,7 +14,7 @@ test("one event says what was chosen, whatever it is, and each choice has its ow
         event("by", "moved by someone", "mover:Creature, how:Text, who:Creature"), event("to", "went to a place", "mover:Creature, place:Place"), event("tell", "told", "about:One of Creature, Place"),
         handles("r-go", "Go", "creature", "dec"), ...kinds.map((k) => handles("r-" + k, k, "creature", "dec"))])];
     await s.draw(diagram(model));
-    const sys = s.sys, list = sys.vocabulary.enums[0].id;
+    const sys = s.sys, list = sys.vocabulary.enums.find((e: any) => e.name !== "Blocking Type").id;
     const strategy = (name: string, test: (x: string) => object[]) => s.make("condition", name, [{ id: "act", name: "act", type: "action" }], [n("as", "isa", [{ from: "inputs", port: "act" }], { pick: "move" }), n("r", "read", [{ from: "as" }], { path: ["strategy"] }), ...test("r")]);
     const is = Object.fromEntries(await Promise.resolve(kinds).then(async (ks) => { const all: [string, any][] = []; for (const k of ks) all.push([k, await strategy("Strategy is " + k, (r) => [n("l", "enum", [], { list }), n("p", "select", [{ from: "l" }], { pick: k }), n("e", "equals", [{ from: r }, { from: "p" }]), n("result", "result", [{ from: "e" }])])]); return all; }));
     const plainMove = await strategy("No strategy", (r) => [n("e", "equals", [{ from: r }, { value: null }]), n("b", "all", [{ from: "as", port: "is" }, { from: "e" }]), n("result", "result", [{ from: "b" }])]);

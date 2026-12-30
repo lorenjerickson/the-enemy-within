@@ -5,10 +5,11 @@
  * it it's ready, and a run is told of each character that joins it, and that something in it has changed. What anything in the game is stays the designer's.
  * Location and Level are too, because the engine draws levels and measures on them. The world has as many as the GM makes: the
  * engine only relies on a location's levels, and a level's picture and how far across that is. So are lights and what moves
- * them (lights-built-in.ts).
+ * them, what's built on a level and its hazards (lights-built-in.ts, structures-built-in.ts).
  */
 import { canBeOnMap, onlyOnMap } from "./kinds.ts";
-import { isLit, LIT_NAMES, type Lit, putLights } from "./lights-built-in.ts";
+import { LIT_NAMES, type Lit, putLights } from "./lights-built-in.ts";
+import { type Built, putStructures, STRUCTURE_NAMES } from "./structures-built-in.ts";
 type Type = { kind: string; id?: string; name?: string; of?: { kind: string; id?: string } | string[] };
 type Row = { id: string; group: string; name: string; type: string; fieldType?: Type; event?: string; app?: true; ref?: string; comes?: string };
 type Card = { id: string; name: string; kind: string; app?: string; kindOf?: string; onMap?: boolean; stands?: string; position: { x: number; y: number }; rows: Row[]; publish?: { event: string }; mutation?: { field?: string } };
@@ -27,10 +28,10 @@ const BUILT: { is: BuiltIn; name: string; mark?: string; was: string[]; knows?: 
   { is: "run", name: "Run", mark: "instance", was: ["run", "campaign instance"], knows: "campaign", held: "platform-campaignInstances" },
 ];
 /** What each is called. */
-export const BUILT_NAMES = { ...Object.fromEntries(BUILT.map((b) => [b.is, b.name])), location: "Location", level: "Level", ...LIT_NAMES } as Record<BuiltIn | Place | Lit, string>;
+export const BUILT_NAMES = { ...Object.fromEntries(BUILT.map((b) => [b.is, b.name])), location: "Location", level: "Level", ...LIT_NAMES, ...STRUCTURE_NAMES } as Record<BuiltIn | Place | Lit | Built, string>;
 export const isPlace = (c: { app?: string }): boolean => c.app === "location" || c.app === "level";
 /** One of the app's own that the GM makes, and that a designer can have kinds of. */
-export const isMade = (c: { app?: string }): boolean => isPlace(c) || isLit(c);
+export const isMade = (c: { app?: string }): boolean => isPlace(c) || (!!c.app && (Object.hasOwn(LIT_NAMES, c.app) || Object.hasOwn(STRUCTURE_NAMES, c.app)));
 export const isBuiltIn = (c: { app?: string }): boolean => c.app === PLATFORM || isMade(c) || BUILT.some((b) => b.is === c.app);
 /** What the engine reads a field of a location or a level for, if it does. */
 export const placeField = (c: { app?: string }, r: { app?: true; group: string; light?: string; fieldType?: { kind: string; name?: string } }): PlaceField | undefined =>
@@ -43,7 +44,7 @@ const JOINED = "characterJoined", CHANGED = "stateChanged", plain = (s: string) 
 /** The entity a system from before said it was, on its Platform. */
 const chosen = (cards: Card[], held: string | undefined) => { const t = held && cards.find((c) => c.app === PLATFORM)?.rows.find((r) => r.id === held)?.fieldType?.of; return t && !Array.isArray(t) ? cards.find((c) => c.id === t.id && c.kind === "entity") : undefined; };
 /** The entity a system has for one of them, and which of its fields the app fills in. One nobody has opened since it was made may have it the old way. */
-export function builtIn(diagram: Drawing, is: BuiltIn | Place | "player"): { id: string; fills: string[] } | undefined {
+export function builtIn(diagram: Drawing, is: BuiltIn | Place | Lit | Built | "player"): { id: string; fills: string[] } | undefined {
   const cards = (diagram?.cards ?? []) as Card[], b = of(is), card = (b && chosen(cards, b.held)) ?? cards.find((c) => c.app === is) ?? (b?.mark ? cards.find((c) => c.app === b.mark) : undefined);
   return card && { id: card.id, fills: card.rows.filter((r) => r.app && r.group !== "Publishes").map((r) => r.name) };
 }
@@ -115,7 +116,12 @@ export function withBuiltIns<D extends { cards: object[] }>(diagram: D): D {
     else if (had.app || ((had.ref === to.id || had.fieldType?.id === to.id) && !cards.some((c) => c.mutation?.field === had.id))) card.rows[card.rows.indexOf(had)] = row;
   }
   putPlaces(cards, { x: left + BUILT.length * 390, y: top }, inPlay, taken);
-  putLights(cards as never, { x: left + (BUILT.length + 2) * 390, y: top }, taken, (c) => granted.has(c.id) || c.rows.some((r) => r.comes));
+  // An action isn't one of these, whatever it's called.
+  const level = cards.find((c) => c.app === "level")! as never, mine = (c: { id: string; rows: { comes?: string }[] }) => granted.has(c.id) || c.rows.some((r) => ["declared", "second", "completes"].includes(r.comes ?? ""));
+  putLights(cards as never, level, { x: left + (BUILT.length + 2) * 390, y: top }, taken, mine);
+  putStructures(cards as never, level, { x: left, y: top - 760 }, taken, mine);
+  // Before the engine had these, a designer said on their own fields what each was for. Its own say it now.
+  for (const c of cards) for (const r of c.rows as (Row & { light?: string; effect?: string; does?: unknown; opens?: true; stopsArea?: true })[]) { if (!r.app) { delete r.light; delete r.effect; delete r.opens; delete r.stopsArea; } delete r.does; }
   const run = the("run"), said = run.rows.find((r) => r.group === "Publishes" && (r.id === joined || plain(r.name) === plain(JOINED)));
   if (said) Object.assign(said, { name: JOINED, app: true }); else run.rows.push({ id: "app-run-" + JOINED, group: "Publishes", name: JOINED, type: "", app: true });
   // One the designer drew for this before the app had it is that one, by any spelling of its name.

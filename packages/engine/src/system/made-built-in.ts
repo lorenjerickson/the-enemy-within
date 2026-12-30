@@ -1,0 +1,50 @@
+/**
+ * Puts what every system has for its levels on a drawing: entities that the GM makes, with the fields the engine reads. The
+ * designer adds what they like to them, and kinds of their own; what the engine reads stays. One the designer had drawn by
+ * the same name is that one, with all that's on it (lights-built-in.ts, structures-built-in.ts).
+ */
+import type { EffectField, LightField } from "./light.ts";
+export type Type = { kind: string; id?: string; name?: string; key?: string; value?: unknown; of?: unknown };
+export type Row = { id: string; group: string; name: string; type: string; fieldType?: Type; app?: true; ref?: string; comes?: string; opens?: true; stopsArea?: true; light?: LightField; effect?: EffectField };
+export type Card = { id: string; name: string; kind: string; app?: string; kindOf?: string; template?: boolean; list?: string; values?: Record<string, unknown>; position: { x: number; y: number }; rows: Row[] };
+/** A field the engine reads. `had`: what else one that was drawn for it could be called; `starts`: what it starts as when it wasn't drawn. */
+export type Reads = { id: string; name: string; is: { type: string; fieldType: Type }; had?: RegExp; marks?: Pick<Row, "light" | "effect" | "opens" | "stopsArea">; starts?: Record<string, unknown> };
+
+const plain = (s: string) => s.trim().toLowerCase(), bare = (s: string) => plain(s).replace(/[^a-z]/g, "");
+const isField = (r: Row) => ["Fields", "Attributes", "Relationships"].includes(r.group);
+const same = (a: Type | undefined, b: Type) => !!a && JSON.stringify([a.kind, a.name, a.id, a.key, a.value, a.of]) === JSON.stringify([b.kind, b.name, b.id, b.key, b.value, b.of]);
+export const plainType = (name: string): Reads["is"] => ({ type: name, fieldType: { kind: "primitive", name } });
+export const holdsOne = (c: Card): Reads["is"] => ({ type: c.name, fieldType: { kind: "entity", id: c.id } });
+
+/** `mine`: whether an entity is something else in the game, like an action called Light. */
+export function maker(cards: Card[], at: { x: number; y: number }, taken: (name: string) => boolean, mine: (c: Card) => boolean) {
+  let x = at.x;
+  const up = (c: Card): Card[] => { const out: Card[] = []; for (let k: Card | undefined = c; k && !out.includes(k); k = cards.find((o) => o.id === k!.kindOf)) out.push(k); return out; };
+  const hasIn = (c: Card) => cards.filter((k) => up(c).includes(k) || up(k).includes(c)).flatMap((k) => k.rows).filter(isField);
+  /** The one there is, or the one that was drawn for it, or a new one. A kind of something else isn't it. */
+  const get = (is: string, name: string, more: Partial<Card> = {}, of?: Card): { card: Card; made: boolean } => {
+    const had = cards.find((c) => c.app === is) ?? cards.find((c) => c.kind === (more.kind ?? "entity") && !c.app && !mine(c) && plain(c.name) === plain(name) && (!of || !c.kindOf || up(c).includes(of)));
+    const card = had ?? { id: "app-" + is, name: [name, "Map " + name].find((n) => !taken(n)) ?? name + " on a map", kind: "entity", position: { x, y: at.y }, rows: [], ...more };
+    if (!had) { x += 390; cards.push(card); }
+    card.app = is;
+    if (of && !up(card).includes(of)) card.kindOf = of.id;
+    return { card, made: !had };
+  };
+  const put = (c: Card, f: Pick<Reads, "id" | "name" | "is" | "marks" | "starts">, had: Row | undefined) => {
+    if (had) { const { ref: _, ...rest } = had; c.rows[c.rows.indexOf(had)] = { ...rest, group: "Fields", ...f.is, ...f.marks, app: true }; return; }
+    let name = f.name; const names = hasIn(c).map((r) => plain(r.name)); for (let i = 2; names.includes(plain(name)); i++) name = f.name + " " + i;
+    const id = `app-${c.app}-${f.id}`;
+    c.rows.push({ id, group: "Fields", name, ...f.is, ...f.marks, app: true });
+    if (f.starts) c.values = { ...Object.fromEntries(Object.entries(f.starts).map(([k, v]) => [id + k, v])), ...c.values };
+  };
+  const read = (c: Card, f: Reads) => {
+    const fits = c.rows.filter((r) => isField(r) && same(r.fieldType, f.is.fieldType)), says = (r: Row) => !!f.marks && Object.entries(f.marks).every(([k, v]) => r[k as "light"] === v);
+    put(c, f, fits.find((r) => r.app && r.id === `app-${c.app}-${f.id}`) ?? fits.find((r) => r.app && says(r)) ?? fits.find(says) ?? fits.find((r) => bare(r.name) === bare(f.name)) ?? fits.find((r) => f.had?.test(bare(r.name))));
+  };
+  /** A list of one of the others, from a relationship to many of it too. */
+  const list = (c: Card, id: string, of: Card) => {
+    const holds = (r: Row) => isField(r) && (r.fieldType ? r.fieldType.kind === "list" && (r.fieldType.of as Type | undefined)?.id === of.id : r.ref === of.id && r.type.endsWith("[]"));
+    put(c, { id, name: id, is: { type: "List of " + of.name, fieldType: { kind: "list", of: { kind: "entity", id: of.id } } } }, c.rows.find((r) => r.app && holds(r)) ?? c.rows.find(holds));
+  };
+  return { up, get, read, list };
+}

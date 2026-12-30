@@ -251,7 +251,7 @@ test("Location and Level are there without being drawn: a level is at one locati
     const street = await make({ in: { thing: town.id, field: "levels", under: null }, is: level, values: { name: "Street", scale: 120 } });
     assert.equal(street.status, 201, JSON.stringify(street.body));
     const loose = (await s.t.call(at + "/loose", s.gm)).body;
-    assert.deepEqual([loose.can.find((c: any) => c.id === level).blanks.map((b: any) => [b.label, b.type, b.place]), loose.can.find((c: any) => c.id === place).blanks.map((b: any) => [b.label, b.place])], [[["Picture", "media", "picture"], ["Scale", "number", "scale"], ["IlluminationLevel", "number", undefined], ["Lights", "pick", "placed"], ["Name", "text", undefined]], [["Levels", "levels"], ["Name", undefined]]]);
+    assert.deepEqual([loose.can.find((c: any) => c.id === level).blanks.map((b: any) => [b.label, b.type, b.place]), loose.can.find((c: any) => c.id === place).blanks.map((b: any) => [b.label, b.place])], [[["Picture", "media", "picture"], ["Scale", "number", "scale"], ["IlluminationLevel", "number", undefined], ["Lights", "pick", "placed"], ["Structures", "pick", "placed"], ["Hazards", "pick", "placed"], ["Name", "text", undefined]], [["Levels", "levels"], ["Name", undefined]]]);
     for (const [t, values, why] of [[fort, { name: "Fort", levels: [street.body.id] }, "Street is already a level of Town."], [street.body, { name: "Street", scale: 0 }, "Scale has to be more than 0."]] as const) {
       const r = await change(t, values);
       assert.deepEqual([r.status, r.body.message], [400, why]);
@@ -361,13 +361,13 @@ test("terrain is on a level where its area is, and starts in the shape and size 
 test("a wall is on a level as the points it's drawn through, and a kind of structure goes where a structure does", async () => {
   const s = await start();
   try {
-    const drawn = withBuiltIns(diagram([entity("made", "Structure", []), { ...entity("wall", "Wall", [plain("w-run", "run", "Line")]), kindOf: "made" } as never])) as any, card = (app: string) => drawn.cards.find((c: any) => c.app === app), level = card("level").id;
-    card("world").rows.push({ id: "w-levels", group: "Relationships", name: "levels", ref: level, type: "Level[]" }); card("level").rows.push(text("v-name", "name"), { id: "v-made", group: "Relationships", name: "structures", ref: "made", type: "Structure[]" });
+    const drawn = withBuiltIns(diagram([entity("made", "Map Structure", []), { ...entity("wall", "Wall", [plain("w-run", "run", "Line")]), kindOf: "made" } as never])) as any, card = (app: string) => drawn.cards.find((c: any) => c.app === app), level = card("level").id;
+    card("world").rows.push({ id: "w-levels", group: "Relationships", name: "levels", ref: level, type: "Level[]" }); card("level").rows.push(text("v-name", "name"));
     await s.draw(drawn);
     const at = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id + "/holds", make = (json: object) => s.t.call(at, s.gm, { method: "POST", json });
     const street = (await make({ in: "levels", is: level, values: { name: "Street" } })).body, into = { thing: street.id, field: "structures", under: null }, run = { points: [{ x: 0, y: 0 }, { x: 10, y: 0.5 }, { x: 10, y: 8 }] };
     const put = await make({ in: into, is: "wall", values: { run } }), can = (await s.t.call(at + "/loose", s.gm)).body.can;
-    assert.deepEqual([put.status, put.body.values, can.find((c: any) => c.id === level).blanks.find((b: any) => b.key === "structures").place], [201, { run }, "placed"]);
+    assert.deepEqual([put.status, put.body.values.run, can.find((c: any) => c.id === level).blanks.find((b: any) => b.key === "structures").place], [201, run, "placed"]);
     const short = await make({ in: into, is: "wall", values: { run: { points: run.points.slice(1, 2) } } });
     assert.deepEqual([short.status, short.body.message], [400, "Run has to have two points or more."]);
   } finally { await s.t.app.close(); }
@@ -376,12 +376,12 @@ test("a wall is on a level as the points it's drawn through, and a kind of struc
 test("a door drawn as a copy of a template has what that has and its own line, says what it's from, and is what says it's open", async () => {
   const s = await start();
   try {
-    const drawn = withBuiltIns(diagram([{ ...entity("made", "Structure", [text("m-name", "name")]), template: true } as never, { ...entity("door", "Door", [plain("d-run", "run", "Line"), { ...plain("d-open", "open", "Boolean"), opens: true } as never, listOf("d-keys", "keys", "made", "Structure")]), kindOf: "made" } as never])) as any, card = (app: string) => drawn.cards.find((c: any) => c.app === app), level = card("level").id;
+    const drawn = withBuiltIns(diagram([{ ...entity("made", "Map Structure", [text("m-name", "name")]), template: true } as never, { ...entity("door", "Door", [plain("d-run", "run", "Line"), plain("d-open", "open", "Boolean"), listOf("d-keys", "keys", "made", "Map Structure")]), kindOf: "made" } as never])) as any, card = (app: string) => drawn.cards.find((c: any) => c.app === app), level = card("level").id;
     const many = (id: string, name: string, ref: string, of: string) => ({ id, group: "Relationships", name, ref, type: of + "[]" });
-    card("world").rows.push(many("w-levels", "levels", level, "Level"), many("w-made", "structures", "made", "Structure")); card("level").rows.push(text("v-name", "name"), many("v-made", "structures", "made", "Structure"));
+    card("world").rows.push(many("w-levels", "levels", level, "Level"), many("w-made", "structures", "made", "Map Structure")); card("level").rows.push(text("v-name", "name"));
     await s.draw(drawn);
     const at = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id + "/holds", make = (json: object) => s.t.call(at, s.gm, { method: "POST", json }), loose = async () => (await s.t.call(at + "/loose", s.gm)).body, lists = async () => (await s.t.call(at, s.gm)).body as any[];
-    assert.deepEqual((await loose()).can.find((c: any) => c.id === "door").blanks.map((b: any) => [b.key, b.type, b.opens]), [["name", "text", undefined], ["run", "line", undefined], ["open", "yes-no", true], ["keys", "pick", undefined]]);
+    assert.deepEqual((await loose()).can.find((c: any) => c.id === "door").blanks.map((b: any) => [b.key, b.type, b.opens]), [["name", "text", undefined], ["blocks", "yes-no", undefined], ["run", "line", undefined], ["open", "yes-no", true], ["keys", "pick", undefined], ["openable", "yes-no", undefined], ["locked", "yes-no", undefined]]);
     const key = (await make({ in: "structures", is: "made", values: { name: "Key" } })).body, iron = (await make({ in: "structures", is: "door", values: { name: "Iron door", open: true, keys: [key.id] } })).body, street = (await make({ in: "levels", is: level, values: { name: "Street" } })).body;
     const into = { thing: street.id, field: "structures", under: null }, run = { points: [{ x: 0, y: 0 }, { x: 5, y: 0 }] }, put = await make({ in: into, is: "door", from: iron.id, values: { run } });
     assert.deepEqual([put.status, put.body.source, put.body.values.name, put.body.values.open, put.body.values.run], [201, { id: iron.id, name: "Iron door" }, "Iron door", true, run]);
@@ -394,15 +394,21 @@ test("a door drawn as a copy of a template has what that has and its own line, s
   } finally { await s.t.app.close(); }
 });
 
-test("a hazard says what stops its area and a structure what it blocks, by the same enum", async () => {
+test("structures, hazards and what they block are in every system: a hazard says what stops its area, a light is stopped by what stops light, and each starts as it should", async () => {
   const s = await start();
   try {
-    const value = (id: string, name: string) => ({ id, group: "Values", name, type: "" }), by = (id: string, name: string) => ({ id, group: "Fields", name, type: "Map of Blocking to Boolean", fieldType: { kind: "map", key: "blocking", value: { kind: "primitive", name: "Boolean" } } });
-    const d = withBuiltIns(diagram([entity("wall", "Wall", [plain("w-run", "run", "Line"), by("w-blocks", "blocks") as never]), entity("gas", "Gas", [plain("g-area", "area", "Area"), { ...by("g-by", "blocked by"), stopsArea: true } as never]), { id: "blocking", name: "Blocking", kind: "enum", list: "blocking_type", position: { x: 0, y: 0 }, rows: [value("v-m", "movement"), value("v-l", "light")] } as never])) as any, w = d.cards.find((c: any) => c.app === "world");
-    for (const [id, name, ref] of [["wh-w", "walls", "wall"], ["wh-g", "gases", "gas"]]) w.rows.push({ id, group: "Relationships", name, ref, type: name + "[]" });
+    const d = withBuiltIns(diagram([])) as any, card = (app: string) => d.cards.find((c: any) => c.app === app);
+    card("blockingType").rows.push({ id: "v-magic", group: "Values", name: "magic", type: "" });
+    card("world").rows.push({ id: "w-l", group: "Relationships", name: "levels", ref: card("level").id, type: "Level[]" });
     await s.draw(d);
-    const at = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id + "/holds/loose", all = (await s.t.call(at, s.gm)).body.can.flatMap((c: any) => c.blanks).filter((b: any) => b.keyed);
-    assert.deepEqual(all.map((b: any) => [b.label, b.keyed, b.keys, b.stopsArea]), [["Blocks", "blocking", ["movement", "light"], undefined], ["Blocked by", "blocking", ["movement", "light"], true]]);
+    assert.deepEqual(s.problems().filter(Boolean), []);
+    const at = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id + "/holds", can = (await s.t.call(at + "/loose", s.gm)).body.can as any[], blank = (name: string, key: string) => can.find((c) => c.name === name).blanks.find((b: any) => b.key === key);
+    const all = ["movement", "vision", "hearing", "smell", "light", "magic"], yes = (name: string) => Object.entries(blank(name, "blocks").starts).filter(([, v]) => v).map(([k]) => k);
+    assert.deepEqual([blank("Wall", "blocks").keys, yes("Wall"), yes("Window"), can.filter((c) => c.general).map((c) => c.name).sort()], [all, all.slice(0, 5), ["movement", "smell"], ["Light Effect", "Map Structure"]]);
+    assert.deepEqual(["openable", "open", "locked"].map((k) => [blank("Door", k).starts, blank("Window", k).starts]), [[true, false], [false, false], [false, false]]);
+    const { keyed } = blank("Wall", "blocks");
+    assert.deepEqual([blank("Hazard", "blockedBy").stopsArea, blank("Hazard", "blockedBy").keyed, blank("Hazard", "area").stoppedBy, blank("Light", "area").stoppedBy], [true, keyed, undefined, [`${keyed}/light`]]);
+    assert.deepEqual(blank("Level", "structures").place + blank("Level", "hazards").place, "placedplaced");
   } finally { await s.t.app.close(); }
 });
 

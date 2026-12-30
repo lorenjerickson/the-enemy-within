@@ -27,6 +27,7 @@ import { kindLines, listWords, linesFrom, matchWords, removalProblem, removeCard
 import { EnumNote, EnumRows } from "./EnumEditor";
 import { StartValues, EntityRows, NameInput } from "./EntityEditor";
 import { KIND_DOES } from "@wanderlust/engine/system/lights-built-in";
+import { STRUCTURE_KINDS } from "@wanderlust/engine/system/structures-built-in";
 import { isBuiltIn, isMade, isPlace, PLATFORM } from "@wanderlust/engine/system/platform";
 import { CanvasControls } from "./CanvasControls";
 import { OnlyConnected, useOnlyConnected } from "./OnlyConnected";
@@ -171,14 +172,14 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
         {!shows("Publishes") && c.rows.filter((r) => r.group === "Publishes" && (shows("Handles") ? heard.has(r.id) : toChosen.has(r.id) || (near && said.some((w) => w.sourceHandle === r.id && [c.id, w.target].includes(near))))).map((r) => <Handle key={r.id} type="source" position={Position.Right} id={r.id} isConnectable={false} className="sg-event-port" />)}
         {near && c.rows.filter((r) => linesFrom(r).some((to) => [c.id, to].includes(near)) && !shows(r.group === "Attributes" ? "Fields" : r.group)).map((r) => <Handle key={r.id} type="source" position={Position.Right} id={r.id} isConnectable={false} className="sg-type-port" />)}
         <span>{c.kind === "entity" ? "◇" : c.kind === "enum" ? "≡" : "↳"}</span>
-        {(editing && !isBuiltIn(c)) || (listing && (!list || list.mine)) ? <NameInput label={c.kind === "enum" ? "Enum name" : "Entity name"} value={c.name} change={(name) => (doc.cards.some((o) => o.id !== c.id && o.kind !== "step" && o.name.trim().toLowerCase() === name.toLowerCase()) ? say(`There’s already something called ${name}, so ${c.name} keeps its name.`) : change(c.id, (x, d) => renameCard(d, x, name)))} /> : title}
+        {(editing && !isBuiltIn(c)) || (listing && !isBuiltIn(c) && (!list || list.mine)) ? <NameInput label={c.kind === "enum" ? "Enum name" : "Entity name"} value={c.name} change={(name) => (doc.cards.some((o) => o.id !== c.id && o.kind !== "step" && o.name.trim().toLowerCase() === name.toLowerCase()) ? say(`There’s already something called ${name}, so ${c.name} keeps its name.`) : change(c.id, (x, d) => renameCard(d, x, name)))} /> : title}
         {editing && <button type="button" className="nodrag nopan sg-fold-all" aria-label={(parts ? "Expand" : "Collapse") + " all of " + c.name} title={parts ? "Expand all" : "Collapse all"} onKeyDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); foldAll(); }}>{parts ? "▸ Expand all" : "▾ Collapse all"}</button>}
         {slots && <div className="sg-detail" title={detail}>{detail}</div>}
       </header>
       {!rules && c.kind === "entity" && (editing || c.kindOf) && (
         <div className="sg-kind">
           <span>a kind of</span>
-          {editing && !KIND_DOES[c.app ?? ""] ? <select className="nodrag nopan" aria-label={c.name + " is a kind of"} value={c.kindOf ?? ""} onChange={(e) => { const id = e.target.value; change(c.id, (x) => { if (id) x.kindOf = id; else delete x.kindOf; }); }}>
+          {editing && !KIND_DOES[c.app ?? ""] && !STRUCTURE_KINDS.includes(c.app ?? "") ? <select className="nodrag nopan" aria-label={c.name + " is a kind of"} value={c.kindOf ?? ""} onChange={(e) => { const id = e.target.value; change(c.id, (x) => { if (id) x.kindOf = id; else delete x.kindOf; }); }}>
             <option value="">Nothing else</option>
             {parentChoices(doc, c).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           </select> : <b>{doc.cards.find((o) => o.id === c.kindOf)?.name}</b>}
@@ -294,8 +295,6 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                     {origin && <div className="sg-muted">{origin}</div>}
                     {g === "Fields" && matchWords(doc, r) && <div className="sg-muted">{matchWords(doc, r)}</div>}
                     {g === "Fields" && r.grantor && <div className="sg-muted">what grants it</div>}
-                    {g === "Fields" && r.opens && <div className="sg-muted">opens its line</div>}
-                    {g === "Fields" && r.stopsArea && <div className="sg-muted">what stops its area</div>}
                     {(g === "Publishes" || g === "Commands") && r.type && <div className="sg-muted">{listWords(r.type)}</div>}
                     {event && (
                       <button
@@ -1147,8 +1146,8 @@ function Inspector({
   const receiver = doc.cards.find((c) => c.rows.some((r) => r.id === card.rule));
   return (
     <>
-      {card.kind === "enum" && <EnumNote list={list} base={base} />}
-      {card.kind === "entity" && (card.app === PLATFORM ? <p>Where the app and your system meet. When someone opens a world, {card.name} publishes worldReady for World to handle.</p> : isPlace(card) ? <p>Every system has {card.name}, because the engine draws levels and measures on them. Add what you like to it on the block. Its name stays, and so do the fields the engine reads.</p> : isMade(card) ? <p>Every system has {card.name}, because the engine draws light. Add what you like to it on the block, or make a kind of your own of it. Its name stays, and so do the fields the engine reads.</p> : isBuiltIn(card) ? <p>Every system has {card.name}, because the app does. Add fields, events and commands to it on the block. Its name stays, and so does what the app fills in.</p> : <p>Change its name, fields, events and commands on the block.</p>)}
+      {card.kind === "enum" && (isBuiltIn(card) ? <p>Every system has {card.name}, because the engine goes by it for what stops what. Add values of your own to it on the block. Its name stays, and so do the values it came with.</p> : <EnumNote list={list} base={base} />)}
+      {card.kind === "entity" && (card.app === PLATFORM ? <p>Where the app and your system meet. When someone opens a world, {card.name} publishes worldReady for World to handle.</p> : isPlace(card) ? <p>Every system has {card.name}, because the engine draws levels and measures on them. Add what you like to it on the block. Its name stays, and so do the fields the engine reads.</p> : isMade(card) ? <p>Every system has {card.name}, because the engine draws it on levels. Add what you like to it on the block, or make a kind of your own of it. Its name stays, and so do the fields the engine reads.</p> : isBuiltIn(card) ? <p>Every system has {card.name}, because the app does. Add fields, events and commands to it on the block. Its name stays, and so does what the app fills in.</p> : <p>Change its name, fields, events and commands on the block.</p>)}
       {card.kind !== "enum" && card.kind !== "entity" && !isPiece(card) && !card.conditionId && !card.effectId && !card.action && card.operation !== "Publish event" && <label>
         {card.rule ? "Rule name" : card.kind === "step" ? "Step detail" : "Name"}
         <input

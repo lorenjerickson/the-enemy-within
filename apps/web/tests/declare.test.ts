@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { Declarable, Diagram } from "@wanderlust/contracts";
 import { askWords, nextAsk, typedValue } from "../lib/declare";
-import { canOpen, canStopArea, prune, startFields, onMapFrom, putOnMap, setTemplate, templateFrom } from "../lib/diagram";
+import { prune, startFields, onMapFrom, putOnMap, setTemplate, templateFrom } from "../lib/diagram";
 
 const ask = (name: string, more: Partial<Declarable["asks"][number]> = {}) => ({ name, label: name, token: false, spot: false, options: [], type: null, ...more });
 
@@ -41,22 +41,6 @@ test("a kind of a template is one until it says it isn't, and only what differs 
   assert.equal("template" in pc, false);
   setTemplate(doc, beast, false);
   assert.equal("template" in beast, false);
-});
-
-test("only a yes or no of something with a line, or with a kind that has one, can say it's open", () => {
-  const r = (id: string, name: string) => ({ id, group: "Fields", name: id, type: name, fieldType: { kind: "primitive", name } }), card = (id: string, rows: object[], more = {}) => ({ id, name: id, kind: "entity", position: { x: 0, y: 0 }, rows, ...more }) as never as Diagram["cards"][number];
-  const made = card("Structure", [r("shut", "Boolean")]), door = card("Door", [r("run", "Line"), r("open", "Boolean"), r("width", "Number")], { kindOf: "Structure" }), item = card("Item", [r("worn", "Boolean")]), doc = { cards: [made, door, item], edges: [] } as never as Diagram;
-  assert.deepEqual([made, door, item].flatMap((c) => c.rows.map((x) => [x.id, canOpen(doc, c, x)])), [["shut", true], ["run", false], ["open", true], ["width", false], ["worn", false]]);
-});
-
-test("a field says what stops its area when a structure has a yes or no for each of the same", () => {
-  const r = (id: string, name: string, fieldType: object = { kind: "primitive", name }) => ({ id, group: "Fields", name: id, type: name, fieldType }), card = (id: string, kind: string, rows: object[], more = {}) => ({ id, name: id, kind, position: { x: 0, y: 0 }, rows, ...more }), by = (id: string, key: string) => r(id, "", { kind: "map", key, value: { kind: "primitive", name: "Boolean" } });
-  const doc = { cards: [card("Blocking", "enum", [], { list: "blocking" }), card("Mood", "enum", [], { list: "mood" }), card("Structure", "entity", [by("blocks", "Blocking")]), card("Wall", "entity", [r("run", "Line")], { kindOf: "Structure" }), card("Stairs", "entity", [r("spot", "Area")], { kindOf: "Structure" }), card("Hazard", "entity", [r("area", "Area"), { ...by("blockedBy", "Blocking"), stopsArea: true }, by("feels", "Mood")]), card("Item", "entity", [by("worn", "Blocking")])], wires: [], edges: [] } as never as Diagram;
-  assert.deepEqual(doc.cards.flatMap((c) => c.rows.filter((x) => canStopArea(doc, c, x)).map((x) => x.id)), ["blockedBy"]);
-  const field = doc.cards.find((c) => c.id === "Hazard")!.rows[1]!;
-  prune(doc); assert.equal(field.stopsArea, true);
-  doc.cards.find((c) => c.id === "Hazard")!.rows.shift(); prune(doc);
-  assert.equal(field.stopsArea, undefined);
 });
 
 test("a color can be what something starts with", () => {

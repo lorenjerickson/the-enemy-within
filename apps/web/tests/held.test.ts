@@ -170,6 +170,13 @@ test("a line on a level stops what it says yes to, or what it starts with, and n
   assert.deepEqual([b.placed.map((x) => x.blocks ?? x.stoppedBy), b.tools.map((x) => [x.stoppedBy, x.copies.map((c) => c.stoppedBy)])], [[["blocking/light"], ["blocking/movement"], undefined, ["blocking/movement"], ["blocking/light", "blocking/movement"]], [[undefined, []], [["blocking/movement"], [["blocking/light"]]]]]);
 });
 
+test("a light is stopped by what stops light, and by what it says as well", () => {
+  const t = (id: string, is: string, values: object) => ({ id, in: "*", is, what: is, name: id, revision: 1, values, onMaps: [] }) as never as HeldList["things"][number], area = { shape: "circle", radius: 5, x: 1, y: 1, facing: 0 };
+  const can = [{ id: "level", name: "level", onMap: false, blanks: [blank("lights", "pick", { of: ["Lamp"], many: true, place: "placed" })] }, { id: "Lamp", name: "Lamp", onMap: false, blanks: [blank("area", "area", { stoppedBy: ["blocking/light"] }), blank("by", "yes-no", { keys: ["light", "smell"], keyed: "blocking", stopsArea: true })] }];
+  const level = t("street", "level", { lights: ["a", "b"] }), b = boardOf([{ key: "*", label: "", can, things: [level, t("a", "Lamp", { area }), t("b", "Lamp", { area, by: { light: true, smell: true } })] }], can, level);
+  assert.deepEqual([b.placed.map((x) => x.stoppedBy), b.tools[0]!.stoppedBy], [[["blocking/light"], ["blocking/light", "blocking/smell"]], ["blocking/light"]]);
+});
+
 test("what lights a level says how it fades and its color, or what it starts with, and the level how light it is without", () => {
   const t = (id: string, is: string, values: object) => ({ id, in: "*", is, what: is, name: id, revision: 1, values, onMaps: [] }) as never as HeldList["things"][number], area = { shape: "cone", length: 5, width: 5, x: 1, y: 1, facing: 0 };
   const can = [{ id: "level", name: "level", onMap: false, blanks: [blank("lights", "pick", { of: ["Lamp", "Gas"], many: true, place: "placed" }), blank("dark", "number", { light: "without" })] }, { id: "Lamp", name: "Lamp", onMap: false, blanks: [blank("area", "area"), blank("fallOff", "number", { light: "fades" }), blank("color", "color", { light: "color", starts: "#ff0000" })] }, { id: "Gas", name: "Gas", onMap: false, blanks: [blank("area", "area"), blank("color", "color")] }];

@@ -44,6 +44,8 @@ export type Blank = {
   opens?: true;
   /** A field with a yes or no for each value of an enum: which enum, and whether it says what stops the area of what has it. */
   keyed?: string; stopsArea?: true;
+  /** What stops this area besides what its thing says does: a light is stopped by what stops light. Each is an enum and one of its values. */
+  stoppedBy?: string[];
   /** What a light on a level, or the level, has it for. */
   light?: LightField;
   /** What an effect on a light has it for. */
@@ -54,7 +56,7 @@ export type WorldList = { key: string; label: string; can: { id: string; name: s
 /** One of the things in it, as it's kept. */
 export type Held = { id: string; in: string; is: string; values: Record<string, unknown> };
 
-type System = { kinds?: Record<string, { name?: string; kindOf?: string; drawn?: boolean; fields?: Record<string, { type: string; name?: string; row?: string; many?: true }> }>; lists?: Record<string, { name?: string; values?: unknown }>; diagram?: { cards: { id: string; app?: string; rows?: { id: string }[] }[] } };
+type System = { kinds?: Record<string, { name?: string; kindOf?: string; drawn?: boolean; fields?: Record<string, { type: string; name?: string; row?: string; many?: true }> }>; lists?: Record<string, { name?: string; values?: unknown }>; diagram?: { cards: { id: string; app?: string; list?: string; rows?: { id: string }[] }[] } };
 const TYPES: Record<string, Blank["type"]> = { int: "number", text: "text", bool: "yes-no", diceFormula: "dice", media: "media", condition: "condition", position: "position", area: "area", line: "line", color: "color" };
 /** What's in the world's media library, among what the world holds: what a Media field is picked from. */
 const LIBRARY = "media";
@@ -73,7 +75,9 @@ const isKindOf = (b: System, k: string, of: string) => lineage((x) => b.kinds?.[
 /** Whether a field has things in it: one, or some in its list or map. */
 const hasThings = (v: unknown): boolean => !!v && typeof v === "object" && ("$is" in v || Object.values(v).some((x) => x && typeof x === "object" && "$is" in x));
 
-const canBe = (bundle: object, id: string, name?: string) => { const does = doesTo(bundle, id); return { id, name: name ?? id, onMap: placeable(bundle, id), ...(does ? { does } : {}), ...((bundle as System).diagram?.cards.find((c) => c.id === id)?.app === "lightEffect" ? { general: true as const } : {}) }; };
+/** A Map Structure with nowhere to be on a level: only its kinds are anywhere. */
+const isBare = (b: System, id: string) => b.diagram?.cards.find((c) => c.id === id)?.app === "mapStructure" && !Object.values(fieldsOf(b.kinds ?? {}, id)).some((f) => ["position", "area", "line"].includes(f.type));
+const canBe = (bundle: object, id: string, name?: string) => { const does = doesTo(bundle, id); return { id, name: name ?? id, onMap: placeable(bundle, id), ...(does ? { does } : {}), ...((bundle as System).diagram?.cards.find((c) => c.id === id)?.app === "lightEffect" || isBare(bundle as System, id) ? { general: true as const } : {}) }; };
 /** The lists World has of the designer's own entities, in the order they're drawn. */
 export function worldLists(bundle: object): WorldList[] {
   const b = bundle as System, kinds = b.kinds ?? {}, world = builtIn(b.diagram, "world")?.id;
@@ -99,13 +103,18 @@ export const doesTo = (bundle: object, entity: string): Does | undefined => { co
 /** The rows the engine reads of Location and Level, and for what. */
 const placeRows = (b: System) => new Map((b.diagram?.cards ?? []).filter(isPlace).flatMap((c) => (c.rows ?? []).flatMap((r): [string, PlaceField][] => { const is = placeField(c, r as never); return is ? [[r.id, is]] : []; })));
 
+/** What stops light, as a line on a map says it. */
+function lightIs(b: System): string[] {
+  const list = b.diagram?.cards.find((c) => c.app === "blockingType")?.list, all = list && b.lists?.[list]?.values;
+  return (Array.isArray(all) ? all : []).map(String).filter((v) => v.toLowerCase() === "light").map((v) => `${list}/${v}`);
+}
 /** What there is to fill in for one of these, each with what it starts as. */
 export function blanksOf(bundle: object, entity: string): Blank[] {
-  const b = bundle as System, kinds = b.kinds ?? {}, starts = startsAs(bundle, entity), blank = blanksIn(bundle), places = placeRows(b), level = builtIn(b.diagram as never, "level")?.id, isLevel = !!level && isKindOf(b, entity, level);
+  const b = bundle as System, kinds = b.kinds ?? {}, starts = startsAs(bundle, entity), blank = blanksIn(bundle), places = placeRows(b), level = builtIn(b.diagram as never, "level")?.id, isLevel = !!level && isKindOf(b, entity, level), light = builtIn(b.diagram as never, "light")?.id, stops = light && isKindOf(b, entity, light) ? lightIs(b) : [];
   const hasSpot = (id: string) => Object.values(fieldsOf(kinds, id)).some((f) => ["position", "area", "line"].includes(f.type));
   return Object.entries(fieldsOf(kinds, entity)).map(([key, f]) => {
     const x = blank(key, called(f, key), holdsIn(f), starts[key]), place = f.row ? places.get(f.row) : undefined;
-    return { ...x, ...((f as { opens?: true }).opens && x.type === "yes-no" ? { opens: true as const } : {}), ...((f as { light?: LightField }).light && !x.many && !x.keys && ["number", "color"].includes(x.type!) ? { light: (f as { light?: LightField }).light } : {}), ...((f as { effect?: EffectField }).effect ? { effect: (f as { effect?: EffectField }).effect } : {}), ...(x.type === "yes-no" && x.keys ? { keyed: mapOf(holdsIn(f))!.key, ...((f as { stopsArea?: true }).stopsArea ? { stopsArea: true as const } : {}) } : {}), ...(place ? { place } : isLevel && x.type === "pick" && x.of.some(hasSpot) ? { place: "placed" as const } : {}) };
+    return { ...x, ...((f as { opens?: true }).opens && x.type === "yes-no" ? { opens: true as const } : {}), ...((f as { light?: LightField }).light && !x.many && !x.keys && ["number", "color"].includes(x.type!) ? { light: (f as { light?: LightField }).light } : {}), ...((f as { effect?: EffectField }).effect ? { effect: (f as { effect?: EffectField }).effect } : {}), ...(x.type === "yes-no" && x.keys ? { keyed: mapOf(holdsIn(f))!.key, ...((f as { stopsArea?: true }).stopsArea ? { stopsArea: true as const } : {}) } : {}), ...(x.type === "area" && stops.length ? { stoppedBy: stops } : {}), ...(place ? { place } : isLevel && x.type === "pick" && x.of.some(hasSpot) ? { place: "placed" as const } : {}) };
   });
 }
 /** What an input of a condition is given, by its type: a value, one of World's things, or one of the app's own that the app gives it. */

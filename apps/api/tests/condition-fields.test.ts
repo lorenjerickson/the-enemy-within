@@ -37,7 +37,7 @@ async function start() {
 test("a field holds a condition: the system says only that, making no condition and nothing to read", async () => {
   const s = await start();
   try {
-    await s.draw(diagram([entity("e-door", "Door", [asks("d1", "opens when"), asks("d2", "breaks when"), int("d3", "width")])]));
+    await s.draw(diagram([entity("e-door", "Gate", [asks("d1", "opens when"), asks("d2", "breaks when"), int("d3", "width")])]));
     assert.deepEqual((await s.bundle()).kinds["e-door"].fields.opensWhen, { type: "condition", name: "opens when", row: "d1" });
     await s.reload();
     assert.deepEqual([s.sys.conditions, s.sys.diagram.cards.filter((c: any) => !c.app).length, s.row("d1").type, s.row("d1").fieldType], [[], 1, "Condition", { kind: "condition" }]);
@@ -65,7 +65,7 @@ test("a field saved with what its condition is given opens as just a condition, 
 test("a system saved with condition nodes opens with each field just a condition, and keeps every condition", async () => {
   const s = await start();
   try {
-    await s.older(JSON.parse(fs.readFileSync(new URL("fixtures/condition-nodes.json", import.meta.url), "utf8")));
+    await s.older({ ...JSON.parse(fs.readFileSync(new URL("fixtures/condition-nodes.json", import.meta.url), "utf8")), events: {} });
     assert.ok(s.sys.diagram.cards.every((c: Drawn) => c.kind !== "condition"));
     assert.deepEqual(["o1", "o2", "d1"].map((r) => s.row(r).type), ["Condition", "Condition", "Condition"]);
     assert.deepEqual(s.sys.conditions.map((c: { name: string; rows: { text: string }[] }) => [c.name, c.rows.map((r) => r.text).join()]).slice(0, 2), [["Objective met", "how many party is more than 0"], ["Objective failed", "no"]]);
