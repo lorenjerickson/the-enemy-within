@@ -6,7 +6,7 @@
 
 ## System diagrams · 2026-12-24
 
-**Placing things on a level.** Loren: "let's continue with bite 3". A level's page has its picture with what's placed on it. "Add Placement", choose what it is, click where it goes: that makes a placement the level owns, with a copy of the template at that spot, and its fields open beside the picture. Dragging changes the placement's position. Off the level, the placement goes, with a copy that was only in it. What can be placed is any entity with a Position field that the level has a relationship to; a Position field is filled in as how far across and down. Built on `slice/placing`, not merged.
+**Placing things on a level.** Loren: "let's continue with bite 3". A level's page has its picture with what's placed on it. "Add Placement", choose what it is, click where it goes: that makes a placement the level owns, with a copy of the template at that spot, and its fields open beside the picture. Dragging changes the placement's position. Off the level, the placement goes, with a copy that was only in it. What can be placed is any entity with a Position field that the level has a relationship to; a Position field is filled in as how far across and down. Merged into local main 2026-12-29 on Loren's "merge it" (`a3b07ed0`), not pushed.
 - Next: a type for shapes, for walls, doors, level transitions, terrain and hazards. Loren's to choose first.
 - Known: changing a level's scale moves what's on it relative to the picture. "Can be on a map" stays until runs use levels.
 
