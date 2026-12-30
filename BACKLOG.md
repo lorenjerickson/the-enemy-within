@@ -6,7 +6,7 @@
 
 ## System diagrams · 2026-12-24
 
-**Hazards are stopped by what blocks them.** Loren: "open doors and windows do not block anything", "blocking belongs with the hazard effect" and "hazard tracks blocking". A Map to Boolean on something with an area, such as Hazard's `blockedBy`, can be marked "what stops its area" on the canvas, when a structure has a yes or no for each value of the same enum (`blocks`). On a level its area is cut off where a line says yes to anything it says yes to; an open line stops nothing. A line lying along a longer one takes its place there, so an open door is a gap in its wall. While an area is chosen its whole shape stays as a dashed outline. Built on `slice/stopped-by`, not merged.
+**Hazards are stopped by what blocks them.** Loren: "open doors and windows do not block anything", "blocking belongs with the hazard effect" and "hazard tracks blocking". A Map to Boolean on something with an area, such as Hazard's `blockedBy`, can be marked "what stops its area" on the canvas, when a structure has a yes or no for each value of the same enum (`blocks`). On a level its area is cut off where a line says yes to anything it says yes to; an open line stops nothing. A line lying along a longer one takes its place there, so an open door is a gap in its wall. While an area is chosen its whole shape stays as a dashed outline. Merged into local main 2026-12-29 on Loren's "merge it" (`bf46adad`), not pushed.
 - Next: Light, which has a range but no position or direction yet.
 - Known: it's what the picture shows; no rule reads how far an area reaches yet. An area right on a wall goes both ways. Blocking movement, vision and hearing for characters waits for tokens on a level in a run.
 
