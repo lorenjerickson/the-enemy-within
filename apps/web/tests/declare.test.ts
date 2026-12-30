@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { Declarable, Diagram } from "@wanderlust/contracts";
 import { askWords, nextAsk, typedValue } from "../lib/declare";
-import { canOpen, canStopArea, lightFor, prune, startFields, onMapFrom, putOnMap, setTemplate, templateFrom } from "../lib/diagram";
+import { canOpen, canStopArea, effectFor, lightFor, prune, startFields, onMapFrom, putOnMap, setTemplate, templateFrom } from "../lib/diagram";
 
 const ask = (name: string, more: Partial<Declarable["asks"][number]> = {}) => ({ name, label: name, token: false, spot: false, options: [], type: null, ...more });
 
@@ -68,4 +68,15 @@ test("what a field can say about light goes by its type and what has it, and goe
   assert.deepEqual([light.rows.map((x) => x.light), light.values, startFields(doc, light).find((f) => f.key === "color")?.typed], [[undefined, "fades", "color", undefined], { color: "#ffd27f" }, "Color"]);
   light.rows.shift(); prune(doc);
   assert.deepEqual(light.rows.map((x) => x.light), [undefined, undefined, undefined]);
+});
+
+test("what something that shines has can say how it moves the light, by each field's type, for as long as it does", () => {
+  const r = (id: string, name: string, more = {}) => ({ id, group: "Fields", name: id, type: name, fieldType: { kind: "primitive", name }, ...more }), card = (id: string, kind: string, rows: object[], more = {}) => ({ id, name: id, kind, position: { x: 0, y: 0 }, rows, ...more }), list = { kind: "list", of: { kind: "primitive", name: "Color" } };
+  const doc = { cards: [card("Effect", "entity", [r("type", "", { fieldType: { kind: "enum", id: "Kinds" }, effect: "does", does: { flicker: "dims", gone: "off" } }), r("speed", "Number", { effect: "rate" }), r("colors", "", { fieldType: list }), r("beat", "Boolean"), r("note", "Text")]), card("Kinds", "enum", [{ id: "flicker", group: "Values", name: "flicker", type: "" }], { list: "kinds" }), card("Light", "entity", [r("area", "Area"), r("color", "Color", { light: "color" }), { id: "has", group: "Relationships", name: "effects", type: "Effect[]", ref: "Effect" }, { id: "in", group: "Relationships", name: "on", type: "Level", ref: "Level" }]), card("Level", "entity", [r("size", "Number")], { app: "level" }), card("Item", "entity", [r("weight", "Number")])], wires: [], edges: [] } as never as Diagram, effect = doc.cards[0]!;
+  const said = () => doc.cards.filter((c) => c.kind === "entity" && !c.app).flatMap((c) => c.rows.flatMap((x) => { const is = effectFor(doc, c, x); return is.length ? [[x.id, ...is]] : []; }));
+  assert.deepEqual(said(), [["type", "does"], ["speed", "rate", "amount", "takes"], ["colors", "colors"], ["beat", "steady"]]);
+  prune(doc);
+  assert.deepEqual([effect.rows[0]!.does, effect.rows[1]!.effect], [{ flicker: "dims" }, "rate"]);
+  doc.cards.find((c) => c.id === "Light")!.rows.splice(1, 1); prune(doc);
+  assert.deepEqual([said(), effect.rows[0]!.effect, effect.rows[0]!.does, effect.rows[1]!.effect], [[], undefined, undefined, undefined]);
 });

@@ -1,6 +1,7 @@
 import type { HeldBlank, HeldList, HeldThing, HeldValue } from "@wanderlust/contracts";
 import { type Drawn, areaIn, drawnIn } from "./level-areas";
 import { type Area, type Shape, sizesOf } from "@wanderlust/engine/system/area";
+import type { Effect } from "@wanderlust/engine/system/light";
 import { lineIn } from "./level-lines";
 import { nameIn, picksFor, type Choice } from "./held";
 
@@ -10,7 +11,7 @@ export type Tool = { field: string; is: string; name: string; key: string; area?
 /** Something that's put on it: `at` is null when it has no position, so it isn't on the picture; `area` is all it takes up, when it has one, and `line` its points. */
 export type Placed = { thing: HeldThing; name: string; key: string; at: Spot | null; area?: Drawn; line?: Spot[]; tone?: number; /** Its line is open now. */ open?: true; /** What stops its area, and what its line stops now: nothing while it's open. */ stoppedBy?: string[]; blocks?: string[]; /** It lights the level. */ light?: Light };
 /** How fast a light fades and its color, each when it says. */
-export type Light = { fades?: number; color?: string };
+export type Light = { fades?: number; color?: string; effects?: Effect[] };
 export type Board = { id: string; tools: Tool[]; placed: Placed[]; /** How light the level is with no lights on, when it says. */ without: number | null };
 
 type Can = HeldList["can"][number];
@@ -24,8 +25,14 @@ export function boardOf(lists: HeldList[], can: Can[], level: HeldThing): Board 
   const lines = [...new Set(fields.flatMap((b) => b.of))].filter((is) => spot(of(is))?.type === "line"), tone = (is: string) => (lines.includes(is) ? { line: true as const, tone: lines.indexOf(is) } : {});
   /** What an area is before it's anywhere: its shape, and itself when it's as big as it'll be. */
   const before = (v: HeldValue | undefined) => { const a = areaIn(v); return a ? { area: a.shape, ...(sizesOf(a.shape).every((k) => a[k] != null) ? { stamp: a } : {}) } : {}; };
+  /** The effects a light has, in the order it has them: those that say what they do. */
+  const effectsOf = (blanks: HeldBlank[], values: HeldThing["values"]): Effect[] => blanks.filter((b) => b.type === "pick").flatMap((b) => { const v = values[b.key]; return v && typeof v === "object" ? Object.values(v) : [v]; }).flatMap((id) => {
+    const thing = all.get(String(id)), says = of(thing?.is ?? "")?.blanks.filter((b) => b.effect) ?? [], at = (is: HeldBlank["effect"]) => { const b = says.find((x) => x.effect === is); return b && (thing!.values[b.key] ?? b.starts); };
+    const does = says.find((b) => b.effect === "does")?.does?.[String(at("does"))], number = (is: "rate" | "amount" | "takes") => { const n = at(is); return typeof n === "number" ? { [is]: n } : {}; }, colors = [at("colors")].flat().filter((c) => typeof c === "string");
+    return does ? [{ does, ...number("rate"), ...number("amount"), ...number("takes"), ...(colors.length ? { colors } : {}), ...(at("steady") === true ? { steady: true } : {}) }] : [];
+  });
   /** What a field says about light, for whatever says something about it. */
-  const lightOf = (blanks: HeldBlank[], values: HeldThing["values"]): Light | undefined => { const says = blanks.filter((b) => b.light), at = (is: HeldBlank["light"]) => { const b = says.find((x) => x.light === is); return b && (values[b.key] ?? b.starts); }, fades = at("fades"), color = at("color"); return says.length ? { ...(typeof fades === "number" ? { fades } : {}), ...(typeof color === "string" ? { color } : {}) } : undefined; };
+  const lightOf = (blanks: HeldBlank[], values: HeldThing["values"]): Light | undefined => { const says = blanks.filter((b) => b.light), at = (is: HeldBlank["light"]) => { const b = says.find((x) => x.light === is); return b && (values[b.key] ?? b.starts); }, fades = at("fades"), color = at("color"), effects = says.length ? effectsOf(blanks, values) : []; return says.length ? { ...(typeof fades === "number" ? { fades } : {}), ...(typeof color === "string" ? { color } : {}), ...(effects.length ? { effects } : {}) } : undefined; };
   /** What its fields say yes to, each as the enum it's of and the value. */
   const saysYes = (blanks: HeldBlank[], values: HeldThing["values"]) => blanks.flatMap((b) => (b.keyed ? Object.entries((values[b.key] ?? b.starts ?? {}) as Record<string, unknown>).flatMap(([k, v]) => (v === true ? [`${b.keyed}/${k}`] : [])) : []));
   // Those the world has to copy from: not what's another thing's own.

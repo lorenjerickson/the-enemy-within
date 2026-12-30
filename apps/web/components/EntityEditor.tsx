@@ -1,7 +1,7 @@
 import { byName } from "@wanderlust/contracts";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import type { Diagram } from "@wanderlust/contracts";
-import { canBeGrantor, canOpen, canStopArea, lightFor, LIGHT_WORDS, type Card, eventUsers, commandUsers, ruleFor, inherited, partsOf, type Part, type Row, renameEvent, row, setParts, startFields } from "../lib/diagram";
+import { canBeGrantor, canOpen, canStopArea, DOES_WORDS, EFFECT_WORDS, effectFor, effectValues, lightFor, LIGHT_WORDS, type Card, eventUsers, commandUsers, ruleFor, inherited, partsOf, type Part, type Row, renameEvent, row, setParts, startFields } from "../lib/diagram";
 import { isAppRow, placeField } from "@wanderlust/engine/system/platform";
 import { listWords, matchUsers, ONE_OF_POSITION, PRIMITIVES } from "../lib/field-types";
 import { actionEventOf } from "@wanderlust/contracts/diagram";
@@ -81,6 +81,20 @@ function ValueInput({ value, label, open, change }: { value: string; label: stri
     onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setText(value); }} />;
 }
 
+/** What a field says about an effect on a light, and what each value of its enum does to one. */
+function EffectParts({ doc, card, row, change }: { doc: Diagram; card: Card; row: Row; change: (fn: (r: Row, c: Card) => void) => void }) {
+  const can = effectFor(doc, card, row);
+  if (!can.length) return null;
+  const set = (to?: Row["effect"]) => change((r, c) => { for (const x of c.rows) if (to && x.effect === to) { delete x.effect; delete x.does; } if (to) r.effect = to; else { delete r.effect; delete r.does; } });
+  if (can.length > 1) return <label className="sg-part sg-in-use sg-effect"><span>on a light, it’s</span><select className="nodrag nopan" aria-label={"On a light · " + row.name} value={row.effect ?? ""} onChange={(e) => set(can.find((x) => x === e.target.value))}>
+    <option value="">nothing</option>{can.map((x) => <option key={x} value={x}>{EFFECT_WORDS[x]}</option>)}</select></label>;
+  const is = can[0]!;
+  return <>
+    <label className="sg-check sg-part sg-in-use"><input type="checkbox" className="nodrag nopan" aria-label={`${EFFECT_WORDS[is]} · ${row.name}`} checked={row.effect === is} onChange={(e) => set(e.target.checked ? is : undefined)} /> {EFFECT_WORDS[is]}</label>
+    {row.effect === "does" && effectValues(doc, row).map((v) => <label key={v.id} className="sg-part sg-in-use sg-effect"><span>{v.name}</span><select className="nodrag nopan" aria-label={`What ${v.name} does · ${row.name}`} value={row.does?.[v.id] ?? ""} onChange={(e) => { const to = Object.keys(DOES_WORDS).find((x) => x === e.target.value) as keyof typeof DOES_WORDS | undefined; change((r) => { const { [v.id]: _, ...rest } = r.does ?? {}; r.does = to ? { ...rest, [v.id]: to } : rest; }); }}>
+      <option value="">nothing yet</option>{Object.entries(DOES_WORDS).map(([id, words]) => <option key={id} value={id}>{words}</option>)}</select></label>)}
+  </>;
+}
 /** What the engine reads a location's or a level's own fields for. */
 const READS: Record<string, string> = { levels: "The engine finds its levels here.", picture: "The engine shows this as the level.", scale: "How far across the picture is. The engine measures by it." };
 /** An entity's fields, or its events and what each carries, changed on its own node. */
@@ -123,6 +137,7 @@ export function EntityRows({ card, group, doc, edit, say, port, draw, drop }: { 
             onChange={(e) => { const on = e.target.checked; edit((c) => { const x = at(c, r.id); if (on) x.stopsArea = true; else delete x.stopsArea; }); }} /> what stops its area</label>}
           {[lightFor(doc, card, r)].map((is) => is && <label key={is} className="sg-check sg-part sg-in-use"><input type="checkbox" className="nodrag nopan" aria-label={`${LIGHT_WORDS[is]} · ${r.name}`} checked={r.light === is}
             onChange={(e) => { const on = e.target.checked; edit((c) => { for (const x of c.rows) if (x.light === is) delete x.light; if (on) at(c, r.id).light = is; }); }} /> {LIGHT_WORDS[is]}</label>)}
+          <EffectParts doc={doc} card={card} row={r} change={(fn) => edit((c) => fn(at(c, r.id), c))} />
           {group !== "Fields" && <>
             {partsOf(r).map((p, i, all) => (
               <Fragment key={i}><div className={"sg-edit-row sg-part" + (p.name.length > SHORT_NAME || (!isList(p.type) && !oneOfWords(p.type) && p.type.length > SHORT) ? " sg-long" : "")}>

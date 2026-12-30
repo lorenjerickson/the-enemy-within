@@ -17,7 +17,7 @@ import { callIt, named } from "./live.ts";
 import { goes } from "./lives-in.ts";
 import { holdsIn, badField, eachOf, mapOf, oneOf } from "./maps.ts";
 import { areaProblem, forRules, isArea, sizesOf, type RulesArea } from "./area.ts";
-import { isColor, LIGHT_FROM_TO, type LightField } from "./light.ts";
+import { isColor, LIGHT_FROM_TO, type Does, type EffectField, type LightField } from "./light.ts";
 import { type Line, lineForRules, lineProblem } from "./line.ts";
 import { placeable, startsAs, type Thing } from "./on-the-map.ts";
 import { asWords, nice } from "./phrases.ts";
@@ -45,6 +45,8 @@ export type Blank = {
   keyed?: string; stopsArea?: true;
   /** What a light on a level, or the level, has it for. */
   light?: LightField;
+  /** What an effect on a light has it for, and what each of its values does to one. */
+  effect?: EffectField; does?: Record<string, Does>;
 };
 /** One of World's lists, and the entities that can go in it. */
 export type WorldList = { key: string; label: string; can: { id: string; name: string; /** It can be put on a map. */ onMap: boolean }[] };
@@ -90,6 +92,11 @@ export function worldsOwn(bundle: object): { id: string; name: string; blanks: B
   return { id: world.id, name: kind.name ?? "World", blanks: blanksOf(bundle, world.id).filter((x) => !not.has(x.key)) };
 }
 
+/** What a field says about an effect on a light, while it's still of a type that can. */
+const effectOf = (f: { effect?: EffectField; does?: Record<string, Does> }, b: Blank): { effect?: EffectField; does?: Record<string, Does> } => {
+  const is = f.effect, fits = is === "does" ? b.type === "choice" : is === "colors" ? b.type === "color" : is === "steady" ? b.type === "yes-no" : b.type === "number";
+  return is && fits && !b.keys && (!b.many || is === "colors") ? { effect: is, ...(is === "does" ? { does: f.does ?? {} } : {}) } : {};
+};
 /** The rows the engine reads of Location and Level, and for what. */
 const placeRows = (b: System) => new Map((b.diagram?.cards ?? []).filter(isPlace).flatMap((c) => (c.rows ?? []).flatMap((r): [string, PlaceField][] => { const is = placeField(c, r as never); return is ? [[r.id, is]] : []; })));
 
@@ -99,7 +106,7 @@ export function blanksOf(bundle: object, entity: string): Blank[] {
   const hasSpot = (id: string) => Object.values(fieldsOf(kinds, id)).some((f) => ["position", "area", "line"].includes(f.type));
   return Object.entries(fieldsOf(kinds, entity)).map(([key, f]) => {
     const x = blank(key, called(f, key), holdsIn(f), starts[key]), place = f.row ? places.get(f.row) : undefined;
-    return { ...x, ...((f as { opens?: true }).opens && x.type === "yes-no" ? { opens: true as const } : {}), ...((f as { light?: LightField }).light && !x.many && !x.keys && ["number", "color"].includes(x.type!) ? { light: (f as { light?: LightField }).light } : {}), ...(x.type === "yes-no" && x.keys ? { keyed: mapOf(holdsIn(f))!.key, ...((f as { stopsArea?: true }).stopsArea ? { stopsArea: true as const } : {}) } : {}), ...(place ? { place } : isLevel && x.type === "pick" && x.of.some(hasSpot) ? { place: "placed" as const } : {}) };
+    return { ...x, ...((f as { opens?: true }).opens && x.type === "yes-no" ? { opens: true as const } : {}), ...((f as { light?: LightField }).light && !x.many && !x.keys && ["number", "color"].includes(x.type!) ? { light: (f as { light?: LightField }).light } : {}), ...effectOf(f as Blank, x), ...(x.type === "yes-no" && x.keys ? { keyed: mapOf(holdsIn(f))!.key, ...((f as { stopsArea?: true }).stopsArea ? { stopsArea: true as const } : {}) } : {}), ...(place ? { place } : isLevel && x.type === "pick" && x.of.some(hasSpot) ? { place: "placed" as const } : {}) };
   });
 }
 /** What an input of a condition is given, by its type: a value, one of World's things, or one of the app's own that the app gives it. */
@@ -154,7 +161,7 @@ function problemOf(b: Blank, v: unknown): string | undefined {
 }
 /** Why a number can't be what a light or a level has it for. One that's already there is drawn as the nearest that can. */
 function outOf(b: Blank, v: unknown): string | undefined {
-  const is = b.light && b.light !== "color" ? LIGHT_FROM_TO[b.light] : undefined;
+  const says = b.light ?? b.effect, is = says && Object.hasOwn(LIGHT_FROM_TO, says) ? LIGHT_FROM_TO[says as keyof typeof LIGHT_FROM_TO] : undefined;
   return is && typeof v === "number" && (v < is[0] || v > is[1]) ? `${b.label} has to be from ${is[0]} to ${is[1]}.` : undefined;
 }
 /** Why these can't be kept for one of this entity, if they can't. */

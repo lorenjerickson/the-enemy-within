@@ -53,6 +53,10 @@ const row = z.object({
   stopsArea: z.literal(true).optional(),
   // What something with an area lights a level by: how it fades and its color; and on the level, how light it is without any.
   light: z.enum(["fades", "color", "without"]).optional(),
+  // What an effect on a light has it for: which effect it is, how many times a second it changes, how much, how many
+  // seconds a change takes, its colors, and whether it's in a beat. And what each value of the first one's enum does, by its row.
+  effect: z.enum(["does", "rate", "amount", "takes", "colors", "steady"]).optional(),
+  does: z.record(key, z.enum(["dims", "color", "off", "reach", "fades"])).optional(),
   property: z.object({ root: key, via: key.optional(), owner: key, field: key, part: key.optional() }).optional(),
 });
 const definition = z.object({
@@ -344,6 +348,12 @@ function typeProblem(doc: Diagram): string | undefined {
       if (r.stopsArea && !(t?.kind === "map" && t.value.kind === "primitive" && t.value.name === "Boolean")) return `${c.name}'s ${r.name} can't say what stops its area: choose a Map to Boolean.`;
       if (r.light && !(t?.kind === "primitive" && t.name === (r.light === "color" ? "Color" : "Number"))) return `${c.name}'s ${r.name} can't say that about light: choose ${r.light === "color" ? "Color" : "Number"}.`;
       if (r.light && c.rows.some((x) => x !== r && x.light === r.light)) return `${c.name} has two fields that say the same about its light.`;
+      if (r.effect) {
+        const fits = r.effect === "does" ? t?.kind === "enum" : r.effect === "colors" ? held?.kind === "primitive" && held.name === "Color" : t?.kind === "primitive" && t.name === (r.effect === "steady" ? "Boolean" : "Number");
+        if (!fits) return `${c.name}'s ${r.name} can't say that about a light's effect: its type is for something else.`;
+        if (c.rows.some((x) => x !== r && x.effect === r.effect)) return `${c.name} has two fields that say the same about a light's effect.`;
+      }
+      if (r.does && r.effect !== "does") return `${c.name}'s ${r.name} doesn't say what a light's effect does.`;
       if (r.inUse && !typeUses(t).some((u) => u.kind === "entity")) return `${c.name}'s ${r.name} doesn't hold anything that can be equipped.`;
       if (held?.kind === "oneOf" && new Set(held.of).size < 2) return `${c.name}'s ${r.name} is one of several entities: choose at least two.`;
       if (typeUses(t).some((u) => cards.get(u.id)?.kind !== u.kind)) return `${c.name}'s ${r.name} has a type that's no longer on the canvas.`;

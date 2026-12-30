@@ -176,3 +176,10 @@ test("what lights a level says how it fades and its color, or what it starts wit
   const on = (values: object) => { const level = t("street", "level", { lights: ["a", "b", "c"], ...values }); return boardOf([{ key: "*", label: "", can, things: [level, t("a", "Lamp", { area }), t("b", "Lamp", { area, fallOff: 0, color: "#00ff00" }), t("c", "Gas", { area, color: "#00ff00" })] }], can, level); };
   assert.deepEqual([on({ dark: 0 }).placed.map((x) => x.light), on({ dark: 0 }).without, on({}).without], [[{ color: "#ff0000" }, { fades: 0, color: "#00ff00" }, undefined], 0, null]);
 });
+
+test("a light's effects are what its things of that kind say, in order, and one that doesn't say what it does is none", () => {
+  const t = (id: string, is: string, values: object) => ({ id, in: "*", is, what: is, name: id, revision: 1, values, onMaps: [] }) as never as HeldList["things"][number], area = { shape: "circle", radius: 5, x: 1, y: 1, facing: 0 };
+  const can = [{ id: "level", name: "level", onMap: false, blanks: [blank("lights", "pick", { of: ["Lamp"], many: true, place: "placed" })] }, { id: "Lamp", name: "Lamp", onMap: false, blanks: [blank("area", "area"), blank("color", "color", { light: "color" }), blank("effects", "pick", { of: ["Effect"], many: true })] }, { id: "Effect", name: "Effect", onMap: false, blanks: [blank("type", "choice", { choices: ["flicker", "party", "odd"], effect: "does", does: { flicker: "dims", party: "color" } }), blank("speed", "number", { effect: "rate", starts: 4 }), blank("colors", "color", { many: true, effect: "colors" }), blank("beat", "yes-no", { effect: "steady" })] }];
+  const level = t("street", "level", { lights: ["a", "b"] }), b = boardOf([{ key: "*", label: "", can, things: [level, t("a", "Lamp", { area, effects: ["p", "o", "f"] }), t("b", "Lamp", { area, effects: [] }), t("f", "Effect", { type: "flicker" }), t("o", "Effect", { type: "odd" }), t("p", "Effect", { type: "party", speed: 1, colors: ["#00ff00"], beat: true })] }], can, level);
+  assert.deepEqual(b.placed.map((x) => x.light), [{ effects: [{ does: "color", rate: 1, colors: ["#00ff00"], steady: true }, { does: "dims", rate: 4 }] }, {}]);
+});

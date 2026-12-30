@@ -6,6 +6,11 @@
 
 ## System diagrams · 2026-12-24
 
+**Light effects move on the level's picture.** Loren: "i don't want to have to come back to light effects, do it all now". On the canvas an enum field of something a light has can be marked as what it does to the light, with a choice for each value: dims it, changes its color, turns it off and on, changes its reach, changes its fade. Number fields can be marked as changes a second, how much, and seconds a change; a List of Color as the colors it changes to; a Boolean as a steady beat. Without those fields each effect has a usual look. Lights hold still for people who ask their computer for less motion. Built on `slice/light-effects`, not merged.
+
+- Known: a color effect needs at least one color to show. Effects without a name field are all listed by their entity's name. The mark shows only once the light itself has its color or fade marked.
+- Next: how a bidirectional Level Transition shows on the other level, and terrain. The order isn't agreed yet.
+
 **Lights light a level, in any shape and color.** Loren, on a light having an Area: "I wouldn't restrict it to those two area types, gives more room for creativity", and "color is meant to be a color picker". Color is a field type, kept as text like #ffd27f. On something with an area the designer marks which Number is how fast its light fades (0 to 24) and which Color is its light's, and on Level which Number is how light it is with no lights on (0 to 1). A level's picture darkens by that, and each light shines in its own color and shape, fading to its area's edge and stopped by what blocks it. Merged into local main 2026-12-29 on Loren's "merge it" (`8c387191`), not pushed.
 - Next: light effects, such as flicker.
 - Known: a level's background color isn't drawn. No rule can ask how lit a spot is yet. Rules' events and commands can't carry a Color.

@@ -66,7 +66,7 @@ import { choiceFor, editableDiagram, propertyChoices, propertySource } from "../
 import { isMany, relationshipLabel, setRelationshipTarget } from "../lib/relationships";
 import { saveDiagram } from "../app/diagram-actions";
 import { autoSaver, PAUSE } from "../lib/auto-save";
-import { LIGHT_WORDS, portUnder, blocksOf, handledAbove, handleEvent, stopHandling, subscriptions, grant, addRule, ruleFor, putOnMap, onMapFrom, setTemplate, templateFrom,
+import { EFFECT_WORDS, LIGHT_WORDS, portUnder, blocksOf, handledAbove, handleEvent, stopHandling, subscriptions, grant, addRule, ruleFor, putOnMap, onMapFrom, setTemplate, templateFrom,
   type Card,
   type Row,
   ruleShown,
@@ -296,6 +296,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
                     {g === "Fields" && r.opens && <div className="sg-muted">opens its line</div>}
                     {g === "Fields" && r.stopsArea && <div className="sg-muted">what stops its area</div>}
                     {g === "Fields" && r.light && <div className="sg-muted">{LIGHT_WORDS[r.light]}</div>}
+                    {g === "Fields" && r.effect && <div className="sg-muted">{EFFECT_WORDS[r.effect]}</div>}
                     {(g === "Publishes" || g === "Commands") && r.type && <div className="sg-muted">{listWords(r.type)}</div>}
                     {event && (
                       <button

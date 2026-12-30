@@ -19,6 +19,7 @@ import { useTokenSpace } from "./SystemLists";
 /** The world's media, and how something new joins it. */
 export type Media = { worldId: string; assets: MediaAsset[]; added: (a: MediaAsset) => void };
 const LIGHT_HINTS: Record<NonNullable<HeldBlank["light"]>, string | undefined> = { fades: "From 0, an even glow, to 24, a bright middle. 8 when it’s left open.", color: undefined, without: "With no lights on, from 0, dark, to 1, fully lit. 1 when it’s left open." };
+const EFFECT_HINTS: Partial<Record<NonNullable<HeldBlank["effect"]>, string>> = { rate: "How many times a second it changes, 0 to 20.", amount: "How much it changes, 0 to 1.", takes: "How many seconds each change takes.", steady: "Yes for a steady beat. Otherwise it’s at random." };
 const shown = (v: string) => nice(asWords(v));
 
 /** One value of a field, by its type; the empty one is nothing. */
@@ -201,7 +202,7 @@ export function HeldEditor({ worldId, here, list, into = null, of, initial, pick
             if (b.keys || b.many) return <div key={b.key} className="flex flex-col gap-1.5"><Several b={b} ways={ways} picks={can} media={library} id={id} typed={typed[b.key] as string[]} set={set(b.key)} /></div>;
             if (b.type === "media") return <div key={b.key} className="flex flex-col gap-1.5"><span className="text-label text-fg-secondary">{b.label}</span><Control b={b} picks={can} media={library} value={typed[b.key] as string} set={set(b.key)} /></div>;
             if (b.type === "pick") return <One key={b.key} id={id} label={b.label} b={b} under={null} ways={ways} picks={can} media={library} value={typed[b.key] as string} set={set(b.key)} />;
-            return <Field key={b.key} id={id} label={b.label} hint={b.place === "scale" ? `How many ${unit} across the picture is.` : b.light ? LIGHT_HINTS[b.light] : undefined}><Control b={b} picks={can} media={library} value={typed[b.key] as string} set={set(b.key)} /></Field>;
+            return <Field key={b.key} id={id} label={b.label} hint={b.place === "scale" ? `How many ${unit} across the picture is.` : b.light ? LIGHT_HINTS[b.light] : b.effect ? EFFECT_HINTS[b.effect] : undefined}><Control b={b} picks={can} media={library} value={typed[b.key] as string} set={set(b.key)} /></Field>;
           })}
         </Section>
       </fieldset>

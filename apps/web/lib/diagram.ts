@@ -422,6 +422,12 @@ export function prune(doc: Diagram) {
   // What an entity starts with goes with the fields, keys and entities it's about, and so does what's in use.
   for (const c of doc.cards) {
     for (const r of c.rows) { if (r.inUse && !canBeInUse(r)) delete r.inUse; if (r.grantor && !canBeGrantor(doc, c, r)) delete r.grantor; if (r.opens && !canOpen(doc, c, r)) delete r.opens; if (r.stopsArea && !canStopArea(doc, c, r)) delete r.stopsArea; if (r.light && lightFor(doc, c, r) !== r.light) delete r.light; }
+    // After what lights it, as an effect is only one for as long as something that shines has it.
+    if (c.kind === "entity") for (const r of c.rows) {
+      if (r.effect && !effectFor(doc, c, r).includes(r.effect)) delete r.effect;
+      if (r.effect !== "does") delete r.does;
+      else if (r.does) { const all = effectValues(doc, r).map((v) => v.id); r.does = Object.fromEntries(Object.entries(r.does).filter(([id]) => all.includes(id))); }
+    }
     if (!c.values) continue;
     const fields = startFields(doc, c);
     c.values = Object.fromEntries(Object.entries(c.values).filter(([k, v]) => canStart(fields.find((f) => f.key === k), v)));
@@ -879,6 +885,18 @@ const isOnMapAs = (doc: Diagram, c: Card, type: "Line" | "Area") => [...lineage(
 /** What a field could say about light: how something with an area fades or its color, or how light a level is without any. */
 export const lightFor = (doc: Diagram, c: Card, r: Row): Row["light"] => (r.app ? undefined : isPlainType(r, "Number") && c.app === "level" ? "without" : isPlainType(r, "Color") && isOnMapAs(doc, c, "Area") ? "color" : isPlainType(r, "Number") && isOnMapAs(doc, c, "Area") ? "fades" : undefined);
 export const LIGHT_WORDS = { fades: "how fast its light fades, 0 to 24", color: "the color of its light", without: "how light it is with no lights on, 0 to 1" };
+/** Whether something that shines, or a kind of it, has these: then they're effects on its light. */
+const isEffect = (doc: Diagram, c: Card) => { const up = lineage(doc.cards, c).map((x) => x.id); return doc.cards.some((x) => x.kind === "entity" && x.app !== "level" && x.rows.some((r) => (r.ref && r.group === "Relationships" && up.includes(r.ref)) || typeUses(r.fieldType).some((u) => u.kind === "entity" && up.includes(u.id))) && [...lineage(doc.cards, x), ...doc.cards.filter((k) => lineage(doc.cards, k).includes(x))].some((k) => k.rows.some((r) => r.light))); };
+/** What a field could say about an effect on a light. */
+export const effectFor = (doc: Diagram, c: Card, r: Row): NonNullable<Row["effect"]>[] => {
+  const t = r.fieldType, of = t?.kind === "list" ? t.of : t;
+  const can: NonNullable<Row["effect"]>[] = r.group !== "Fields" || r.app ? [] : t?.kind === "enum" ? ["does"] : of?.kind === "primitive" && of.name === "Color" ? ["colors"] : isPlainType(r, "Boolean") ? ["steady"] : isPlainType(r, "Number") ? ["rate", "amount", "takes"] : [];
+  return can.length && isEffect(doc, c) ? can : [];
+};
+export const EFFECT_WORDS = { does: "what it does to a light", rate: "changes a second", amount: "how much, 0 to 1", takes: "seconds a change", colors: "the colors it changes to", steady: "in a steady beat, not at random" };
+export const DOES_WORDS = { dims: "dims it", color: "changes its color", off: "turns it off and on", reach: "changes its reach", fades: "changes its fade" };
+/** The values of the enum a field is one of. */
+export const effectValues = (doc: Diagram, r: Row): Row[] => { const t = r.fieldType; return t?.kind === "enum" ? doc.cards.find((c) => c.id === t.id)?.rows ?? [] : []; };
 /** The enum a field has a yes or no for each value of. */
 const yesNoBy = (r: Row) => (r.group === "Fields" && r.fieldType?.kind === "map" && r.fieldType.value.kind === "primitive" && r.fieldType.value.name === "Boolean" ? r.fieldType.key : undefined);
 /** Whether a field can say what stops the area of what has it: a yes or no for each thing that something with a line has a yes or no for too. */

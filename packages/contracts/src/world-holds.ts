@@ -25,6 +25,9 @@ export const HeldBlank = z.object({
   keyed: z.string().optional(), stopsArea: z.literal(true).optional(),
   /** What a light on a level, or the level, has it for. */
   light: z.enum(["fades", "color", "without"]).optional(),
+  /** What an effect on a light has it for, and what each of its values does to one. */
+  effect: z.enum(["does", "rate", "amount", "takes", "colors", "steady"]).optional(),
+  does: z.record(z.string(), z.enum(["dims", "color", "off", "reach", "fades"])).optional(),
   /** What the engine reads it for: a location's levels, or a level's picture, how far across that is, and what's placed on it. */
   place: z.enum(["levels", "picture", "scale", "placed"]).optional(),
   /** A `pick` is the id of one of the world's things that's one of these entities; `from`, which of World's lists have some. `media` is the id of something in the world's media library. */

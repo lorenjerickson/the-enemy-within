@@ -421,3 +421,18 @@ test("a color is kept as text like #ffd27f, so a Text field made one keeps it; w
     assert.equal((await make({ color: "#00FF7f", fallOff: 24 })).status, 201);
   } finally { await s.t.app.close(); }
 });
+
+test("an effect on a light says what each of its types does by whatever it's called now, and its numbers have their range", async () => {
+  const s = await start();
+  try {
+    const drawn = (first: string) => { const d = withBuiltIns(diagram([entity("lamp", "Lamp", [plain("l-area", "area", "Area"), { ...plain("l-color", "color", "Color"), light: "color" } as never, listOf("l-e", "effects", "effect", "Effect")]), entity("effect", "Effect", [{ id: "e-type", group: "Fields", name: "type", type: "Kinds", fieldType: { kind: "enum", id: "kinds" }, effect: "does", does: { "v-f": "dims", "v-t": "off" } } as never, { ...plain("e-speed", "speed", "Number"), effect: "rate" } as never, { id: "e-c", group: "Fields", name: "colors", type: "List of Color", fieldType: { kind: "list", of: { kind: "primitive", name: "Color" } }, effect: "colors" } as never]), { id: "kinds", name: "Kinds", kind: "enum", list: "kinds", position: { x: 0, y: 0 }, rows: [["v-f", first], ["v-t", "toggle"]].map(([id, name]) => ({ id, group: "Values", name, type: "" })) } as never])) as any; d.cards.find((c: any) => c.app === "world").rows.push({ id: "w-e", group: "Relationships", name: "effects", ref: "effect", type: "Effect[]" }); return d; };
+    await s.draw(drawn("flicker"));
+    const at = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id + "/holds", type = async () => (await s.t.call(at, s.gm)).body.find((l: any) => l.key === "effects").can[0].blanks, make = (values: object) => s.t.call(at, s.gm, { method: "POST", json: { in: "effects", is: "effect", values } });
+    assert.deepEqual((await type()).map((b: any) => [b.key, b.type, b.many, b.effect, b.does]), [["type", "choice", false, "does", { flicker: "dims", toggle: "off" }], ["speed", "number", false, "rate", undefined], ["colors", "color", true, "colors", undefined]]);
+    assert.equal((await make({ type: "flicker", speed: 20, colors: ["#ff0000", "#00ff00"] })).status, 201);
+    for (const values of [{ speed: 21 }, { colors: ["#ff0000", "blue"] }]) assert.equal((await make(values)).status, 400);
+    await s.draw(drawn("shimmer"));
+    const now = (await type())[0];
+    assert.deepEqual(now.does, { [now.choices[0]]: "dims", toggle: "off" });
+  } finally { await s.t.app.close(); }
+});
