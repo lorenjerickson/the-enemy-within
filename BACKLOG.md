@@ -6,6 +6,10 @@
 
 ## System diagrams · 2026-12-24
 
+**Hazards are stopped by what blocks them.** Loren: "open doors and windows do not block anything", "blocking belongs with the hazard effect" and "hazard tracks blocking". A Map to Boolean on something with an area, such as Hazard's `blockedBy`, can be marked "what stops its area" on the canvas, when a structure has a yes or no for each value of the same enum (`blocks`). On a level its area is cut off where a line says yes to anything it says yes to; an open line stops nothing. A line lying along a longer one takes its place there, so an open door is a gap in its wall. While an area is chosen its whole shape stays as a dashed outline. Built on `slice/stopped-by`, not merged.
+- Next: Light, which has a range but no position or direction yet.
+- Known: it's what the picture shows; no rule reads how far an area reaches yet. An area right on a wall goes both ways. Blocking movement, vision and hearing for characters waits for tokens on a level in a run.
+
 **Walls, doors and windows on a level.** Loren: "on to walls doors, and windows", "it would be nice if a door could represent it's open state visually", and "I just checked the template box on map structure". Line is a field type beside Position and Area: two or more joined points. On a level the GM clicks from corner to corner, snapping to other lines, then moves, adds or merges corners. A Boolean field of something with a line can be marked "while it's yes, its line is drawn open" on the canvas; a closed line is solid, an open one shows its ends and a faint dash. When the world has templates of what's being added, the GM chooses a new one or a copy of one, then draws it. A template's area that has all its sizes is placed with one click. Merged into local main 2026-12-29 on Loren's "merge it" (`8a22ecba`), not pushed.
 - Next: blocking, opening and light, from the model's own fields.
 - Known: a door lies over its wall and doesn't cut it. Nothing is blocked by a line yet. A level transition isn't shown on the level it goes to.

@@ -393,3 +393,15 @@ test("a door drawn as a copy of a template has what that has and its own line, s
     assert.deepEqual([await has(), (await loose()).things.length], [[put.body.id], n]);
   } finally { await s.t.app.close(); }
 });
+
+test("a hazard says what stops its area and a structure what it blocks, by the same enum", async () => {
+  const s = await start();
+  try {
+    const value = (id: string, name: string) => ({ id, group: "Values", name, type: "" }), by = (id: string, name: string) => ({ id, group: "Fields", name, type: "Map of Blocking to Boolean", fieldType: { kind: "map", key: "blocking", value: { kind: "primitive", name: "Boolean" } } });
+    const d = withBuiltIns(diagram([entity("wall", "Wall", [plain("w-run", "run", "Line"), by("w-blocks", "blocks") as never]), entity("gas", "Gas", [plain("g-area", "area", "Area"), { ...by("g-by", "blocked by"), stopsArea: true } as never]), { id: "blocking", name: "Blocking", kind: "enum", list: "blocking_type", position: { x: 0, y: 0 }, rows: [value("v-m", "movement"), value("v-l", "light")] } as never])) as any, w = d.cards.find((c: any) => c.app === "world");
+    for (const [id, name, ref] of [["wh-w", "walls", "wall"], ["wh-g", "gases", "gas"]]) w.rows.push({ id, group: "Relationships", name, ref, type: name + "[]" });
+    await s.draw(d);
+    const at = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id + "/holds/loose", all = (await s.t.call(at, s.gm)).body.can.flatMap((c: any) => c.blanks).filter((b: any) => b.keyed);
+    assert.deepEqual(all.map((b: any) => [b.label, b.keyed, b.keys, b.stopsArea]), [["Blocks", "blocking", ["movement", "light"], undefined], ["Blocked by", "blocking", ["movement", "light"], true]]);
+  } finally { await s.t.app.close(); }
+});

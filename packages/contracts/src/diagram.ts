@@ -49,6 +49,8 @@ const row = z.object({
   grantor: z.literal(true).optional(),
   // A yes or no of something that's a line on a map: while it's yes, the line is open.
   opens: z.literal(true).optional(),
+  // Of something with an area: it's stopped by a line on the map that says yes to anything this says yes to.
+  stopsArea: z.literal(true).optional(),
   property: z.object({ root: key, via: key.optional(), owner: key, field: key, part: key.optional() }).optional(),
 });
 const definition = z.object({
@@ -337,6 +339,7 @@ function typeProblem(doc: Diagram): string | undefined {
       const held = t?.kind === "list" ? t.of : t;
       if (r.grantor && t?.kind !== "entity" && t?.kind !== "oneOf") return `${c.name}'s ${r.name} can't be what grants it: choose an entity.`;
       if (r.opens && !(t?.kind === "primitive" && t.name === "Boolean")) return `${c.name}'s ${r.name} can't say whether it's open: choose Boolean.`;
+      if (r.stopsArea && !(t?.kind === "map" && t.value.kind === "primitive" && t.value.name === "Boolean")) return `${c.name}'s ${r.name} can't say what stops its area: choose a Map to Boolean.`;
       if (r.inUse && !typeUses(t).some((u) => u.kind === "entity")) return `${c.name}'s ${r.name} doesn't hold anything that can be equipped.`;
       if (held?.kind === "oneOf" && new Set(held.of).size < 2) return `${c.name}'s ${r.name} is one of several entities: choose at least two.`;
       if (typeUses(t).some((u) => cards.get(u.id)?.kind !== u.kind)) return `${c.name}'s ${r.name} has a type that's no longer on the canvas.`;

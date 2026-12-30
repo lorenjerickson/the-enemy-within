@@ -421,7 +421,7 @@ export function prune(doc: Diagram) {
   syncOwn(doc);
   // What an entity starts with goes with the fields, keys and entities it's about, and so does what's in use.
   for (const c of doc.cards) {
-    for (const r of c.rows) { if (r.inUse && !canBeInUse(r)) delete r.inUse; if (r.grantor && !canBeGrantor(doc, c, r)) delete r.grantor; if (r.opens && !canOpen(doc, c, r)) delete r.opens; }
+    for (const r of c.rows) { if (r.inUse && !canBeInUse(r)) delete r.inUse; if (r.grantor && !canBeGrantor(doc, c, r)) delete r.grantor; if (r.opens && !canOpen(doc, c, r)) delete r.opens; if (r.stopsArea && !canStopArea(doc, c, r)) delete r.stopsArea; }
     if (!c.values) continue;
     const fields = startFields(doc, c);
     c.values = Object.fromEntries(Object.entries(c.values).filter(([k, v]) => canStart(fields.find((f) => f.key === k), v)));
@@ -873,7 +873,13 @@ export const canBeInUse = (r: Row) => typeUses(r.fieldType).some((u) => u.kind =
 export const canBeGrantor = (doc: Diagram, c: Card, r: Row) => r.group === "Fields" && (r.fieldType?.kind === "entity" || r.fieldType?.kind === "oneOf") && !!actionEventOf(doc.cards, c);
 const isPlainType = (r: Row, name: string) => r.group === "Fields" && r.fieldType?.kind === "primitive" && r.fieldType.name === name;
 /** Whether a field can say that a line on a map is open: a yes or no, of something that is one or that a kind of it is. */
-export const canOpen = (doc: Diagram, c: Card, r: Row) => (isPlainType(r, "Boolean") || (r.group === "Fields" && !r.fieldType && r.type === "Boolean")) && [...lineage(doc.cards, c), ...doc.cards.filter((x) => lineage(doc.cards, x).includes(c))].some((x) => x.rows.some((y) => isPlainType(y, "Line")));
+export const canOpen = (doc: Diagram, c: Card, r: Row) => (isPlainType(r, "Boolean") || (r.group === "Fields" && !r.fieldType && r.type === "Boolean")) && isOnMapAs(doc, c, "Line");
+/** Whether something has a field of this type on a map, or a kind of it has. */
+const isOnMapAs = (doc: Diagram, c: Card, type: "Line" | "Area") => [...lineage(doc.cards, c), ...doc.cards.filter((x) => lineage(doc.cards, x).includes(c))].some((x) => x.rows.some((y) => isPlainType(y, type)));
+/** The enum a field has a yes or no for each value of. */
+const yesNoBy = (r: Row) => (r.group === "Fields" && r.fieldType?.kind === "map" && r.fieldType.value.kind === "primitive" && r.fieldType.value.name === "Boolean" ? r.fieldType.key : undefined);
+/** Whether a field can say what stops the area of what has it: a yes or no for each thing that something with a line has a yes or no for too. */
+export const canStopArea = (doc: Diagram, c: Card, r: Row) => { const by = yesNoBy(r); return !!by && isOnMapAs(doc, c, "Area") && !isOnMapAs(doc, c, "Line") && doc.cards.some((x) => x.rows.some((y) => yesNoBy(y) === by) && isOnMapAs(doc, x, "Line")); };
 /** Wires an entity to an action it grants, or says why not. */
 export function grant(doc: Diagram, card: Card, action: Card, moved?: Row): string | undefined {
   if (action.kind !== "entity") return "Only an entity can be granted.";

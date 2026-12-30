@@ -6,9 +6,9 @@ import { nameIn, picksFor, type Choice } from "./held";
 
 export type Spot = { x: number; y: number };
 /** What can be put on a level: one of an entity that has a position, an area or a line, in a field of the level's. `key`: which field of its that is; `area`, the shape it starts as, or "" when that's still to be chosen, and nothing when it hasn't one; `line`, that it's drawn as one. `tone`: which of the level's kinds of line it is, to tell them apart. `what`: its one field that says what's there, and what that can be. */
-export type Tool = { field: string; is: string; name: string; key: string; area?: Shape | ""; line?: true; tone?: number; /** The area it has already, all its sizes said: it only has to go somewhere. */ stamp?: Area; /** The world's templates of it, that one can be a copy of. */ copies: { id: string; name: string; area?: Shape; stamp?: Area }[]; what: { key: string; label: string; choices: Choice[] } | null };
+export type Tool = { field: string; is: string; name: string; key: string; area?: Shape | ""; /** What stops its area. */ stoppedBy?: string[]; line?: true; tone?: number; /** The area it has already, all its sizes said: it only has to go somewhere. */ stamp?: Area; /** The world's templates of it, that one can be a copy of. */ copies: { id: string; name: string; area?: Shape; stamp?: Area; stoppedBy: string[] }[]; what: { key: string; label: string; choices: Choice[] } | null };
 /** Something that's put on it: `at` is null when it has no position, so it isn't on the picture; `area` is all it takes up, when it has one, and `line` its points. */
-export type Placed = { thing: HeldThing; name: string; key: string; at: Spot | null; area?: Drawn; line?: Spot[]; tone?: number; /** Its line is open now. */ open?: true };
+export type Placed = { thing: HeldThing; name: string; key: string; at: Spot | null; area?: Drawn; line?: Spot[]; tone?: number; /** Its line is open now. */ open?: true; /** What stops its area, and what its line stops now: nothing while it's open. */ stoppedBy?: string[]; blocks?: string[] };
 export type Board = { id: string; tools: Tool[]; placed: Placed[] };
 
 type Can = HeldList["can"][number];
@@ -22,18 +22,20 @@ export function boardOf(lists: HeldList[], can: Can[], level: HeldThing): Board 
   const lines = [...new Set(fields.flatMap((b) => b.of))].filter((is) => spot(of(is))?.type === "line"), tone = (is: string) => (lines.includes(is) ? { line: true as const, tone: lines.indexOf(is) } : {});
   /** What an area is before it's anywhere: its shape, and itself when it's as big as it'll be. */
   const before = (v: HeldValue | undefined) => { const a = areaIn(v); return a ? { area: a.shape, ...(sizesOf(a.shape).every((k) => a[k] != null) ? { stamp: a } : {}) } : {}; };
+  /** What its fields say yes to, each as the enum it's of and the value. */
+  const saysYes = (blanks: HeldBlank[], values: HeldThing["values"]) => blanks.flatMap((b) => (b.keyed ? Object.entries((values[b.key] ?? b.starts ?? {}) as Record<string, unknown>).flatMap(([k, v]) => (v === true ? [`${b.keyed}/${k}`] : [])) : []));
   // Those the world has to copy from: not what's another thing's own.
-  const templates = (is: string, key: string) => (all.size ? [...all.values()] : []).filter((t) => t.is === is && t.template && t.in !== "*").map((t) => ({ id: t.id, name: t.name, ...before(t.values[key]) })).sort((a, b) => a.name.localeCompare(b.name));
+  const templates = (is: string, key: string) => (all.size ? [...all.values()] : []).filter((t) => t.is === is && t.template && t.in !== "*").map((t) => ({ id: t.id, name: t.name, ...before(t.values[key]), stoppedBy: saysYes((of(is)?.blanks ?? []).filter((x) => x.stopsArea), t.values) })).sort((a, b) => a.name.localeCompare(b.name));
   const tools = fields.flatMap((b) => b.of.flatMap((is): Tool[] => {
     const c = of(is), position = spot(c), what = c && whatIn(c.blanks), full = !b.many && !b.keys && !!level.values[b.key];
-    return !c || !position || b.keys || full ? [] : [{ field: b.key, is, name: c.name, key: position.key, ...(position.type === "area" ? { area: "" as const, ...before(position.starts) } : tone(is)), copies: b.many ? templates(is, position.key) : [], what: what ? { key: what.key, label: what.label, choices: picksFor(lists, [what])[what.key]! } : null }];
+    return !c || !position || b.keys || full ? [] : [{ field: b.key, is, name: c.name, key: position.key, ...(position.type === "area" ? { area: "" as const, ...before(position.starts), stoppedBy: saysYes(c.blanks.filter((x) => x.stopsArea), {}) } : tone(is)), copies: b.many ? templates(is, position.key) : [], what: what ? { key: what.key, label: what.label, choices: picksFor(lists, [what])[what.key]! } : null }];
   }));
   const placed = fields.flatMap((b) => { const v = level.values[b.key]; return v && typeof v === "object" ? Object.values(v) : [v]; }).flatMap((id): Placed[] => {
     const thing = all.get(String(id)), position = spot(thing && of(thing.is));
     if (!thing || !position) return [];
     const line = position.type === "line" ? lineIn(thing.values[position.key]) : null, area = position.type === "area" ? drawnIn(thing.values[position.key]) : null, name = nameIn(lists, thing);
     // It's on this level, so that needn't be said.
-    return [{ thing, name: name === `${thing.name} (${level.name})` ? thing.name : name, key: position.key, ...(line ? { line, at: line[0]!, tone: lines.indexOf(thing.is), ...(of(thing.is)!.blanks.some((b) => b.opens && (thing.values[b.key] ?? b.starts) === true) ? { open: true as const } : {}) } : area ? { area, at: { x: area.x, y: area.y } } : { at: position.type !== "position" ? null : spotOf(thing.values[position.key]) }) }];
+    return [{ thing, name: name === `${thing.name} (${level.name})` ? thing.name : name, key: position.key, ...(line ? { line, at: line[0]!, tone: lines.indexOf(thing.is), ...(of(thing.is)!.blanks.some((b) => b.opens && (thing.values[b.key] ?? b.starts) === true) ? { open: true as const } : { blocks: saysYes(of(thing.is)!.blanks, thing.values) }) } : area ? { area, stoppedBy: saysYes(of(thing.is)!.blanks.filter((x) => x.stopsArea), thing.values), at: { x: area.x, y: area.y } } : { at: position.type !== "position" ? null : spotOf(thing.values[position.key]) }) }];
   });
   return { id: level.id, tools, placed };
 }
