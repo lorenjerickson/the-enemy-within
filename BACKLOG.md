@@ -6,7 +6,7 @@
 
 ## System diagrams · 2026-12-24
 
-**Level transitions lead somewhere** (Loren, 2026-12-30: "if the transition is bi-directional then map the transition back to the closest transition back"). One that goes both ways comes out at the nearest both-ways one on the other level that leads back. When there's none, both levels say the way back is missing and offer to add it at the same position, moved only as far as keeps it on that picture. One way lands at the same position, and the landing spot is on the other level's picture. `from` is the level it's on, filled in by itself. Built on `slice/level-transitions`, not merged.
+**Level transitions lead somewhere** (Loren, 2026-12-30: "if the transition is bi-directional then map the transition back to the closest transition back"). One that goes both ways comes out at the nearest both-ways one on the other level that leads back. When there's none, both levels say the way back is missing and offer to add it at the same position, moved only as far as keeps it on that picture. One way lands at the same position, and the landing spot is on the other level's picture. `from` is the level it's on, filled in by itself. Merged into local main 2026-12-30 on Loren's "merge it" (`bf103245`), not pushed.
 - Known: nobody goes through one yet, since runs don't use levels. A one-way that leads back doesn't count as a way back. `bidirectional` left open means yes.
 - Next: terrain.
 
