@@ -19,6 +19,7 @@ import { badEntry, badField, filled, isA } from "./maps.ts";
 import { rounded, same, tidy } from "../numbers.ts";
 import { feetBetween, pointAway, pointToward, positionOf } from "./position.ts";
 import { runningRules } from "./rule-graph.ts";
+import type { Asked } from "./held-conditions.ts";
 /** Something that can be asked of one of an entity: what it carries, and nothing of how it's done. */
 export type Command = { on: string; name: string; /** What it carries, in the order it was drawn. */ order: string[]; roles: Record<string, { kind: string; count: string }>; fields: Record<string, string> };
 
@@ -144,6 +145,14 @@ export function loadSystem(bundle: Bundle, platform: Platform, opts: { limit?: n
     not_: (value: unknown) => !value,
     // One of the six comparisons, and an operand it passes on.
     rounded_: rounded, compared_: compared, operand_: (_op: string, a: unknown, b: unknown, i: number) => (i ? b : a),
+    // What the condition a field holds answers now: yes, or no when there's none or something it asks about isn't there.
+    asks_: (held: unknown) => {
+      const c = held as Asked | undefined, given = c?.with && Object.values(c.with);
+      if (!c?.$asks || given!.some((x) => x == null || (typeof x === "object" && "$app" in x))) return false;
+      if (c.$expr === undefined) return !!(base[c.$asks] as (...a: unknown[]) => unknown)(...given!);
+      const outer = lookupIn(base);
+      return !!compile(c.$expr)((k) => (Object.prototype.hasOwnProperty.call(c.with, k) ? c.with[k] : outer(k)));
+    },
     isA: (x: unknown, entity: string) => isA(bundle as never, x, entity), asA: (x: unknown, entity: string) => (isA(bundle as never, x, entity) ? x : null),
     ...platform,
   };

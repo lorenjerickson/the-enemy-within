@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { HeldBlank, HeldList } from "@wanderlust/contracts";
-import { pickedBy, picksFor, typedFrom, valuesFrom } from "../lib/held.ts";
+import type { HeldAsks, HeldBlank, HeldList } from "@wanderlust/contracts";
+import { givesFor, pickedBy, picksFor, typedFrom, valuesFrom } from "../lib/held.ts";
 
 const blank = (key: string, type: HeldBlank["type"], more: Partial<HeldBlank> = {}): HeldBlank => ({ key, label: key, type, holds: "", choices: [], many: false, keys: null, starts: null, from: [], of: [], noList: false, ...more });
 const blanks = [blank("name", "text"), blank("strength", "number", { starts: 10 }), blank("inspired", "yes-no"), blank("scores", "number", { keys: ["STR", "DEX"], starts: { STR: 10 } }), blank("tongues", "text", { many: true }), blank("skills", null)];
@@ -37,4 +37,16 @@ test("what can be picked from several of World's lists is one list by name", () 
   const thing = (id: string, name: string) => ({ id, is: "pc", name, what: "pc", revision: 1, values: {}, onMaps: [] }), list = (key: string, ...things: ReturnType<typeof thing>[]): HeldList => ({ key, label: key, can: [], things });
   const friend = blank("friend", "pick", { from: [{ key: "a", label: "A" }, { key: "b", label: "B" }], of: ["pc"] });
   assert.deepEqual(picksFor([list("a", thing("1", "Cora"), thing("2", "Tomas")), list("b", thing("3", "annika"), thing("4", "Mira"))], [friend]).friend!.map((x) => x.name), ["annika", "Cora", "Mira", "Tomas"]);
+});
+
+test("a condition keeps what each of its inputs is given: the system's or one drawn here, without what the app gives or what it no longer takes", () => {
+  const ways = [blank("success", "condition"), blank("failure", "condition")], drawn = { name: "Too late", inputs: [{ id: "most", name: "most", type: "int" }, { id: "run", name: "run", type: "run" }, { id: "all", name: "all", type: "item[]" }], graph: { nodes: [] }, examples: [] };
+  const asks: HeldAsks = { conditions: [{ id: "found", name: "Found", inputs: [{ id: "item", name: "item", type: "item" }] }], types: { item: blank("", "pick", { from: [{ key: "items", label: "Items" }], of: ["item"] }), int: blank("", "number"), run: blank("", null, { app: "run" }), "item[]": blank("", null) } };
+  const values = { success: { condition: "found", with: { item: "ring" } }, failure: { drawn, with: { most: 3, all: null } } }, typed = typedFrom(ways, values);
+  assert.deepEqual([typed.success, (typed.failure as { with: object }).with], [{ asks: { condition: "found" }, with: { item: "ring" } }, { most: "3", all: "" }]);
+  assert.deepEqual(valuesFrom(ways, typed, asks), values);
+  assert.deepEqual(valuesFrom(ways, { success: null, failure: { asks: { drawn }, with: { most: "0", gone: "x" } } }, asks), { success: null, failure: { drawn, with: { most: 0, all: null } } });
+  const goal = { id: "g", is: "goal", name: "Goal", what: "Goal", revision: 1, values, onMaps: [] }, ring = { ...goal, id: "ring", is: "item", name: "Ring", values: {} };
+  const lists: HeldList[] = [{ key: "goals", label: "Goals", can: [{ id: "goal", name: "Goal", onMap: false, blanks: ways }], things: [goal] }, { key: "items", label: "Items", can: [{ id: "item", name: "Item", onMap: false, blanks: [] }], things: [ring] }];
+  assert.deepEqual([pickedBy(lists, "ring"), givesFor(lists, asks).item], [["Goal (success)"], [{ id: "ring", name: "Ring" }]]);
 });

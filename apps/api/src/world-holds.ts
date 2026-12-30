@@ -1,7 +1,9 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Req } from "@nestjs/common";
-import { ChangeHeld, CreateHeld, IF_MATCH, type HeldList, type HeldThing, type WorldsOwn } from "@wanderlust/contracts";
+import { ChangeHeld, CreateHeld, IF_MATCH, type HeldAsks, type HeldList, type HeldThing, type WorldsOwn } from "@wanderlust/contracts";
 import type { ArtifactId } from "@wanderlust/domain";
-import { WORLDS_OWN, blanksOf, cantFill, cantPick, filledIn, inLibrary, inLists, isPicked, picksIn, worldLists, worldsOwn, type Held } from "@wanderlust/engine/system/held-by-world";
+import { WORLDS_OWN, blanksOf, cantFill, cantPick, filledIn, inputBlank, inLibrary, inLists, isPicked, picksIn, worldLists, worldsOwn, type Held } from "@wanderlust/engine/system/held-by-world";
+import { gatherConditions, vocabularyOf } from "@wanderlust/engine/system/conditions";
+import { systemConditions } from "@wanderlust/engine/system/held-conditions";
 import { invalid, listMedia, notFound, type FoldedArtifact, type LinkInput, type WorldScope } from "@wanderlust/services";
 import { signed } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
@@ -14,7 +16,9 @@ import { systemOf, type PlayedSystem } from "./system.ts";
  * for each field and thing, saying where in the field it is.
  */
 type Kept = Held & { revision: number };
-const PICKED = "holds:";
+const PICKED = "holds:", ASKED = "asks:";
+/** The field a link is what's picked in, if it's one of those. */
+const fieldOf = (kind: string) => [PICKED, ASKED].flatMap((p) => (kind.startsWith(p) ? [kind.slice(p.length)] : []))[0];
 const keptOf = (a: FoldedArtifact<"thing">): Kept => {
   const picked: Record<string, unknown> = {};
   for (const l of a.links) if (l.kind.startsWith(PICKED)) {
@@ -23,13 +27,19 @@ const keptOf = (a: FoldedArtifact<"thing">): Kept => {
     const into = (picked[key] ??= list ? [] : {}) as Record<string, unknown>;
     for (const k of at) into[k] = l.to;
   }
-  return { id: a.id, in: a.fields.in, is: a.fields.is, values: { ...a.fields.values, ...picked }, revision: a.base };
+  // What a condition is given, beside the values it's given.
+  const asked: Record<string, unknown> = {}, given = (c: unknown) => (c && typeof c === "object" ? (c as { with?: object }).with : undefined);
+  for (const l of a.links) if (l.kind.startsWith(ASKED)) {
+    const key = l.kind.slice(ASKED.length), c = asked[key] ?? a.fields.values[key];
+    if (given(c)) asked[key] = { ...(c as object), with: { ...given(c), ...Object.fromEntries((l.attrs as { at: string[] }).at.map((k) => [k, l.to])) } };
+  }
+  return { id: a.id, in: a.fields.in, is: a.fields.is, values: { ...a.fields.values, ...picked, ...asked }, revision: a.base };
 };
 /** What's picked, as the links to keep. */
 const linksOf = (system: PlayedSystem, is: string, values: Record<string, unknown>): LinkInput[] => {
   const by = new Map<string, { kind: string; to: ArtifactId; attrs: { at: string[]; list: boolean } }>();
-  for (const { key, id, at } of picksIn(system.bundle, is, values)) {
-    const l = by.get(key + "|" + id) ?? { kind: PICKED + key, to: id as ArtifactId, attrs: { at: [], list: Array.isArray(values[key]) } };
+  for (const { key, id, at, asks } of picksIn(system.bundle, is, values)) {
+    const l = by.get(key + "|" + id) ?? { kind: (asks ? ASKED : PICKED) + key, to: id as ArtifactId, attrs: { at: [], list: Array.isArray(values[key]) } };
     if (at !== null) l.attrs.at.push(at);
     by.set(key + "|" + id, l);
   }
@@ -43,7 +53,7 @@ export const heldIn = async (repos: Repos, s: WorldScope): Promise<Kept[]> => {
 
 const nameOf = (system: PlayedSystem, h: Held) => (h.in === WORLDS_OWN ? worldsOwn(system.bundle)?.name : undefined) ?? inLists(system.bundle, [h]).flatMap((l) => l.things)[0]?.name ?? "";
 const view = (system: PlayedSystem, h: Kept, all: Kept[], onMaps: string[] = []): HeldThing =>
-  ({ id: h.id, is: h.is, onMaps, what: h.in === WORLDS_OWN ? nameOf(system, h) : worldLists(system.bundle).find((l) => l.key === h.in)?.can.find((c) => c.id === h.is)?.name ?? "", name: nameOf(system, h), revision: h.revision, values: filledIn(system.bundle, h.is, h.values, all) });
+  ({ id: h.id, is: h.is, onMaps, what: h.in === WORLDS_OWN ? nameOf(system, h) : worldLists(system.bundle).find((l) => l.key === h.in)?.can.find((c) => c.id === h.is)?.name ?? "", name: nameOf(system, h), revision: h.revision, values: filledIn(system.bundle, h.is, h.values, all) as HeldThing["values"] });
 const ifMatch = (req: unknown): number => {
   const raw = ((req as { headers: Record<string, string | undefined> }).headers[IF_MATCH] ?? "").replace(/"/g, "").trim();
   if (!/^\d+$/.test(raw)) throw invalid("Name the revision you changed in If-Match.");
@@ -70,8 +80,10 @@ export class WorldHoldsController {
   private kept(system: PlayedSystem, h: Held, all: Kept[]) {
     const bad = cantFill(system.bundle, h.is, h.values) ?? cantPick(system.bundle, h, all);
     if (bad) throw invalid(bad);
+    // What a condition is given that's in the world is kept as a link, not in it.
+    const given = picksIn(system.bundle, h.is, h.values).filter((p) => p.asks), alone = (key: string, v: unknown) => { const mine = given.filter((p) => p.key === key), c = v as { with: Record<string, unknown> }; return mine.length ? { ...c, with: Object.fromEntries(Object.entries(c.with).filter(([k]) => !mine.some((p) => p.at === k))) } : v; };
     const links = linksOf(system, h.is, h.values), picks = new Set(blanksOf(system.bundle, h.is).filter(isPicked).map((b) => b.key));
-    return { name: nameOf(system, h), links, values: Object.fromEntries(Object.entries(h.values).filter(([k]) => !picks.has(k))) as Record<string, never>, picks };
+    return { name: nameOf(system, h), links, values: Object.fromEntries(Object.entries(h.values).filter(([k]) => !picks.has(k)).map(([k, v]) => [k, alone(k, v)])) as Record<string, never>, picks: new Set([...picks, ...blanksOf(system.bundle, h.is).filter((b) => b.type === "condition").map((b) => b.key)]) };
   }
 
   @Get()
@@ -81,6 +93,14 @@ export class WorldHoldsController {
       key: list.key, label: list.label, can: list.can.map((c) => ({ ...c, blanks: blanksOf(system.bundle, c.id) })),
       things: things.map((t) => view(system, t.held, held, [...new Set(placed.filter((p) => p.thing === t.held.id).map((p) => p.map))])).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
     }));
+  }
+
+  /** The system's conditions, for a field that holds one, and how each thing they or a new one can take is given. */
+  @Get("asks")
+  async asks(@Req() req: unknown): Promise<HeldAsks> {
+    const { bundle } = await systemOf(this.repos, this.scope(req)), b = gatherConditions(bundle), types = vocabularyOf(b).types.map((t) => t.id);
+    const conditions = systemConditions(bundle);
+    return { conditions, types: Object.fromEntries([...new Set([...types, ...conditions.flatMap((c) => c.inputs.map((i) => i.type))])].map((t) => [t, inputBlank(bundle, { id: "", name: "", type: t })])) };
   }
 
   /** World's own fields, as they are before anyone fills them in or as they were last saved. */
@@ -131,7 +151,7 @@ export class WorldHoldsController {
     if (!now) throw notFound();
     const next = this.kept(system, { ...keptOf(now), values }, held);
     // What isn't on its form, because the system has no field for it any more, stays as it was; what's gone from the world doesn't.
-    const others = now.links.filter((l) => !next.picks.has(l.kind.slice(PICKED.length)) && held.some((h) => h.id === l.to)).map(({ kind, to, attrs }) => ({ kind, to, attrs }) as LinkInput);
+    const others = now.links.filter((l) => !next.picks.has(fieldOf(l.kind) ?? "") && held.some((h) => h.id === l.to)).map(({ kind, to, attrs }) => ({ kind, to, attrs }) as LinkInput);
     const changed = await this.repos.authoring.revise(s, "thing", id as ArtifactId, base, { fields: { name: next.name, values: { ...now.fields.values, ...next.values } }, links: [...others, ...next.links] });
     this.announce(s, changed.id, changed.base);
     return view(system, keptOf(changed), held);

@@ -42,8 +42,17 @@ export class RunQueue {
       return Promise.reject(busy());
     }
     this.sent.set(key, [...recent, t]);
+    return this.next(runId, type, handle);
+  }
+  /** What follows from what the run already did, in its turn: nobody sent it, so no limit refuses it. */
+  after<T>(runId: string, type: string, handle: () => Promise<T>): Promise<T> { return this.next(runId, type, handle); }
+  /** Once everything the run has to do by now is done. */
+  async settled(runId: string): Promise<void> { while (this.tails.has(runId)) await this.tails.get(runId); }
+
+  private next<T>(runId: string, type: string, handle: () => Promise<T>): Promise<T> {
+    const m = this.of(runId);
     m.waiting += 1;
-    const queuedAt = t;
+    const queuedAt = this.now();
     const result = (this.tails.get(runId) ?? Promise.resolve()).then(async () => {
       const started = this.now();
       m.maxWaitMs = Math.max(m.maxWaitMs, started - queuedAt);

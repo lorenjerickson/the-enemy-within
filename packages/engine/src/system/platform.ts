@@ -2,7 +2,7 @@
  * What every system has because the app has it, whatever the system: Platform, and the users, systems, worlds, campaigns
  * and runs that the app's own screens are about. They come connected: a world knows its system, a campaign its world and a
  * run its campaign. The designer adds what they like to them, and can't rename them or take them off. Opening a world tells
- * it it's ready, and a run is told of each character that joins it. What anything in the game is stays the designer's.
+ * it it's ready, and a run is told of each character that joins it, and that something in it has changed. What anything in the game is stays the designer's.
  */
 import { canBeOnMap, onlyOnMap } from "./kinds.ts";
 type Type = { kind: string; id?: string; of?: { kind: string; id?: string } | string[] };
@@ -25,7 +25,7 @@ const of = (is: string | undefined) => BUILT.find((b) => b.is === is);
 /** What the app put on one of them: it stays as it is. */
 export const isAppRow = (c: { app?: string }, r: { app?: true; name: string; group: string }): boolean => !!r.app && isBuiltIn(c) && (r.group === "Publishes" || of(c.app)?.knows === r.name);
 
-const JOINED = "characterJoined", plain = (s: string) => s.trim().toLowerCase();
+const JOINED = "characterJoined", CHANGED = "stateChanged", plain = (s: string) => s.trim().toLowerCase(), bare = (s: string) => plain(s).replace(/[^a-z]/g, "");
 /** The entity a system from before said it was, on its Platform. */
 const chosen = (cards: Card[], held: string | undefined) => { const t = held && cards.find((c) => c.app === PLATFORM)?.rows.find((r) => r.id === held)?.fieldType?.of; return t && !Array.isArray(t) ? cards.find((c) => c.id === t.id && c.kind === "entity") : undefined; };
 /** The entity a system has for one of them, and which of its fields the app fills in. One nobody has opened since it was made may have it the old way. */
@@ -36,12 +36,18 @@ export function builtIn(diagram: Drawing, is: BuiltIn | "player"): { id: string;
 /** The run's event that says a character joined it. */
 export function joinedEvent(diagram: Drawing): string | undefined {
   const cards = (diagram?.cards ?? []) as Card[], run = cards.find((c) => c.id === builtIn(diagram, "run")?.id), old = cards.find((c) => c.app === PLATFORM)?.rows.find((r) => r.id === "platform-campaignInstances")?.event;
-  return run?.rows.find((r) => r.group === "Publishes" && (r.app || r.id === old))?.id;
+  return run?.rows.find((r) => r.group === "Publishes" && ((r.app && r.name !== CHANGED) || r.id === old))?.id;
 }
-/** What the app's two events carry, by what each entity is called now. */
+/** The run's event that says something in it is no longer as it was. */
+export function changedEvent(diagram: Drawing): string | undefined {
+  const cards = (diagram?.cards ?? []) as Card[], run = cards.find((c) => c.id === builtIn(diagram, "run")?.id);
+  return run?.rows.find((r) => r.group === "Publishes" && r.app && r.name === CHANGED)?.id;
+}
+/** What the app's events carry, by what each entity is called now. */
 export function carried(diagram: Drawing): { id: string; parts: { name: string; type: string }[] }[] {
-  const cards = (diagram?.cards ?? []) as Card[], called = (is: BuiltIn) => cards.find((c) => c.app === is)?.name ?? BUILT_NAMES[is], who = cards.find((c) => c.stands === "characters") ?? cards.find((c) => c.stands === "all") ?? cards.find((c) => c.id === onlyOnMap(Object.fromEntries(cards.map((x) => [x.id, x])))), joined = joinedEvent(diagram);
+  const cards = (diagram?.cards ?? []) as Card[], called = (is: BuiltIn) => cards.find((c) => c.app === is)?.name ?? BUILT_NAMES[is], who = cards.find((c) => c.stands === "characters") ?? cards.find((c) => c.stands === "all") ?? cards.find((c) => c.id === onlyOnMap(Object.fromEntries(cards.map((x) => [x.id, x])))), joined = joinedEvent(diagram), changed = changedEvent(diagram);
   return [{ id: WORLD_READY, parts: [{ name: "world", type: called("world") }, { name: "gmUser", type: called("user") }] },
+    ...(changed ? [{ id: changed, parts: [{ name: "run", type: called("run") }] }] : []),
     ...(joined ? [{ id: joined, parts: [{ name: "run", type: called("run") }, ...(who ? [{ name: "character", type: who.name }] : [])] }] : [])];
 }
 const words = (parts: { name: string; type: string }[]) => parts.map((p) => p.name + ":" + p.type).join(", ");
@@ -75,6 +81,9 @@ export function withBuiltIns<D extends { cards: object[] }>(diagram: D): D {
   }
   const run = the("run"), said = run.rows.find((r) => r.group === "Publishes" && (r.id === joined || plain(r.name) === plain(JOINED)));
   if (said) Object.assign(said, { name: JOINED, app: true }); else run.rows.push({ id: "app-run-" + JOINED, group: "Publishes", name: JOINED, type: "", app: true });
+  // One the designer drew for this before the app had it is that one, by any spelling of its name.
+  const told = run.rows.find((r) => r.group === "Publishes" && bare(r.name) === bare(CHANGED));
+  if (told) Object.assign(told, { name: CHANGED, app: true }); else run.rows.push({ id: "app-run-" + CHANGED, group: "Publishes", name: CHANGED, type: "", app: true });
   let platform = cards.find((c) => c.app === PLATFORM);
   if (!platform) cards.push((platform = { id: PLATFORM, name: free("Platform"), kind: "entity", app: PLATFORM, position: { x: left - 405, y: top }, rows: [] }));
   const [user, system, world] = [the("user"), the("system"), the("world")], list = (c: Card) => ({ type: "List of " + c.name, fieldType: { kind: "list", of: { kind: "entity", id: c.id } } });

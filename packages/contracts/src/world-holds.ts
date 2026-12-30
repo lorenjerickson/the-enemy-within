@@ -1,14 +1,21 @@
 import { z } from "zod";
+import { ConditionDraft } from "./conditions.ts";
 
 /** What a world holds, as its system's World entity says: a list for each it has, what can go in it and what's in it. */
 const Plain = z.union([z.string().max(4000), z.number(), z.boolean()]).nullable();
-/** What's in a field: one value, a list of them, one under each key, or nothing. */
-export const HeldValue = z.union([Plain, z.array(Plain), z.record(z.string(), Plain)]);
+/** The condition a field holds: one of the system's, or one drawn for this alone, and what each of its inputs is given: a value, the id of something the world has, or `self`. */
+const Given = z.record(z.string().max(40), Plain);
+export const HeldCondition = z.union([z.object({ condition: z.string().max(60), with: Given }).strict(), z.object({ drawn: ConditionDraft, with: Given }).strict()]);
+export type HeldCondition = z.infer<typeof HeldCondition>;
+/** What's in a field: one value, a list of them, one under each key, a condition, or nothing. */
+export const HeldValue = z.union([Plain, HeldCondition, z.array(Plain), z.record(z.string(), Plain)]);
 export type HeldValue = z.infer<typeof HeldValue>;
 export const HeldBlank = z.object({
   key: z.string(), label: z.string(),
   /** Null when it holds something that can't be filled in here; `holds` says what. */
-  type: z.enum(["number", "text", "yes-no", "dice", "choice", "pick", "media"]).nullable(), holds: z.string(),
+  type: z.enum(["number", "text", "yes-no", "dice", "choice", "pick", "media", "condition"]).nullable(), holds: z.string(),
+  /** One of the app's own, which the app gives a condition's input by itself. */
+  app: z.string().optional(),
   /** A `pick` is the id of something in one of these of World's lists, and one of these entities. `noList`: World has none to pick from. `media` is the id of something in the world's media library. */
   from: z.array(z.object({ key: z.string(), label: z.string() })), of: z.array(z.string()), noList: z.boolean(),
   choices: z.array(z.string()), many: z.boolean(), keys: z.array(z.string()).nullable(), starts: HeldValue,
@@ -28,9 +35,14 @@ export type CreateHeld = z.infer<typeof CreateHeld>;
 export const ChangeHeld = z.object({ values: z.record(z.string(), HeldValue) }).strict();
 export type ChangeHeld = z.infer<typeof ChangeHeld>;
 
+/** What conditions the world's system has, and how to fill in what an input of each type is given. */
+export const HeldAsks = z.object({ conditions: z.array(z.object({ id: z.string(), name: z.string(), inputs: z.array(z.object({ id: z.string(), name: z.string(), type: z.string() })) })), types: z.record(z.string(), HeldBlank) });
+export type HeldAsks = z.infer<typeof HeldAsks>;
+
 export const WORLD_HOLDS_ROUTES = {
   holds: { method: "GET", path: "/worlds/:w/holds", body: null, answer: z.array(HeldList) },
   add: { method: "POST", path: "/worlds/:w/holds", body: CreateHeld, answer: HeldThing },
+  asks: { method: "GET", path: "/worlds/:w/holds/asks", body: null, answer: HeldAsks },
   own: { method: "GET", path: "/worlds/:w/holds/own", body: null, answer: WorldsOwn },
   saveOwn: { method: "PUT", path: "/worlds/:w/holds/own", body: ChangeHeld, answer: HeldThing },
   change: { method: "PATCH", path: "/worlds/:w/holds/:id", body: ChangeHeld, answer: HeldThing },

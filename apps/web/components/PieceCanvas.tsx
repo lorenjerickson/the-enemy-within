@@ -41,7 +41,9 @@ export type CanvasProps = { kind: Kind; system: SystemView; revision: number; pi
   /** One saved over this one. */
   arrival?: Arrival; dirty: (is: boolean) => void; named: (name: string) => void; anyDirty: () => boolean;
   /** The diagram underneath, to find its nodes too; the node to start at; and how to get to one found elsewhere. */
-  doc: Diagram; start?: string; goTo: (place: Place) => void };
+  doc: Diagram; start?: string; goTo: (place: Place) => void;
+  /** Drawn for one thing in a world, not for the system: it's kept there, and only what the system has can be used in it. */
+  own?: { draft?: ConditionDraft; keep: (draft: ConditionDraft) => void } };
 const WORDS = {
   condition: { title: "Condition", example: "Is bloodied", result: "The yes or no this condition gives. Every path to it has to end in one." },
   filter: { title: "Filter", example: "Enemies nearby", result: "What this filter gives: a list of matches, or the first match. Every path to it has to end in the same one." },
@@ -85,16 +87,16 @@ export function PieceCanvas(props: CanvasProps) {
   return <ReactFlowProvider>{props.piece && !props.piece.graph ? <Undrawn {...props} piece={props.piece} /> : <Composer {...props} />}</ReactFlowProvider>;
 }
 /** The way here, as in the header underneath. */
-const Path = ({ system, trail }: { system: SystemView; trail: string[] }) => <><a href="/systems">Systems</a> / <strong>{system.name}</strong> / {trail.map((t, i) => <Fragment key={i}><span>{t}</span> / </Fragment>)}</>;
+const Path = ({ system, trail, own }: { system: SystemView; trail: string[]; own?: boolean }) => <>{!own && <><a href="/systems">Systems</a> / <strong>{system.name}</strong> / </>}{trail.map((t, i) => <Fragment key={i}><span>{t}</span> / </Fragment>)}</>;
 /** Written by hand with something the canvas has no node for: it can be read, not changed. */
 function Undrawn({ kind, system, piece, close, doc, goTo, trail, back, top }: CanvasProps & { piece: Piece }) {
   return <div className="studio sg-composer" role="dialog" aria-label={piece.name} inert={!top}><nav><Path system={system} trail={trail} /><strong>{WORDS[kind].title} · {piece.name}</strong>{top && <CanvasSearch doc={doc} system={system} go={goTo} />}</nav>
     <aside><BackTo list={back} go={close} /></aside><main style={{ padding: 24 }}><ConditionRows rows={piece.rows} /><p>This {kind} has parts that can’t be drawn yet, so it can’t be changed here.</p></main><aside /></div>;
 }
 
-function Composer({ kind, system, revision, piece, placed, close, saved, doc, start, goTo, trail, back: under, called = "", level, top, enter, arrival, dirty: tellDirty, named, anyDirty }: CanvasProps) {
+function Composer({ kind, system, revision, piece, placed, close, saved, doc, start, goTo, trail, back: under, called = "", level, top, enter, arrival, dirty: tellDirty, named, anyDirty, own }: CanvasProps) {
   const words = WORDS[kind], platform = !!piece && "platform" in piece && piece.platform;
-  const [first, setFirst] = useState(() => ({ ...draftOf<Example>(piece), ...(piece ? {} : { name: called }) }) as Drawing);
+  const [first, setFirst] = useState(() => ({ ...draftOf<Example>(piece), ...(piece ? {} : { name: called }), ...own?.draft }) as Drawing);
   const [draft, setDraft] = useState(first);
   const undo = useRef<Drawing[]>([]), drag = useRef<Drawing | null>(null);
   const [chosen, choose] = useState<{ node?: string; wire?: string }>({ node: start ?? "inputs" });
@@ -193,7 +195,7 @@ function Composer({ kind, system, revision, piece, placed, close, saved, doc, st
       {n.in.length < 21 && <button onClick={() => draw(addCase(graph, n.id))}>＋ Add a case</button>}
     </section> };
     const used = usedBy(n);
-    if (used) return { own: <button type="button" className="nodrag nopan sg-open" aria-label={"Open " + used.piece.name} onClick={(e) => { e.stopPropagation(); open(used.kind, used.piece.id); }}>Open ↗</button> };
+    if (used && !own) return { own: <button type="button" className="nodrag nopan sg-open" aria-label={"Open " + used.piece.name} onClick={(e) => { e.stopPropagation(); open(used.kind, used.piece.id); }}>Open ↗</button> };
     if (n.kind !== "inputs") return {};
     return {
       inputs: { rename: (id, name) => set({ inputs: inputs.map((x) => (x.id === id ? { ...x, name } : x)) }), ...(users.length ? {} : { remove: (id: string) => set({ inputs: inputs.filter((x) => x.id !== id), graph: removeInput(graph, id) }) }) },
@@ -260,6 +262,7 @@ function Composer({ kind, system, revision, piece, placed, close, saved, doc, st
     check(true);
     if (problems.length) { choose({ node: problems[0]!.node }); fit(problems[0]!.node); return tell(problems[0]!.text); }
     if (!draft.name.trim()) return refuse(`A ${kind} needs a name.`);
+    if (own) return own.keep({ ...draft, name: draft.name.trim() } as ConditionDraft);
     void run(() => (kind === "formula" ? saveFormula(system.id, draft as FormulaDraft, revision, piece?.id) : kind === "filter" ? saveFilter(system.id, draft as FilterDraft, revision, piece?.id) : saveCondition(system.id, draft as ConditionDraft, revision, piece?.id)), draft.name.trim());
   }
   const title = piece?.name ?? "New " + kind, stuck = new Set(checked ? problems.map((p) => p.node) : []);
@@ -271,18 +274,18 @@ function Composer({ kind, system, revision, piece, placed, close, saved, doc, st
   return (
     <div className="studio sg-composer" role="dialog" aria-label={words.title + ": " + title} inert={!top}>
       <nav>
-        <Path system={system} trail={trail} />
+        <Path system={system} trail={trail} own={!!own} />
         <strong ref={heading} tabIndex={-1}>{draft.name.trim() || title}</strong><span className="sg-muted">{words.title}</span>
-        {top && <><CanvasSearch doc={doc} system={system} go={find} /><OnlyConnected only={only} /></>}
+        {top && <>{!own && <CanvasSearch doc={doc} system={system} go={find} />}<OnlyConnected only={only} /></>}
         <span style={{ marginLeft: "auto" }}>{dirty ? "Unsaved" : ""}</span>
         <button disabled={!undo.current.length} onClick={() => { setDraft(undo.current.pop()!); tell(""); }}>↶ Undo</button>
-        <button className="sg-primary" disabled={busy || !dirty} onClick={save}>{busy ? "Saving…" : "Save " + kind}</button>
+        <button className="sg-primary" disabled={busy || !dirty} onClick={save}>{busy ? "Saving…" : own ? "Use this " + kind : "Save " + kind}</button>
       </nav>
       <StudioSidebar name={words.title + " design"} active={tab} setActive={setTab} back={[back, back]} tabs={[{ label: words.title + " nodes", path: "M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z" }, outlineTab]}>
         <>
         <input aria-label="Search nodes" placeholder="Search nodes…" value={query} onChange={(e) => search(e.target.value)} />
         <p>Drag one onto the canvas, or press it to add it.</p>
-        <NodePalette groups={grouped(offers(system.vocabulary, piece?.id, query), query)} mime={mime} add={(o) => place(o)} />
+        <NodePalette groups={grouped(offers(system.vocabulary, piece?.id, query), query).map(([g, l]): [string, (Offer | Asks)[]] => (own && g === "Reuse or create" ? ["Reuse", l.map((o) => ({ ...o, hint: o.hint.replace(" or create it", "") }))] : [g, l]))} mime={mime} add={(o) => place(o)} />
         </>
         <DiagramOutline nodes={shown} links={flows} selected={chosen.node} select={(id) => { choose({ node: id }); reveal(flow, pane.current, id); }} />
       </StudioSidebar>
@@ -297,7 +300,7 @@ function Composer({ kind, system, revision, piece, placed, close, saved, doc, st
         <ReactFlow nodeTypes={nodeTypes} edgeTypes={edgeTypes}
           nodes={graph.nodes.map((n, i): Drawn => ({ id: n.id, type: "graph", ...only.place({ id: n.id, position: { x: n.x, y: n.y } }), measured: measurements.get(n.id), selected: n.id === chosen.node, data: { shown: shown[i]!, failing: stuck.has(n.id), ...onNode(n) } })).filter((n) => only.shows(n.id))}
           edges={only.wires.map((w) => { const color = w.id === chosen.wire ? "#e9a23b" : "#c7a4f6"; return { ...w, type: "routed", selected: w.id === chosen.wire, style: { stroke: color, strokeWidth: 2 }, markerEnd: { type: MarkerType.ArrowClosed, color } }; })}
-          onNodeClick={(_, n) => choose({ node: n.id })} onNodeDoubleClick={(_, n) => { const used = usedBy(graph.nodes.find((x) => x.id === n.id)); if (used) open(used.kind, used.piece.id); }} onEdgeClick={(_, e) => choose({ wire: e.id })} onPaneClick={() => { choose({}); only.off(); }} onConnect={join}
+          onNodeClick={(_, n) => choose({ node: n.id })} onNodeDoubleClick={(_, n) => { const used = usedBy(graph.nodes.find((x) => x.id === n.id)); if (used && !own) open(used.kind, used.piece.id); }} onEdgeClick={(_, e) => choose({ wire: e.id })} onPaneClick={() => { choose({}); only.off(); }} onConnect={join}
           onNodeDragStart={() => { if (!only.active) drag.current = draft; }}
           onNodesChange={(changes) => {
             setMeasurements((was) => updateMeasurements(was, changes));
@@ -314,7 +317,7 @@ function Composer({ kind, system, revision, piece, placed, close, saved, doc, st
         {message && <button className="sg-notice" role="status" onClick={() => tell("")}>{message} ×</button>}
         {picking && <PiecePicker kind={picking.kind} at={picking.client} defined={offers(system.vocabulary, piece?.id).find(([g]) => g === headingOf(picking.kind))?.[1] ?? []} close={() => pickFrom(null)}
           pick={(key) => { pickFrom(null); add(offers(system.vocabulary, piece?.id).flatMap(([, l]) => l).find((x) => x.key === key)!, picking.at === "next" ? undefined : picking.at); }}
-          create={(name) => { pickFrom(null); enter({ kind: picking.kind, id: "", name, at: picking.at }); }} />}
+          create={own ? undefined : (name) => { pickFrom(null); enter({ kind: picking.kind, id: "", name, at: picking.at }); }} />}
       </main>
       <aside aria-label={words.title + " details"} className="sg-details">
         <label>Name<input value={draft.name} maxLength={100} placeholder={words.example} onChange={(e) => set({ name: e.target.value })} /></label>
@@ -322,7 +325,7 @@ function Composer({ kind, system, revision, piece, placed, close, saved, doc, st
         {checked && problems.length > 0 && <><small>To finish</small>{problems.map((p, i) => <button key={i} className="sg-problem" onClick={() => { choose({ node: p.node }); fit(p.node); }}>{p.text}</button>)}</>}
         {wire && <><small>Connection</small><button onClick={() => { draw(letGo(graph, wire.target, Number(wire.targetHandle.slice(3)))); choose({}); }}>Disconnect</button></>}
         {node && <><small>{titleOf(node, cx)}</small>
-          {node.kind === "inputs" ? <p>What this {kind} needs. Its block on a rule’s canvas has these inputs.{users.length > 0 && ` Used by ${users.join("; ")}, so inputs can be renamed but not added or removed.`}</p> : node.kind === "result" ? <p>{words.result}</p> : <NodeSettings key={node.id} graph={graph} node={node} cx={cx} draw={draw} />}
+          {node.kind === "inputs" ? <p>What this {kind} needs. {own ? "Once it’s drawn, you say what each one is." : "Its block on a rule’s canvas has these inputs."}{users.length > 0 && ` Used by ${users.join("; ")}, so inputs can be renamed but not added or removed.`}</p> : node.kind === "result" ? <p>{words.result}</p> : <NodeSettings key={node.id} graph={graph} node={node} cx={cx} draw={draw} />}
           {!["inputs", "result"].includes(node.kind) && <button className="sg-delete" onClick={() => { draw(removeNode(graph, node.id)); choose({}); }}>Remove node</button>}
         </>}
         {!node && !wire && <p>Drag from an output to an input to connect them. Choose a node to write a value on an input.</p>}

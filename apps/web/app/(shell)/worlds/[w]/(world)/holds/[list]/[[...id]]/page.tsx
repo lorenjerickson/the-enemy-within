@@ -4,6 +4,7 @@ import { Icon, buttonClasses } from "@wanderlust/ui";
 import { HeldEditor } from "../../../../../../../../components/HeldEditor";
 import { LiveRefresh } from "../../../../../../../../components/LiveRefresh";
 import { TitleLibrary } from "../../../../../../../../components/TitleLibrary";
+import { asking } from "../../../../../../../../lib/asking";
 import { api, must } from "../../../../../../../../lib/api";
 import { pickedBy, picksFor } from "../../../../../../../../lib/held";
 import { liveUrl, place, worldMedia } from "../../../../../../../../lib/scope";
@@ -27,12 +28,12 @@ export default async function WorldHoldsPage({ params, searchParams }: { params:
   // World itself can have it picked too.
   const own = thing ? (await must(await (await api()).world(w).holds.own())).own : null;
   const all = own ? [...lists, { key: "", label: "", can: [{ ...own.of, onMap: false }], things: [own.thing] }] : lists;
-  const media = of?.blanks.some((b) => b.type === "media") ? await worldMedia(w) : [];
+  const [ask, media] = of ? await Promise.all([asking(w, of.blanks, lists), of.blanks.some((b) => b.type === "media" || b.type === "condition") ? worldMedia(w) : []]) : [null, []];
   return (
     <section className="flex flex-col gap-4">
       <Link href={here} className="inline-flex items-center gap-1 text-small text-fg-muted no-underline hover:text-fg"><Icon name="back" /> All {list.label}</Link>
       <h2 className="m-0 text-title text-fg">{thing ? thing.name : of ? `New ${of.name}` : `Add to ${list.label}`}</h2>
-      {of ? <HeldEditor key={thing?.id ?? `new-${of.id}`} worldId={w} here={here} list={list.key} of={of} initial={thing} picks={picksFor(lists, of.blanks)} media={media} pickedBy={thing ? pickedBy(all, thing.id) : []} />
+      {of ? <HeldEditor key={thing?.id ?? `new-${of.id}`} worldId={w} here={here} list={list.key} of={of} initial={thing} picks={picksFor(lists, of.blanks)} media={media} asking={ask} pickedBy={thing ? pickedBy(all, thing.id) : []} />
         : <div className="flex flex-wrap gap-2">{list.can.map((c) => <Link key={c.id} href={`${here}/new?is=${encodeURIComponent(c.id)}`} className={buttonClasses()}>{c.name}</Link>)}</div>}
     </section>
   );

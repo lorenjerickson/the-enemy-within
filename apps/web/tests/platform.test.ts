@@ -14,7 +14,7 @@ const holding = (name: string, card: Card, more = {}) => ({ ...row("Fields", nam
 test("a new system has them all, connected, and nothing else", () => {
   const doc = of();
   assert.deepEqual(doc.cards.map((c) => c.name), ["User", "System", "World", "Campaign", "Run", "Platform"]);
-  assert.deepEqual([the(doc, "user"), the(doc, "system"), the(doc, "world"), the(doc, "campaign"), the(doc, "run")].map(says), [[], [], ["system: System"], ["world: World"], ["campaign: Campaign", "characterJoined: run:Run"]]);
+  assert.deepEqual([the(doc, "user"), the(doc, "system"), the(doc, "world"), the(doc, "campaign"), the(doc, "run")].map(says), [[], [], ["system: System"], ["world: World"], ["campaign: Campaign", "characterJoined: run:Run", "stateChanged: run:Run"]]);
   assert.deepEqual(says(the(doc, "platform")), ["users: List of User", "admin: User", "systems: List of System", "worlds: List of World", "worldReady: world:World, gmUser:User", "createWorld: system:System, gmUser:User", "startWorld: world:World"]);
   assert.equal(withOwn(doc), doc);
   for (const c of doc.cards) assert.match(removalProblem(doc, c)!, /is the app’s own, so it can’t be removed/);
@@ -45,7 +45,7 @@ test("what was chosen on Platform before is the app's own now, its joining event
 test("the four from before are these, and Player is User; a system with both keeps its own Player", () => {
   const old = () => { const player = { ...entity("Player", 0, 0), app: "player" as const }; return [{ ...entity("World", 0, 0, [holding("owner", player, { app: true })]), app: "world" as const }, { ...entity("Campaign Instance", 0, 0, [holding("gm", player, { app: true }), row("Commands", "Start")]), app: "instance" as const }, player]; };
   const doc = of(old());
-  assert.deepEqual([says(the(doc, "world")), says(the(doc, "run")), doc.cards.some((c) => c.name === "Player")], [["system: System", "owner: User"], ["campaign: Campaign", "gm: User", "Start: ", "characterJoined: run:Run"], false]);
+  assert.deepEqual([says(the(doc, "world")), says(the(doc, "run")), doc.cards.some((c) => c.name === "Player")], [["system: System", "owner: User"], ["campaign: Campaign", "gm: User", "Start: ", "characterJoined: run:Run", "stateChanged: run:Run"], false]);
   const both = of([...old(), entity("User", 0, 0)]);
   assert.deepEqual([the(both, "user").name, the(both, "player").name, says(the(both, "run"))[1], removalProblem(both, the(both, "player"))], ["User", "Player", "gm: Player", undefined]);
 });
@@ -60,4 +60,11 @@ test("who gives a command is a User, and joining carries whatever a player's cha
 test("a field of the designer's own with the same name stays theirs when it holds something else", () => {
   const doc = of([entity("World", 0, 0, [{ ...row("Fields", "system", "Text"), fieldType: { kind: "primitive", name: "Text" } } as never])]);
   assert.deepEqual(says(the(doc, "world")), ["system: Text"]);
+});
+
+test("a run says when something in it changes; one the designer drew for that, by any spelling, is that one", () => {
+  const drawn = withOwn({ version: 1, cards: [], wires: [] } as unknown as Diagram), run = the(drawn, "run");
+  run.rows = run.rows.map((r) => (r.name === "stateChanged" ? { id: "mine", group: "Publishes", name: "state.changed", type: "" } : r)) as typeof run.rows;
+  const again = the(withOwn(drawn), "run").rows.filter((r) => /state/i.test(r.name));
+  assert.deepEqual(again.map((r) => [r.id, r.name, r.type, (r as { app?: boolean }).app]), [["mine", "stateChanged", "run:Run", true]]);
 });

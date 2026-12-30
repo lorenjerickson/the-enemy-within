@@ -1,8 +1,13 @@
 import { byName } from "@wanderlust/contracts";
-import type { HeldBlank, HeldList, HeldValue } from "@wanderlust/contracts";
+import type { ConditionDraft, HeldAsks, HeldBlank, HeldCondition, HeldList, HeldValue } from "@wanderlust/contracts";
 
 /** What a form holds while it's filled in: each control's own words, one for each in a list or under each key. */
-export type Typed = Record<string, string | string[] | Record<string, string>>;
+export type Typed = Record<string, string | string[] | Record<string, string> | TypedAsk>;
+/** The condition a field holds, while it's filled in: the system's or its own drawing, and each input's own words. */
+export type TypedAsk = { asks: { condition: string } | { drawn: ConditionDraft }; with: Record<string, string> } | null;
+export type Input = ConditionDraft["inputs"][number];
+/** What a condition is asked with: the system's own, or the ones it was drawn with. */
+export const inputsOf = (asks: HeldAsks | null, c: NonNullable<TypedAsk>): Input[] => ("drawn" in c.asks ? c.asks.drawn.inputs : asks?.conditions.find((x) => x.id === (c.asks as { condition: string }).condition)?.inputs ?? []);
 type Plain = string | number | boolean | null;
 
 const words = (v: Plain | undefined) => (v == null ? "" : typeof v === "boolean" ? (v ? "yes" : "no") : String(v));
@@ -12,22 +17,33 @@ function value(type: HeldBlank["type"], s: string): Plain {
   const t = s.trim();
   return t === "" ? null : type === "number" ? Number(t) : type === "yes-no" ? t === "yes" : t;
 }
+const asksOf = (v: HeldValue): TypedAsk => {
+  if (!v || typeof v !== "object" || !("with" in v)) return null;
+  const c = v as HeldCondition;
+  return { asks: "drawn" in c ? { drawn: c.drawn } : { condition: c.condition }, with: Object.fromEntries(Object.entries(c.with).map(([k, x]) => [k, words(x)])) };
+};
+const asked = (asks: HeldAsks | null, c: TypedAsk): HeldCondition | null => c && { ...c.asks, with: Object.fromEntries(inputsOf(asks, c).flatMap((i): [string, Plain][] => {
+  const b = asks?.types[i.type];
+  return b?.app ? [] : [[i.id, b?.type ? value(b.type, c.with[i.id] ?? "") : null]];
+})) };
 /** What there is, as the form shows it. */
 export const typedFrom = (blanks: HeldBlank[], values: Record<string, HeldValue>): Typed =>
   Object.fromEntries(blanks.filter((b) => b.type).map((b) => {
     const v = b.key in values ? values[b.key]! : b.starts;
-    return [b.key, b.keys ? Object.fromEntries(b.keys.map((k) => [k, words((v as Record<string, Plain> | null)?.[k])])) : b.many ? ((v as Plain[] | null) ?? []).map(words) : words(v as Plain)];
+    return [b.key, b.type === "condition" ? asksOf(v) : b.keys ? Object.fromEntries(b.keys.map((k) => [k, words((v as Record<string, Plain> | null)?.[k])])) : b.many ? ((v as Plain[] | null) ?? []).map(words) : words(v as Plain)];
   }));
 /** What the form says, as it's saved: everything on it. An empty place in a list isn't in the list. */
-export const valuesFrom = (blanks: HeldBlank[], typed: Typed): Record<string, HeldValue> =>
+export const valuesFrom = (blanks: HeldBlank[], typed: Typed, asks: HeldAsks | null = null): Record<string, HeldValue> =>
   Object.fromEntries(blanks.filter((b) => b.type).map((b) => {
     const t = typed[b.key];
-    return [b.key, b.keys ? Object.fromEntries(b.keys.map((k) => [k, value(b.type, (t as Record<string, string>)[k] ?? "")])) : b.many ? (t as string[]).map((s) => value(b.type, s)).filter((x) => x !== null) : value(b.type, t as string)];
+    return [b.key, b.type === "condition" ? asked(asks, t as TypedAsk) : b.keys ? Object.fromEntries(b.keys.map((k) => [k, value(b.type, (t as Record<string, string>)[k] ?? "")])) : b.many ? (t as string[]).map((s) => value(b.type, s)).filter((x) => x !== null) : value(b.type, t as string)];
   }));
 
 /** What can be picked for each field that picks: what World's lists have of it. */
 export const picksFor = (lists: HeldList[], blanks: HeldBlank[]): Record<string, { id: string; name: string }[]> =>
   Object.fromEntries(blanks.filter((b) => b.type === "pick").map((b) => [b.key, byName(lists.filter((l) => b.from.some((f) => f.key === l.key)).flatMap((l) => l.things).filter((t) => b.of.includes(t.is))).map((t) => ({ id: t.id, name: t.name }))]));
+/** What can be given to a condition, by its type. */
+export const givesFor = (lists: HeldList[], asks: HeldAsks): Record<string, { id: string; name: string }[]> => picksFor(lists, Object.entries(asks.types).map(([key, b]) => ({ ...b, key })));
 /** Everything that has this one picked, and in which field. */
 export const pickedBy = (lists: HeldList[], id: string): string[] =>
-  lists.flatMap((l) => l.things.flatMap((t) => (l.can.find((c) => c.id === t.is)?.blanks ?? []).filter((b) => b.type === "pick" && [t.values[b.key]].flatMap((v) => (v && typeof v === "object" ? Object.values(v) : [v])).includes(id)).map((b) => `${t.name} (${b.label})`)));
+  lists.flatMap((l) => l.things.flatMap((t) => (l.can.find((c) => c.id === t.is)?.blanks ?? []).filter((b) => (b.type === "pick" || b.type === "condition") && [t.values[b.key]].flatMap((v): unknown[] => (v && typeof v === "object" ? Object.values("with" in v && b.type === "condition" ? (v as HeldCondition).with : v) : [v])).includes(id)).map((b) => `${t.name} (${b.label})`)));

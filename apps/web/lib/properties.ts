@@ -40,10 +40,12 @@ export function propertyChoices(doc: Diagram, read: Card): Choice[] {
   const choices: Choice[] = [];
   function fields(owner: Card, prefix: string, via?: string) {
     for (const r of owner.rows) {
-      if (!isEntityField(r) || (r.fieldType?.kind === "list" ? r.fieldType.of : r.fieldType)?.kind === "condition") continue;
+      // A condition is asked: what's read is whether it's true now. A list of them isn't one yes or no.
+      const asks = r.fieldType?.kind === "condition";
+      if (!isEntityField(r) || (r.fieldType?.kind === "list" && r.fieldType.of.kind === "condition")) continue;
       choices.push({
         path: { root: rootId, ...(via ? { via } : {}), owner: owner.id, field: r.id },
-        label: prefix + "." + fieldLabel(owner, r), name: r.name, type: r.fieldType?.kind === "list" ? typeWords(doc, r.fieldType.of) + "[]" : r.type,
+        label: prefix + "." + fieldLabel(owner, r), name: r.name, type: asks ? "Boolean" : r.fieldType?.kind === "list" ? typeWords(doc, r.fieldType.of) + "[]" : r.type,
       });
     }
   }

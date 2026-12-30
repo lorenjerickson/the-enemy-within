@@ -6,17 +6,18 @@ import type { HeldBlank, HeldList, HeldThing, MediaAsset } from "@wanderlust/con
 import { Button, Field, Input, Section, Select } from "@wanderlust/ui";
 import { asWords, nice } from "@wanderlust/engine/system/phrases";
 import { addHeld, removeHeld, saveHeld, saveOwn } from "../app/holds-actions";
-import { typedFrom, valuesFrom, type Typed } from "../lib/held";
+import { typedFrom, valuesFrom, type Typed, type TypedAsk } from "../lib/held";
 import { useConfirm } from "./Confirm";
+import { ConditionField, type Asking } from "./ConditionField";
 import { MediaField } from "./MediaField";
 
 type Choice = { id: string; name: string };
 /** The world's media, and how something new joins it. */
-type Media = { worldId: string; assets: MediaAsset[]; added: (a: MediaAsset) => void };
+export type Media = { worldId: string; assets: MediaAsset[]; added: (a: MediaAsset) => void };
 const shown = (v: string) => nice(asWords(v));
 
 /** One value of a field, by its type; the empty one is nothing. */
-function Control({ b, picks, media, value, set, ...rest }: { b: HeldBlank; picks: Choice[]; media: Media; value: string; set: (v: string) => void; id?: string; "aria-label"?: string }) {
+export function Control({ b, picks, media, value, set, ...rest }: { b: HeldBlank; picks: Choice[]; media: Media; value: string; set: (v: string) => void; id?: string; "aria-label"?: string }) {
   if (b.type === "media") return <MediaField {...media} label={rest["aria-label"] ?? b.label} value={value} set={set} />;
   if (b.type === "yes-no" || b.type === "choice" || b.type === "pick") return (
     <Select {...rest} value={value} onChange={(e) => set(e.target.value)}>
@@ -61,7 +62,7 @@ function about(b: HeldBlank, picks: Choice[]): string | null {
 }
 
 /** One of the things a world holds, or a new one, or (with no `list`) the world itself: the fields its entity has, each by its type. Everything shown is saved. */
-export function HeldEditor({ worldId, here, list, of, initial, picks, media, pickedBy }: { worldId: string; here: string; list: string | null; of: Pick<HeldList["can"][number], "id" | "name" | "blanks">; initial: HeldThing | null; picks: Record<string, Choice[]>; media: MediaAsset[]; /** What has this one picked. */ pickedBy: string[] }) {
+export function HeldEditor({ worldId, here, list, of, initial, picks, media, asking = null, pickedBy }: { worldId: string; here: string; list: string | null; of: Pick<HeldList["can"][number], "id" | "name" | "blanks">; initial: HeldThing | null; picks: Record<string, Choice[]>; media: MediaAsset[]; /** What a condition can be, when a field holds one. */ asking?: Asking | null; /** What has this one picked. */ pickedBy: string[] }) {
   const router = useRouter(), confirm = useConfirm();
   const [loaded, setLoaded] = useState(initial);
   const [typed, setTyped] = useState<Typed>(() => typedFrom(of.blanks, initial?.values ?? {}));
@@ -72,7 +73,7 @@ export function HeldEditor({ worldId, here, list, of, initial, picks, media, pic
   const set = (key: string) => (v: Typed[string]) => { setNote(null); setTyped((t) => ({ ...t, [key]: v })); };
 
   const save = () => start(async () => {
-    const values = valuesFrom(of.blanks, typed), r = list === null ? await saveOwn(worldId, loaded!, values) : loaded ? await saveHeld(worldId, loaded, values) : await addHeld(worldId, { in: list, is: of.id, values });
+    const values = valuesFrom(of.blanks, typed, asking?.asks), r = list === null ? await saveOwn(worldId, loaded!, values) : loaded ? await saveHeld(worldId, loaded, values) : await addHeld(worldId, { in: list, is: of.id, values });
     if (!r.ok) return setNote({ text: r.message, error: true });
     if (!loaded) return router.push(here);
     setLoaded(r.value);
@@ -96,6 +97,7 @@ export function HeldEditor({ worldId, here, list, of, initial, picks, media, pic
           {of.blanks.map((b) => {
             const id = `held-${b.key}`, can = picks[b.key] ?? [], hint = about(b, can);
             if (!b.type) return <div key={b.key} className="flex flex-col gap-1.5"><span className="text-label text-fg-secondary">{b.label}</span><p className="m-0 text-small text-fg-muted">{about(b, [])}</p></div>;
+            if (b.type === "condition") return <ConditionField key={b.key} id={id} b={b} of={of} thing={loaded?.name ?? `New ${of.name}`} asking={asking!} media={library} value={typed[b.key] as TypedAsk} set={set(b.key)} />;
             if (b.keys || b.many) return <div key={b.key} className="flex flex-col gap-1.5"><Several b={b} picks={can} media={library} id={id} typed={typed[b.key] as string[]} set={set(b.key)} />{hint && <p className="m-0 text-small text-fg-muted">{hint}</p>}</div>;
             if (b.type === "media") return <div key={b.key} className="flex flex-col gap-1.5"><span className="text-label text-fg-secondary">{b.label}</span><Control b={b} picks={can} media={library} value={typed[b.key] as string} set={set(b.key)} /></div>;
             return <Field key={b.key} id={id} label={b.label} hint={hint}><Control b={b} picks={can} media={library} value={typed[b.key] as string} set={set(b.key)} /></Field>;

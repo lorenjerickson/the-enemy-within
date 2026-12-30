@@ -12,10 +12,11 @@ import { isDice } from "../dice.ts";
 import { numbered, type RoundTo } from "../numbers.ts";
 import { lineage, onAMap, PLACE, POSITION } from "./kinds.ts";
 import { mapInWords, oneOfWords } from "./maps.ts";
+import { changedEvent } from "./platform.ts";
 import { keyOf, phraseOf } from "./phrases.ts";
 import { answersOf, ENDS, OR_DEFAULT, picksOf, stepTitle, TESTS, YES } from "./value-steps.ts";
 
-type Port = { id: string; name: string; type: string; group: string; app?: true; ref?: string; event?: string; pick?: string; property?: { via?: string; field: string } };
+type Port = { id: string; name: string; type: string; group: string; fieldType?: { kind: string }; app?: true; ref?: string; event?: string; pick?: string; property?: { via?: string; field: string } };
 type Card = { id: string; name: string; kind: string; kindOf?: string; operation?: string; rule?: string; condition?: string; filter?: string; formula?: string; filterBy?: string; each?: boolean; number?: number; dice?: string; said?: string | boolean; inclusive?: boolean; round?: RoundTo; isa?: string; math?: string;
   mutation?: { owner: string; field: string; way: string; value: number | boolean }; enum?: string; pick?: string; publish?: { entity: string; event: string }; command?: { entity: string; command: string }; rows: Port[] };
 type Wire = { source: string; sourceHandle: string; target: string; targetHandle: string };
@@ -66,6 +67,8 @@ export function drawnRules(b: object): DrawnRule[] {
     if (card && key && kinds[card.id]?.fields?.[key]) return key;
     throw new Draft(by, card ? `${card.name}'s ${name} can't be used in a rule yet.` : `Choose what ${title(by)} uses again.`);
   };
+
+  const asksIt = (row: string) => [...cards.values()].some((c) => c.kind === "entity" && c.rows.some((r) => r.id === row && r.fieldType?.kind === "condition"));
 
   return [...cards.values()].filter((c) => c.rule).map((handler): DrawnRule => {
     const name = title(handler);
@@ -214,7 +217,9 @@ export function drawnRules(b: object): DrawnRule[] {
               needs.guards.push(...(via ? [`${from_}${via} != none`] : []), `${place} != none`);
               return place;
             }
-            return [from_, ...[out.property.via, out.property.field].flatMap((r) => (r ? [keyFor(r, from)] : []))].join(".");
+            const read = [from_, ...[out.property.via, out.property.field].flatMap((r) => (r ? [keyFor(r, from)] : []))].join(".");
+            // A condition is asked, so what's read is its answer now.
+            return asksIt(out.property.field) ? `asks_(${read})` : read;
           }
           case "Select": {
             const list = cards.get(wires.find((w) => w.target === from.id)?.source ?? "");
@@ -502,7 +507,7 @@ export function drawnRules(b: object): DrawnRule[] {
       if (idle) throw new Draft(cards.get(idle)!, `Nothing in the rule uses ${title(cards.get(idle)!)}.`);
 
       const inputs = Object.fromEntries(Object.entries(heard.roles).map(([r, x]) => [r, { kind: x.kind, ...(x.count === "optional" ? { optional: true } : {}) }]));
-      return { card: handler.id, name, rule: { id: "drawn:" + handler.id, name, when: when.name, ...(command ? { command: true as const } : {}), ...(available ? { available } : {}), ...(each ? { each } : {}), inputs, then }, ...(each && !(b as { events?: Record<string, { comes?: string }> }).events?.[when.name]?.comes ? { note: `${when.words} doesn't carry ${/^[aeiou]/i.test(kinds[each]?.name ?? "") ? "an" : "a"} ${kinds[each]?.name ?? each}, so self is empty here when a command leads to it, and nothing runs.` } : {}) };
+      return { card: handler.id, name, rule: { id: "drawn:" + handler.id, name, when: when.name, ...(command ? { command: true as const } : {}), ...(available ? { available } : {}), ...(each ? { each } : {}), inputs, then }, ...(each && when.name !== changedEvent(diagram as never) && !(b as { events?: Record<string, { comes?: string }> }).events?.[when.name]?.comes ? { note: `${when.words} doesn't carry ${/^[aeiou]/i.test(kinds[each]?.name ?? "") ? "an" : "a"} ${kinds[each]?.name ?? each}, so self is empty here when a command leads to it, and nothing runs.` } : {}) };
     } catch (e) {
       if (e instanceof Draft) return { card: handler.id, name, problem: { card: e.card.id, words: e.words } };
       throw e;

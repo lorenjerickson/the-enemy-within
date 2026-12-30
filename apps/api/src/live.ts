@@ -3,6 +3,7 @@ import { GiveCommand, type LiveView } from "@wanderlust/contracts";
 import type { RunEvent } from "@wanderlust/engine/run";
 import { nameMade, startWorld } from "./worlds.start.ts";
 import { callIt, carries, commandsFor, difference, given as giving, holds, Live, named, reached, snapshot, valuesOf, whatIs } from "@wanderlust/engine/system/live";
+import { giveApp } from "@wanderlust/engine/system/held-conditions";
 import { type BuiltIn, builtIn, joinedEvent } from "@wanderlust/engine/system/platform";
 import { markHeld, setValue, whereHeld, type Thing } from "@wanderlust/engine/system/on-the-map";
 import { newId, refused, type RunScope } from "@wanderlust/services";
@@ -11,6 +12,7 @@ import { signed } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
 import { REPOS, type Repos } from "./deps.ts";
 import { keptOut, partyOf } from "./f3c.players.ts";
+import { heldIn } from "./world-holds.ts";
 import { tokensOf } from "./f6b.tokens.ts";
 import type { Wait } from "./f6b.waits.ts";
 import { membersOf } from "./f6e.encounter.ts";
@@ -41,9 +43,10 @@ export async function stateOf(repos: Repos, scope: RunScope) {
     return thing;
   };
   const [world, campaign, party] = await Promise.all([repos.scopes.world(scope), repos.scopes.campaign(scope), partyOf(repos, scope)]);
+  const held = await heldIn(repos, await repos.scopes.prove(world.gmUserId, { worldId: scope.worldId }, "gm"));
   const gmName = (await repos.accounts.byId(world.gmUserId))?.name ?? "The GM", players = new Map<string, Thing>();
   // The world and everyone in it: started again each time, before what the run's log says.
-  const rest = party.members.filter((m) => m.userId !== world.gmUserId).map((m) => ({ id: m.userId, name: m.player })), started = startWorld(system, world.name, { id: world.gmUserId, name: gmName }, rest);
+  const rest = party.members.filter((m) => m.userId !== world.gmUserId).map((m) => ({ id: m.userId, name: m.player })), started = startWorld(system, world.name, { id: world.gmUserId, name: gmName }, rest, held);
   roots.push(...(started.world ? [started.world] : []), ...started.users.values());
   for (const [id, u] of started.users) players.set(id, u);
   // A system from before may have its own Player beside User, that the app still fills in.
@@ -56,6 +59,8 @@ export async function stateOf(repos: Repos, scope: RunScope) {
     // A character is in the run from when they join it, before the GM has put them on the map.
     for (const { character: x } of party.members) if (!tokens.has("party:" + x.id)) { const t = system.thing({ id: "party:" + x.id, name: x.name, at: { x: 0, y: 0 }, of: { kind: "character" } }); if (!t.$is) continue; delete t.$at; delete t[POSITION]; tokens.set("party:" + x.id, t); }
   }
+  // What the world's conditions ask about the campaign and the run is known now that they're there.
+  giveApp(reached(started.world ? [started.world] : []), { campaign: c, run: played });
   // What a command on the game itself is given to: the run, or the world when there's no run in the system yet.
   const instance = played ?? started.world;
   for (const r of roots) apart.add(r);
@@ -102,6 +107,27 @@ function roller(s: State, who: unknown): { token: string | null; player?: string
   return { token: null, ...(user ? { player: user } : {}), name: t ? callIt(s.bundle, t) : "GM" };
 }
 
+/** What the log has only when something is no longer as it was: a value, where someone is, or who's there. */
+const CHANGES = new Set<RunEvent["type"]>(["ValueSet", "ThingSet", "StateSet", "TokenMoved", "TokensPlaced", "LevelLinkTaken", "RunJoined", "RunLeft"]);
+/** How many times over what follows from a change may change something again. */
+const ROUNDS = 50;
+/** What the run's rules make of something having changed, and of what that changes, until nothing does. */
+async function whatFollows(repos: Repos, scope: RunScope): Promise<RunEvent[]> {
+  const system = await systemOf(repos, scope);
+  if (!system.hearsChange()) return [];
+  const s = await stateOf(repos, scope), first = s.keep(), words: string[] = [], say = (words: string): RunEvent => ({ type: "RuleSaid", id: "instance", what: "changed", words });
+  if (!s.instance) return [];
+  for (let n = 0, was = first; n < ROUNDS; n++) {
+    const heard = system.stateChanged(s.instance, s.all());
+    if ("problem" in heard) return [say(`Something changed, but the rules couldn't finish: ${heard.problem}`)];
+    words.push(...heard.words);
+    const now = s.keep();
+    if (!difference(was, now)) { const change = difference(first, now); return [...words.map(say), ...(change ? [{ type: "StateSet" as const, by: scope.userId, ...change }] : [])]; }
+    was = now;
+  }
+  return [say("Something changed, and the rules that heard it kept changing things and never finished, so none of what they did was kept.")];
+}
+
 type Asked = { command: string; on: string; by: string; given: Record<string, unknown> };
 /** What a command leads to, for the log. `again`: what it waited with, once those rolls are in. */
 async function carryOut(repos: Repos, scope: RunScope, ask: Asked, again?: Wait): Promise<RunEvent[] | { refused: string }> {
@@ -134,7 +160,27 @@ export async function finishCommand(repos: Repos, scope: RunScope, wait: Wait): 
 
 @Controller("worlds/:w/campaigns/:c/runs/:r/live")
 export class LiveController {
-  constructor(@Inject(REPOS) private readonly repos: Repos, @Inject(RUN_QUEUE) private readonly queue: RunQueue, @Inject(RunsGateway) private readonly gateway: RunsGateway) {}
+  constructor(@Inject(REPOS) private readonly repos: Repos, @Inject(RUN_QUEUE) private readonly queue: RunQueue, @Inject(RunsGateway) private readonly gateway: RunsGateway) {
+    gateway.heard = (by, done) => { if (!done.repeated && !this.heard.has(done) && done.events.some((r) => CHANGES.has(r.event.type))) this.changed(by); };
+  }
+
+  /** The runs whose rules are about to hear that something changed: once for all that did by then. */
+  private readonly telling = new Set<string>();
+  /** What followed from a change: its rules have heard of it already. */
+  private readonly heard = new WeakSet<object>();
+  private changed(by: RunScope) {
+    if (this.telling.has(by.runId)) return;
+    this.telling.add(by.runId);
+    this.queue.after(by.runId, "a change", async () => {
+      this.telling.delete(by.runId);
+      const { gmUserId } = await this.repos.scopes.world(by), gm = by.as === "gm" ? by : await this.repos.scopes.prove(gmUserId, { worldId: by.worldId, campaignId: by.campaignId, runId: by.runId }, "gm");
+      const events = await whatFollows(this.repos, gm);
+      if (!events.length) return;
+      const { position } = await this.repos.runs.current(gm), done = await this.repos.runs.append(gm, { idempotencyKey: newId(), expectedPosition: position, decide: () => ({ ok: true, events }) });
+      this.heard.add(done);
+      await this.gateway.published(gm, done);
+    }).catch((e: unknown) => { this.telling.delete(by.runId); console.error("[rules] what followed from a change wasn't kept", e); });
+  }
 
   @Get()
   @Needs({ as: "viewer" })
@@ -157,6 +203,7 @@ export class LiveController {
       if ("refused" in events) throw refused("rule", events.refused);
       await this.gateway.published(gm, await this.repos.runs.append(gm, { idempotencyKey: newId(), expectedPosition: position, decide: () => ({ ok: true, events }) }));
     });
+    await this.queue.settled(scope.runId);
     return this.view(at);
   }
 

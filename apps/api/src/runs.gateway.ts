@@ -42,6 +42,8 @@ const proveError = (e: unknown) => (isServiceError(e, "not-found") ? "not-found"
 export class RunsGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer() server!: Server;
   private readonly playing = new Map<string, Playing>();
+  /** Who hears everything a run's log gets, first. */
+  heard?: (by: RunScope, appended: Appended) => void;
 
   constructor(@Inject(REPOS) private readonly repos: Repos) {}
 
@@ -81,6 +83,7 @@ export class RunsGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
   /** After a commit: each screen in the run's room gets the update filtered for its viewer (EV23). */
   async published(by: RunScope, appended: Appended) {
+    this.heard?.(by, appended);
     if (!this.server) return;
     const names = await namesFor(this.repos, by, appended.events);
     for (const socket of await this.server.in(room(by.runId)).fetchSockets()) {

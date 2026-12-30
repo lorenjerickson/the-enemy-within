@@ -1,6 +1,7 @@
 import { Controller, HttpCode, Inject, Post, Req } from "@nestjs/common";
 import type { WorldStarted } from "@wanderlust/contracts";
 import { fillWorld, type Held } from "@wanderlust/engine/system/held-by-world";
+import { giveApp } from "@wanderlust/engine/system/held-conditions";
 import { callIt, named, reached, valuesOf, whatIs } from "@wanderlust/engine/system/live";
 import type { Thing } from "@wanderlust/engine/system/on-the-map";
 import { builtIn } from "@wanderlust/engine/system/platform";
@@ -37,6 +38,7 @@ export function startWorld(system: PlayedSystem, name: string, gm: Someone, othe
     if (!is) return { users };
     const world = Object.assign(make(is.id, "world", name), Object.fromEntries(is.fills.flatMap((k) => (known[k] === undefined ? [] : [[k, known[k]]])))) as Thing;
     fillWorld(system.bundle, world, held);
+    giveApp(reached([world]), { world });
     return { users, world };
   };
   const made = fresh() as { world?: Thing; users: Map<string, Thing> };

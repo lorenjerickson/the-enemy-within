@@ -1,4 +1,5 @@
-import { WORLD_READY } from "@wanderlust/engine/system/platform";
+import { runningRules } from "@wanderlust/engine/system/rule-graph";
+import { changedEvent, WORLD_READY } from "@wanderlust/engine/system/platform";
 import { Controller, Get } from "@nestjs/common";
 import { eventWords, fold, measurementOf } from "@wanderlust/engine/system/designer";
 import type { SystemSummary } from "@wanderlust/contracts";
@@ -47,7 +48,8 @@ export function systemFrom(bundle: Bundle) {
 
   // A system drawn from nothing has none of the formulas the platform once named: each has a plain default.
   const has = (name: string) => Object.keys(bundle.formulas).some((sig) => sig.startsWith(name + "("));
-  let asks: boolean | undefined;
+  let asks: boolean | undefined, listens: { is: boolean } | undefined;
+  const changed = changedEvent((bundle as { diagram?: { cards: object[] } }).diagram);
 
   const self = {
     id: bundle.system.id, bundle,
@@ -206,12 +208,23 @@ export function systemFrom(bundle: Bundle) {
       const with_ = Object.entries(event.roles).map(([k, r]) => [k, [character, run].find((t) => is(t, r.kind))] as const), not = with_.find(([, t]) => !t)?.[0] ?? Object.keys(event.fields)[0];
       return not ? `“${event.phrase}” carries ${not}, and all the app knows is the character and the run.` : this.told({ type, ...Object.fromEntries(with_) }, "as a character joins", [run]);
     },
+    /** Whether any rule goes when something in the run changes. */
+    hearsChange: (): boolean => (listens ??= { is: !!changed && [...bundle.rules, ...runningRules(bundle)].some((r) => [r.when].flat().includes(changed)) }).is,
+    /** Something in the run changed, and its rules hear it: each thing there is handles it for itself. What they published, in words, or why they couldn't finish. */
+    stateChanged(run: Thing, all: Thing[]): { words: string[] } | { problem: string } {
+      const event = (bundle.events as Record<string, { phrase?: string; roles: Record<string, unknown>; fields: Record<string, unknown> }>)[changed!], words: string[] = [];
+      const [role, more] = event ? Object.keys({ ...event.roles, ...event.fields }) : [];
+      if (!event || more) return { problem: "The event for it carries something the app doesn't know." };
+      const problem = this.told({ type: changed!, ...(role ? { [role]: run } : {}) }, "because something changed", all, words);
+      return problem ? { problem } : { words };
+    },
     /** Something the app says happened, all of it at once. */
-    told(event: Event, when: string, also: Thing[] = []): string | null {
+    told(event: Event, when: string, also: Thing[] = [], said: string[] = []): string | null {
       try {
         const run = sys.handle(event, {}, { hears: "carried", also });
         if (run.rejected) return run.rejected.say;
         if (run.awaits || run.events.some((e) => e.type === "DiceRolled")) return `Nothing can be rolled ${when}.`;
+        said.push(...run.events.slice(1).flatMap((e) => ((bundle.events as Record<string, { drawn?: boolean }>)[e.type]?.drawn ? [eventWords(bundle, e, sys.words)] : [])));
         return run.events.some((e) => ["MoveAsked", "InterruptAsked", "OrderAsked"].includes(e.type)) ? `Nothing can be moved, interrupted or put in order ${when}.` : null;
       } catch (e) {
         if (e instanceof TooDeep) return e.message;

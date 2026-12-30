@@ -45,7 +45,7 @@ test("a new system has Platform, User, System, World, Campaign and Run in it, co
     empty(s.sys);
     assert.deepEqual(s.sys.vocabulary.types.map((x: any) => x.canvas), ["Number", "Text", "Boolean", "Dice formula", "Position", ...["User", "System", "World", "Campaign", "Run"], "Number[]", "Text[]", "Boolean[]", "Dice formula[]", "Position[]", ...["User[]", "System[]", "World[]", "Campaign[]", "Run[]"]], "plain types and those");
     const b = await s.stored();
-    assert.deepEqual([b.lists, b.formulas, Object.keys(b.events), b.rules, b.specs, b.dice], [{}, {}, ["app-run-characterJoined", "platform-worldReady"], [], [], undefined]);
+    assert.deepEqual([b.lists, b.formulas, Object.keys(b.events), b.rules, b.specs, b.dice], [{}, {}, ["app-run-characterJoined", "app-run-stateChanged", "platform-worldReady"], [], [], undefined]);
     // Player isn't one of the app's, so it's an ordinary entity.
     await s.draw(doc([creature([], "Player"), { ...creature([], "World"), id: "c2" }]));
     const names = (v: any) => v.kinds.map((k: any) => `${k.id} ${k.name}: ${k.fields.map((f: any) => f.name).join(" ")}`);
