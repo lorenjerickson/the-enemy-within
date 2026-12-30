@@ -6,7 +6,7 @@
 
 ## System diagrams · 2026-12-24
 
-**Lights light a level, in any shape and color.** Loren, on a light having an Area: "I wouldn't restrict it to those two area types, gives more room for creativity", and "color is meant to be a color picker". Color is a field type, kept as text like #ffd27f. On something with an area the designer marks which Number is how fast its light fades (0 to 24) and which Color is its light's, and on Level which Number is how light it is with no lights on (0 to 1). A level's picture darkens by that, and each light shines in its own color and shape, fading to its area's edge and stopped by what blocks it. Built on `slice/light`, not merged.
+**Lights light a level, in any shape and color.** Loren, on a light having an Area: "I wouldn't restrict it to those two area types, gives more room for creativity", and "color is meant to be a color picker". Color is a field type, kept as text like #ffd27f. On something with an area the designer marks which Number is how fast its light fades (0 to 24) and which Color is its light's, and on Level which Number is how light it is with no lights on (0 to 1). A level's picture darkens by that, and each light shines in its own color and shape, fading to its area's edge and stopped by what blocks it. Merged into local main 2026-12-29 on Loren's "merge it" (`8c387191`), not pushed.
 - Next: light effects, such as flicker.
 - Known: a level's background color isn't drawn. No rule can ask how lit a spot is yet. Rules' events and commands can't carry a Color.
 
