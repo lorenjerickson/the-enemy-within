@@ -8,7 +8,7 @@
 
 ### The Hazards layer of the map editor
 
-Built on `slice/map-editor-hazards`, not merged.
+Merged into local main 2026-12-30 on Loren's "merge it" (`39e49e12`), not pushed.
 
 - A level's hazards are drawn, copied, changed, searched and cleared on its map, in the Hazards layer. Each is striped in a color by its type and ends at whatever it's blocked by.
 - A hazard can block movement, vision, hearing, smell and light itself, as well as be blocked by what does (Loren, 2026-12-30). It blocks nothing until it's said to. Lights and other hazards stop at its edge on the map; stopping creatures belongs to runs.
