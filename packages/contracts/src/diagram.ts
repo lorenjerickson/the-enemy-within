@@ -5,7 +5,7 @@ const label = z.string().max(160);
 const point = z.object({ x: z.number(), y: z.number() });
 // What a field holds, by identity. The row's `type` keeps the words, so older drafts and wires read as before.
 const plainType = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("primitive"), name: z.enum(["Number", "Text", "Boolean", "Dice formula", "Position", "Media"]) }),
+  z.object({ kind: z.literal("primitive"), name: z.enum(["Number", "Text", "Boolean", "Dice formula", "Position", "Area", "Media"]) }),
   z.object({ kind: z.literal("enum"), id: key }),
   z.object({ kind: z.literal("entity"), id: key }),
 ]);
@@ -47,7 +47,7 @@ const row = z.object({
   inUse: z.literal(true).optional(),
   // On an action: this field is what granted it, so nobody is asked for it.
   grantor: z.literal(true).optional(),
-  property: z.object({ root: key, via: key.optional(), owner: key, field: key }).optional(),
+  property: z.object({ root: key, via: key.optional(), owner: key, field: key, part: key.optional() }).optional(),
 });
 const definition = z.object({
   id: key,

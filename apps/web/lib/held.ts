@@ -1,5 +1,7 @@
 import { byName } from "@wanderlust/contracts";
+import { isShape, sizesOf } from "@wanderlust/engine/system/area";
 import { goes } from "@wanderlust/engine/system/lives-in";
+import { kept } from "./level-areas";
 import type { ConditionDraft, HeldAsks, HeldBlank, HeldCondition, HeldList, HeldThing, HeldValue } from "@wanderlust/contracts";
 
 /** What a form holds while it's filled in: each control's own words, one for each in a list or under each key. */
@@ -31,15 +33,21 @@ const asked = (asks: HeldAsks | null, c: TypedAsk): HeldCondition | null => c &&
 export const typedFrom = (blanks: HeldBlank[], values: Record<string, HeldValue>): Typed =>
   Object.fromEntries(blanks.filter((b) => b.type).map((b) => {
     const v = b.key in values ? values[b.key]! : b.starts;
-    return [b.key, b.type === "condition" ? asksOf(v) : b.type === "position" ? { x: words((v as Record<string, Plain> | null)?.x), y: words((v as Record<string, Plain> | null)?.y) } : b.keys ? Object.fromEntries(b.keys.map((k) => [k, words((v as Record<string, Plain> | null)?.[k])])) : b.many ? ((v as Plain[] | null) ?? []).map(words) : words(v as Plain)];
+    return [b.key, b.type === "condition" ? asksOf(v) : b.type === "area" ? Object.fromEntries(["shape", "length", "width", "radius", "x", "y", "facing"].map((k) => [k, words((v as Record<string, Plain> | null)?.[k])])) : b.type === "position" ? { x: words((v as Record<string, Plain> | null)?.x), y: words((v as Record<string, Plain> | null)?.y) } : b.keys ? Object.fromEntries(b.keys.map((k) => [k, words((v as Record<string, Plain> | null)?.[k])])) : b.many ? ((v as Plain[] | null) ?? []).map(words) : words(v as Plain)];
   }));
 /** Where something is, once both are filled in. */
 const spot = ({ x, y }: Record<string, string>): HeldValue => (x?.trim() && y?.trim() ? { x: Number(x), y: Number(y) } : null);
+/** An area once it has a shape: that shape's sizes, and where it is once both are filled in. */
+const area = (t: Record<string, string>): HeldValue => {
+  if (!isShape(t.shape)) return null;
+  const at = spot(t as { x: string; y: string }) as { x: number; y: number } | null;
+  return kept({ shape: t.shape, ...Object.fromEntries(sizesOf(t.shape).map((k) => [k, value("number", t[k] ?? "") as number | null])), x: at?.x ?? null, y: at?.y ?? null, facing: Number(t.facing || 0) });
+};
 /** What the form says, as it's saved: everything on it. An empty place in a list isn't in the list. */
 export const valuesFrom = (blanks: HeldBlank[], typed: Typed, asks: HeldAsks | null = null): Record<string, HeldValue> =>
   Object.fromEntries(blanks.filter((b) => b.type).map((b) => {
     const t = typed[b.key];
-    return [b.key, b.type === "condition" ? asked(asks, t as TypedAsk) : b.type === "position" ? spot(t as Record<string, string>) : b.keys ? Object.fromEntries(b.keys.map((k) => [k, value(b.type, (t as Record<string, string>)[k] ?? "")])) : b.many ? (t as string[]).map((s) => value(b.type, s)).filter((x) => x !== null) : value(b.type, t as string)];
+    return [b.key, b.type === "condition" ? asked(asks, t as TypedAsk) : b.type === "area" ? area(t as Record<string, string>) : b.type === "position" ? spot(t as Record<string, string>) : b.keys ? Object.fromEntries(b.keys.map((k) => [k, value(b.type, (t as Record<string, string>)[k] ?? "")])) : b.many ? (t as string[]).map((s) => value(b.type, s)).filter((x) => x !== null) : value(b.type, t as string)];
   }));
 
 /**

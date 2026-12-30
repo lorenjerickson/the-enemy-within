@@ -2,6 +2,8 @@
  * An entity can be a kind of one other: it has everything that one has, with its own beside it, and goes wherever that
  * one is taken. Only its own are kept with it; this adds up the rest.
  */
+import { forRules, isShape } from "./area.ts";
+
 type Kinds<F> = Record<string, { kindOf?: string; fields?: Record<string, F> } | undefined>;
 
 /** An entity and what it's a kind of, nearest first. */
@@ -56,5 +58,5 @@ export function startsInside(kinds: Starting, id: string): boolean {
 export function starting(kinds: Starting, id: string, above: string[] = []): Record<string, unknown> {
   const made = (v: unknown) => { const of = entry(v)?.$start; return of === undefined ? v : above.includes(of) || !kinds[of] ? undefined : { $is: of, name: kinds[of]!.name ?? of, ...starting(kinds, of, [...above, id]) }; };
   const fields = fieldsOf(kinds as never, id) as Record<string, { type?: string }>;
-  return Object.fromEntries(Object.entries(startingWith(kinds, id)).map(([f, v]) => [f, fields[f]?.type?.endsWith("[]") && entry(v) ? Object.entries(v as object).sort(([a], [b]) => Number(a) - Number(b)).flatMap(([, x]) => { const is = made(x); return is === undefined ? [] : [is]; }) : entry(v) && !entry(v)!.$start ? Object.fromEntries(Object.entries(v as object).map(([k, x]) => [k, made(x)])) : made(v)]));
+  return Object.fromEntries(Object.entries(startingWith(kinds, id)).filter(([f, v]) => fields[f]?.type !== "area" || isShape((v as { shape?: unknown }).shape)).map(([f, v]) => [f, fields[f]?.type === "area" ? forRules(v) : fields[f]?.type?.endsWith("[]") && entry(v) ? Object.entries(v as object).sort(([a], [b]) => Number(a) - Number(b)).flatMap(([, x]) => { const is = made(x); return is === undefined ? [] : [is]; }) : entry(v) && !entry(v)!.$start ? Object.fromEntries(Object.entries(v as object).map(([k, x]) => [k, made(x)])) : made(v)]));
 }

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { HeldAsks, HeldBlank, HeldList } from "@wanderlust/contracts";
 import { downOf, far, roundLength } from "../lib/level-scale";
+import { cornersOf, dragged, gripsOf, pulled } from "../lib/level-areas";
 import { boardOf, within } from "../lib/level-board";
 import { savedAs, givesFor, goesToo, nameIn, wayTo, pickedBy, picksFor, typedFrom, valuesFrom } from "../lib/held.ts";
 
@@ -95,7 +96,38 @@ test("a level's board has what can be put on it and what's there, called by what
   const spot = (id: string, thing: string | null, position: object | null) => t(id, "*", "spot", { name: "spot", values: { thing, position } }), level = t("Street", "*", "level", { values: { placements: ["p1", "p2"], lights: ["l1"], notes: [] } });
   const lists: HeldList[] = [{ key: "*", label: "", can, things: [t("Chest", "items", "item", { template: true }), t("Mine", "*", "item", { template: true, name: "Chest", source: { id: "Chest", name: "Chest" } }), spot("p1", "Mine", { x: 3, y: 4 }), spot("p2", null, null), t("l1", "*", "light", { name: "Torch", values: { at: { x: 0, y: 0 } } }), level] }];
   const b = boardOf(lists, can, level);
-  assert.deepEqual(b.tools.map((x) => [x.name, x.field, x.position, x.what?.choices.map((c) => c.name)]), [["Placement", "placements", "position", ["A copy of Chest"]], ["Light", "lights", "at", undefined]]);
-  assert.deepEqual(b.placed.map((x) => [x.name, x.at]), [["Chest", { x: 3, y: 4 }], ["spot (Street)", null], ["Torch", { x: 0, y: 0 }]]);
+  assert.deepEqual(b.tools.map((x) => [x.name, x.field, x.key, x.what?.choices.map((c) => c.name)]), [["Placement", "placements", "position", ["A copy of Chest"]], ["Light", "lights", "at", undefined]]);
+  assert.deepEqual(b.placed.map((x) => [x.name, x.at]), [["Chest", { x: 3, y: 4 }], ["spot", null], ["Torch", { x: 0, y: 0 }]]);
   assert.deepEqual([within({ x: -3, y: 81.26 }, 120, 80), within({ x: 40.26, y: 12.04 }, 120, 80)], [{ x: 0, y: 80 }, { x: 40.3, y: 12 }]);
+});
+
+test("an area is filled in as a shape and that shape's sizes, somewhere or nowhere", () => {
+  const at = [blank("area", "area", { starts: { shape: "circle", radius: 20, x: null, y: null, facing: 0 } })], typed = { shape: "cone", length: "15", width: "", radius: "20", x: "4", y: "", facing: "90" };
+  assert.deepEqual(typedFrom(at, {}), { area: { shape: "circle", length: "", width: "", radius: "20", x: "", y: "", facing: "0" } });
+  assert.deepEqual([valuesFrom(at, { area: typed }), valuesFrom(at, { area: { ...typed, y: "0" } }), valuesFrom(at, { area: { ...typed, shape: "" } })],
+    [{ area: { shape: "cone", length: 15, width: null, x: null, y: null, facing: 90 } }, { area: { shape: "cone", length: 15, width: null, x: 4, y: 0, facing: 90 } }, { area: null }]);
+});
+
+test("an area is drawn by dragging, and pulled into another size or another way by its grips", () => {
+  const o = { x: 10, y: 10 };
+  assert.deepEqual([dragged("rectangle", { x: 30, y: 20 }, o), dragged("circle", o, { x: 13, y: 14 }), dragged("line", o, { x: 10, y: 30 }), dragged("cone", o, { x: 0, y: 10 }), dragged("circle", o, { x: 10.2, y: 10 })],
+    [{ shape: "rectangle", length: 20, width: 10, x: 20, y: 15, facing: 0 }, { shape: "circle", radius: 5, x: 10, y: 10, facing: 0 }, { shape: "line", length: 20, x: 10, y: 10, facing: 90 }, { shape: "cone", length: 10, width: 10, x: 10, y: 10, facing: 180 }, null]);
+  const round = (p: { x: number; y: number }) => [Math.round(p.x * 100) / 100, Math.round(p.y * 100) / 100], cone = { shape: "cone" as const, length: 20, width: 10, x: 10, y: 10, facing: 90 };
+  assert.deepEqual([cornersOf(cone).map(round), gripsOf(cone, 2).map((g) => [g.grip, ...round(g.at)])], [[[10, 10], [15, 30], [5, 30]], [["end", 10, 30], ["side", 5, 30]]]);
+  // Narrow and long, or wide and short: neither size follows the other.
+  const wide = pulled(cone, "side", { x: -10, y: 30 });
+  assert.deepEqual([wide.length, wide.width, wide.facing], [20, 40, 90]);
+  assert.deepEqual(pulled(cone, "end", { x: 50, y: 10 }), { ...cone, length: 40, facing: 0 });
+  const box = { shape: "rectangle" as const, length: 20, width: 10, x: 0, y: 0, facing: 0 };
+  assert.deepEqual([pulled(box, "turn", { x: 0, y: 9 }), pulled({ ...box, facing: 90 }, "corner", { x: -3, y: 15 })], [{ ...box, facing: 90 }, { ...box, facing: 90, length: 30, width: 6 }]);
+  for (const shape of ["rectangle", "circle", "line", "cone"] as const) { const a = dragged(shape, o, { x: 25, y: 31 })!; for (const g of gripsOf(a, 3)) { const b = pulled(a, g.grip, g.at); for (const k of ["length", "width", "radius", "facing"] as const) assert.ok(Math.abs((b[k] ?? 0) - (a[k] ?? 0)) <= 1, `${shape} ${g.grip} ${k}: taking hold of a grip changes nothing`); } }
+});
+
+test("something with an area is put on a level by drawing it, in the shape it starts as if it has one", () => {
+  const t = (id: string, is: string, values: object) => ({ id, in: "*", is, what: is, name: is, revision: 1, values, onMaps: [] }) as never as HeldList["things"][number], area = (starts: object | null) => blank("area", "area", { starts: starts as never });
+  const can = [{ id: "level", name: "Level", onMap: false, blanks: [blank("terrain", "pick", { of: ["Terrain", "Mud"], many: true, place: "placed" })] }, { id: "Terrain", name: "Terrain", onMap: false, blanks: [area(null), blank("leads", "pick", { of: ["level"] })] }, { id: "Mud", name: "Mud", onMap: false, blanks: [area({ shape: "circle", radius: 5, x: null, y: null, facing: 0 })] }];
+  const level = { ...t("street", "level", { terrain: ["a", "b", "c"] }), name: "Street" }, here = { shape: "line", length: 5, x: 1, y: 2, facing: 0 };
+  const b = boardOf([{ key: "*", label: "", can, things: [level, t("a", "Terrain", { area: here }), t("b", "Terrain", { area: { ...here, x: null, y: null } }), t("c", "Mud", { area: { ...here, length: null } })] }], can, level);
+  assert.deepEqual(b.tools.map((x) => [x.name, x.key, x.area, x.what]), [["Terrain", "area", "", null], ["Mud", "area", "circle", null]]);
+  assert.deepEqual(b.placed.map((x) => [x.name, x.at, x.area]), [["Terrain", { x: 1, y: 2 }, here], ["Terrain", null, undefined], ["Mud", null, undefined]]);
 });

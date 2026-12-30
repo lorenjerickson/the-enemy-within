@@ -6,6 +6,10 @@
 
 ## System diagrams · 2026-12-24
 
+**Areas on a level.** Loren: "make sure you consider the Shape Type enum I already modeled, fine to replace it but area must provide equivalence", then cones of any length and width, no outline shape, and a line for tripwires. Area is a field type beside Position: a rectangle, cone, line or circle with its own sizes, a facing, and a position once it's somewhere. An entity can start with a shape and sizes. A rule's Read property and a condition read its shape, sizes, facing and position. On a level the GM chooses a shape and drags to draw it, then moves, turns and resizes it, or types the numbers. Built on `slice/areas`, not merged.
+- Next: a Trigger's own area, inside a Hazard, drawn on the same picture; then a type for walls, doors and windows.
+- Known: a rule reads the shape as Text, not as an enum. No rule can ask yet whether something is inside an area. Things on a level with no name of their own are all called by their entity's name.
+
 **A kind of a template can say it isn't one.** Loren: "an entity that is a type of another entity should be able to override it's template selection, e.g., characters are named unique instances of creatures, while creatures are templates". The Template checkbox on a kind starts as its parent's is and can be changed; the nearest entity that says decides, for its own kinds too. Merged into local main 2026-12-29 on Loren's "merge it" (`d2bada55`), not pushed.
 
 **Placing things on a level.** Loren: "let's continue with bite 3". A level's page has its picture with what's placed on it. "Add Placement", choose what it is, click where it goes: that makes a placement the level owns, with a copy of the template at that spot, and its fields open beside the picture. Dragging changes the placement's position. Off the level, the placement goes, with a copy that was only in it. What can be placed is any entity with a Position field that the level has a relationship to; a Position field is filled in as how far across and down. Merged into local main 2026-12-29 on Loren's "merge it" (`a3b07ed0`), not pushed.

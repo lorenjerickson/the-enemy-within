@@ -10,6 +10,8 @@ import { savedAs, typedFrom, valuesFrom, type Choice, type Typed, type TypedAsk 
 import { useConfirm } from "./Confirm";
 import { ConditionField, type Asking } from "./ConditionField";
 import type { Board } from "../lib/level-board";
+import { isShape, sizesOf } from "@wanderlust/engine/system/area";
+import { SHAPE_NAMES } from "../lib/level-areas";
 import { LevelBoard } from "./LevelBoard";
 import { MediaField } from "./MediaField";
 import { useTokenSpace } from "./SystemLists";
@@ -68,6 +70,24 @@ function Several({ b, ways, picks, media, id, typed, set }: { b: HeldBlank; ways
           <span className="flex gap-2">{b.type === "pick" && <Button type="button" onClick={() => ways.make(b, null)}>{newOne(b)}</Button>}{(b.type !== "pick" || there.length > 0) && <Button type="button" onClick={() => set([...(typed as string[]), ""])}>{b.type === "pick" ? (there.every((p) => p.copy) ? "Add a copy" : "Add one that’s there") : `Add to ${b.label}`}</Button>}</span>
         </>
       )}
+    </fieldset>
+  );
+}
+
+/** What something takes up: its shape, that shape's sizes, where it is and which way it faces. */
+function Reach({ id, b, unit, typed, set }: { id: string; b: HeldBlank; unit: string; typed: Record<string, string>; set: (v: Record<string, string>) => void }) {
+  const shape = typed.shape, number = (k: string, words: string) => <label key={k} className="flex min-w-0 items-center gap-1.5 text-small text-fg-muted"><Input type="number" step="any" min={k === "x" || k === "y" || k === "facing" ? undefined : 0} aria-label={`${b.label}, ${words}`} value={typed[k] ?? ""} onChange={(e) => set({ ...typed, [k]: e.target.value })} /><span className="shrink-0">{words}</span></label>;
+  return (
+    <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+      <legend className="mb-1.5 p-0 text-label text-fg-secondary">{b.label}</legend>
+      <Select id={id} aria-label={`${b.label}, shape`} value={shape ?? ""} onChange={(e) => set({ ...typed, shape: e.target.value })}><option value="">—</option>{SHAPE_NAMES.map(([is, name]) => <option key={is} value={is}>{name}</option>)}</Select>
+      {isShape(shape) && <div className="grid grid-cols-2 gap-2">
+        {sizesOf(shape).map((k) => number(k, `${unit} ${k}`))}
+        {number("x", `${unit} across`)}{number("y", `${unit} down`)}
+        {shape !== "circle" && number("facing", "° facing")}
+      </div>}
+      {isShape(shape) && shape !== "circle" && <p className="m-0 text-small text-fg-muted">0° faces right, 90° down.</p>}
+      {isShape(shape) && !typed.x?.trim() !== !typed.y?.trim() ? <p className="m-0 text-small text-fg-muted">Fill in both across and down, or it isn’t anywhere.</p> : null}
     </fieldset>
   );
 }
@@ -152,6 +172,7 @@ export function HeldEditor({ worldId, here, list, into = null, of, initial, pick
             const id = `held-${b.key}`, can = picks[b.key] ?? [];
             if (!b.type) return <div key={b.key} className="flex flex-col gap-1.5"><span className="text-label text-fg-secondary">{b.label}</span><p className="m-0 text-small text-fg-muted">{about(b)}</p></div>;
             if (b.type === "condition") return <ConditionField key={b.key} id={id} b={b} of={of} thing={loaded?.name ?? `New ${of.name}`} asking={asking!} media={library} value={typed[b.key] as TypedAsk} set={set(b.key)} />;
+            if (b.type === "area") return <Reach key={b.key} id={id} b={b} unit={unit} typed={typed[b.key] as Record<string, string>} set={set(b.key)} />;
             if (b.type === "position") return <Where key={b.key} b={b} unit={unit} typed={typed[b.key] as Record<string, string>} set={set(b.key)} />;
             if (b.keys || b.many) return <div key={b.key} className="flex flex-col gap-1.5"><Several b={b} ways={ways} picks={can} media={library} id={id} typed={typed[b.key] as string[]} set={set(b.key)} /></div>;
             if (b.type === "media") return <div key={b.key} className="flex flex-col gap-1.5"><span className="text-label text-fg-secondary">{b.label}</span><Control b={b} picks={can} media={library} value={typed[b.key] as string} set={set(b.key)} /></div>;

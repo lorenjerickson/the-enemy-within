@@ -43,7 +43,7 @@ test("a new system has Platform, User, System, World, Campaign, Run, Location an
     const built = ["User: ", "System: ", "World: system", "Campaign: world", "Run: campaign", "Location: levels", "Level: picture scale"].sort();
     const empty = (v: any) => assert.deepEqual([v.kinds.map((k: any) => `${k.name}: ${k.fields.map((f: any) => f.name).join(" ")}`).sort(), v.attributes, v.enums, v.conditions, v.filters, v.formulas, v.rules, v.written], [built, [], [], [], [], [], [], []]);
     empty(s.sys);
-    assert.deepEqual(s.sys.vocabulary.types.map((x: any) => x.canvas), ["Number", "Text", "Boolean", "Dice formula", "Position", ...["User", "System", "World", "Campaign", "Run", "Location", "Level"], "Number[]", "Text[]", "Boolean[]", "Dice formula[]", "Position[]", ...["User[]", "System[]", "World[]", "Campaign[]", "Run[]", "Location[]", "Level[]"]], "plain types and those");
+    assert.deepEqual(s.sys.vocabulary.types.map((x: any) => x.canvas), ["Number", "Text", "Boolean", "Dice formula", "Position", "Area", ...["User", "System", "World", "Campaign", "Run", "Location", "Level"], "Number[]", "Text[]", "Boolean[]", "Dice formula[]", "Position[]", "Area[]", ...["User[]", "System[]", "World[]", "Campaign[]", "Run[]", "Location[]", "Level[]"]], "plain types and those");
     const b = await s.stored();
     assert.deepEqual([b.lists, b.formulas, Object.keys(b.events), b.rules, b.specs, b.dice], [{}, {}, ["app-run-characterJoined", "app-run-stateChanged", "platform-worldReady"], [], [], undefined]);
     // Player isn't one of the app's, so it's an ordinary entity.

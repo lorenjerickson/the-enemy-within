@@ -44,3 +44,19 @@ test("positions in a system with no movement at all: fields, lists, maps, events
     await assert.rejects(s.send({ type: "lit", lamp: { stands: spot(0, 0) }, at: spot(3, 4), past: [spot(1, 1), { x: 2 }] }), /“lit”: past: entry 2 isn.t a position/);
   } finally { await s.t.app.close(); }
 });
+
+test("a rule and a condition read an area's shape, sizes and position; what an area hasn't got doesn't happen", async () => {
+  const s = await start();
+  try {
+    const model = [entity("trap", "Trap", [plain("t1", "blast", "Area"), event("goes", "goes", "trap:Trap, at:Position"), event("hits", "hits", "trap:Trap, feet:Number, radius:Number, shape:Text"), handles("h", "Blast", "trap", "goes")])];
+    await s.draw(diagram(model));
+    const is = await s.make("condition", "Long and narrow", [{ id: "t", name: "trap", type: "trap" }], [n("l", "read", [{ from: "inputs", port: "t" }], { path: ["blast", "length"] }), n("w", "read", [{ from: "inputs", port: "t" }], { path: ["blast", "width"] }), n("c", "compare", [{ from: "l" }, { from: "w" }], { op: ">" }), n("result", "result", [{ from: "c" }])]);
+    assert.ok(is.id);
+    const part = (part: string) => ({ root: "trap", owner: "trap", field: "t1", part });
+    const cards = [...model, handler("on", "h", [["trap", "Trap"], ["at", "Position"]]), read("r", "Trap", ["radius", "Number", part("radius")], ["shape", "Text", part("shape")], ["position", "Position", part("position")]), apart("far"), publish("p", "trap", "hits", [["trap", "Trap"], ["feet", "Number"], ["radius", "Number"], ["shape", "Text"]])];
+    await s.draw(diagram(cards, wired("on.triggered > p.when", "on.trap > p.trap", "on.trap > r.source", "r.position > far.from", "on.at > far.to", "far.feet > p.feet", "r.radius > p.radius", "r.shape > p.shape")));
+    assert.deepEqual(s.problems(), [null]);
+    const send = async (blast?: object) => (await s.send({ type: "goes", trap: { $is: "trap", ...(blast ? { blast: { $is: "area", facing: 0, ...blast } } : {}) }, at: spot(3, 4) })).events.slice(1).map((e) => [e.feet, e.radius, e.shape]);
+    assert.deepEqual([await send({ shape: "circle", radius: 20, position: spot(0, 0) }), await send({ shape: "circle", radius: 20 }), await send({ shape: "line", length: 5, position: spot(0, 0) }), await send()], [[[5, 20, "circle"]], [], [], []]);
+  } finally { await s.t.app.close(); }
+});

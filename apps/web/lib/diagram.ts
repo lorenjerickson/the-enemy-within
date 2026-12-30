@@ -1,3 +1,5 @@
+import { isShape, sizesOf } from "@wanderlust/engine/system/area";
+import { SHAPE_NAMES } from "./level-areas";
 import { canBeOnMap } from "@wanderlust/engine/system/kinds";
 import { byName } from "@wanderlust/contracts";
 import { BUILT_NAMES, type BuiltIn, carried, isBuiltIn, PLATFORM, withBuiltIns } from "@wanderlust/engine/system/platform";
@@ -74,7 +76,7 @@ export const shapes: Record<string, [string, string]> = {
   End: ["when:Signal", ""],
 };
 /** The system's own words for a type, as the canvas names it. An event is about a creature, whatever kind of one it is. */
-const TYPE_NAMES: Record<string, string> = { int: "Number", text: "Text", bool: "Boolean", diceFormula: "Dice formula", position: "Position", character: "Creature", creature: "Creature" };
+const TYPE_NAMES: Record<string, string> = { int: "Number", text: "Text", bool: "Boolean", diceFormula: "Dice formula", position: "Position", area: "Area", character: "Creature", creature: "Creature" };
 export function ports(group: "Inputs" | "Outputs", spec: string) {
   return partsIn(spec).map(({ name, type }) => row(group, name, TYPE_NAMES[type] ?? (type || "Any")));
 }
@@ -150,7 +152,7 @@ export function fromSystem(sys: Pick<SystemView, "kinds" | "attributes"> & Parti
     }
   // The system's own words for a type become the canvas's, and the lists its fields use are drawn beside them.
   const doc: Diagram = { version: 1, cards, wires: [] };
-  const primitives: Record<string, (typeof PRIMITIVES)[number] | "Media"> = { media: "Media", int: "Number", text: "Text", bool: "Boolean", diceFormula: "Dice formula", position: "Position" };
+  const primitives: Record<string, (typeof PRIMITIVES)[number] | "Media"> = { media: "Media", int: "Number", text: "Text", bool: "Boolean", diceFormula: "Dice formula", position: "Position", area: "Area" };
   let y = 0;
   for (const r of cards.flatMap((c) => c.rows)) {
     if (r.group !== "Fields") continue;
@@ -844,6 +846,14 @@ export function startFields(doc: Diagram, card: Card): Start[] {
       return Array.from({ length: last + 1 }, (_, i) => r.id + "/" + (i + 1)).map((key, i) => { const from = line.slice(1).find((c) => c.values && key in c.values); return { key, name: `${r.name} · ${i + 1}`, typed: "entity" as const, choices: fits, own: card.values?.[key], from: from && `${words(from.values![key])}, from ${from.name}`, words }; });
     }
     if (is?.kind === "condition" || (map && action)) return [];
+    // An area starts with a shape, then with that shape's sizes. Where it is comes later.
+    if (is?.kind === "primitive" && is.name === "Area") {
+      if (map || action) return [];
+      const at = (part: string) => { const key = r.id + "/" + part, from = line.slice(1).find((c) => c.values && key in c.values); return { key, own: card.values?.[key], had: from?.values![key], from }; };
+      const shape = at("shape"), chosen = shape.own ?? shape.had, words = (v: unknown) => SHAPE_NAMES.find(([id]) => id === v)?.[1] ?? String(v);
+      return [{ ...shape, typed: "enum" as const, name: r.name, choices: SHAPE_NAMES.map(([id, name]) => ({ id, name })), from: shape.from && `${words(shape.had)}, from ${shape.from.name}`, words },
+        ...(isShape(chosen) ? sizesOf(chosen).map((k) => { const x = at(k); return { ...x, typed: "Number" as const, name: `${r.name} · ${k}`, from: x.from && `${x.had}, from ${x.from.name}`, words: String }; }) : [])];
+    }
     const list = is?.kind === "enum" ? doc.cards.find((c) => c.id === is.id)?.rows : undefined, holds = is?.kind === "entity" ? [is.id] : is?.kind === "oneOf" ? is.of : [];
     const choices = list ?? (holds.length && !action ? doc.cards.filter((c) => c.kind === "entity" && lineage(doc.cards, c).some((k) => holds.includes(k.id))) : undefined);
     const typed = list ? "enum" as const : holds.length ? (action ? undefined : "entity" as const) : (["Number", "Text", "Boolean", "Dice formula"] as const).find((x) => x === (is?.kind === "primitive" ? is.name : r.type));

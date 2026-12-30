@@ -10,13 +10,14 @@
 import { comparisonCalled, isIn } from "./comparisons.ts";
 import { isDice } from "../dice.ts";
 import { numbered, type RoundTo } from "../numbers.ts";
+import { AREA_PARTS } from "./area.ts";
 import { lineage, onAMap, PLACE, POSITION } from "./kinds.ts";
 import { mapInWords, oneOfWords } from "./maps.ts";
 import { changedEvent } from "./platform.ts";
 import { keyOf, phraseOf } from "./phrases.ts";
 import { answersOf, ENDS, OR_DEFAULT, picksOf, stepTitle, TESTS, YES } from "./value-steps.ts";
 
-type Port = { id: string; name: string; type: string; group: string; fieldType?: { kind: string }; app?: true; ref?: string; event?: string; pick?: string; property?: { via?: string; field: string } };
+type Port = { id: string; name: string; type: string; group: string; fieldType?: { kind: string }; app?: true; ref?: string; event?: string; pick?: string; property?: { via?: string; field: string; part?: string } };
 type Card = { id: string; name: string; kind: string; kindOf?: string; operation?: string; rule?: string; condition?: string; filter?: string; formula?: string; filterBy?: string; each?: boolean; number?: number; dice?: string; said?: string | boolean; inclusive?: boolean; round?: RoundTo; isa?: string; math?: string;
   mutation?: { owner: string; field: string; way: string; value: number | boolean }; enum?: string; pick?: string; publish?: { entity: string; event: string }; command?: { entity: string; command: string }; rows: Port[] };
 type Wire = { source: string; sourceHandle: string; target: string; targetHandle: string };
@@ -218,6 +219,12 @@ export function drawnRules(b: object): DrawnRule[] {
               return place;
             }
             const read = [from_, ...[out.property.via, out.property.field].flatMap((r) => (r ? [keyFor(r, from)] : []))].join(".");
+            if (out.property.part) {
+              // One of an area's own: what needs it doesn't happen when there's no area, or it hasn't one.
+              if (!AREA_PARTS.some(([k]) => k === out.property!.part)) throw new Draft(from, `Choose what ${title(from)} reads again.`);
+              needs.guards.push(`${read} != none`, `${read}.${out.property.part} != none`);
+              return `${read}.${out.property.part}`;
+            }
             // A condition is asked, so what's read is its answer now.
             return asksIt(out.property.field) ? `asks_(${read})` : read;
           }

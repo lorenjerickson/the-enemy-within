@@ -14,6 +14,7 @@ import { parse, type Node } from "./expr.ts";
 import { aThing } from "./phrases.ts";
 import { exprText } from "./exprText.ts";
 import { loadSystem, type Bundle } from "./interpreter.ts";
+import { AREA_PARTS, SHAPES } from "./area.ts";
 import { fieldsOf, lineage, onMap, POSITION } from "./kinds.ts";
 import { eachOf, manyOf, mapOf, oneOf } from "./maps.ts";
 import { INTERPRETER_NAMES, declaredPlatformFunctions, validateBundle } from "./validate.ts";
@@ -69,8 +70,8 @@ const OP_WORDS: Record<string, string> = { "==": "is", "!=": "is not", ">": "is 
 /** The platform calls these itself, so their inputs stay as it gives them. It does without "isDown" in a system that has none. */
 const PLATFORM_CALLS = new Set(["isDown", "blocksWalking", "zoneStops", "zoneOnce"]), PLATFORM_NEEDS = new Set(["blocksWalking", "zoneStops", "zoneOnce"]);
 /** An input's type, and how the canvas names it. */
-const TYPES: [string, string, string][] = [["creature", "Creature", "Creature"], ["creatures", "List of creatures", "Creature[]"], ["hazard", "Area", "Area"], ["item", "Item", "Item"], ["int", "Number", "Number"], ["text", "Text", "Text"], ["bool", "Yes or no", "Boolean"], ["diceFormula", "Dice formula", "Dice formula"], ["position", "Position", "Position"]];
-const SCALAR = new Set(["int", "text", "bool", "diceFormula", "position"]);
+const TYPES: [string, string, string][] = [["creature", "Creature", "Creature"], ["creatures", "List of creatures", "Creature[]"], ["hazard", "Area", "Area"], ["item", "Item", "Item"], ["int", "Number", "Number"], ["text", "Text", "Text"], ["bool", "Yes or no", "Boolean"], ["diceFormula", "Dice formula", "Dice formula"], ["position", "Position", "Position"], ["area", "Area", "Area"]];
+const SCALAR = new Set(["int", "text", "bool", "diceFormula", "position", "area"]);
 /** What anything can work out from where things are (position.ts), in any system. */
 const PLACES: Record<string, { label: string; inputs: [string, string][]; gives: string; say: string }> = {
   positionOf: { label: "Position of", inputs: [["thing", "any"]], gives: "position", say: "where {0} is" },
@@ -261,8 +262,10 @@ export function pathsOf(b: Bundle): Record<string, Path[]> {
     return [{ path, label, type: type !== "enum" && choices?.length ? type : choices?.length ? "text" : "other", ...maybe, ...(choices?.length ? { choices } : {}) }];
   });
   const out: Record<string, Path[]> = Object.fromEntries(Object.keys(kinds).map((k) => [k, [...read(k), ...(onMap(kinds, k) ? [{ path: [POSITION], label: POSITION, type: "position", maybe: true }] : [])]]));
+  // An area's own, wherever there's one.
+  out.area = AREA_PARTS.map(([k, type]) => ({ path: [k], label: k, type, ...(k === "shape" ? { choices: Object.keys(SHAPES) } : { maybe: true }) }));
   // What the designer drew: an entity of their own, and the fields they gave the system's.
-  const cards = drawnCards(b), scalar: Record<string, string> = { Number: "int", Text: "text", Boolean: "bool", "Dice formula": "diceFormula", Position: "position" };
+  const cards = drawnCards(b), scalar: Record<string, string> = { Number: "int", Text: "text", Boolean: "bool", "Dice formula": "diceFormula", Position: "position", Area: "area" };
   for (const c of cards.filter((x) => x.kind === "entity" && !kinds[x.id]?.drawn)) {
     const mine = out[c.id] ??= [], known = new Set(mine.flatMap((p) => [...p.path, p.label]));
     for (const r of c.rows.filter((x) => x.group === "Fields" || x.group === "Attributes")) {
@@ -557,7 +560,7 @@ export function answerOf(b: Bundle, id: string, facts: Record<string, Fact>, of?
   const listed = (key: string, type: string) => Array.from({ length: Math.min(5, Math.max(0, Number(said(key, "count")) || 0)) }, (_, i) => {
     const k = `${key}[${i}]`;
     if (type === of) items.set(k, words(parse(k), called, as));
-    return (SCALAR.has(type) && type !== "position") || (!paths[type] && listValues(b, type)?.length) ? said(k, type, listValues(b, type)) : thing(k, type);
+    return (SCALAR.has(type) && type !== "position" && type !== "area") || (!paths[type] && listValues(b, type)?.length) ? said(k, type, listValues(b, type)) : thing(k, type);
   });
   const platform = Object.fromEntries(Object.entries(FACTS).map(([fn, f]) => [fn, (...args: unknown[]) => {
     const key = `${fn}(${args.map(keyOf).join(", ")})`;

@@ -13,7 +13,7 @@ export type HeldValue = z.infer<typeof HeldValue>;
 export const HeldBlank = z.object({
   key: z.string(), label: z.string(),
   /** Null when it holds something that can't be filled in here; `holds` says what. */
-  type: z.enum(["number", "text", "yes-no", "dice", "choice", "pick", "media", "condition", "position"]).nullable(), holds: z.string(),
+  type: z.enum(["number", "text", "yes-no", "dice", "choice", "pick", "media", "condition", "position", "area"]).nullable(), holds: z.string(),
   /** One of the app's own, which the app gives a condition's input by itself. */
   app: z.string().optional(),
   /** What the engine reads it for: a location's levels, or a level's picture, how far across that is, and what's placed on it. */

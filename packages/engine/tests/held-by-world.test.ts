@@ -177,3 +177,13 @@ test("where something is is filled in as how far across and down, and the rules 
   for (const at of [3, { x: 1 }, { x: 1, y: "2" }, { x: 1, y: 2, z: 3 }]) assert.match(cantFill(p, "spot", { at } as never)!, /^At has to be a spot/);
   assert.deepEqual(inLists(p, [one("a", "spots", "spot", { at: { x: 3.5, y: 0 } }), one("b", "spots", "spot", { at: null })])[0]!.things.map((t) => t.thing), [{ $id: "thing:a", $is: "spot", at: { $is: "position", x: 3.5, y: 0 } }, { $id: "thing:b", $is: "spot" }]);
 });
+
+test("an area is a shape with its own sizes, any of them long or short; the rules get it with its position once it's somewhere", () => {
+  const p = { kinds: { world: { name: "World", drawn: true, fields: { spells: { type: "spell[]", name: "spells" } } }, spell: { name: "Spell", drawn: true, fields: { reach: { type: "area", name: "reach" } } }, fireball: { name: "Fireball", drawn: true, kindOf: "spell", fields: {}, values: { reach: { shape: "circle", radius: 20 } } } }, lists: {}, diagram: { cards: [{ id: "world", app: "world", name: "World", kind: "entity", rows: [] }] } };
+  assert.deepEqual([blanksOf(p, "spell"), blanksOf(p, "fireball")].map(([b]) => [b!.type, b!.starts]), [["area", null], ["area", { shape: "circle", radius: 20, x: null, y: null, facing: 0 }]]);
+  const at = (reach: object | null) => cantFill(p, "spell", { reach } as never), cone = { shape: "cone", length: 60, width: 5, x: null, y: null, facing: 0 };
+  assert.deepEqual([cone, { ...cone, length: 5, width: 60 }, { ...cone, width: null }, null].map(at), [undefined, undefined, undefined, undefined]);
+  assert.deepEqual([{ ...cone, radius: 3 }, { ...cone, length: 0 }, { ...cone, x: 4 }, { shape: "star" }].map(at), ["Reach is a cone, which has no radius.", "Reach has to have a length of more than 0.", "Reach has to be somewhere both across and down, or nowhere.", "Reach has to be a rectangle, a cone, a line or a circle."]);
+  const things = inLists(p, [one("a", "spells", "spell", { reach: { ...cone, x: 3, y: 4, facing: 90 } }), one("b", "spells", "fireball", {}), one("c", "spells", "fireball", { reach: null })])[0]!.things.map((t) => t.thing.reach);
+  assert.deepEqual(things, [{ $is: "area", shape: "cone", length: 60, width: 5, facing: 90, position: { $is: "position", x: 3, y: 4 } }, { $is: "area", shape: "circle", radius: 20, facing: 0 }, undefined]);
+});

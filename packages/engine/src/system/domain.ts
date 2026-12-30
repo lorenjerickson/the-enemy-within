@@ -4,6 +4,7 @@
  * a new name changes nothing that uses them.
  */
 import type { Bundle, Command } from "./interpreter.ts";
+import { isShape } from "./area.ts";
 import { canBeOnMap, fieldsOf, lineage, onMap, POSITION, startingWith, startsInside } from "./kinds.ts";
 import { eachOf, mapOf, oneOf, oneOfWords, partsIn } from "./maps.ts";
 import { aThing, keyOf } from "./phrases.ts";
@@ -26,7 +27,7 @@ type Said = {
   uses: (kind: string, field?: string) => string[];
 };
 
-const WORDS: Record<string, string> = { Number: "int", Text: "text", Boolean: "bool", "Dice formula": "diceFormula", Position: "position", Media: "media" };
+const WORDS: Record<string, string> = { Number: "int", Text: "text", Boolean: "bool", "Dice formula": "diceFormula", Position: "position", Area: "area", Media: "media" };
 const CANVAS = Object.fromEntries(Object.entries(WORDS).map(([a, b]) => [b, a]));
 const plain = (s: string) => s.trim().toLowerCase();
 const and = (xs: string[]) => [...new Set(xs)].join(" and ");
@@ -94,6 +95,12 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
     const fields = Object.entries(fieldsOf(kinds, c.id)), values: Record<string, unknown> = {};
     for (const [row, v] of Object.entries(c.values ?? {})) {
       const [key, f] = fields.find(([, x]) => x.row === row || row.startsWith(x.row + "/")) ?? [], map = mapOf(f?.type ?? ""), each = eachOf(f?.type ?? "");
+      // An area starts with a shape and sizes, each said for itself.
+      if (key && f?.type === "area") {
+        const part = row.slice(f.row!.length + 1);
+        if (part === "shape" ? isShape(v) : ["length", "width", "radius"].includes(part) && typeof v === "number" && v > 0) values[key] = { ...(values[key] as object | undefined), [part]: v };
+        continue;
+      }
       if (!key || !f || (row !== f.row) !== !!(map || each)) continue;
       const type = map ? map.value : each ?? f.type, list = cards.find((x) => x.list && x.list === type), choices = oneOf(type) ?? [type];
       const is = list ? word(list, v) : typeof v === "string" && kinds[v] && lineage((x) => kinds[x]?.kindOf, v).some((x) => choices.includes(x)) ? { $start: v }

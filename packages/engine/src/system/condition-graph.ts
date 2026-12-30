@@ -173,7 +173,7 @@ export function pathAt(cx: Context, type: string, path: string[] = []): Path | u
   return undefined;
 }
 // A type that's one of the system's lists of words is text.
-const isWord = (t: string, cx: Context) => !["int", "bool", DICE, "position", "other", "speeds", "hazard", "item", "creature", "effectInstance"].includes(t) && !t.endsWith("[]") && !mapOf(t) && !oneOf(t) && !cx.paths[t];
+const isWord = (t: string, cx: Context) => !["int", "bool", DICE, "position", "area", "other", "speeds", "hazard", "item", "creature", "effectInstance"].includes(t) && !t.endsWith("[]") && !mapOf(t) && !oneOf(t) && !cx.paths[t];
 export function fits(out: string, port: string, cx: Context): boolean {
   // An enum is all of its values, so only a Select takes it.
   if (port === "enum" || out.startsWith("enum<")) return port === "enum" && out.startsWith("enum<");

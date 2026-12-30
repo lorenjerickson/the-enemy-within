@@ -3,6 +3,7 @@
  * not any of it is on a map. Each has an id of its own, so whatever holds it holds that one and not a copy. The run's
  * log keeps what changed; something nothing holds any more is simply never reached again.
  */
+import { isPlain } from "./area.ts";
 import type { Command } from "./interpreter.ts";
 import { fieldsOf, lineage } from "./kinds.ts";
 import { eachOf, mapOf, oneOf } from "./maps.ts";
@@ -20,7 +21,7 @@ const own = (t: object) => Object.entries(t).filter(([k]) => !k.startsWith("$"))
 /** Gives everything a thing starts with an id that's the same each time it's read. */
 export function named<T extends Thing>(thing: T, id: string): T {
   (thing as Thing).$id = id;
-  const go = (v: unknown, at: string) => { if (!object(v) || v.$id || v.$token) return; if (v.$is && v.$is !== "position") v.$id = at; for (const [k, x] of own(v)) go(x, `${at}/${k}`); };
+  const go = (v: unknown, at: string) => { if (!object(v) || v.$id || v.$token) return; if (v.$is && !isPlain(v.$is)) v.$id = at; for (const [k, x] of own(v)) go(x, `${at}/${k}`); };
   for (const [k, v] of own(thing)) go(v, `${id}/${k}`);
   return thing;
 }
@@ -105,7 +106,8 @@ export function callIt(b: object, t: Thing): string {
 export const whatIs = (b: object, t: Thing): string => ((t.$is && (b as System).kinds?.[t.$is]?.name) || "") as string;
 /** Media in a field, by what it's called. */
 const calledMedia = (v: unknown, media: Map<string, string>): unknown => (typeof v === "string" ? media.get(v) || "something in the world's media" : Array.isArray(v) ? v.map((x) => calledMedia(x, media)) : object(v) ? Object.fromEntries(own(v).map(([k, x]) => [k, calledMedia(x, media)])) : v);
-const said = (b: object, v: unknown): string => (v == null ? "nothing" : typeof v === "boolean" ? (v ? "yes" : "no") : Array.isArray(v) ? v.map((x) => said(b, x)).join(", ") || "nothing" : object(v) ? ("$asks" in v ? String(v.$name) : v.$is === "position" ? `${v.x}, ${v.y}` : v.$is ? callIt(b, v) : own(v).map(([k, x]) => `${nice(asWords(k))}: ${said(b, x)}`).join(", ") || "nothing") : String(v));
+const areaWords = (v: Thing): string => [String(v.shape), ...["length", "width", "radius"].flatMap((k) => (v[k] == null ? [] : [`${k} ${v[k]}`])), ...(object(v.position) ? [`at ${v.position.x}, ${v.position.y}`] : [])].join(", ");
+const said = (b: object, v: unknown): string => (v == null ? "nothing" : typeof v === "boolean" ? (v ? "yes" : "no") : Array.isArray(v) ? v.map((x) => said(b, x)).join(", ") || "nothing" : object(v) ? ("$asks" in v ? String(v.$name) : v.$is === "position" ? `${v.x}, ${v.y}` : v.$is === "area" ? areaWords(v) : v.$is ? callIt(b, v) : own(v).map(([k, x]) => `${nice(asWords(k))}: ${said(b, x)}`).join(", ") || "nothing") : String(v));
 /** What a thing's fields hold, in words. `media`: what's in the world's media library is called, by its id. */
 export const valuesOf = (b: object, t: Thing, media: Map<string, string> = new Map()): { name: string; words: string }[] => (t.$is ? Object.entries(fieldsOf((b as System).kinds ?? {}, t.$is)).filter(([k]) => k !== "name").map(([k, f]) => ({ name: nice(f.name ?? asWords(k)), words: said(b, (eachOf(f.type) ?? mapOf(f.type)?.value ?? f.type) === "media" ? calledMedia(t[k], media) : t[k]) })) : []);
 

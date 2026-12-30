@@ -6,6 +6,7 @@
  * A field can hold a condition, written `condition`: each thing brings its own.
  */
 import { isDice } from "../dice.ts";
+import { isArea } from "./area.ts";
 import { isPosition } from "./position.ts";
 import { fieldsOf, lineage } from "./kinds.ts";
 import { aThing } from "./phrases.ts";
@@ -89,9 +90,9 @@ function checks(system: System) {
   }
   /** Whether a value is one of a plain type, an enum or an entity. */
   function fits(type: string, value: unknown): boolean {
-    return kinds[type] ? !!value && typeof value === "object" && !Array.isArray(value) && !other(value, type) : type === "int" ? Number.isFinite(value) : type === "bool" ? typeof value === "boolean" : type === "text" ? typeof value === "string" : type === "diceFormula" ? isDice(value) : type === "position" ? isPosition(value) : type === "media" ? typeof value === "string" : values(type).includes(value);
+    return kinds[type] ? !!value && typeof value === "object" && !Array.isArray(value) && !other(value, type) : type === "int" ? Number.isFinite(value) : type === "bool" ? typeof value === "boolean" : type === "text" ? typeof value === "string" : type === "diceFormula" ? isDice(value) : type === "position" ? isPosition(value) : type === "area" ? isArea(value) : type === "media" ? typeof value === "string" : values(type).includes(value);
   }
-  function one(type: string) { return kinds[type] ? `one ${named(type)}` : { int: "a number", bool: "a yes or no", text: "text", diceFormula: "a dice formula", position: "a position", media: "a picture, sound or video" }[type] ?? `one of ${system.lists?.[type]?.name ?? type}'s values`; }
+  function one(type: string) { return kinds[type] ? `one ${named(type)}` : { int: "a number", bool: "a yes or no", text: "text", diceFormula: "a dice formula", position: "a position", area: "an area", media: "a picture, sound or video" }[type] ?? `one of ${system.lists?.[type]?.name ?? type}'s values`; }
   function badMap(map: { key: string; value: string }, held: unknown, field: Field, where: string): string | undefined {
     const list = system.lists?.[map.key]?.name ?? map.key;
     if (typeof held !== "object" || Array.isArray(held)) return `${where} has to be a map.`;

@@ -338,3 +338,22 @@ test("a level has what's placed on it: a copy at a spot, on one level, gone with
     assert.deepEqual([(await loose()).things, (await levels()).things.find((t: any) => t.id === street.id).values.placements], [[], []]);
   } finally { await s.t.app.close(); }
 });
+
+test("terrain is on a level where its area is, and starts in the shape and size its entity says", async () => {
+  const s = await start();
+  try {
+    const drawn = withBuiltIns(diagram([entity("ground", "Terrain", [plain("g-area", "area", "Area"), plain("g-cost", "cost")]), { ...entity("bog", "Bog", []), kindOf: "ground", values: { "g-area/shape": "circle", "g-area/radius": 20, "g-area/width": -3, "g-area/odd": 1 } } as never])) as any, card = (app: string) => drawn.cards.find((c: any) => c.app === app), level = card("level").id;
+    card("world").rows.push({ id: "w-levels", group: "Relationships", name: "levels", ref: level, type: "Level[]" }); card("level").rows.push(text("v-name", "name"), { id: "v-ground", group: "Relationships", name: "terrain", ref: "ground", type: "Terrain[]" });
+    await s.draw(drawn);
+    const at = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id + "/holds", make = (json: object) => s.t.call(at, s.gm, { method: "POST", json }), loose = async () => (await s.t.call(at + "/loose", s.gm)).body;
+    const can = (await loose()).can, blank = (is: string, key: string) => can.find((c: any) => c.id === is).blanks.find((b: any) => b.key === key);
+    assert.deepEqual([blank(level, "terrain").place, blank("ground", "area").type, blank("ground", "area").starts, blank("bog", "area").starts], ["placed", "area", null, { shape: "circle", radius: 20, x: null, y: null, facing: 0 }]);
+    const street = (await make({ in: "levels", is: level, values: { name: "Street" } })).body, into = { thing: street.id, field: "terrain", under: null }, area = { shape: "cone", length: 40, width: 10, x: 5, y: 6, facing: 90 };
+    const put = await make({ in: into, is: "ground", values: { area } });
+    assert.deepEqual([put.status, put.body.values], [201, { area, cost: null }]);
+    const wrong = await make({ in: into, is: "ground", values: { area: { ...area, length: -1 } } });
+    assert.deepEqual([wrong.status, wrong.body.message], [400, "Area has to have a length of more than 0."]);
+    const moved = await s.t.call(`${at}/${put.body.id}`, s.gm, { method: "PATCH", ifMatch: 1, json: { values: { area: { ...area, x: 50, facing: 45 } } } });
+    assert.deepEqual([moved.status, moved.body.values.area.x, moved.body.values.area.facing, (await loose()).things.length], [200, 50, 45, 1]);
+  } finally { await s.t.app.close(); }
+});

@@ -3,6 +3,7 @@
  * which happen because something moved, and which of its entities are actions; the platform fills in what they carry by its
  * type. Neither names the other's.
  */
+import { isPlain } from "./area.ts";
 import { drawnRules } from "./rule-graph.ts";
 import { canBeOnMap, fieldsOf, lineage, onAMap, onlyOnMap, starting } from "./kinds.ts";
 import { oneOf } from "./maps.ts";
@@ -94,12 +95,12 @@ function granted(b: System, thing: Thing, from: string[] = [], above: Thing[] = 
 /** Everything a thing has, however deep, with where it is; someone on the map isn't something it has. */
 export function hasAll(thing: Thing, at: string[] = [], above: Thing[] = []): [string[], Thing][] {
   if (above.includes(thing)) return [];
-  return Object.entries(thing).filter(([k]) => !k.startsWith("$")).flatMap(([k, v]) => heldIn(v).filter(([, x]) => !x.$token && x.$is !== "position").flatMap(([p, x]): [string[], Thing][] => [[[...at, k, ...p], x], ...hasAll(x, [...at, k, ...p], [...above, thing])]));
+  return Object.entries(thing).filter(([k]) => !k.startsWith("$")).flatMap(([k, v]) => heldIn(v).filter(([, x]) => !x.$token && !isPlain(x.$is)).flatMap(([p, x]): [string[], Thing][] => [[[...at, k, ...p], x], ...hasAll(x, [...at, k, ...p], [...above, thing])]));
 }
 /** What a thing has in use, with where it is: what its own fields hold, and, however deep, what's in a field marked before. */
 export function usedBy(b: object, thing: Thing, at: string[] = []): [string[], Thing][] {
   const kinds = (b as System).kinds ?? {};
-  return thing.$is ? Object.entries(fieldsOf(kinds, thing.$is)).flatMap(([k, f]) => ((f as { inUse?: true }).inUse ? heldIn(thing[k]).filter(([, x]) => !x.$token).flatMap(([p, x]): [string[], Thing][] => [[[...at, k, ...p], x], ...usedBy(b, x, [...at, k, ...p])]) : at.length || (f as { link?: true }).link ? [] : heldIn(thing[k]).filter(([, x]) => x.$is && x.$is !== "position" && !actsItself(b, x)).map(([p, x]): [string[], Thing] => [[k, ...p], x]))) : [];
+  return thing.$is ? Object.entries(fieldsOf(kinds, thing.$is)).flatMap(([k, f]) => ((f as { inUse?: true }).inUse ? heldIn(thing[k]).filter(([, x]) => !x.$token).flatMap(([p, x]): [string[], Thing][] => [[[...at, k, ...p], x], ...usedBy(b, x, [...at, k, ...p])]) : at.length || (f as { link?: true }).link ? [] : heldIn(thing[k]).filter(([, x]) => x.$is && !isPlain(x.$is) && !actsItself(b, x)).map(([p, x]): [string[], Thing] => [[k, ...p], x]))) : [];
 }
 /** A plain copy of what a field holds, to keep: someone on the map stays who they are. */
 export function copyOf(v: unknown, above: unknown[] = []): unknown {

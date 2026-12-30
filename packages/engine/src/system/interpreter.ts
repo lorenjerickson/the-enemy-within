@@ -17,6 +17,7 @@ import { compile, ExprError } from "./expr.ts";
 import { validateBundle } from "./validate.ts";
 import { badEntry, badField, filled, isA } from "./maps.ts";
 import { rounded, same, tidy } from "../numbers.ts";
+import { isPlain } from "./area.ts";
 import { feetBetween, pointAway, pointToward, positionOf } from "./position.ts";
 import { runningRules } from "./rule-graph.ts";
 import type { Asked } from "./held-conditions.ts";
@@ -70,7 +71,7 @@ const plusOf = (formula: string) => termsOf(formula).reduce((a, m) => a + (m[4] 
 
 /** Something new, and each thing it starts with: who they are from now on, whatever changes about them. */
 function born(thing: Record<string, unknown>): Record<string, unknown> {
-  const go = (x: unknown): void => { if (!x || typeof x !== "object") return; if ("$is" in x && x.$is !== "position") (x as Record<string, unknown>).$id = crypto.randomUUID(); for (const v of Object.values(x)) go(v); };
+  const go = (x: unknown): void => { if (!x || typeof x !== "object") return; if ("$is" in x && !isPlain(x.$is)) (x as Record<string, unknown>).$id = crypto.randomUUID(); for (const v of Object.values(x)) go(v); };
   go(thing);
   return thing;
 }

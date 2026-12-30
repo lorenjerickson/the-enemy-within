@@ -1,4 +1,5 @@
 import { canBeOnMap } from "@wanderlust/engine/system/kinds";
+import { AREA_PARTS } from "@wanderlust/engine/system/area";
 import { isEntityField, lineage } from "@wanderlust/contracts/diagram";
 import { fieldLabel } from "./field-labels";
 import { typeWords } from "./field-types";
@@ -11,7 +12,7 @@ type Path = NonNullable<Row["property"]>;
 export type Choice = { path: Path; label: string; name: string; type: string };
 
 export function samePath(a: Path | undefined, b: Path) {
-  return a?.root === b.root && a.via === b.via && a.owner === b.owner && a.field === b.field;
+  return a?.root === b.root && a.via === b.via && a.owner === b.owner && a.field === b.field && a.part === b.part;
 }
 
 // Handler self and publisher are identities, even if several entities share a type name.
@@ -47,6 +48,8 @@ export function propertyChoices(doc: Diagram, read: Card): Choice[] {
         path: { root: rootId, ...(via ? { via } : {}), owner: owner.id, field: r.id },
         label: prefix + "." + fieldLabel(owner, r), name: r.name, type: asks ? "Boolean" : r.fieldType?.kind === "list" ? typeWords(doc, r.fieldType.of) + "[]" : r.type,
       });
+      if (r.fieldType?.kind === "primitive" && r.fieldType.name === "Area") for (const [part, type] of AREA_PARTS)
+        choices.push({ path: { root: rootId, ...(via ? { via } : {}), owner: owner.id, field: r.id, part }, label: `${prefix}.${fieldLabel(owner, r)} · ${part}`, name: `${r.name} ${part}`, type: ({ text: "Text", int: "Number", position: "Position" })[type] });
     }
   }
   const line = lineage(doc.cards, root);
