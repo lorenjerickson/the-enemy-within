@@ -53,6 +53,12 @@ test("a Light and a Light Effect drawn already are those, with the fields the en
   assert.equal(withOwn(doc), doc);
 });
 
+test("a Number that was added and never had its type changed is the one the app reads, on every entity", () => {
+  const light = entity("Light", 0, 0, [row("Fields", "fallOff", "Number")]), flicker = entity("Flicker", 0, 0, [row("Fields", "strength", "Number")]), level = entity("Level", 0, 0, [row("Fields", "scale", "Number"), row("Fields", "illuminationLevel", "Number")]), place = entity("Location", 0, 0, [{ ...row("Relationships", "levels", "Level[]"), ref: level.id } as never]), doc = of([light, flicker, level, place]);
+  assert.deepEqual([light, flicker, level].flatMap((c) => doc.cards.find((x) => x.id === c.id)!.rows.filter((r) => c.rows.some((o) => o.id === r.id)).map((r) => [r.name, !!r.app, r.light ?? r.effect])), [["fallOff", true, "fades"], ["strength", true, "amount"], ["scale", true, undefined], ["illuminationLevel", true, "without"]]);
+  assert.deepEqual(doc.cards.flatMap((c) => c.rows.filter((r) => / 2$|^map /.test(r.name)).map((r) => c.name + "." + r.name)), []);
+});
+
 test("a field the app had to number, because the designer's own had its name but held something else, gets its name when that's gone", () => {
   const typed = (name: string, type: string) => ({ ...row("Fields", name, type), fieldType: { kind: "primitive", name: type } }) as never, says = (doc: Diagram) => the(doc, "light").rows.filter((r) => /fall/i.test(r.name)).map((r) => [r.id, r.name, r.type]);
   const light = entity("Light", 0, 0, [typed("area", "Area"), typed("fallOff", "Text")]), own = light.rows[1]!.id, doc = of([light]);

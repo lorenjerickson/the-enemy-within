@@ -83,7 +83,7 @@ function putPlaces(cards: Card[], at: { x: number; y: number }, inPlay: (c: Card
     if (!had) c.rows.push({ id: `app-${c.app}-${is}`, group: "Fields", name: free(c, names), ...type, app: true });
     else { const { ref: _, ...rest } = had; c.rows[c.rows.indexOf(had)] = { ...rest, group: "Fields", ...type, app: true }; }
   };
-  const media = (r: Row) => r.fieldType?.name === "Media", scale = (r: Row) => r.fieldType?.name === "Number" && plain(r.name) === "scale";
+  const media = (r: Row) => r.fieldType?.name === "Media", scale = (r: Row) => (r.fieldType ? r.fieldType.name : r.type) === "Number" && plain(r.name) === "scale"; // one whose type was never changed has only the word
   keep(location, "levels", (r) => many(r, level), ["levels", "map levels", "levels of it"], { type: "List of " + level.name, fieldType: { kind: "list", of: { kind: "entity", id: level.id } } });
   keep(level, "picture", media, ["picture", "map picture", "picture of it"], { type: "Media", fieldType: { kind: "primitive", name: "Media" } });
   keep(level, "scale", (r) => scale(r) || (!!r.app && !(r as { light?: string }).light && r.fieldType?.name === "Number"), ["scale", "map scale", "scale of it"], { type: "Number", fieldType: { kind: "primitive", name: "Number" } });

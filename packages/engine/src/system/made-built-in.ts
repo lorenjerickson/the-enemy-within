@@ -44,7 +44,8 @@ export function maker(cards: Card[], at: { x: number; y: number }, taken: (name:
     if (f.starts) c.values = { ...Object.fromEntries(Object.entries(f.starts).map(([k, v]) => [id + k, v])), ...c.values };
   };
   const read = (c: Card, f: Reads) => {
-    const fits = c.rows.filter((r) => isField(r) && same(r.fieldType, f.is.fieldType)), says = (r: Row) => !!f.marks && Object.entries(f.marks).every(([k, v]) => r[k as "light"] === v);
+    // A field that's never had its type changed has only the word for it.
+    const fits = c.rows.filter((r) => isField(r) && same(r.fieldType ?? { kind: "primitive", name: r.type }, f.is.fieldType)), says = (r: Row) => !!f.marks && Object.entries(f.marks).every(([k, v]) => r[k as "light"] === v);
     put(c, f, fits.find((r) => r.app && r.id === `app-${c.app}-${f.id}`) ?? fits.find((r) => r.app && says(r)) ?? fits.find(says) ?? fits.find((r) => bare(r.name) === bare(f.name)) ?? fits.find((r) => f.had?.test(bare(r.name))));
   };
   /** A list of one of the others, from a relationship to many of it too. With `marks`, there can be more of them, and it's the one that has those or its name. */
