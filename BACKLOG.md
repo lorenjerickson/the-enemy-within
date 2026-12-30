@@ -6,7 +6,7 @@
 
 ## System diagrams · 2026-12-24
 
-**Location and Level are built in.** Loren: "i think the engine needs to understand both Map and Map Level", then "we could consolidate Location and Map, let Location contain an array of Levels", and "proceed with bite 1". Every system has a Location, with its levels, and a Level, with a picture and a scale: how far across the picture is, in the system's unit. Ones already drawn (Location; Map Level, or a Level that a place has many of) become them and keep their fields; the engine reads the Media field and the Number called scale by the names they had. A level is at one location only. The GM sees a level's picture beside its fields, measured, with a bar that shows a round distance at any zoom. Built on `slice/location-and-level`, not merged.
+**Location and Level are built in.** Loren: "i think the engine needs to understand both Map and Map Level", then "we could consolidate Location and Map, let Location contain an array of Levels", and "proceed with bite 1". Every system has a Location, with its levels, and a Level, with a picture and a scale: how far across the picture is, in the system's unit. Ones already drawn (Location; Map Level, or a Level that a place has many of) become them and keep their fields; the engine reads the Media field and the Number called scale by the names they had. A level is at one location only. The GM sees a level's picture beside its fields, measured, with a bar that shows a round distance at any zoom. Merged into local main 2026-12-29 on Loren's "merge it" (`0e827852`), not pushed.
 
 - Next: templates are copied when they're chosen and record their source; then placing on a level.
 - Known: a Map Level is still called that in worlds until the system's canvas is next changed.
