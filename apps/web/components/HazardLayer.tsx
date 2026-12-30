@@ -61,7 +61,7 @@ export function HazardSettings({ p, k, triggers, of, kinds, open, toggle, tool, 
 }) {
   const v = p.values, name = nameKey(k), area = areaOf(k, p), type = typeIn(k.blanks), can = kinds.filter((x) => k.blanks.find((b) => b.key === k.parts)?.of.includes(x.is));
   const [assets, setAssets] = useState(media), library: Media = { worldId, assets, added: (a) => setAssets((all) => [a, ...all]) };
-  const plain = k.blanks.filter((b) => b.key !== name && b !== type && plainly(b)), stops = k.blanks.filter((b) => b.stopsArea && b.keys), more = k.blanks.some((b) => ![k.line, k.parts, name].includes(b.key) && !stops.includes(b) && !plainly(b));
+  const plain = k.blanks.filter((b) => b.key !== name && b !== type && plainly(b)), stops = [...k.blanks.filter((b) => b.keyed && b.keys && !b.stopsArea), ...k.blanks.filter((b) => b.stopsArea && b.keys)], more = k.blanks.some((b) => ![k.line, k.parts, name].includes(b.key) && !stops.includes(b) && !plainly(b));
   return (
     <div className="flex flex-col gap-3 px-2.5 pb-3 pt-1">
       <Name p={p} k={k} id="set" change={change} />
@@ -69,7 +69,7 @@ export function HazardSettings({ p, k, triggers, of, kinds, open, toggle, tool, 
       {area ? <div className="grid grid-cols-2 gap-3"><Sizes id="set" area={area} unit={unit} set={(to) => change(p.key, { ...v, [k.line]: kept({ ...area, ...to }) }, true)} /></div> : <p className="m-0 text-small text-fg-secondary">It isn’t on the map yet.</p>}
       {!!plain.length && <Rest p={p} k={k} id="set" blanks={plain} library={library} change={change} />}
       {stops.map((b) => { const has = (v[b.key] ?? b.starts ?? {}) as Record<string, HeldValue>; return (
-        <fieldset key={b.key} className="m-0 min-w-0 border-0 p-0"><legend className="mb-1.5 p-0 text-small text-fg-secondary">Blocked by</legend><div className="grid grid-cols-2 gap-2">{b.keys!.map((n) => <label key={n} className="flex cursor-pointer items-center gap-2 text-small text-fg"><input type="checkbox" className={CHECK} checked={has[n] === true} onChange={(e) => change(p.key, { ...v, [b.key]: { ...Object.fromEntries(b.keys!.map((x) => [x, has[x] === true])), [n]: e.target.checked } })} />{nice(asWords(n))}</label>)}</div></fieldset>); })}
+        <fieldset key={b.key} className="m-0 min-w-0 border-0 p-0"><legend className="mb-1.5 p-0 text-small text-fg-secondary">{b.stopsArea ? "Blocked by" : "Blocks"}</legend><div className="grid grid-cols-2 gap-2">{b.keys!.map((n) => <label key={n} className="flex cursor-pointer items-center gap-2 text-small text-fg"><input type="checkbox" className={CHECK} checked={has[n] === true} onChange={(e) => change(p.key, { ...v, [b.key]: { ...Object.fromEntries(b.keys!.map((x) => [x, has[x] === true])), [n]: e.target.checked } })} />{nice(asWords(n))}</label>)}</div></fieldset>); })}
       {!!(can.length || triggers.length) && (
         <div role="group" aria-label="Triggers" className="flex flex-col gap-1.5"><span className="text-small text-fg-secondary">Triggers</span>
           {triggers.map((t) => <Trigger key={t.key} p={t} k={of(t)} library={library} home={home} unit={unit} open={open === t.key} toggle={() => toggle(t.key)} tool={tool} draw={draw} change={change} remove={() => remove(t.key)} shapes={shapes} />)}

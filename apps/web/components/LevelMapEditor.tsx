@@ -300,7 +300,7 @@ export function LevelMapEditor({ scope, level, back, url, across, without: given
   const inHand = drag?.moved && place && (drag.kind === "grip" || drag.kind === "move") ? { key: drag.key, place } : null;
   const shown = pieces.map((p) => { const l = lineOf(of(p), p); return { p, k: of(p), line: inHand && "line" in inHand.place && inHand.key === p.key ? inHand.place.line : l, ...stateOf(of(p), p) }; }).flatMap((x) => (x.line ? [{ ...x, line: x.line }] : []));
   const ghost = drag?.kind === "draw" && place && "line" in place && drawing ? place.line : null, inWalls = [...shown.filter((x) => goesIn(x.k)).map((x) => x.line), ...(ghost && goesIn(drawing!) ? [ghost] : [])];
-  const marks = useMemo((): Mark[] => [...others, ...shown.map((x) => ({ id: x.p.key, name: "", at: x.line[0]!, line: x.line, blocks: x.blocks }))], [others, pieces, place]); // eslint-disable-line react-hooks/exhaustive-deps
+  const marks = useMemo((): Mark[] => [...others, ...shown.map((x) => ({ id: x.p.key, name: "", at: x.line[0]!, line: x.line, blocks: x.blocks })), ...pieces.flatMap((p) => { const k = of(p), area = !p.in && k.layer === "Hazards" && (inHand?.key === p.key && "area" in inHand.place ? inHand.place.area : shownArea(p)), { blocks } = stateOf(k, p); return area && blocks.length ? [{ id: p.key, name: "", at: area, area, blocks }] : []; })], [others, pieces, place]); // eslint-disable-line react-hooks/exhaustive-deps
   const cuts = useMemo(() => new Map(others.flatMap((m) => { const cut = m.area && cutOff(m.area, m.stoppedBy, marks); return cut ? [[m.id, cut] as const] : []; })), [others, marks]);
   const drawn = drag?.kind === "draw" && place && "area" in place && drawing ? place.area : null, as = drawn && lighting ? like() : null;
   const lamps = [...pieces.filter((p) => of(p).area && of(p).layer === "Lighting").map((p) => { const k = of(p), at = inHand?.key === p.key && "area" in inHand.place ? inHand.place.area : shownArea(p), parts = partsOf(p, pieces, k.parts); return { key: p.key, p, k, area: at, light: lightIn(k.blanks, p.values, parts.flatMap((e) => effectIn(of(e).does, of(e).blanks, e.values) ?? [])), stops: stopsOf(k, p) }; }),
@@ -310,7 +310,7 @@ export function LevelMapEditor({ scope, level, back, url, across, without: given
   const source = twin() ?? areaKind?.copies.find((c) => c.id === copy) ?? { values: {} };
   const dangers = [...pieces.filter((p) => !p.in && of(p).layer === "Hazards").map((p) => { const k = of(p); return { key: p.key, p: p as Piece | null, k, area: areaNow(p), sort: sortOf(k, p), stops: stopsOf(k, p), triggers: partsOf(p, pieces, k.parts).map((t) => ({ p: t, area: areaNow(t) })) }; }),
     ...(drawn && hazards && tool ? [{ key: "drawn", p: null, k: drawing!, area: drawn, sort: sortOf(drawing!, source), stops: stopsOf(drawing!, source), triggers: [] }] : [])];
-  const reach = useMemo(() => new Map(dangers.map((d) => [d.key, d.area && cutOff(d.area, d.stops, marks)])), [pieces, place, marks, copy]); // eslint-disable-line react-hooks/exhaustive-deps
+  const reach = useMemo(() => new Map(dangers.map((d) => [d.key, d.area && cutOff(d.area, d.stops, marks.filter((m) => m.id !== d.key))])), [pieces, place, marks, copy]); // eslint-disable-line react-hooks/exhaustive-deps
   /** What the grips are on: the open trigger, or else the chosen light or hazard. */
   const held = areas && !drawing && picked && of(picked).area ? { key: picked.key, area: areaNow(picked) } : null;
   // Worked out again only when how something's lit has changed, and not as a name is typed.

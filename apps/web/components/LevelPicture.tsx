@@ -20,8 +20,8 @@ const lined = (m: Mark, line: Spot[]): Mark => ({ ...m, line, at: line[0]! });
 const linesOf = (marks: Mark[], but?: string) => marks.flatMap((m) => (m.line && m.id !== but ? [m.line] : []));
 const moved = (m: Mark, at: Spot): Mark => ({ ...m, at, ...(m.area ? { area: { ...m.area, ...at } } : {}) });
 const sizeOf = (m: Mark) => (m.area ? Math.max(m.area.length ?? 0, m.area.width ?? 0, (m.area.radius ?? 0) * 2) : 0);
-/** As far as an area gets before a line on the level, or the edge of its ground, stops it; null when it's all of itself. */
-export const cutOff = (area: Drawn, by: string[] | undefined, marks: Mark[]): Spot[] | null => (by?.length ? reached(area, stopping(marks.flatMap((m) => (m.line ? [{ line: m.line, stops: !!m.blocks?.some((b) => by.includes(b)) }] : []))).concat(marks.flatMap((m) => (m.ground && m.area && m.blocks?.some((b) => by.includes(b)) ? around(m.area.shape === "circle" ? { x: m.area.x, y: m.area.y, radius: m.area.radius! } : cornersOf(m.area)) : [])))) : null);
+/** As far as an area gets before a line on the level, or the edge of its ground or of a hazard, stops it; null when it's all of itself. */
+export const cutOff = (area: Drawn, by: string[] | undefined, marks: Mark[]): Spot[] | null => (by?.length ? reached(area, stopping(marks.flatMap((m) => (m.line ? [{ line: m.line, stops: !!m.blocks?.some((b) => by.includes(b)) }] : []))).concat(marks.flatMap((m) => (m.area && m.blocks?.some((b) => by.includes(b)) ? around(m.area.shape === "circle" ? { x: m.area.x, y: m.area.y, radius: m.area.radius! } : cornersOf(m.area)) : [])))) : null);
 /** The outline of an area, or of what it reaches, and for a line, room around it to take hold of. */
 export function Outline({ area, px, className, cut, color }: { area: Drawn; px: number; className: string; /** Its own, in place of the class's. */ color?: string; cut?: Spot[] | null }) {
   if (!cut && area.shape === "circle") return <circle cx={area.x} cy={area.y} r={area.radius!} strokeWidth={3 * px} style={{ stroke: color }} className={className} />;

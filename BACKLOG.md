@@ -11,6 +11,7 @@
 Built on `slice/map-editor-hazards`, not merged.
 
 - A level's hazards are drawn, copied, changed, searched and cleared on its map, in the Hazards layer. Each is striped in a color by its type and ends at whatever it's blocked by.
+- A hazard can block movement, vision, hearing, smell and light itself, as well as be blocked by what does (Loren, 2026-12-30). It blocks nothing until it's said to. Lights and other hazards stop at its edge on the map; stopping creatures belongs to runs.
 - What sets a hazard off is under it, with an area of its own drawn on the map. A faint line joins the middle of each trigger to the middle of its hazard, always (Loren, 2026-12-30).
 - Trigger is built into every system, with a name and an area. Hazard has a name and a list of triggers. A designer's own are used where they're drawn, by the names they were given.
 - A copy of a hazard has triggers of its own. One that's taken out of its hazard is removed, as it isn't a template.

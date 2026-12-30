@@ -32,6 +32,8 @@ export function putStructures(cards: Card[], level: Card, ...how: [at: { x: numb
   for (const c of [hazard, trigger]) read(c, { id: "name", name: "name", is: plainType("Text") });
   read(hazard, { id: "area", name: "area", is: plainType("Area"), had: /./ });
   read(hazard, { id: "blockedBy", name: "blockedBy", is: by, marks: { stopsArea: true } });
+  // It can be what stops something as well: smoke stops sight, a chasm stops movement (Loren, 2026-12-30).
+  read(hazard, { id: "blocks", name: "blocks", is: by, had: /^blocking$/, marks: { ground: true }, starts: each(() => false) });
   list(hazard, "triggers", trigger);
   read(trigger, { id: "area", name: "area", is: plainType("Area"), had: /./ });
   // Ground stops nothing until it says so.
