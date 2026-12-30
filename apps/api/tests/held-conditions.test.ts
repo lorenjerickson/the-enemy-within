@@ -58,6 +58,7 @@ test("each objective in a world has its own way to succeed or fail, picked or dr
     const b = await add("objectives", "objective", { name: "The sword", state: "in progress", success: null, failure: { drawn: twice, with: { it: sword.id, most: 3 } } });
     assert.deepEqual([b.values.failure.drawn.name, b.values.failure.with], ["Found too often", { it: sword.id, most: 3 }]);
     await add("objectives", "objective", { name: "Unsaid", state: "in progress", success: { condition: is.id, with: {} } });
+    await t.catchUp();
     const before = (await said()).length, told = async () => (await said()).length - before;
     const at = async () => Object.values(await states()).map((w) => String(w).toLowerCase());
     assert.deepEqual([(await look()).problems, await at()], [[], ["in progress", "in progress", "in progress"]]);
@@ -96,6 +97,7 @@ test("a condition that isn't one, or is given what it doesn't take, isn't kept, 
     // One of the objective itself.
     const mine = await add("objectives", "objective", { name: "Mine", success: { drawn: own("Named", [{ id: "me", name: "me", type: "objective" }], [n("r", "read", [{ from: "inputs", port: "me" }], { path: ["name"] }), n("c", "compare", [{ from: "r" }, { value: "Mine" }], { op: "==" }), n("result", "result", [{ from: "c" }])]), with: { me: "self" } } });
     assert.deepEqual(mine.values.success.with, { me: "self" });
+    await t.catchUp();
     await t.ok(t.r + "/live/command", s.gm, { on: "instance", command: "k-find", given: { item: "thing:" + ring.id, times: 1 } });
     const v = (await t.ok(t.r + "/live", s.gm) as any).things.find((x: any) => x.name === "Mine").values;
     assert.equal(v.find((x: any) => x.name === "State").words.toLowerCase(), "succeeded");
@@ -104,13 +106,36 @@ test("a condition that isn't one, or is given what it doesn't take, isn't kept, 
 });
 
 test("rules that never stop changing something are stopped: none of it is kept, the log says so, and what set them off stands", async () => {
-  const { s, add, look, find, said } = await playing(true);
+  const { s, t, add, look, find, said } = await playing(true);
   try {
     const ring = await add("items", "item", { name: "Ring" });
+    await t.catchUp();
     const was = (await said()).length;
     await find(ring.id, 1);
     const v = await look(), of = (name: string, field: string) => v.things.find((x: any) => x.name === name)?.values.find((x: any) => x.name === field)?.words;
     assert.equal(of("Ring", "Times found"), "1");
     assert.deepEqual([(await said()).length - was, /kept changing/.test((await said())[0]), of("Throwaway run", "Count") ?? "nothing"], [1, true, "nothing"]);
+  } finally { await s.t.app.close(); }
+});
+
+test("a run is played on its campaign as it was published: what the world or the campaign has become since isn't in it until the run is updated", async () => {
+  const { s, t, add, look, find } = await playing();
+  try {
+    const mine = t.c + "/holds", items = async () => (await look()).things.filter((x: any) => x.what === "Item").map((x: any) => [x.name, x.values.find((v: any) => v.name === "Times found")?.words]).sort();
+    const ring = await add("items", "item", { name: "Ring" });
+    assert.deepEqual(await items(), [], "it's in the world, and not yet in what's played");
+    await t.catchUp();
+    assert.deepEqual(await items(), [["Ring", "nothing"]]);
+    await find(ring.id, 2);
+
+    // The campaign has a copy of its own, a character and a name for its ring; the world goes on.
+    const own = (await t.ok(mine, s.gm) as any[]).find((l) => l.key === "items").things[0], who = (await t.ok(mine, s.gm) as any[]).find((l) => l.key === "campaign:characters").can[0].id;
+    await s.t.call(`${mine}/${ring.id}`, s.gm, { method: "PATCH", json: { values: { ...own.values, name: "The One Ring" } }, ifMatch: own.revision });
+    await t.ok(mine, s.gm, { in: "campaign:characters", is: who, values: { name: "Vex" } });
+    await add("items", "item", { name: "Sword" });
+    assert.deepEqual(await items(), [["Ring", "2"]]);
+    await t.ok(t.r + "/rebase", s.gm, { to: (await t.ok(t.c + "/versions", s.gm, {}) as any).number });
+    const now = (await look()) as any, campaign = now.things.filter((x: any) => x.what === "Campaign");
+    assert.deepEqual([now.problems, await items(), campaign.length, campaign[0].values.find((v: any) => v.name === "Characters")?.words], [[], [["The One Ring", "2"]], 1, "Vex"], "what happened in the run stays, and there's one campaign");
   } finally { await s.t.app.close(); }
 });

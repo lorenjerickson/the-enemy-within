@@ -12,7 +12,7 @@ import { signed } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
 import { REPOS, type Repos } from "./deps.ts";
 import { keptOut, partyOf } from "./f3c.players.ts";
-import { heldIn } from "./world-holds.ts";
+import { heldIn, systemIn } from "./world-holds.ts";
 import { tokensOf } from "./f6b.tokens.ts";
 import type { Wait } from "./f6b.waits.ts";
 import { membersOf } from "./f6e.encounter.ts";
@@ -31,7 +31,7 @@ const playerId = (user: string) => "player:" + user;
 
 /** Everything there is now. `skip`: what the app fills in, which isn't kept. */
 export async function stateOf(repos: Repos, scope: RunScope) {
-  const system = await systemOf(repos, scope), { bundle } = system, tokens = new Map<string, Thing>(), skip: Record<string, string[]> = {}, roots: Thing[] = [];
+  const system = await systemIn(repos, scope), { bundle } = system, tokens = new Map<string, Thing>(), skip: Record<string, string[]> = {}, roots: Thing[] = [];
   for (const t of [...await membersOf(repos, scope), ...await tokensOf(repos, scope)]) tokens.set(t.id, system.thing(t));
   const diagram = (bundle as { diagram?: { cards: object[] } }).diagram;
   /** One of the app's own, with what it knows of it. */
@@ -43,16 +43,18 @@ export async function stateOf(repos: Repos, scope: RunScope) {
     return thing;
   };
   const [world, campaign, party] = await Promise.all([repos.scopes.world(scope), repos.scopes.campaign(scope), partyOf(repos, scope)]);
-  const held = await heldIn(repos, await repos.scopes.prove(world.gmUserId, { worldId: scope.worldId }, "gm"));
+  // The campaign as it was published for this run, with the version of the world it was made on: not what either has become since.
+  const held = await heldIn(repos, { ...scope, as: "gm" } as RunScope);
   const gmName = (await repos.accounts.byId(world.gmUserId))?.name ?? "The GM", players = new Map<string, Thing>();
   // The world and everyone in it: started again each time, before what the run's log says.
-  const rest = party.members.filter((m) => m.userId !== world.gmUserId).map((m) => ({ id: m.userId, name: m.player })), started = startWorld(system, world.name, { id: world.gmUserId, name: gmName }, rest, held);
-  roots.push(...(started.world ? [started.world] : []), ...started.users.values());
+  const rest = party.members.filter((m) => m.userId !== world.gmUserId).map((m) => ({ id: m.userId, name: m.player })), started = startWorld(system, world.name, { id: world.gmUserId, name: gmName }, rest, held, campaign.name);
+  roots.push(...(started.world ? [started.world] : []), ...(started.campaign ? [started.campaign] : []), ...started.users.values());
   for (const [id, u] of started.users) players.set(id, u);
   // A system from before may have its own Player beside User, that the app still fills in.
   const old = builtIn(diagram, "player"), both = old && old.id !== builtIn(diagram, "user")?.id, person = (u: { id: string; name: string }) => (both ? root("player", playerId(u.id), u.name, { name: u.name }) : players.get(u.id));
   const gm = person({ id: world.gmUserId, name: gmName }), others = rest.flatMap((u) => person(u) ?? []);
-  const c = root("campaign", "campaign", campaign.name, { name: campaign.name, world: started.world }), joins = joinedEvent(diagram), problems = started.problem ? [started.problem] : [];
+  if (started.campaign) skip.campaign = ["world"];
+  const c = started.campaign ?? root("campaign", "campaign", campaign.name, { name: campaign.name, world: started.world }), joins = joinedEvent(diagram), problems = started.problem ? [started.problem] : [];
   const called = (await repos.scopes.runs(await repos.scopes.prove(scope.userId, { worldId: scope.worldId, campaignId: scope.campaignId }, scope.as))).find((r) => r.id === scope.runId)?.name ?? campaign.name;
   const played = root("run", "instance", called, { campaign: c, gm, players: others }), apart = new Set<unknown>();
   if (played) {
@@ -60,7 +62,7 @@ export async function stateOf(repos: Repos, scope: RunScope) {
     for (const { character: x } of party.members) if (!tokens.has("party:" + x.id)) { const t = system.thing({ id: "party:" + x.id, name: x.name, at: { x: 0, y: 0 }, of: { kind: "character" } }); if (!t.$is) continue; delete t.$at; delete t[POSITION]; tokens.set("party:" + x.id, t); }
   }
   // What the world's conditions ask about the campaign and the run is known now that they're there.
-  giveApp(reached(started.world ? [started.world] : []), { campaign: c, run: played });
+  giveApp(reached([...(started.world ? [started.world] : []), ...(c ? [c] : [])]), { campaign: c, run: played });
   // What a command on the game itself is given to: the run, or the world when there's no run in the system yet.
   const instance = played ?? started.world;
   for (const r of roots) apart.add(r);

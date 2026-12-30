@@ -47,7 +47,7 @@ export function startWorld(system: PlayedSystem, name: string, gm: Someone, othe
   if (!made.world) return { ...made, problem: null };
   const known = new Set(reached([made.world, ...(made.campaign ? [made.campaign] : []), ...made.users.values()])), problem = system.worldReady(made.world, made.users.get(gm.id) ?? null);
   if (problem) return { ...(fresh() as typeof made), problem };
-  nameMade([made.world, ...made.users.values()], known);
+  nameMade([made.world, ...(made.campaign ? [made.campaign] : []), ...made.users.values()], known);
   return { ...made, problem: null };
 }
 

@@ -41,6 +41,12 @@ export async function table(s: S, o: { players: Record<string, Pt>; /** In the r
     spots: async () => Object.fromEntries(Object.entries(await tokens()).map(([n, t]) => [n, [Math.round(t.at.x * 100) / 100, Math.round(t.at.y * 100) / 100]])) as Record<string, [number, number]>,
     /** Everyone put back where they started (the GM's drag: no walk). */
     reset: async () => { const now = await tokens(); for (const [n, at] of Object.entries({ ...o.creatures, ...o.players })) await ok(`${r}/sight/tokens/${encodeURIComponent(now[n]!.id)}/put`, gm, { to: at }); },
+    /** What's in the world and the campaign now, in the run: the world published, the campaign brought up to it and published, and the run after them. */
+    catchUp: async () => {
+      const n = (await ok(w + "/versions", gm, {})).number;
+      await ok(c + "/rebase", gm, { to: n });
+      await ok(r + "/rebase", gm, { to: (await ok(c + "/versions", gm, {})).number });
+    },
     sight: (name: string) => ok(r + "/sight", who[name]!),
     declare: (name: string, event: string, given: object, q = "") => call(r + "/sight/declare" + q, who[name]!, { event, given }),
     log: async () => ((await ok(r, gm)).log as { what: any }[]).map((e) => e.what),

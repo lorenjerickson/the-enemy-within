@@ -5,7 +5,7 @@ import { CAMPAIGNS_OWN, inCampaign, isOwn, LIBRARY, WORLDS_OWN, type Own, blanks
 import { gatherConditions, vocabularyOf } from "@wanderlust/engine/system/conditions";
 import { copiesFor, isTemplate, leftBy, renamed } from "@wanderlust/engine/system/templates";
 import { systemConditions } from "@wanderlust/engine/system/held-conditions";
-import { invalid, listMedia, notFound, type AuthoringScope, type FoldedArtifact, type LinkInput, type Scope, type WorldScope } from "@wanderlust/services";
+import { invalid, listMedia, notFound, type AuthoringScope, type FoldedArtifact, type LinkInput, type ReadScope, type Scope, type WorldScope } from "@wanderlust/services";
 import { signed } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
 import { DRAFTS, REPOS, type Drafts, type Repos } from "./deps.ts";
@@ -52,9 +52,9 @@ const linksOf = (system: PlayedSystem, is: string, values: Record<string, unknow
   }
   return [...by.values()];
 };
-/** What a world holds, or a campaign's own copy of it, as it's kept, and what's in the world's media library, which its campaigns share: all of it, whether or not its system still has a place for it. */
-export const heldIn = async (repos: Repos, s: AuthoringScope): Promise<Kept[]> => {
-  const world = s.level === "world" ? s : ((await repos.scopes.prove(s.userId, { worldId: s.worldId }, "gm")) as WorldScope);
+/** What a world holds, or a campaign's own copy of it, or that copy as it was published for a run, as it's kept, and what's in the world's media library, which its campaigns share: all of it, whether or not its system still has a place for it. */
+export const heldIn = async (repos: Repos, s: ReadScope): Promise<Kept[]> => {
+  const world = s.level === "world" ? s : ((await repos.scopes.prove((await repos.scopes.world(s)).gmUserId, { worldId: s.worldId }, "gm")) as WorldScope);
   const [things, media] = await Promise.all([repos.authoring.list(s, "thing"), listMedia(repos.authoring, repos.media, world)]);
   return [...things.map(keptOf), ...media.map((m) => ({ ...inLibrary(m.id, m.name), revision: 0 }))];
 };

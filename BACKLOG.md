@@ -6,6 +6,11 @@
 
 ## System diagrams · 2026-12-24
 
+**A run is played on its campaign as it was published.** Agreed with Loren: a run starts from a published version of its campaign, and what happens in play stays in that run. The rules in a run used to be given the world's draft, and nothing of the campaign's own. They now get the published campaign with the world version under it, including the campaign's fields and characters. Later changes to the world or the campaign arrive when the GM updates the run, and what happened in play is kept. Built on `slice/run-published`, not merged.
+
+- Known: the map in a run is still the old one. A run whose world has things that were never published no longer has them until the world, the campaign and the run are updated.
+- Next: the party's tokens go in the starting area, on the campaign's own level. It needs Loren's answer on what sets a token's `position`.
+
 **A campaign has a starting level, and a starting area on it.** Loren: "when the GM is editing the starting level, they are offered the option of defining a starting area, where the party tokens are placed automatically when the run starts". Both are built into Campaign (`start-built-in.ts`), so no other level carries the field. The GM chooses the level on the campaign's page, and that level then offers "Add starting area". Choosing another level clears the area. Removing a location now removes its levels even when a level transition or a campaign points at one. Merged into local main 2026-12-30 on Loren's "merge it" (`12a4083c`), not pushed.
 
 - Known: nothing is placed in the area yet, because runs don't use the new levels. A designer's own `startingLocation` stays until they remove it.
