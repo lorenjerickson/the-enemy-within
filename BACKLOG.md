@@ -6,7 +6,7 @@
 
 ## System diagrams · 2026-12-24
 
-**A campaign has a starting level, and a starting area on it.** Loren: "when the GM is editing the starting level, they are offered the option of defining a starting area, where the party tokens are placed automatically when the run starts". Both are built into Campaign (`start-built-in.ts`), so no other level carries the field. The GM chooses the level on the campaign's page, and that level then offers "Add starting area". Choosing another level clears the area. Removing a location now removes its levels even when a level transition or a campaign points at one. Built on `slice/starting-level`, not merged.
+**A campaign has a starting level, and a starting area on it.** Loren: "when the GM is editing the starting level, they are offered the option of defining a starting area, where the party tokens are placed automatically when the run starts". Both are built into Campaign (`start-built-in.ts`), so no other level carries the field. The GM chooses the level on the campaign's page, and that level then offers "Add starting area". Choosing another level clears the area. Removing a location now removes its levels even when a level transition or a campaign points at one. Merged into local main 2026-12-30 on Loren's "merge it" (`12a4083c`), not pushed.
 
 - Known: nothing is placed in the area yet, because runs don't use the new levels. A designer's own `startingLocation` stays until they remove it.
 - Next: runs start from a published campaign, and the party is placed in the starting area.
