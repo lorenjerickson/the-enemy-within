@@ -405,3 +405,19 @@ test("a hazard says what stops its area and a structure what it blocks, by the s
     assert.deepEqual(all.map((b: any) => [b.label, b.keyed, b.keys, b.stopsArea]), [["Blocks", "blocking", ["movement", "light"], undefined], ["Blocked by", "blocking", ["movement", "light"], true]]);
   } finally { await s.t.app.close(); }
 });
+
+test("a color is kept as text like #ffd27f, so a Text field made one keeps it; what a field says about light has its own range", async () => {
+  const s = await start();
+  try {
+    const drawn = (dye: string) => { const d = withBuiltIns(diagram([entity("lamp", "Lamp", [plain("l-area", "area", "Area"), plain("l-dye", "dye", dye), { ...plain("l-fall", "fall off", "Number"), light: "fades" } as never, { ...plain("l-color", "color", "Color"), light: "color" } as never])])) as any; d.cards.find((c: any) => c.id === "lamp").values = { "l-color": "#ff0000" }; d.cards.find((c: any) => c.app === "world").rows.push({ id: "w-l", group: "Relationships", name: "lamps", ref: "lamp", type: "Lamp[]" }); return d; };
+    await s.draw(drawn("Text"));
+    const at = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id + "/holds", all = async () => (await s.t.call(at, s.gm)).body.find((l: any) => l.key === "lamps"), make = (values: object) => s.t.call(at, s.gm, { method: "POST", json: { in: "lamps", is: "lamp", values } });
+    const a = await make({ dye: "#ffd27f" }), b = await make({ dye: "sort of red" });
+    assert.deepEqual([a.status, b.status], [201, 201]);
+    assert.deepEqual((await all()).can[0].blanks.map((x: any) => [x.key, x.type, x.light, x.starts]).slice(1), [["dye", "text", undefined, null], ["fallOff", "number", "fades", null], ["color", "color", "color", "#ff0000"]]);
+    await s.draw(drawn("Color"));
+    assert.deepEqual((await all()).things.map((x: any) => x.values.dye), ["#ffd27f", null]);
+    for (const [values, why] of [[{ color: "red" }, /color, like #ffd27f/], [{ fallOff: 25 }, /from 0 to 24/], [{ fallOff: -1 }, /from 0 to 24/]] as const) { const r = await make(values); assert.equal(r.status, 400); assert.match(r.body.message, why); }
+    assert.equal((await make({ color: "#00FF7f", fallOff: 24 })).status, 201);
+  } finally { await s.t.app.close(); }
+});

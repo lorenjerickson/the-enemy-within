@@ -1,7 +1,7 @@
 import { byName } from "@wanderlust/contracts";
-import { Fragment, type ReactNode, useEffect, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import type { Diagram } from "@wanderlust/contracts";
-import { canBeGrantor, canOpen, canStopArea, type Card, eventUsers, commandUsers, ruleFor, inherited, partsOf, type Part, type Row, renameEvent, row, setParts, startFields } from "../lib/diagram";
+import { canBeGrantor, canOpen, canStopArea, lightFor, LIGHT_WORDS, type Card, eventUsers, commandUsers, ruleFor, inherited, partsOf, type Part, type Row, renameEvent, row, setParts, startFields } from "../lib/diagram";
 import { isAppRow, placeField } from "@wanderlust/engine/system/platform";
 import { listWords, matchUsers, ONE_OF_POSITION, PRIMITIVES } from "../lib/field-types";
 import { actionEventOf } from "@wanderlust/contracts/diagram";
@@ -58,12 +58,21 @@ export function StartValues({ card, doc, editing, edit, folded, fold }: { card: 
                 <option value="">{open}</option>
                 {choices ? choices.map((v) => <option key={v.id} value={v.id}>{v.name}</option>) : <><option value="true">Yes</option><option value="false">No</option></>}
               </select>
+              : typed === "Color" ? <ColorValue label={label} open={open} value={own === undefined ? "" : String(own)} change={(v) => set(key, v || undefined)} />
               : <ValueInput label={label} open={open} value={own === undefined ? "" : String(own)} change={(t) => { const n = Number(t); if (!t) set(key); else if (typed !== "Number") set(key, t); else if (Number.isFinite(n)) set(key, n); }} />}
           </label>
         );
       })}
     </section>
   );
+}
+/** A color on the node, changed once the picker is closed so that each shade on the way isn't a change of its own. */
+function ColorValue({ value, label, open, change }: { value: string; label: string; open: string; change: (v: string) => void }) {
+  const ref = useRef<HTMLInputElement>(null), latest = useRef(change);
+  latest.current = change;
+  useEffect(() => { const el = ref.current!, done = () => latest.current(el.value); el.addEventListener("change", done); return () => el.removeEventListener("change", done); }, []);
+  useEffect(() => { ref.current!.value = value || "#ffffff"; }, [value]);
+  return <span className="sg-color"><input ref={ref} type="color" className="nodrag nopan" aria-label={label} defaultValue={value || "#ffffff"} />{value ? <button type="button" className="nodrag nopan" aria-label={"Clear " + label} onClick={() => change("")}>×</button> : <em>{open}</em>}</span>;
 }
 function ValueInput({ value, label, open, change }: { value: string; label: string; open: string; change: (text: string) => void }) {
   const [text, setText] = useState(value);
@@ -112,6 +121,8 @@ export function EntityRows({ card, group, doc, edit, say, port, draw, drop }: { 
             onChange={(e) => { const on = e.target.checked; edit((c) => { const x = at(c, r.id); if (on) x.opens = true; else delete x.opens; }); }} /> while it’s yes, its line is drawn open</label>}
           {canStopArea(doc, card, r) && <label className="sg-check sg-part sg-in-use"><input type="checkbox" className="nodrag nopan" aria-label={"What stops its area · " + r.name} checked={!!r.stopsArea}
             onChange={(e) => { const on = e.target.checked; edit((c) => { const x = at(c, r.id); if (on) x.stopsArea = true; else delete x.stopsArea; }); }} /> what stops its area</label>}
+          {[lightFor(doc, card, r)].map((is) => is && <label key={is} className="sg-check sg-part sg-in-use"><input type="checkbox" className="nodrag nopan" aria-label={`${LIGHT_WORDS[is]} · ${r.name}`} checked={r.light === is}
+            onChange={(e) => { const on = e.target.checked; edit((c) => { for (const x of c.rows) if (x.light === is) delete x.light; if (on) at(c, r.id).light = is; }); }} /> {LIGHT_WORDS[is]}</label>)}
           {group !== "Fields" && <>
             {partsOf(r).map((p, i, all) => (
               <Fragment key={i}><div className={"sg-edit-row sg-part" + (p.name.length > SHORT_NAME || (!isList(p.type) && !oneOfWords(p.type) && p.type.length > SHORT) ? " sg-long" : "")}>

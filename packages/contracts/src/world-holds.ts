@@ -16,13 +16,15 @@ export type HeldValue = z.infer<typeof HeldValue>;
 export const HeldBlank = z.object({
   key: z.string(), label: z.string(),
   /** Null when it holds something that can't be filled in here; `holds` says what. */
-  type: z.enum(["number", "text", "yes-no", "dice", "choice", "pick", "media", "condition", "position", "area", "line"]).nullable(), holds: z.string(),
+  type: z.enum(["number", "text", "yes-no", "dice", "choice", "pick", "media", "condition", "position", "area", "line", "color"]).nullable(), holds: z.string(),
   /** One of the app's own, which the app gives a condition's input by itself. */
   app: z.string().optional(),
   /** While it's yes, the line this is on a map as is open. */
   opens: z.literal(true).optional(),
   /** A field with a yes or no for each value of an enum: which enum, and whether it says what stops the area of what has it. A line stops that when it says yes to one of the same. */
   keyed: z.string().optional(), stopsArea: z.literal(true).optional(),
+  /** What a light on a level, or the level, has it for. */
+  light: z.enum(["fades", "color", "without"]).optional(),
   /** What the engine reads it for: a location's levels, or a level's picture, how far across that is, and what's placed on it. */
   place: z.enum(["levels", "picture", "scale", "placed"]).optional(),
   /** A `pick` is the id of one of the world's things that's one of these entities; `from`, which of World's lists have some. `media` is the id of something in the world's media library. */

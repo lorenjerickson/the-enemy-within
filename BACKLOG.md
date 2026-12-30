@@ -6,6 +6,10 @@
 
 ## System diagrams · 2026-12-24
 
+**Lights light a level, in any shape and color.** Loren, on a light having an Area: "I wouldn't restrict it to those two area types, gives more room for creativity", and "color is meant to be a color picker". Color is a field type, kept as text like #ffd27f. On something with an area the designer marks which Number is how fast its light fades (0 to 24) and which Color is its light's, and on Level which Number is how light it is with no lights on (0 to 1). A level's picture darkens by that, and each light shines in its own color and shape, fading to its area's edge and stopped by what blocks it. Built on `slice/light`, not merged.
+- Next: light effects, such as flicker.
+- Known: a level's background color isn't drawn. No rule can ask how lit a spot is yet. Rules' events and commands can't carry a Color.
+
 **Hazards are stopped by what blocks them.** Loren: "open doors and windows do not block anything", "blocking belongs with the hazard effect" and "hazard tracks blocking". A Map to Boolean on something with an area, such as Hazard's `blockedBy`, can be marked "what stops its area" on the canvas, when a structure has a yes or no for each value of the same enum (`blocks`). On a level its area is cut off where a line says yes to anything it says yes to; an open line stops nothing. A line lying along a longer one takes its place there, so an open door is a gap in its wall. While an area is chosen its whole shape stays as a dashed outline. Merged into local main 2026-12-29 on Loren's "merge it" (`bf46adad`), not pushed.
 - Next: Light, which has a range but no position or direction yet.
 - Known: it's what the picture shows; no rule reads how far an area reaches yet. An area right on a wall goes both ways. Blocking movement, vision and hearing for characters waits for tokens on a level in a run.

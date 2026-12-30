@@ -17,6 +17,7 @@ import { callIt, named } from "./live.ts";
 import { goes } from "./lives-in.ts";
 import { holdsIn, badField, eachOf, mapOf, oneOf } from "./maps.ts";
 import { areaProblem, forRules, isArea, sizesOf, type RulesArea } from "./area.ts";
+import { isColor, LIGHT_FROM_TO, type LightField } from "./light.ts";
 import { type Line, lineForRules, lineProblem } from "./line.ts";
 import { placeable, startsAs, type Thing } from "./on-the-map.ts";
 import { asWords, nice } from "./phrases.ts";
@@ -32,7 +33,7 @@ export type Filled = Plain | null | HeldCondition | (Plain | null)[] | { [key: s
  * which entities it can be, and `from` which of World's lists have some.
  */
 export type Blank = {
-  key: string; label: string; type: "number" | "text" | "yes-no" | "dice" | "choice" | "pick" | "media" | "condition" | "position" | "area" | "line" | null; choices: string[]; many: boolean; keys: string[] | null; starts: Exclude<Filled, HeldCondition>; holds: string;
+  key: string; label: string; type: "number" | "text" | "yes-no" | "dice" | "choice" | "pick" | "media" | "condition" | "position" | "area" | "line" | "color" | null; choices: string[]; many: boolean; keys: string[] | null; starts: Exclude<Filled, HeldCondition>; holds: string;
   of: string[]; from: { key: string; label: string }[];
   /** One of the app's own, that the app gives it: which. */
   app?: BuiltIn;
@@ -42,6 +43,8 @@ export type Blank = {
   opens?: true;
   /** A field with a yes or no for each value of an enum: which enum, and whether it says what stops the area of what has it. */
   keyed?: string; stopsArea?: true;
+  /** What a light on a level, or the level, has it for. */
+  light?: LightField;
 };
 /** One of World's lists, and the entities that can go in it. */
 export type WorldList = { key: string; label: string; can: { id: string; name: string; /** It can be put on a map. */ onMap: boolean }[] };
@@ -49,7 +52,7 @@ export type WorldList = { key: string; label: string; can: { id: string; name: s
 export type Held = { id: string; in: string; is: string; values: Record<string, unknown> };
 
 type System = { kinds?: Record<string, { name?: string; kindOf?: string; drawn?: boolean; fields?: Record<string, { type: string; name?: string; row?: string; many?: true }> }>; lists?: Record<string, { name?: string; values?: unknown }>; diagram?: { cards: { id: string; app?: string; rows?: { id: string }[] }[] } };
-const TYPES: Record<string, Blank["type"]> = { int: "number", text: "text", bool: "yes-no", diceFormula: "dice", media: "media", condition: "condition", position: "position", area: "area", line: "line" };
+const TYPES: Record<string, Blank["type"]> = { int: "number", text: "text", bool: "yes-no", diceFormula: "dice", media: "media", condition: "condition", position: "position", area: "area", line: "line", color: "color" };
 /** What's in the world's media library, among what the world holds: what a Media field is picked from. */
 const LIBRARY = "media";
 export const inLibrary = (id: string, name = ""): Held => ({ id, in: LIBRARY, is: LIBRARY, values: { name } });
@@ -96,7 +99,7 @@ export function blanksOf(bundle: object, entity: string): Blank[] {
   const hasSpot = (id: string) => Object.values(fieldsOf(kinds, id)).some((f) => ["position", "area", "line"].includes(f.type));
   return Object.entries(fieldsOf(kinds, entity)).map(([key, f]) => {
     const x = blank(key, called(f, key), holdsIn(f), starts[key]), place = f.row ? places.get(f.row) : undefined;
-    return { ...x, ...((f as { opens?: true }).opens && x.type === "yes-no" ? { opens: true as const } : {}), ...(x.type === "yes-no" && x.keys ? { keyed: mapOf(holdsIn(f))!.key, ...((f as { stopsArea?: true }).stopsArea ? { stopsArea: true as const } : {}) } : {}), ...(place ? { place } : isLevel && x.type === "pick" && x.of.some(hasSpot) ? { place: "placed" as const } : {}) };
+    return { ...x, ...((f as { opens?: true }).opens && x.type === "yes-no" ? { opens: true as const } : {}), ...((f as { light?: LightField }).light && !x.many && !x.keys && ["number", "color"].includes(x.type!) ? { light: (f as { light?: LightField }).light } : {}), ...(x.type === "yes-no" && x.keys ? { keyed: mapOf(holdsIn(f))!.key, ...((f as { stopsArea?: true }).stopsArea ? { stopsArea: true as const } : {}) } : {}), ...(place ? { place } : isLevel && x.type === "pick" && x.of.some(hasSpot) ? { place: "placed" as const } : {}) };
   });
 }
 /** What an input of a condition is given, by its type: a value, one of World's things, or one of the app's own that the app gives it. */
@@ -110,7 +113,7 @@ function blanksIn(bundle: object) {
   const b = bundle as System, kinds = b.kinds ?? {};
   const values = (id: string) => { const v = b.lists?.[id]?.values; return Array.isArray(v) ? v.map(String) : undefined; };
   const lists = worldLists(bundle), app = appsOwn(b);
-  const word = (t: string): string => (oneOf(t) ?? [t]).map((x) => kinds[x]?.name ?? b.lists?.[x]?.name ?? ({ position: "Position", area: "Area", line: "Line", media: "Media", condition: "Condition" } as Record<string, string>)[x] ?? "something").join(" or ");
+  const word = (t: string): string => (oneOf(t) ?? [t]).map((x) => kinds[x]?.name ?? b.lists?.[x]?.name ?? ({ position: "Position", area: "Area", line: "Line", color: "Color", media: "Media", condition: "Condition" } as Record<string, string>)[x] ?? "something").join(" or ");
   return (key: string, label: string, is: string, starts: unknown): Blank => {
     const map = mapOf(is), each = eachOf(is), one = map?.value ?? each ?? is, choices = values(one), keys = map ? values(map.key) : undefined;
     // One of the designer's own entities is picked from what the world has of it, or of a kind of it.
@@ -129,7 +132,7 @@ function blanksIn(bundle: object) {
 
 /** Where something is on its level, as it's filled in. */
 const isSpot = (v: unknown): v is { x: number; y: number } => !!v && typeof v === "object" && Object.keys(v).length === 2 && Number.isFinite((v as { x?: unknown }).x) && Number.isFinite((v as { y?: unknown }).y);
-const says: Record<NonNullable<Blank["type"]>, string> = { number: "a number", text: "text", "yes-no": "yes or no", dice: "a dice formula, like 2d6 + 1", choice: "one of its choices", pick: "one of what the world has", media: "something in the world's media", condition: "a condition", position: "a spot: how far across it is, and how far down", area: "an area", line: "a line" };
+const says: Record<NonNullable<Blank["type"]>, string> = { number: "a number", text: "text", "yes-no": "yes or no", dice: "a dice formula, like 2d6 + 1", choice: "one of its choices", pick: "one of what the world has", media: "something in the world's media", condition: "a condition", position: "a spot: how far across it is, and how far down", area: "an area", line: "a line", color: "a color, like #ffd27f" };
 /** Why a field can't have this, if it can't. */
 function problemOf(b: Blank, v: unknown): string | undefined {
   if (v == null) return undefined;
@@ -139,7 +142,7 @@ function problemOf(b: Blank, v: unknown): string | undefined {
   if (b.type === "line") { const bad = lineProblem(v); return bad && `${b.label} ${bad}.`; }
   if (b.type === "area") { const bad = areaProblem(v); return bad && `${b.label} ${bad}.`; }
   if (b.type === "condition") return isCondition(v) ? undefined : `${b.label} has to be a condition.`;
-  const fits = (x: unknown) => (b.type === "number" ? Number.isFinite(x) : b.type === "yes-no" ? typeof x === "boolean" : b.type === "dice" ? isDice(x) : typeof x === "string" && (b.type === "text" || isPicked(b) || b.choices.includes(x)));
+  const fits = (x: unknown) => (b.type === "number" ? Number.isFinite(x) : b.type === "yes-no" ? typeof x === "boolean" : b.type === "dice" ? isDice(x) : b.type === "color" ? isColor(x) : typeof x === "string" && (b.type === "text" || isPicked(b) || b.choices.includes(x)));
   const bad = (where: string) => `${where} has to be ${says[b.type!]}.`;
   if (b.keys) {
     if (typeof v !== "object" || Array.isArray(v)) return `${b.label} has to have a value for each.`;
@@ -149,11 +152,16 @@ function problemOf(b: Blank, v: unknown): string | undefined {
   if (b.many) return !Array.isArray(v) ? `${b.label} has to be a list.` : v.every((x) => fits(x)) ? undefined : bad(`Each of ${b.label}`);
   return fits(v) ? undefined : bad(b.label);
 }
+/** Why a number can't be what a light or a level has it for. One that's already there is drawn as the nearest that can. */
+function outOf(b: Blank, v: unknown): string | undefined {
+  const is = b.light && b.light !== "color" ? LIGHT_FROM_TO[b.light] : undefined;
+  return is && typeof v === "number" && (v < is[0] || v > is[1]) ? `${b.label} has to be from ${is[0]} to ${is[1]}.` : undefined;
+}
 /** Why these can't be kept for one of this entity, if they can't. */
 export function cantFill(bundle: object, entity: string, values: Record<string, unknown>): string | undefined {
   const blanks = blanksOf(bundle, entity);
   for (const [key, v] of Object.entries(values)) {
-    const b = blanks.find((x) => x.key === key), bad = b ? problemOf(b, v) ?? (isCondition(v) ? cantAsk(bundle, b.label, v) : undefined) : `There's no field called ${key} to fill in.`;
+    const b = blanks.find((x) => x.key === key), bad = b ? problemOf(b, v) ?? outOf(b, v) ?? (isCondition(v) ? cantAsk(bundle, b.label, v) : undefined) : `There's no field called ${key} to fill in.`;
     if (bad) return bad;
   }
   return undefined;

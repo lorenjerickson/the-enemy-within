@@ -652,6 +652,9 @@
 .sg-card .react-flow__handle.sg-kind-port { background: #ede7db; }
 .studio .sg-edit .sg-in-use { margin-top: 0; color: #a7afba; font-size: 12px; }
 .studio .sg-edit .sg-in-use input { width: auto; }
+.studio .sg-color { display: inline-flex; align-items: center; gap: 6px; }
+.studio .sg-color input { width: 30px; min-width: 30px; height: 20px; padding: 0; }
+.studio .sg-color em { color: #7d8794; font-style: normal; white-space: nowrap; }
 .studio .sg-values { display: grid; gap: 6px; }
 .studio .sg-value { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 6px; padding: 0 16px; }
 .studio .sg-value > span { overflow-wrap: anywhere; }

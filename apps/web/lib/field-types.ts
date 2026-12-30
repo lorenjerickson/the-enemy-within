@@ -8,7 +8,7 @@ type Row = Card["rows"][number];
 
 export const PRIMITIVES = ["Number", "Text", "Boolean", "Dice formula", "Position", "Area", "Line"] as const;
 /** A picture, sound or video of the world's, which a field can hold; no event carries one. */
-export const MEDIA = "Media";
+export const MEDIA = "Media", COLOR = "Color";
 /** What a field or an event can be one of: the entities, and a position. */
 export const ONE_OF_POSITION = { id: "position", name: "Position" };
 

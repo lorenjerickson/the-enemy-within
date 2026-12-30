@@ -152,7 +152,7 @@ export function fromSystem(sys: Pick<SystemView, "kinds" | "attributes"> & Parti
     }
   // The system's own words for a type become the canvas's, and the lists its fields use are drawn beside them.
   const doc: Diagram = { version: 1, cards, wires: [] };
-  const primitives: Record<string, (typeof PRIMITIVES)[number] | "Media"> = { media: "Media", int: "Number", text: "Text", bool: "Boolean", diceFormula: "Dice formula", position: "Position", area: "Area", line: "Line" };
+  const primitives: Record<string, (typeof PRIMITIVES)[number] | "Media" | "Color"> = { color: "Color", media: "Media", int: "Number", text: "Text", bool: "Boolean", diceFormula: "Dice formula", position: "Position", area: "Area", line: "Line" };
   let y = 0;
   for (const r of cards.flatMap((c) => c.rows)) {
     if (r.group !== "Fields") continue;
@@ -421,7 +421,7 @@ export function prune(doc: Diagram) {
   syncOwn(doc);
   // What an entity starts with goes with the fields, keys and entities it's about, and so does what's in use.
   for (const c of doc.cards) {
-    for (const r of c.rows) { if (r.inUse && !canBeInUse(r)) delete r.inUse; if (r.grantor && !canBeGrantor(doc, c, r)) delete r.grantor; if (r.opens && !canOpen(doc, c, r)) delete r.opens; if (r.stopsArea && !canStopArea(doc, c, r)) delete r.stopsArea; }
+    for (const r of c.rows) { if (r.inUse && !canBeInUse(r)) delete r.inUse; if (r.grantor && !canBeGrantor(doc, c, r)) delete r.grantor; if (r.opens && !canOpen(doc, c, r)) delete r.opens; if (r.stopsArea && !canStopArea(doc, c, r)) delete r.stopsArea; if (r.light && lightFor(doc, c, r) !== r.light) delete r.light; }
     if (!c.values) continue;
     const fields = startFields(doc, c);
     c.values = Object.fromEntries(Object.entries(c.values).filter(([k, v]) => canStart(fields.find((f) => f.key === k), v)));
@@ -829,7 +829,7 @@ export function setComes(doc: Diagram, card: Card, event: Row, comes: Row["comes
   setParts(doc, event, [...(parts.some((p) => is(p.type, lineage(doc.cards, card))) ? [] : [{ name: area ? card.name.trim().toLowerCase() : "action", type: card.name }]), ...(!who || parts.some((p) => is(p.type, lineage(doc.cards, who))) ? [] : [{ name: "who", type: who.name }]), ...parts]);
 }
 /** One of the values an entity starts with, as its node shows it: a field's, or a map's under one of its keys. */
-export type Start = { key: string; name: string; typed?: "enum" | "entity" | "Number" | "Text" | "Boolean" | "Dice formula"; choices?: { id: string; name: string }[]; own?: number | string | boolean; from?: string; words: (v: unknown) => string };
+export type Start = { key: string; name: string; typed?: "enum" | "entity" | "Number" | "Text" | "Boolean" | "Dice formula" | "Color"; choices?: { id: string; name: string }[]; own?: number | string | boolean; from?: string; words: (v: unknown) => string };
 /**
  * What an entity's fields can start as, its own or what it gets from what it's a kind of. An action's are what it is when
  * it's chosen: what's left open is asked for then, and so is anything it needs from the table (no `typed`).
@@ -856,7 +856,7 @@ export function startFields(doc: Diagram, card: Card): Start[] {
     }
     const list = is?.kind === "enum" ? doc.cards.find((c) => c.id === is.id)?.rows : undefined, holds = is?.kind === "entity" ? [is.id] : is?.kind === "oneOf" ? is.of : [];
     const choices = list ?? (holds.length && !action ? doc.cards.filter((c) => c.kind === "entity" && lineage(doc.cards, c).some((k) => holds.includes(k.id))) : undefined);
-    const typed = list ? "enum" as const : holds.length ? (action ? undefined : "entity" as const) : (["Number", "Text", "Boolean", "Dice formula"] as const).find((x) => x === (is?.kind === "primitive" ? is.name : r.type));
+    const typed = list ? "enum" as const : holds.length ? (action ? undefined : "entity" as const) : (["Number", "Text", "Boolean", "Dice formula", "Color"] as const).find((x) => x === (is?.kind === "primitive" ? is.name : r.type));
     if (!typed && !action) return [];
     const words = (v: unknown) => (v === true ? "Yes" : v === false ? "No" : choices ? choices.find((x) => x.id === v)?.name ?? "" : String(v));
     return (keys ? keys.map((k) => ({ key: r.id + "/" + k.id, name: r.name + " · " + k.name })) : [{ key: r.id, name: r.name }]).map(({ key, name }) => {
@@ -876,6 +876,9 @@ const isPlainType = (r: Row, name: string) => r.group === "Fields" && r.fieldTyp
 export const canOpen = (doc: Diagram, c: Card, r: Row) => (isPlainType(r, "Boolean") || (r.group === "Fields" && !r.fieldType && r.type === "Boolean")) && isOnMapAs(doc, c, "Line");
 /** Whether something has a field of this type on a map, or a kind of it has. */
 const isOnMapAs = (doc: Diagram, c: Card, type: "Line" | "Area") => [...lineage(doc.cards, c), ...doc.cards.filter((x) => lineage(doc.cards, x).includes(c))].some((x) => x.rows.some((y) => isPlainType(y, type)));
+/** What a field could say about light: how something with an area fades or its color, or how light a level is without any. */
+export const lightFor = (doc: Diagram, c: Card, r: Row): Row["light"] => (r.app ? undefined : isPlainType(r, "Number") && c.app === "level" ? "without" : isPlainType(r, "Color") && isOnMapAs(doc, c, "Area") ? "color" : isPlainType(r, "Number") && isOnMapAs(doc, c, "Area") ? "fades" : undefined);
+export const LIGHT_WORDS = { fades: "how fast its light fades, 0 to 24", color: "the color of its light", without: "how light it is with no lights on, 0 to 1" };
 /** The enum a field has a yes or no for each value of. */
 const yesNoBy = (r: Row) => (r.group === "Fields" && r.fieldType?.kind === "map" && r.fieldType.value.kind === "primitive" && r.fieldType.value.name === "Boolean" ? r.fieldType.key : undefined);
 /** Whether a field can say what stops the area of what has it: a yes or no for each thing that something with a line has a yes or no for too. */

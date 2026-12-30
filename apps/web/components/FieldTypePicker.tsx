@@ -2,7 +2,7 @@ import { byName } from "@wanderlust/contracts";
 import type { Diagram } from "@wanderlust/contracts";
 import type { FieldType, PlainType } from "@wanderlust/contracts/diagram";
 import type { Row } from "../lib/diagram";
-import { MEDIA, ONE_OF_POSITION, PRIMITIVES, mapType, matchChoices, setFieldType } from "../lib/field-types";
+import { COLOR, MEDIA, ONE_OF_POSITION, PRIMITIVES, mapType, matchChoices, setFieldType } from "../lib/field-types";
 
 type Change = (fn: (row: Row, doc: Diagram) => void) => void;
 const cards = (doc: Diagram, kind: "enum" | "entity") => byName(doc.cards.filter((c) => c.kind === kind && c.app !== "platform"));
@@ -10,7 +10,7 @@ const cards = (doc: Diagram, kind: "enum" | "entity") => byName(doc.cards.filter
 function TypeSelect({ doc, type, words = "", label, more = [], change }: {
   doc: Diagram; type?: FieldType; words?: string; label: string; /** The types that hold others, or a condition, where they can be chosen. */ more?: ("map" | "list" | "oneOf" | "condition")[]; change: (kind: string, id: string) => void;
 }) {
-  const plain = [...PRIMITIVES, MEDIA], primitive = plain.find((p) => p === (type?.kind === "primitive" ? type.name : type ? "" : words));
+  const plain = [...PRIMITIVES, COLOR, MEDIA], primitive = plain.find((p) => p === (type?.kind === "primitive" ? type.name : type ? "" : words));
   const value = type && "id" in type ? type.kind + ":" + type.id : type && type.kind !== "primitive" ? type.kind + ":" : primitive ? "primitive:" + primitive : "";
   const holder = (kind: (typeof more)[number]) => ({
     map: { name: cards(doc, "enum").length ? "Map" : "Map (add an enum for its keys first)", off: !cards(doc, "enum").length }, list: { name: "List of…", off: false },

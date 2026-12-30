@@ -16,9 +16,9 @@ const DRAW: Record<Shape, string> = { rectangle: "Now drag from one corner to th
  * level's from then on, and its fields open beside the picture. Something with an area is drawn there, in the shape the GM
  * chooses. Dragging something changes its position or its area and nothing else.
  */
-export function LevelBoard({ worldId, board, chosen = null, beside, url, across, unit, keep }: {
+export function LevelBoard({ worldId, board, chosen = null, beside, url, across, unit, keep, without }: {
   worldId: string; board: Board | null; chosen?: string | null; /** Whose fields are beside it. */ beside?: string; url: string | null; across: number | null; unit: string;
-  /** Saves what's beside it, before that's left. */ keep: Keep;
+  /** Saves what's beside it, before that's left. */ keep: Keep; /** How light the level is with no lights on, when that's being changed. */ without?: number | null;
 }) {
   const router = useRouter(), [busy, start] = useTransition(), [note, setNote] = useState<string | null>(null);
   const [tool, setTool] = useState<Tool | null>(null), [what, setWhat] = useState(""), [shape, setShape] = useState<Shape | "">(""), [from, setFrom] = useState("");
@@ -52,7 +52,7 @@ export function LevelBoard({ worldId, board, chosen = null, beside, url, across,
   const off = placed.filter((p) => !p.at), choose = !!tool?.what && !what, shapes = !!tool && tool.area !== undefined && !shape && !stamp;
   return (
     <div className="flex flex-col gap-2" aria-busy={busy}>
-      <LevelPicture url={url} across={across} unit={unit} marks={placed.flatMap((p) => (p.at ? [{ id: p.thing.id, name: p.name, at: p.at, area: p.area, line: p.line, tone: p.tone, open: p.open, stoppedBy: p.stoppedBy, blocks: p.blocks, unnamed: p.name === p.thing.what }] : []))} chosen={chosen} placing={!tool || choose || shapes ? null : tool.line ? "joined" : stamp ? "spot" : shape || "spot"} tone={tool?.tone} stoppedBy={copy?.stoppedBy ?? tool?.stoppedBy} place={(at) => place(stamp ? areaKept({ ...stamp, ...at }) : at)} draw={(area) => place(areaKept(area))} join={(points) => place({ points })} change={change}
+      <LevelPicture without={without === undefined ? board?.without : without} url={url} across={across} unit={unit} marks={placed.flatMap((p) => (p.at ? [{ id: p.thing.id, name: p.name, at: p.at, area: p.area, line: p.line, tone: p.tone, open: p.open, stoppedBy: p.stoppedBy, blocks: p.blocks, light: p.light, unnamed: p.name === p.thing.what }] : []))} chosen={chosen} placing={!tool || choose || shapes ? null : tool.line ? "joined" : stamp ? "spot" : shape || "spot"} tone={tool?.tone} stoppedBy={copy?.stoppedBy ?? tool?.stoppedBy} place={(at) => place(stamp ? areaKept({ ...stamp, ...at }) : at)} draw={(area) => place(areaKept(area))} join={(points) => place({ points })} change={change}
         open={(id) => start(async () => { if (await keep()) open(id); })}>
         {(ready) => board && !!board.tools.length && (
           <div className="flex min-h-9 flex-wrap items-center gap-2">
