@@ -6,7 +6,7 @@
 
 ## System diagrams · 2026-12-24
 
-**Areas on a level.** Loren: "make sure you consider the Shape Type enum I already modeled, fine to replace it but area must provide equivalence", then cones of any length and width, no outline shape, and a line for tripwires. Area is a field type beside Position: a rectangle, cone, line or circle with its own sizes, a facing, and a position once it's somewhere. An entity can start with a shape and sizes. A rule's Read property and a condition read its shape, sizes, facing and position. On a level the GM chooses a shape and drags to draw it, then moves, turns and resizes it, or types the numbers. Built on `slice/areas`, not merged.
+**Areas on a level.** Loren: "make sure you consider the Shape Type enum I already modeled, fine to replace it but area must provide equivalence", then cones of any length and width, no outline shape, and a line for tripwires. Area is a field type beside Position: a rectangle, cone, line or circle with its own sizes, a facing, and a position once it's somewhere. An entity can start with a shape and sizes. A rule's Read property and a condition read its shape, sizes, facing and position. On a level the GM chooses a shape and drags to draw it, then moves, turns and resizes it, or types the numbers. Merged into local main 2026-12-29 on Loren's "merge it please" (`4e68dd84`), not pushed.
 - Next: a Trigger's own area, inside a Hazard, drawn on the same picture; then a type for walls, doors and windows.
 - Known: a rule reads the shape as Text, not as an enum. No rule can ask yet whether something is inside an area. Things on a level with no name of their own are all called by their entity's name.
 
