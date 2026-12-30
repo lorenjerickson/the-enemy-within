@@ -47,9 +47,9 @@ export function ConditionField({ id, b, of, thing, asking, media, value, set }: 
         {inputs.map((i) => {
           const t = asks.types[i.type], name = nice(i.name), what = system?.vocabulary.types.find((x) => x.id === i.type)?.label ?? t?.holds;
           if (t?.app) return <p key={i.id} className="m-0 text-small text-fg-muted">{name} is given when it’s asked: it’s the {t.app} being played.</p>;
-          if (!t?.type) return <p key={i.id} className="m-0 text-small text-fg-muted">{name} can’t be given here{what ? `: ${t?.noList ? `World has no list of ${what} to pick from` : `it’s ${what}`}` : ""}.</p>;
+          if (!t?.type) return <p key={i.id} className="m-0 text-small text-fg-muted">{name} can’t be given here{what ? `: ${`it’s ${what}`}` : ""}.</p>;
           const self = t.type === "pick" && t.of.includes(of.id), picks = [...(self ? [{ id: "self", name: `This ${of.name}` }] : []), ...(gives[i.type] ?? [])];
-          return <Field key={i.id} id={`${id}-${i.id}`} label={name} hint={t.type === "pick" && !picks.length ? `There’s nothing to pick yet: add it in ${t.from.map((l) => l.label).join(" or ")}.` : undefined}>
+          return <Field key={i.id} id={`${id}-${i.id}`} label={name} hint={t.type === "pick" && !picks.length ? `The world has no ${t.holds} yet.` : undefined}>
             <Control b={{ ...t, label: name }} picks={picks} media={media} value={value!.with[i.id] ?? ""} set={(v) => set({ ...value!, with: { ...value!.with, [i.id]: v } })} />
           </Field>;
         })}

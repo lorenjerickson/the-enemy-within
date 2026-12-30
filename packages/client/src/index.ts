@@ -518,6 +518,8 @@ export function wanderlustClient(o: ClientOptions) {
       /** World's own fields, and saving them; `revision` is 0 before the first time. */
       own: () => call("GET", `/worlds/${id(worldId)}/holds/own`, WorldsOwn),
       /** The conditions its system has, and how what they take is filled in. */
+      /** What's in none of World's lists, as one more list with no name. */
+      loose: () => call("GET", `/worlds/${id(worldId)}/holds/loose`, HeldList),
       asks: () => call("GET", `/worlds/${id(worldId)}/holds/asks`, HeldAsks),
       saveOwn: (revision: number, values: ChangeHeld["values"]) => call("PUT", `/worlds/${id(worldId)}/holds/own`, HeldThing, { values }, revision),
       add: (thing: CreateHeld) => call("POST", `/worlds/${id(worldId)}/holds`, HeldThing, thing),

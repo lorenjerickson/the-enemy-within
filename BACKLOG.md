@@ -6,6 +6,13 @@
 
 ## System diagrams · 2026-12-24
 
+**A thing is made where it lives.** Loren: "loosening the rule is okay, that was always the intent, create a thing where it lives." Any field or relationship that holds one of the system's entities, on World or on a thing in it, now lets the GM make a new one there or pick one the world has. World needs no list of it. Made in a field, it goes in World's list of its entity when there is one; otherwise it's found by following what has it. Removing a thing takes what lives only in it, and says so first. A relationship to many is now read as many when a world is filled in; before it was taken as one, or not offered as one of World's lists. Built on `slice/where-it-lives`, not merged.
+
+- Known: a thing taken out of the only place that had it stays in the world and can be picked again, but no page lists it.
+- Known: a thing in none of World's lists can't be placed on the app's own maps yet.
+- Known: a thing can be picked for itself, such as a location inside itself.
+- Known: World home still asks for a location in the app's own Atlas, whatever locations the system's own model has.
+
 **A thing in a world brings its own conditions, and rules hear when a run changes.** Loren, 2026-12-29: "Run publishes it, only when a value really changes ... just yes/no on conditions for a gm, make it so". Run publishes `stateChanged`, and each thing that handles it does so for itself. A rule reads a Condition field as its yes or no at that moment. In a world, a Condition field is one of the system's conditions or one the GM draws there, on the condition canvas only, and the GM says what each input is; World, Campaign and Run are given by the app. What's in World's lists is in every run of it, and what happens to it there is that run's own. Rules that never stop changing things are stopped, none of what they did is kept, and the log says so. Merged into local main 2026-12-29 on Loren's "merge it" (`d579d2c2`), not pushed.
 - Known: a run's clock isn't on Run, so no condition can ask the time, and advancing it doesn't publish `stateChanged`.
 - Known: what follows from `stateChanged` can't roll dice or move a token. An input that is a list, a map or another condition can't be given in a world, nor can a User or a System. A drawn condition can't read another Condition field.

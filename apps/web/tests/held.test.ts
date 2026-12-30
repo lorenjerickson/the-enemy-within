@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { HeldAsks, HeldBlank, HeldList } from "@wanderlust/contracts";
-import { givesFor, pickedBy, picksFor, typedFrom, valuesFrom } from "../lib/held.ts";
+import { givesFor, goesToo, nameIn, wayTo, pickedBy, picksFor, typedFrom, valuesFrom } from "../lib/held.ts";
 
-const blank = (key: string, type: HeldBlank["type"], more: Partial<HeldBlank> = {}): HeldBlank => ({ key, label: key, type, holds: "", choices: [], many: false, keys: null, starts: null, from: [], of: [], noList: false, ...more });
+const blank = (key: string, type: HeldBlank["type"], more: Partial<HeldBlank> = {}): HeldBlank => ({ key, label: key, type, holds: "", choices: [], many: false, keys: null, starts: null, from: [], of: [], ...more });
 const blanks = [blank("name", "text"), blank("strength", "number", { starts: 10 }), blank("inspired", "yes-no"), blank("scores", "number", { keys: ["STR", "DEX"], starts: { STR: 10 } }), blank("tongues", "text", { many: true }), blank("skills", null)];
 
 test("a new one's form shows what its entity starts as", () => {
@@ -18,7 +18,7 @@ test("everything on the form is saved: cleared is nothing, no and 0 are values, 
 
 test("a field that picks offers what World's lists have of it, and a thing knows what has it picked", () => {
   const skills = blank("skills", "pick", { many: true, from: [{ key: "skills", label: "Skills" }], of: ["skill"] }), rival = blank("rival", "pick", { from: [{ key: "pcs", label: "Characters" }], of: ["pc"] });
-  const thing = (id: string, is: string, name: string, values = {}) => ({ id, is, name, what: is, revision: 1, values, onMaps: [] });
+  const thing = (id: string, is: string, name: string, values = {}) => ({ id, in: is === "pc" ? "pcs" : "skills", is, name, what: is, revision: 1, values, onMaps: [] });
   const lists: HeldList[] = [
     { key: "pcs", label: "Characters", can: [{ id: "pc", name: "Character", onMap: true, blanks: [skills, rival] }], things: [thing("a", "pc", "Annika", { skills: ["s1"], rival: null }), thing("b", "pc", "Bram", { skills: [], rival: "a" })] },
     { key: "skills", label: "Skills", can: [{ id: "skill", name: "Skill", onMap: false, blanks: [] }], things: [thing("s1", "skill", "Arcana"), thing("x", "other", "Other")] }];
@@ -34,7 +34,7 @@ test("a Media field keeps the ids of what's chosen; one with nothing chosen isn'
 });
 
 test("what can be picked from several of World's lists is one list by name", () => {
-  const thing = (id: string, name: string) => ({ id, is: "pc", name, what: "pc", revision: 1, values: {}, onMaps: [] }), list = (key: string, ...things: ReturnType<typeof thing>[]): HeldList => ({ key, label: key, can: [], things });
+  const thing = (id: string, name: string) => ({ id, in: "a", is: "pc", name, what: "pc", revision: 1, values: {}, onMaps: [] }), list = (key: string, ...things: ReturnType<typeof thing>[]): HeldList => ({ key, label: key, can: [], things });
   const friend = blank("friend", "pick", { from: [{ key: "a", label: "A" }, { key: "b", label: "B" }], of: ["pc"] });
   assert.deepEqual(picksFor([list("a", thing("1", "Cora"), thing("2", "Tomas")), list("b", thing("3", "annika"), thing("4", "Mira"))], [friend]).friend!.map((x) => x.name), ["annika", "Cora", "Mira", "Tomas"]);
 });
@@ -46,7 +46,18 @@ test("a condition keeps what each of its inputs is given: the system's or one dr
   assert.deepEqual([typed.success, (typed.failure as { with: object }).with], [{ asks: { condition: "found" }, with: { item: "ring" } }, { most: "3", all: "" }]);
   assert.deepEqual(valuesFrom(ways, typed, asks), values);
   assert.deepEqual(valuesFrom(ways, { success: null, failure: { asks: { drawn }, with: { most: "0", gone: "x" } } }, asks), { success: null, failure: { drawn, with: { most: 0, all: null } } });
-  const goal = { id: "g", is: "goal", name: "Goal", what: "Goal", revision: 1, values, onMaps: [] }, ring = { ...goal, id: "ring", is: "item", name: "Ring", values: {} };
+  const goal = { id: "g", in: "goals", is: "goal", name: "Goal", what: "Goal", revision: 1, values, onMaps: [] }, ring = { ...goal, id: "ring", in: "items", is: "item", name: "Ring", values: {} };
   const lists: HeldList[] = [{ key: "goals", label: "Goals", can: [{ id: "goal", name: "Goal", onMap: false, blanks: ways }], things: [goal] }, { key: "items", label: "Items", can: [{ id: "item", name: "Item", onMap: false, blanks: [] }], things: [ring] }];
   assert.deepEqual([pickedBy(lists, "ring"), givesFor(lists, asks).item], [["Goal (success)"], [{ id: "ring", name: "Ring" }]]);
+});
+
+test("what lives in another thing is found from it, called by it when it has no name, and goes with it", () => {
+  const to = (key: string, of: string, many = false) => blank(key, "pick", { of: [of], holds: of, many }), can = [{ id: "place", name: "Location", onMap: false, blanks: [to("places", "place", true), to("map", "map")] }, { id: "map", name: "Map", onMap: false, blanks: [to("levels", "level", true)] }, { id: "level", name: "Level", onMap: false, blanks: [] }];
+  const t = (id: string, is: string, what: string, name: string, values = {}) => ({ id, in: "*", is, what, name, revision: 1, values, onMaps: [] });
+  const lists: HeldList[] = [{ key: "", label: "", can: [{ id: "world", name: "World", onMap: false, blanks: [to("location", "place")] }], things: [t("w", "world", "World", "World", { location: "r" })] },
+    { key: "*", label: "", can, things: [t("m", "map", "Map", "Map", { levels: ["a"] }), t("n", "map", "Map", "Map"), t("r", "place", "Location", "Faerun", { places: ["s"], map: "m" }), t("s", "place", "Location", "Town", { places: [], map: null }), t("a", "level", "Level", "Street")] }];
+  const all = lists[1]!.things;
+  assert.deepEqual([wayTo(lists, "a").map((x) => x.id), nameIn(lists, all[0]!), nameIn(lists, all[1]!), nameIn(lists, all[4]!)], [["w", "r", "m"], "Map (Faerun)", "Map", "Street"]);
+  assert.deepEqual([goesToo(lists, "r").map((x) => x.id), goesToo(lists, "s")], [["m", "s", "a"], []]);
+  assert.deepEqual(picksFor(lists, can[0]!.blanks).map!.map((x) => x.name), ["Map", "Map (Faerun)"]);
 });

@@ -1,5 +1,6 @@
 import { byName } from "@wanderlust/contracts";
-import type { ConditionDraft, HeldAsks, HeldBlank, HeldCondition, HeldList, HeldValue } from "@wanderlust/contracts";
+import { goes } from "@wanderlust/engine/system/lives-in";
+import type { ConditionDraft, HeldAsks, HeldBlank, HeldCondition, HeldList, HeldThing, HeldValue } from "@wanderlust/contracts";
 
 /** What a form holds while it's filled in: each control's own words, one for each in a list or under each key. */
 export type Typed = Record<string, string | string[] | Record<string, string> | TypedAsk>;
@@ -39,11 +40,28 @@ export const valuesFrom = (blanks: HeldBlank[], typed: Typed, asks: HeldAsks | n
     return [b.key, b.type === "condition" ? asked(asks, t as TypedAsk) : b.keys ? Object.fromEntries(b.keys.map((k) => [k, value(b.type, (t as Record<string, string>)[k] ?? "")])) : b.many ? (t as string[]).map((s) => value(b.type, s)).filter((x) => x !== null) : value(b.type, t as string)];
   }));
 
-/** What can be picked for each field that picks: what World's lists have of it. */
+/** What a thing is called where it's one of several: by where it is, when it has no name of its own. `lists`: all that the world has. */
+export const nameIn = (lists: HeldList[], t: HeldThing): string => { const by = t.name === t.what ? holderOf(lists, t.id) : undefined; return by ? `${t.name} (${by.name})` : t.name; };
+const thingsIn = (lists: HeldList[]) => [...new Map(lists.flatMap((l) => l.things.map((t) => [t.id, { t, blanks: l.can.find((c) => c.id === t.is)?.blanks ?? [] }] as const))).values()];
+const pickedIn = (b: HeldBlank, t: HeldThing): unknown[] => (b.type !== "pick" && b.type !== "condition" ? [] : [t.values[b.key]].flatMap((v): unknown[] => (v && typeof v === "object" ? Object.values("with" in v && b.type === "condition" ? (v as HeldCondition).with : v) : [v])));
+/** The first thing that has this one in a field. */
+const holderOf = (lists: HeldList[], id: string): HeldThing | undefined => thingsIn(lists).find(({ t, blanks }) => blanks.some((b) => b.type === "pick" && pickedIn(b, t).includes(id)))?.t;
+/** The way to one from what it lives in, the outermost first. */
+export function wayTo(lists: HeldList[], id: string): HeldThing[] {
+  const way: HeldThing[] = [];
+  for (let at = holderOf(lists, id); at && at.id !== id && !way.includes(at); at = holderOf(lists, at.id)) way.unshift(at);
+  return way;
+}
+/** What else goes when one is removed, because it lives only in it. */
+export const goesToo = (lists: HeldList[], id: string): HeldThing[] => {
+  const all = thingsIn(lists), out = new Set(goes(new Map(all.map(({ t, blanks }) => [t.id, blanks.flatMap((b) => pickedIn(b, t)).filter((x): x is string => typeof x === "string")])), new Set(all.filter(({ t }) => t.in === "*").map(({ t }) => t.id)), id).slice(1));
+  return all.filter(({ t }) => out.has(t.id)).map(({ t }) => t);
+};
+/** What can be picked for each field that picks: all that the world has of it. */
 export const picksFor = (lists: HeldList[], blanks: HeldBlank[]): Record<string, { id: string; name: string }[]> =>
-  Object.fromEntries(blanks.filter((b) => b.type === "pick").map((b) => [b.key, byName(lists.filter((l) => b.from.some((f) => f.key === l.key)).flatMap((l) => l.things).filter((t) => b.of.includes(t.is))).map((t) => ({ id: t.id, name: t.name }))]));
+  Object.fromEntries(blanks.filter((b) => b.type === "pick").map((b) => [b.key, byName(thingsIn(lists).flatMap(({ t }) => (b.of.includes(t.is) ? [{ id: t.id, name: nameIn(lists, t) }] : [])))]));
 /** What can be given to a condition, by its type. */
 export const givesFor = (lists: HeldList[], asks: HeldAsks): Record<string, { id: string; name: string }[]> => picksFor(lists, Object.entries(asks.types).map(([key, b]) => ({ ...b, key })));
 /** Everything that has this one picked, and in which field. */
 export const pickedBy = (lists: HeldList[], id: string): string[] =>
-  lists.flatMap((l) => l.things.flatMap((t) => (l.can.find((c) => c.id === t.is)?.blanks ?? []).filter((b) => (b.type === "pick" || b.type === "condition") && [t.values[b.key]].flatMap((v): unknown[] => (v && typeof v === "object" ? Object.values("with" in v && b.type === "condition" ? (v as HeldCondition).with : v) : [v])).includes(id)).map((b) => `${t.name} (${b.label})`)));
+  lists.flatMap((l) => l.things.flatMap((t) => (l.can.find((c) => c.id === t.is)?.blanks ?? []).filter((b) => pickedIn(b, t).includes(id)).map((b) => `${t.name} (${b.label})`)));

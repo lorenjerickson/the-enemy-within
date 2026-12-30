@@ -16,12 +16,12 @@ export const HeldBlank = z.object({
   type: z.enum(["number", "text", "yes-no", "dice", "choice", "pick", "media", "condition"]).nullable(), holds: z.string(),
   /** One of the app's own, which the app gives a condition's input by itself. */
   app: z.string().optional(),
-  /** A `pick` is the id of something in one of these of World's lists, and one of these entities. `noList`: World has none to pick from. `media` is the id of something in the world's media library. */
-  from: z.array(z.object({ key: z.string(), label: z.string() })), of: z.array(z.string()), noList: z.boolean(),
+  /** A `pick` is the id of one of the world's things that's one of these entities; `from`, which of World's lists have some. `media` is the id of something in the world's media library. */
+  from: z.array(z.object({ key: z.string(), label: z.string() })), of: z.array(z.string()),
   choices: z.array(z.string()), many: z.boolean(), keys: z.array(z.string()).nullable(), starts: HeldValue,
 });
 export type HeldBlank = z.infer<typeof HeldBlank>;
-export const HeldThing = z.object({ id: z.string(), is: z.string(), what: z.string(), name: z.string(), revision: z.number().int(), values: z.record(z.string(), HeldValue), /** The maps it's placed on. */ onMaps: z.array(z.string()) });
+export const HeldThing = z.object({ id: z.string(), /** Which of World's lists it's in; "*" when it was made in another thing's field. */ in: z.string(), is: z.string(), what: z.string(), name: z.string(), revision: z.number().int(), values: z.record(z.string(), HeldValue), /** The maps it's placed on. */ onMaps: z.array(z.string()) });
 export type HeldThing = z.infer<typeof HeldThing>;
 export const HeldList = z.object({ key: z.string(), label: z.string(), can: z.array(z.object({ id: z.string(), name: z.string(), /** It can be put on a map. */ onMap: z.boolean(), blanks: z.array(HeldBlank) })), things: z.array(HeldThing) });
 export type HeldList = z.infer<typeof HeldList>;
@@ -30,7 +30,8 @@ export type HeldList = z.infer<typeof HeldList>;
 export const WorldsOwn = z.object({ own: z.object({ of: z.object({ id: z.string(), name: z.string(), blanks: z.array(HeldBlank) }), thing: HeldThing }).nullable() });
 export type WorldsOwn = z.infer<typeof WorldsOwn>;
 
-export const CreateHeld = z.object({ in: z.string(), is: z.string(), values: z.record(z.string(), HeldValue) }).strict();
+/** Where one is made: in one of World's lists, or in a field of another thing, or of the world itself when `thing` is null; `under`, when the field has one for each key. */
+export const CreateHeld = z.object({ in: z.union([z.string(), z.object({ thing: z.string().nullable(), field: z.string(), under: z.string().nullable() }).strict()]), is: z.string(), values: z.record(z.string(), HeldValue) }).strict();
 export type CreateHeld = z.infer<typeof CreateHeld>;
 export const ChangeHeld = z.object({ values: z.record(z.string(), HeldValue) }).strict();
 export type ChangeHeld = z.infer<typeof ChangeHeld>;
@@ -43,6 +44,7 @@ export const WORLD_HOLDS_ROUTES = {
   holds: { method: "GET", path: "/worlds/:w/holds", body: null, answer: z.array(HeldList) },
   add: { method: "POST", path: "/worlds/:w/holds", body: CreateHeld, answer: HeldThing },
   asks: { method: "GET", path: "/worlds/:w/holds/asks", body: null, answer: HeldAsks },
+  loose: { method: "GET", path: "/worlds/:w/holds/loose", body: null, answer: HeldList },
   own: { method: "GET", path: "/worlds/:w/holds/own", body: null, answer: WorldsOwn },
   saveOwn: { method: "PUT", path: "/worlds/:w/holds/own", body: ChangeHeld, answer: HeldThing },
   change: { method: "PATCH", path: "/worlds/:w/holds/:id", body: ChangeHeld, answer: HeldThing },

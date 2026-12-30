@@ -10,7 +10,7 @@ import { isPosition } from "./position.ts";
 import { fieldsOf, lineage } from "./kinds.ts";
 import { aThing } from "./phrases.ts";
 
-type Field = { type: string; name?: string; match?: string };
+type Field = { type: string; many?: true; name?: string; match?: string };
 type System = { kinds?: Record<string, { name?: string; drawn?: boolean; kindOf?: string; fields?: Record<string, Field> }>; lists?: Record<string, { name?: string; values?: unknown }>; events?: Record<string, { drawn?: boolean; phrase?: string; roles?: Record<string, { kind: string }>; fields?: Record<string, unknown> }> };
 
 export const mapOf = (type: string) => { const m = /^map<([^,<>]+),([^,<>]+)>$/.exec(type); return m ? { key: m[1]!, value: m[2]! } : undefined; };
@@ -28,6 +28,9 @@ export const manyOf = (id: string) => (id === "creature" ? "creatures" : id + "[
 /** What a list is of; not a list: undefined. */
 export const eachOf = (type: string) => (type === "creatures" ? "creature" : type.endsWith("[]") ? type.slice(0, -2) : undefined);
 
+/** What a field holds. A relationship to many says so apart from its type, which is what each of them is. */
+export const holdsIn = (f: { type: string; many?: true }): string => (f.many ? f.type + "[]" : f.type);
+
 /** What there is in a list or a map, in order: what isn't there is left out, and nothing is an empty list. */
 export const filled = (x: unknown): unknown[] => (x && typeof x === "object" ? Object.values(x) : []).filter((v) => v != null);
 
@@ -38,7 +41,7 @@ export const isA = (system: System, thing: unknown, entity: string) => { const i
 /** Why a thing an event carries can't be as it is: it isn't what's carried, or a field of its holds something that doesn't belong. */
 export const badEntry = (system: System, event: { type: string; [k: string]: unknown }) => checks(system).entry(event);
 /** Why a field of an entity can't hold this, if it can't: it's of another type, or doesn't match the key it's under. */
-export const badField = (system: System, entity: string, at: string, held: unknown) => { const type = fieldsOf(system.kinds ?? {}, entity)[at]?.type ?? "", plain = system.kinds?.[type]; return checks(system).field(entity, at, held) ?? (plain && held != null && !isA(system, held, type) ? `${system.kinds![entity]?.name ?? entity}'s ${fieldsOf(system.kinds!, entity)[at]!.name} takes ${aThing(plain.name ?? type)}.` : undefined); };
+export const badField = (system: System, entity: string, at: string, held: unknown) => { const f = fieldsOf(system.kinds ?? {}, entity)[at], type = f ? holdsIn(f) : "", plain = system.kinds?.[type]; return checks(system).field(entity, at, held) ?? (plain && held != null && !isA(system, held, type) ? `${system.kinds![entity]?.name ?? entity}'s ${fieldsOf(system.kinds!, entity)[at]!.name} takes ${aThing(plain.name ?? type)}.` : undefined); };
 function checks(system: System) {
   const kinds = system.kinds ?? {}, values = (id: string) => { const v = system.lists?.[id]?.values; return Array.isArray(v) ? v as unknown[] : []; };
   const named = (id: string) => kinds[id]?.name ?? (id === "position" ? "Position" : id), other = (thing: unknown, entity: string) => says(thing) !== undefined && !isA(system, thing, entity);
@@ -46,7 +49,7 @@ function checks(system: System) {
   function field(entity: string, at: string, held: unknown, whose = entity): string | undefined {
     const field = fieldsOf(kinds, entity)[at];
     if (!field || held == null) return undefined;
-    const where = `${named(whose)}'s ${field.name}`, choices = oneOf(field.type), each = eachOf(field.type), map = mapOf(field.type);
+    const type = holdsIn(field), where = `${named(whose)}'s ${field.name}`, choices = oneOf(type), each = eachOf(type), map = mapOf(type);
     return choices ? badChoice(choices, held, where) : each ? badList(each, held, where) : map ? badMap(map, held, field, where) : undefined;
   }
   function entry(event: { type: string; [k: string]: unknown }): string | undefined {

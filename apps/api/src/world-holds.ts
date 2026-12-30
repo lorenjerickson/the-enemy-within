@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Req } from "@nestjs/common";
 import { ChangeHeld, CreateHeld, IF_MATCH, type HeldAsks, type HeldList, type HeldThing, type WorldsOwn } from "@wanderlust/contracts";
 import type { ArtifactId } from "@wanderlust/domain";
-import { WORLDS_OWN, blanksOf, cantFill, cantPick, filledIn, inputBlank, inLibrary, inLists, isPicked, picksIn, worldLists, worldsOwn, type Held } from "@wanderlust/engine/system/held-by-world";
+import { WORLDS_OWN, blanksOf, cantFill, cantPick, filledIn, inputBlank, inLibrary, inLists, isPicked, picksIn, worldLists, worldsOwn, calledIn, goesWith, inNone, LIVES, ownEntities, type Held } from "@wanderlust/engine/system/held-by-world";
 import { gatherConditions, vocabularyOf } from "@wanderlust/engine/system/conditions";
 import { systemConditions } from "@wanderlust/engine/system/held-conditions";
 import { invalid, listMedia, notFound, type FoldedArtifact, type LinkInput, type WorldScope } from "@wanderlust/services";
@@ -51,9 +51,10 @@ export const heldIn = async (repos: Repos, s: WorldScope): Promise<Kept[]> => {
   return [...things.map(keptOf), ...media.map((m) => ({ ...inLibrary(m.id, m.name), revision: 0 }))];
 };
 
-const nameOf = (system: PlayedSystem, h: Held) => (h.in === WORLDS_OWN ? worldsOwn(system.bundle)?.name : undefined) ?? inLists(system.bundle, [h]).flatMap((l) => l.things)[0]?.name ?? "";
+const nameOf = (system: PlayedSystem, h: Held) => (h.in === WORLDS_OWN ? worldsOwn(system.bundle)?.name : undefined) ?? calledIn(system.bundle, h);
 const view = (system: PlayedSystem, h: Kept, all: Kept[], onMaps: string[] = []): HeldThing =>
-  ({ id: h.id, is: h.is, onMaps, what: h.in === WORLDS_OWN ? nameOf(system, h) : worldLists(system.bundle).find((l) => l.key === h.in)?.can.find((c) => c.id === h.is)?.name ?? "", name: nameOf(system, h), revision: h.revision, values: filledIn(system.bundle, h.is, h.values, all) as HeldThing["values"] });
+  ({ id: h.id, is: h.is, onMaps, what: h.in === WORLDS_OWN ? nameOf(system, h) : ownEntities(system.bundle).find((c) => c.id === h.is)?.name ?? "",
+    in: h.in === WORLDS_OWN || inNone(system.bundle, [h]).length ? LIVES : h.in, name: nameOf(system, h), revision: h.revision, values: filledIn(system.bundle, h.is, h.values, all) as HeldThing["values"] });
 const ifMatch = (req: unknown): number => {
   const raw = ((req as { headers: Record<string, string | undefined> }).headers[IF_MATCH] ?? "").replace(/"/g, "").trim();
   if (!/^\d+$/.test(raw)) throw invalid("Name the revision you changed in If-Match.");
@@ -95,6 +96,14 @@ export class WorldHoldsController {
     }));
   }
 
+  /** What's in none of World's lists, as one more: what was made where it lives, and every entity something can be. */
+  @Get("loose")
+  async loose(@Req() req: unknown): Promise<HeldList> {
+    const s = this.scope(req), [system, held, placed] = await Promise.all([systemOf(this.repos, s), heldIn(this.repos, s), this.placed(s)]);
+    return { key: LIVES, label: "", can: ownEntities(system.bundle).map((c) => ({ ...c, blanks: blanksOf(system.bundle, c.id) })),
+      things: inNone(system.bundle, held).map((h) => view(system, h, held, [...new Set(placed.filter((p) => p.thing === h.id).map((p) => p.map))])).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)) };
+  }
+
   /** The system's conditions, for a field that holds one, and how each thing they or a new one can take is given. */
   @Get("asks")
   async asks(@Req() req: unknown): Promise<HeldAsks> {
@@ -128,10 +137,36 @@ export class WorldHoldsController {
   @Needs({ changes: true })
   async add(@Req() req: unknown, @Body() body: unknown): Promise<HeldThing> {
     const h = CreateHeld.parse(body), s = this.scope(req), [system, all] = await Promise.all([systemOf(this.repos, s), heldIn(this.repos, s)]);
-    const list = worldLists(system.bundle).find((l) => l.key === h.in);
+    if (typeof h.in !== "string") return this.madeIn(s, system, all, h.in, { is: h.is, values: h.values });
+    const at = h.in, list = worldLists(system.bundle).find((l) => l.key === at);
     if (!list) throw invalid("The world's system has no such list on its World.");
     if (!list.can.some((c) => c.id === h.is)) throw invalid(`${list.label} can't have one of those.`);
-    return this.made(s, system, all, h);
+    return this.made(s, system, all, { ...h, in: at });
+  }
+  /** One made in a field of another, or of the world itself, which has it from then on. */
+  private async madeIn(s: WorldScope, system: PlayedSystem, all: Kept[], at: { thing: string | null; field: string; under: string | null }, h: Pick<Held, "is" | "values">): Promise<HeldThing> {
+    const own = worldsOwn(system.bundle), owner = at.thing === null ? own && this.ownIn(all, own.id) : all.find((x) => x.id === at.thing && x.in !== WORLDS_OWN && x.revision > 0);
+    if (!owner) throw notFound();
+    const b = (at.thing === null ? own!.blanks : blanksOf(system.bundle, owner.is)).find((x) => x.key === at.field);
+    if (b?.type !== "pick") throw invalid("There's no such field to make one in.");
+    if (!b.of.includes(h.is)) throw invalid(`${b.label} can't have one of those.`);
+    if (b.keys ? !at.under || !b.keys.includes(at.under) : at.under !== null) throw invalid(`Say which of ${b.label} it's for.`);
+    const now = filledIn(system.bundle, owner.is, owner.values, all), was = now[b.key], has = b.keys ? (was as Record<string, unknown> | null)?.[at.under!] : b.many ? null : was;
+    if (has) throw invalid(`${b.label} already has one. Take it out first.`);
+    const having = (id: string) => ({ ...now, [b.key]: b.keys ? { ...(was as object | null), [at.under!]: id } : b.many ? [...((was as unknown[] | null) ?? []), id] : id });
+    const mine = Object.keys(now).filter((k) => at.thing !== null || own!.blanks.some((x) => x.key === k)), values = (id: string) => Object.fromEntries(Object.entries(having(id)).filter(([k]) => mine.includes(k)));
+    // It has to go there before it's made.
+    const list = worldLists(system.bundle).find((l) => l.can.some((c) => c.id === h.is))?.key ?? LIVES, bad = cantFill(system.bundle, h.is, h.values) ?? cantPick(system.bundle, { ...owner, values: values("new") }, [...all, { id: "new", in: list, ...h, revision: 0 }]);
+    if (bad) throw invalid(bad);
+    const made = await this.made(s, system, all, { in: list, ...h }), held = [...all, { id: made.id, in: list, ...h, revision: made.revision }];
+    try {
+      await (owner.id ? this.saved(s, system, held, owner.id, owner.revision, values(made.id)) : this.made(s, system, held, { in: WORLDS_OWN, is: owner.is, values: values(made.id) }));
+    } catch (e) {
+      await this.repos.authoring.remove(s, "thing", made.id as ArtifactId, made.revision);
+      this.announce(s, made.id, made.revision + 1, true);
+      throw e;
+    }
+    return made;
   }
   private async made(s: WorldScope, system: PlayedSystem, all: Kept[], h: Omit<Held, "id">): Promise<HeldThing> {
     const { name, values, links } = this.kept(system, { id: "", ...h }, all);
@@ -161,11 +196,16 @@ export class WorldHoldsController {
   @HttpCode(204)
   @Needs({ changes: true })
   async remove(@Req() req: unknown, @Param("id") id: string) {
-    const s = this.scope(req), base = ifMatch(req);
+    const s = this.scope(req), base = ifMatch(req), [system, all] = await Promise.all([systemOf(this.repos, s), heldIn(this.repos, s)]), [, ...inside] = goesWith(system.bundle, all, id);
     await this.repos.authoring.remove(s, "thing", id as ArtifactId, base);
     this.announce(s, id, base + 1, true);
-    // It's not on any map any more either.
-    for (const p of (await this.placed(s)).filter((x) => x.thing === id)) {
+    // What lives only in it goes with it.
+    for (const h of all.filter((x) => inside.includes(x.id))) {
+      await this.repos.authoring.remove(s, "thing", h.id as ArtifactId, h.revision);
+      this.announce(s, h.id, h.revision + 1, true);
+    }
+    // None of them is on any map any more either.
+    for (const p of (await this.placed(s)).filter((x) => x.thing === id || inside.includes(x.thing))) {
       await this.repos.authoring.remove(s, "placement", p.id, p.base);
       this.drafts.changed({ ref: { scope: { worldId: s.worldId, campaignId: null }, kind: "placement", id: p.id, revision: p.base + 1 }, removed: true });
     }

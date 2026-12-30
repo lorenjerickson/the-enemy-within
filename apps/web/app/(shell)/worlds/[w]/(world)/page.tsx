@@ -34,6 +34,8 @@ export default async function WorldHome({ params }: { params: Promise<{ w: strin
   const world = (await api()).world(w);
   // Opening a world starts it, and what its own rules make of that is on the page.
   const [home, started, holds, { own }] = await Promise.all([world.home().then(must), world.start().then(must), world.holds.lists().then(must), world.holds.own().then(must)]);
+  // One thing the world itself has is a way into it.
+  const to = (label: string) => { const b = own?.of.blanks.find((x) => x.label === label && x.type === "pick" && !x.many && !x.keys), id = b && own!.thing.values[b.key]; return typeof id === "string" ? `/worlds/${w}/things/${id}` : undefined; };
   const first = home.missing[0] ? missingWords(home.missing[0], w, home.unmapped, home.unlit) : null;
   return (
     <>
@@ -49,7 +51,7 @@ export default async function WorldHome({ params }: { params: Promise<{ w: strin
           </div>
           {started.problem && <p role="alert" className="m-0 text-small text-fg">It couldn’t get ready: {started.problem}</p>}
           <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-small">
-            {started.world.values.map((v) => <div key={v.name} className="contents"><dt className="text-fg-secondary">{v.name}</dt><dd className="m-0 text-fg">{v.words}</dd></div>)}
+            {started.world.values.map((v) => <div key={v.name} className="contents"><dt className="text-fg-secondary">{v.name}</dt><dd className="m-0 text-fg">{to(v.name) ? <Link href={to(v.name)!}>{v.words}</Link> : v.words}</dd></div>)}
           </dl>
         </section>
       )}
