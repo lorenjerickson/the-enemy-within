@@ -6,7 +6,7 @@
 
 ## System diagrams · 2026-12-24
 
-**Light effects move on the level's picture.** Loren: "i don't want to have to come back to light effects, do it all now". On the canvas an enum field of something a light has can be marked as what it does to the light, with a choice for each value: dims it, changes its color, turns it off and on, changes its reach, changes its fade. Number fields can be marked as changes a second, how much, and seconds a change; a List of Color as the colors it changes to; a Boolean as a steady beat. Without those fields each effect has a usual look. Lights hold still for people who ask their computer for less motion. Built on `slice/light-effects`, not merged.
+**Light effects move on the level's picture.** Loren: "i don't want to have to come back to light effects, do it all now". On the canvas an enum field of something a light has can be marked as what it does to the light, with a choice for each value: dims it, changes its color, turns it off and on, changes its reach, changes its fade. Number fields can be marked as changes a second, how much, and seconds a change; a List of Color as the colors it changes to; a Boolean as a steady beat. Without those fields each effect has a usual look. Lights hold still for people who ask their computer for less motion. Merged into local main 2026-12-29 on Loren's "merge it" (`028bd0d6`), not pushed.
 
 - Known: a color effect needs at least one color to show. Effects without a name field are all listed by their entity's name. The mark shows only once the light itself has its color or fade marked.
 - Next: how a bidirectional Level Transition shows on the other level, and terrain. The order isn't agreed yet.
