@@ -2,7 +2,7 @@ import { byName } from "@wanderlust/contracts";
 import { Fragment, type ReactNode, useEffect, useState } from "react";
 import type { Diagram } from "@wanderlust/contracts";
 import { canBeGrantor, type Card, eventUsers, commandUsers, ruleFor, inherited, partsOf, type Part, type Row, renameEvent, row, setParts, startFields } from "../lib/diagram";
-import { isAppRow } from "@wanderlust/engine/system/platform";
+import { isAppRow, placeField } from "@wanderlust/engine/system/platform";
 import { listWords, matchUsers, ONE_OF_POSITION, PRIMITIVES } from "../lib/field-types";
 import { actionEventOf } from "@wanderlust/contracts/diagram";
 import { oneOfWords } from "@wanderlust/engine/system/maps";
@@ -72,6 +72,8 @@ function ValueInput({ value, label, open, change }: { value: string; label: stri
     onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setText(value); }} />;
 }
 
+/** What the engine reads a location's or a level's own fields for. */
+const READS: Record<string, string> = { levels: "The engine finds its levels here.", picture: "The engine shows this as the level.", scale: "How far across the picture is. The engine measures by it." };
 /** An entity's fields, or its events and what each carries, changed on its own node. */
 export function EntityRows({ card, group, doc, edit, say, port, draw, drop }: { card: Card; group: "Fields" | "Publishes" | "Commands"; doc: Diagram; edit: Edit; say: (words: string) => void; port: (r: Row) => ReactNode; /** Opens what a command does, or takes it away with that. */ draw?: (id: string) => void; drop?: (id: string) => void }) {
   const at = (c: Card, id: string) => c.rows.find((r) => r.id === id)!;
@@ -89,7 +91,7 @@ export function EntityRows({ card, group, doc, edit, say, port, draw, drop }: { 
   return (
     <div className="sg-edit">
       {rows.map((r) => (
-        isAppRow(card, r) ? <div key={r.id} className="sg-edit-row sg-own"><b>{r.name}</b><span className="sg-muted">{listWords(r.type)}</span>{port(r)}<small className="sg-app-row">{group === "Fields" ? "The app fills this in." : "The app says when this happens."}</small></div> : <Fragment key={r.id}>
+        isAppRow(card, r) ? <div key={r.id} className="sg-edit-row sg-own"><b>{r.name}</b><span className="sg-muted">{listWords(r.type)}</span>{port(r)}<small className="sg-app-row">{group === "Fields" ? READS[placeField(card, r)!] ?? "The app fills this in." : "The app says when this happens."}</small></div> : <Fragment key={r.id}>
           <div className={"sg-edit-row" + (group === "Fields" && (r.name.length > SHORT_NAME || (!["map", "oneOf", "list"].includes(r.fieldType?.kind ?? "") && r.type.length > SHORT)) ? " sg-long" : "")}>
             <NameInput label={(group === "Fields" ? "Field name · " : group === "Commands" ? "Command name · " : "Event name · ") + r.name} value={r.name} change={(name) => edit((c, d) => (group === "Fields" ? void (own(c, r.id).name = name) : renameEvent(d, at(c, r.id), name)))} />
             {group === "Fields" && <FieldTypePicker doc={doc} row={r} label={"Field type · " + r.name} change={(fn) => {

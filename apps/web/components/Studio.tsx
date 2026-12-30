@@ -26,7 +26,7 @@ import { updateMeasurements } from "../lib/node-measurements";
 import { kindLines, listWords, linesFrom, matchWords, removalProblem, removeCard, typeLines, typeTargets } from "../lib/field-types";
 import { EnumNote, EnumRows } from "./EnumEditor";
 import { StartValues, EntityRows, NameInput } from "./EntityEditor";
-import { isBuiltIn, PLATFORM } from "@wanderlust/engine/system/platform";
+import { isBuiltIn, isPlace, PLATFORM } from "@wanderlust/engine/system/platform";
 import { CanvasControls } from "./CanvasControls";
 import { OnlyConnected, useOnlyConnected } from "./OnlyConnected";
 import { DiagramOutline, reveal, revealNew, spotBeside } from "./DiagramOutline";
@@ -1140,7 +1140,7 @@ function Inspector({
   return (
     <>
       {card.kind === "enum" && <EnumNote list={list} base={base} />}
-      {card.kind === "entity" && (card.app === PLATFORM ? <p>Where the app and your system meet. When someone opens a world, {card.name} publishes worldReady for World to handle.</p> : isBuiltIn(card) ? <p>Every system has {card.name}, because the app does. Add fields, events and commands to it on the block. Its name stays, and so does what the app fills in.</p> : <p>Change its name, fields, events and commands on the block.</p>)}
+      {card.kind === "entity" && (card.app === PLATFORM ? <p>Where the app and your system meet. When someone opens a world, {card.name} publishes worldReady for World to handle.</p> : isPlace(card) ? <p>Every system has {card.name}, because the engine draws levels and measures on them. Add what you like to it on the block. Its name stays, and so do the fields the engine reads.</p> : isBuiltIn(card) ? <p>Every system has {card.name}, because the app does. Add fields, events and commands to it on the block. Its name stays, and so does what the app fills in.</p> : <p>Change its name, fields, events and commands on the block.</p>)}
       {card.kind !== "enum" && card.kind !== "entity" && !isPiece(card) && !card.conditionId && !card.effectId && !card.action && card.operation !== "Publish event" && <label>
         {card.rule ? "Rule name" : card.kind === "step" ? "Step detail" : "Name"}
         <input

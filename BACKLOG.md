@@ -6,6 +6,13 @@
 
 ## System diagrams · 2026-12-24
 
+**Location and Level are built in.** Loren: "i think the engine needs to understand both Map and Map Level", then "we could consolidate Location and Map, let Location contain an array of Levels", and "proceed with bite 1". Every system has a Location, with its levels, and a Level, with a picture and a scale: how far across the picture is, in the system's unit. Ones already drawn (Location; Map Level, or a Level that a place has many of) become them and keep their fields; the engine reads the Media field and the Number called scale by the names they had. A level is at one location only. The GM sees a level's picture beside its fields, measured, with a bar that shows a round distance at any zoom. Built on `slice/location-and-level`, not merged.
+
+- Next: templates are copied when they're chosen and record their source; then placing on a level.
+- Known: a Map Level is still called that in worlds until the system's canvas is next changed.
+- Known: a Level whose scale isn't a Number gets a second field, `map scale`, that the engine reads.
+- Known: the app's own Atlas has its own locations and levels still.
+
 **A thing is made where it lives.** Loren: "loosening the rule is okay, that was always the intent, create a thing where it lives." Any field or relationship that holds one of the system's entities, on World or on a thing in it, now lets the GM make a new one there or pick one the world has. World needs no list of it. Made in a field, it goes in World's list of its entity when there is one; otherwise it's found by following what has it. Removing a thing takes what lives only in it, and says so first. A relationship to many is now read as many when a world is filled in; before it was taken as one, or not offered as one of World's lists. Merged into local main 2026-12-29 on Loren's "merge it" (`4d442d26`), not pushed.
 
 - Known: a thing taken out of the only place that had it stays in the world and can be picked again, but no page lists it.

@@ -45,7 +45,7 @@ export const nameIn = (lists: HeldList[], t: HeldThing): string => { const by = 
 const thingsIn = (lists: HeldList[]) => [...new Map(lists.flatMap((l) => l.things.map((t) => [t.id, { t, blanks: l.can.find((c) => c.id === t.is)?.blanks ?? [] }] as const))).values()];
 const pickedIn = (b: HeldBlank, t: HeldThing): unknown[] => (b.type !== "pick" && b.type !== "condition" ? [] : [t.values[b.key]].flatMap((v): unknown[] => (v && typeof v === "object" ? Object.values("with" in v && b.type === "condition" ? (v as HeldCondition).with : v) : [v])));
 /** The first thing that has this one in a field. */
-const holderOf = (lists: HeldList[], id: string): HeldThing | undefined => thingsIn(lists).find(({ t, blanks }) => blanks.some((b) => b.type === "pick" && pickedIn(b, t).includes(id)))?.t;
+const holderOf = (lists: HeldList[], id: string): HeldThing | undefined => { const has = (levels: boolean) => thingsIn(lists).find(({ t, blanks }) => blanks.some((b) => b.type === "pick" && (!levels || b.place === "levels") && pickedIn(b, t).includes(id)))?.t; return has(true) ?? has(false); };
 /** The way to one from what it lives in, the outermost first. */
 export function wayTo(lists: HeldList[], id: string): HeldThing[] {
   const way: HeldThing[] = [];
@@ -57,9 +57,11 @@ export const goesToo = (lists: HeldList[], id: string): HeldThing[] => {
   const all = thingsIn(lists), out = new Set(goes(new Map(all.map(({ t, blanks }) => [t.id, blanks.flatMap((b) => pickedIn(b, t)).filter((x): x is string => typeof x === "string")])), new Set(all.filter(({ t }) => t.in === "*").map(({ t }) => t.id)), id).slice(1));
   return all.filter(({ t }) => out.has(t.id)).map(({ t }) => t);
 };
-/** What can be picked for each field that picks: all that the world has of it. */
-export const picksFor = (lists: HeldList[], blanks: HeldBlank[]): Record<string, { id: string; name: string }[]> =>
-  Object.fromEntries(blanks.filter((b) => b.type === "pick").map((b) => [b.key, byName(thingsIn(lists).flatMap(({ t }) => (b.of.includes(t.is) ? [{ id: t.id, name: nameIn(lists, t) }] : [])))]));
+/** Whether a level is at a location other than this one. */
+const atAnother = (lists: HeldList[], id: string, me?: string) => thingsIn(lists).some(({ t, blanks }) => t.id !== me && blanks.some((b) => b.place === "levels" && pickedIn(b, t).includes(id)));
+/** What can be picked for each field that picks: all that the world has of it, and for a location's levels only what isn't another's. `me`: what has the fields. */
+export const picksFor = (lists: HeldList[], blanks: HeldBlank[], me?: string): Record<string, { id: string; name: string }[]> =>
+  Object.fromEntries(blanks.filter((b) => b.type === "pick").map((b) => [b.key, byName(thingsIn(lists).flatMap(({ t }) => (b.of.includes(t.is) && !(b.place === "levels" && atAnother(lists, t.id, me)) ? [{ id: t.id, name: nameIn(lists, t) }] : [])))]));
 /** What can be given to a condition, by its type. */
 export const givesFor = (lists: HeldList[], asks: HeldAsks): Record<string, { id: string; name: string }[]> => picksFor(lists, Object.entries(asks.types).map(([key, b]) => ({ ...b, key })));
 /** Everything that has this one picked, and in which field. */

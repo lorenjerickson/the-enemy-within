@@ -19,7 +19,7 @@ import { holdsIn, badField, eachOf, mapOf, oneOf } from "./maps.ts";
 import { placeable, startsAs, type Thing } from "./on-the-map.ts";
 import { asWords, nice } from "./phrases.ts";
 import { isCondition, known, SELF, type Asked, type HeldCondition } from "./held-conditions.ts";
-import { type BuiltIn, builtIn, isBuiltIn } from "./platform.ts";
+import { type BuiltIn, type PlaceField, builtIn, isBuiltIn, isPlace, placeField } from "./platform.ts";
 
 type Plain = string | number | boolean;
 /** What's in a field: one value, a list of them, one under each key, or nothing. */
@@ -34,13 +34,15 @@ export type Blank = {
   of: string[]; from: { key: string; label: string }[];
   /** One of the app's own, that the app gives it: which. */
   app?: BuiltIn;
+  /** What the engine reads this for, on a location or a level. */
+  place?: PlaceField;
 };
 /** One of World's lists, and the entities that can go in it. */
 export type WorldList = { key: string; label: string; can: { id: string; name: string; /** It can be put on a map. */ onMap: boolean }[] };
 /** One of the things in it, as it's kept. */
 export type Held = { id: string; in: string; is: string; values: Record<string, unknown> };
 
-type System = { kinds?: Record<string, { name?: string; kindOf?: string; drawn?: boolean; fields?: Record<string, { type: string; name?: string }> }>; lists?: Record<string, { name?: string; values?: unknown }>; diagram?: { cards: { id: string; app?: string }[] } };
+type System = { kinds?: Record<string, { name?: string; kindOf?: string; drawn?: boolean; fields?: Record<string, { type: string; name?: string; row?: string; many?: true }> }>; lists?: Record<string, { name?: string; values?: unknown }>; diagram?: { cards: { id: string; app?: string; rows?: { id: string }[] }[] } };
 const TYPES: Record<string, Blank["type"]> = { int: "number", text: "text", bool: "yes-no", diceFormula: "dice", media: "media", condition: "condition" };
 /** What's in the world's media library, among what the world holds: what a Media field is picked from. */
 const LIBRARY = "media";
@@ -53,8 +55,8 @@ export const LIVES = "*";
 export const isPicked = (b: { type: Blank["type"] }) => b.type === "pick" || b.type === "media";
 const called = (f: { name?: string }, key: string) => nice(f.name?.trim() || asWords(key));
 
-/** The entities every system has because the app has them: what's one of those isn't the world's to hold. */
-const appsOwn = (b: System) => new Set((b.diagram?.cards ?? []).filter(isBuiltIn).map((c) => c.id));
+/** The entities every system has because the app has them: what's one of those isn't the world's to hold. Locations and levels are. */
+const appsOwn = (b: System) => new Set((b.diagram?.cards ?? []).filter((c) => isBuiltIn(c) && !isPlace(c)).map((c) => c.id));
 const isKindOf = (b: System, k: string, of: string) => lineage((x) => b.kinds?.[x]?.kindOf, k).includes(of);
 /** Whether a field has things in it: one, or some in its list or map. */
 const hasThings = (v: unknown): boolean => !!v && typeof v === "object" && ("$is" in v || Object.values(v).some((x) => x && typeof x === "object" && "$is" in x));
@@ -79,10 +81,13 @@ export function worldsOwn(bundle: object): { id: string; name: string; blanks: B
   return { id: world.id, name: kind.name ?? "World", blanks: blanksOf(bundle, world.id).filter((x) => !not.has(x.key)) };
 }
 
+/** The rows the engine reads of Location and Level, and for what. */
+const placeRows = (b: System) => new Map((b.diagram?.cards ?? []).filter(isPlace).flatMap((c) => (c.rows ?? []).flatMap((r): [string, PlaceField][] => { const is = placeField(c, r as never); return is ? [[r.id, is]] : []; })));
+
 /** What there is to fill in for one of these, each with what it starts as. */
 export function blanksOf(bundle: object, entity: string): Blank[] {
-  const starts = startsAs(bundle, entity), blank = blanksIn(bundle);
-  return Object.entries(fieldsOf((bundle as System).kinds ?? {}, entity)).map(([key, f]) => blank(key, called(f, key), holdsIn(f), starts[key]));
+  const starts = startsAs(bundle, entity), blank = blanksIn(bundle), places = placeRows(bundle as System);
+  return Object.entries(fieldsOf((bundle as System).kinds ?? {}, entity)).map(([key, f]) => ({ ...blank(key, called(f, key), holdsIn(f), starts[key]), ...(f.row && places.has(f.row) ? { place: places.get(f.row)! } : {}) }));
 }
 /** What an input of a condition is given, by its type: a value, one of World's things, or one of the app's own that the app gives it. */
 export function inputBlank(bundle: object, i: { id: string; name: string; type: string }): Blank {
@@ -114,6 +119,7 @@ const says: Record<NonNullable<Blank["type"]>, string> = { number: "a number", t
 /** Why a field can't have this, if it can't. */
 function problemOf(b: Blank, v: unknown): string | undefined {
   if (v == null) return undefined;
+  if (b.place === "scale" && typeof v === "number" && v <= 0) return `${b.label} has to be more than 0.`;
   if (!b.type) return `${b.label} can't be filled in here yet.`;
   if (b.type === "condition") return isCondition(v) ? undefined : `${b.label} has to be a condition.`;
   const fits = (x: unknown) => (b.type === "number" ? Number.isFinite(x) : b.type === "yes-no" ? typeof x === "boolean" : b.type === "dice" ? isDice(x) : typeof x === "string" && (b.type === "text" || isPicked(b) || b.choices.includes(x)));
@@ -245,6 +251,19 @@ export function cantPick(bundle: object, h: Held, held: Held[]): string | undefi
   const fits = filledIn(bundle, h.is, h.values, held), blanks = blanksOf(bundle, h.is), all = picksIn(bundle, h.is, h.values), kept = picksIn(bundle, h.is, fits);
   const gone = all.find((p) => !kept.some((q) => q.key === p.key && q.id === p.id && q.at === p.at) && !(p.asks ? false : kept.some((q) => q.key === p.key && q.id === p.id)));
   if (gone) { const b = blanks.find((x) => x.key === gone.key)!; return `${b.label} has something that isn't ${b.type === "media" ? "in Media" : `the world's to put there`}.`; }
+  const twice = levelTwice(bundle, h, blanks, held);
+  if (twice) return twice;
   const now = [...held.filter((x) => x.id !== h.id), h], thing = resolved(bundle, now).pick(h, alone(bundle, h, now));
   return [...new Set(kept.map((p) => p.key))].flatMap((k) => badField(bundle as never, h.is, k, thing[k]) ?? [])[0];
+}
+/** Why a location can't have these levels, if it can't: a level is only ever at one location, and there once. */
+function levelTwice(bundle: object, h: Held, blanks: Blank[], held: Held[]): string | undefined {
+  const levels = (x: Held, of = blanksOf(bundle, x.is)) => of.filter((b) => b.place === "levels").flatMap((b) => { const v = x.values[b.key]; return Array.isArray(v) ? (v as string[]) : []; });
+  const mine = levels(h, blanks), called = (id: string) => { const x = held.find((y) => y.id === id); return x ? calledIn(bundle, x) : "That"; };
+  for (const [i, id] of mine.entries()) {
+    if (mine.indexOf(id) !== i) return `${called(id)} is here twice.`;
+    const other = held.find((x) => x.id !== h.id && levels(x).includes(id));
+    if (other) return `${called(id)} is already a level of ${calledIn(bundle, other)}.`;
+  }
+  return undefined;
 }

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { HeldAsks, HeldBlank, HeldList } from "@wanderlust/contracts";
+import { downOf, far, roundLength } from "../lib/level-scale";
 import { givesFor, goesToo, nameIn, wayTo, pickedBy, picksFor, typedFrom, valuesFrom } from "../lib/held.ts";
 
 const blank = (key: string, type: HeldBlank["type"], more: Partial<HeldBlank> = {}): HeldBlank => ({ key, label: key, type, holds: "", choices: [], many: false, keys: null, starts: null, from: [], of: [], ...more });
@@ -60,4 +61,14 @@ test("what lives in another thing is found from it, called by it when it has no 
   assert.deepEqual([wayTo(lists, "a").map((x) => x.id), nameIn(lists, all[0]!), nameIn(lists, all[1]!), nameIn(lists, all[4]!)], [["w", "r", "m"], "Map (Faerun)", "Map", "Street"]);
   assert.deepEqual([goesToo(lists, "r").map((x) => x.id), goesToo(lists, "s")], [["m", "s", "a"], []]);
   assert.deepEqual(picksFor(lists, can[0]!.blanks).map!.map((x) => x.name), ["Map", "Map (Faerun)"]);
+});
+
+test("a location is offered its own levels and those at no other", () => {
+  const levels = blank("levels", "pick", { of: ["level"], holds: "Level", many: true, place: "levels" }), t = (id: string, is: string, values = {}) => ({ id, in: "*", is, what: is, name: id, revision: 1, values, onMaps: [] });
+  const lists: HeldList[] = [{ key: "*", label: "", can: [{ id: "place", name: "Location", onMap: false, blanks: [levels] }], things: [t("town", "place", { levels: ["street"] }), t("fort", "place", { levels: ["yard"] }), t("street", "level"), t("yard", "level"), t("spare", "level")] }];
+  assert.deepEqual([picksFor(lists, [levels], "town").levels!.map((x) => x.id), picksFor(lists, [levels]).levels!.map((x) => x.id)], [["spare", "street"], ["spare"]]);
+});
+
+test("a level's picture measures by how far across it is", () => {
+  assert.deepEqual([downOf(120, { width: 3000, height: 2000 }), [0.7, 1, 9.9, 23, 140, 5000].map(roundLength), far(80, "ft"), far(1234.56, "m")], [80, [0.5, 1, 5, 20, 100, 5000], "80 ft", "1,234.6 m"]);
 });

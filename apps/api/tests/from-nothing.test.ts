@@ -37,20 +37,20 @@ const justWentDown = { name: "Just went down", examples: [], inputs: [{ id: "cre
     { id: "now", kind: "compare", op: "<=", x: 300, y: 0, in: [{ from: "health" }, { value: 0 }] }, { id: "was", kind: "compare", op: ">", x: 300, y: 200, in: [{ from: "inputs", port: "before" }, { value: 0 }] },
     { id: "both", kind: "all", x: 600, y: 0, in: [{ from: "now" }, { from: "was" }] }, { id: "result", kind: "result", x: 900, y: 0, in: [{ from: "both" }] }] } };
 
-test("a new system has Platform, User, System, World, Campaign and Run in it, connected, and nothing else; one drawn under those names is that one", async () => {
+test("a new system has Platform, User, System, World, Campaign, Run, Location and Level in it, connected, and nothing else; one drawn under those names is that one", async () => {
   const s = await start();
   try {
-    const built = ["User: ", "System: ", "World: system", "Campaign: world", "Run: campaign"].sort();
+    const built = ["User: ", "System: ", "World: system", "Campaign: world", "Run: campaign", "Location: levels", "Level: picture scale"].sort();
     const empty = (v: any) => assert.deepEqual([v.kinds.map((k: any) => `${k.name}: ${k.fields.map((f: any) => f.name).join(" ")}`).sort(), v.attributes, v.enums, v.conditions, v.filters, v.formulas, v.rules, v.written], [built, [], [], [], [], [], [], []]);
     empty(s.sys);
-    assert.deepEqual(s.sys.vocabulary.types.map((x: any) => x.canvas), ["Number", "Text", "Boolean", "Dice formula", "Position", ...["User", "System", "World", "Campaign", "Run"], "Number[]", "Text[]", "Boolean[]", "Dice formula[]", "Position[]", ...["User[]", "System[]", "World[]", "Campaign[]", "Run[]"]], "plain types and those");
+    assert.deepEqual(s.sys.vocabulary.types.map((x: any) => x.canvas), ["Number", "Text", "Boolean", "Dice formula", "Position", ...["User", "System", "World", "Campaign", "Run", "Location", "Level"], "Number[]", "Text[]", "Boolean[]", "Dice formula[]", "Position[]", ...["User[]", "System[]", "World[]", "Campaign[]", "Run[]", "Location[]", "Level[]"]], "plain types and those");
     const b = await s.stored();
     assert.deepEqual([b.lists, b.formulas, Object.keys(b.events), b.rules, b.specs, b.dice], [{}, {}, ["app-run-characterJoined", "app-run-stateChanged", "platform-worldReady"], [], [], undefined]);
     // Player isn't one of the app's, so it's an ordinary entity.
     await s.draw(doc([creature([], "Player"), { ...creature([], "World"), id: "c2" }]));
     const names = (v: any) => v.kinds.map((k: any) => `${k.id} ${k.name}: ${k.fields.map((f: any) => f.name).join(" ")}`);
-    assert.deepEqual(names(await s.ok(`/systems/${s.sys.id}`)), ["app-user User: ", "app-system System: ", "app-campaign Campaign: world", "app-run Run: campaign", "c1 Player: ", "c2 World: system"]);
-    assert.deepEqual(s.sys.diagram.cards.map((c: any) => [c.name, c.app]), [["Player", undefined], ["World", "world"], ["User", "user"], ["System", "system"], ["Campaign", "campaign"], ["Run", "run"], ["Platform", "platform"]]);
+    assert.deepEqual(names(await s.ok(`/systems/${s.sys.id}`)), ["app-user User: ", "app-system System: ", "app-campaign Campaign: world", "app-run Run: campaign", "app-location Location: levels", "app-level Level: picture scale", "c1 Player: ", "c2 World: system"]);
+    assert.deepEqual(s.sys.diagram.cards.map((c: any) => [c.name, c.app]), [["Player", undefined], ["World", "world"], ["User", "user"], ["System", "system"], ["Campaign", "campaign"], ["Run", "run"], ["Location", "location"], ["Level", "level"], ["Platform", "platform"]]);
     empty(await s.draw(doc([])));
     empty(await s.ok(`/systems/${s.sys.id}`));
   } finally { await s.t.app.close(); }
@@ -117,8 +117,8 @@ test("the app's four from before are these now, with what was drawn on them, and
       rows: app === "world" ? [port("o", "Fields", "owner", "Player", { app: true, fieldType: { kind: "entity", id: "app-player" } }), port("m", "Fields", "mood", "Number", { fieldType: { kind: "primitive", name: "Number" } })] : [] }));
     await s.draw(doc(old));
     const now = async () => (await s.ok(`/systems/${s.sys.id}`)).diagram.cards.map((c: any) => `${c.id} ${c.app}: ${c.rows.filter((r: any) => r.group === "Fields").map((r: any) => r.name).join(" ")}`).slice(0, -1);
-    assert.deepEqual(await now(), ["app-world world: system owner mood", "app-campaign campaign: world", "app-instance run: campaign", "app-player user: ", "app-system system: "]);
+    assert.deepEqual(await now(), ["app-world world: system owner mood", "app-campaign campaign: world", "app-instance run: campaign", "app-player user: ", "app-system system: ", "app-location location: levels", "app-level level: picture scale"]);
     await s.draw(doc([]));
-    assert.deepEqual(await now(), ["app-user user: ", "app-system system: ", "app-world world: system", "app-campaign campaign: world", "app-run run: campaign"]);
+    assert.deepEqual(await now(), ["app-user user: ", "app-system system: ", "app-world world: system", "app-campaign campaign: world", "app-run run: campaign", "app-location location: levels", "app-level level: picture scale"]);
   } finally { await s.t.app.close(); }
 });

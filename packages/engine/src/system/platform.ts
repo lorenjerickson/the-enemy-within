@@ -3,15 +3,21 @@
  * and runs that the app's own screens are about. They come connected: a world knows its system, a campaign its world and a
  * run its campaign. The designer adds what they like to them, and can't rename them or take them off. Opening a world tells
  * it it's ready, and a run is told of each character that joins it, and that something in it has changed. What anything in the game is stays the designer's.
+ * Location and Level are too, because the engine draws levels and measures on them. The world has as many as the GM makes: the
+ * engine only relies on a location's levels, and a level's picture and how far across that is.
  */
 import { canBeOnMap, onlyOnMap } from "./kinds.ts";
-type Type = { kind: string; id?: string; of?: { kind: string; id?: string } | string[] };
+type Type = { kind: string; id?: string; name?: string; of?: { kind: string; id?: string } | string[] };
 type Row = { id: string; group: string; name: string; type: string; fieldType?: Type; event?: string; app?: true; ref?: string; comes?: string };
 type Card = { id: string; name: string; kind: string; app?: string; kindOf?: string; onMap?: boolean; stands?: string; position: { x: number; y: number }; rows: Row[]; publish?: { event: string }; mutation?: { field?: string } };
 type Drawing = { cards: object[] } | undefined;
 
 export const PLATFORM = "platform", WORLD_READY = "platform-worldReady";
 export type BuiltIn = "user" | "system" | "world" | "campaign" | "run";
+/** Where the game happens. The GM makes these, as they make anything else the world has. */
+export type Place = "location" | "level";
+/** What the engine reads of them. */
+export type PlaceField = "levels" | "picture" | "scale";
 /** `was`: what a system from before had for it, by its mark then or by its name. `knows`: what it's connected to. `held`: Platform's list of them. */
 const BUILT: { is: BuiltIn; name: string; mark?: string; was: string[]; knows?: BuiltIn; held?: string }[] = [
   { is: "user", name: "User", mark: "player", was: ["user"], held: "platform-users" }, { is: "system", name: "System", was: ["system"], held: "platform-systems" },
@@ -19,17 +25,21 @@ const BUILT: { is: BuiltIn; name: string; mark?: string; was: string[]; knows?: 
   { is: "run", name: "Run", mark: "instance", was: ["run", "campaign instance"], knows: "campaign", held: "platform-campaignInstances" },
 ];
 /** What each is called. */
-export const BUILT_NAMES = Object.fromEntries(BUILT.map((b) => [b.is, b.name])) as Record<BuiltIn, string>;
-export const isBuiltIn = (c: { app?: string }): boolean => c.app === PLATFORM || BUILT.some((b) => b.is === c.app);
+export const BUILT_NAMES = { ...Object.fromEntries(BUILT.map((b) => [b.is, b.name])), location: "Location", level: "Level" } as Record<BuiltIn | Place, string>;
+export const isPlace = (c: { app?: string }): boolean => c.app === "location" || c.app === "level";
+export const isBuiltIn = (c: { app?: string }): boolean => c.app === PLATFORM || isPlace(c) || BUILT.some((b) => b.is === c.app);
+/** What the engine reads a field of a location or a level for, if it does. */
+export const placeField = (c: { app?: string }, r: { app?: true; group: string; fieldType?: { kind: string; name?: string } }): PlaceField | undefined =>
+  !r.app || r.group !== "Fields" ? undefined : c.app === "location" ? "levels" : c.app !== "level" ? undefined : r.fieldType?.name === "Media" ? "picture" : "scale";
 const of = (is: string | undefined) => BUILT.find((b) => b.is === is);
 /** What the app put on one of them: it stays as it is. */
-export const isAppRow = (c: { app?: string }, r: { app?: true; name: string; group: string }): boolean => !!r.app && isBuiltIn(c) && (r.group === "Publishes" || of(c.app)?.knows === r.name);
+export const isAppRow = (c: { app?: string }, r: { app?: true; name: string; group: string }): boolean => !!r.app && isBuiltIn(c) && (r.group === "Publishes" || of(c.app)?.knows === r.name || !!placeField(c, r));
 
 const JOINED = "characterJoined", CHANGED = "stateChanged", plain = (s: string) => s.trim().toLowerCase(), bare = (s: string) => plain(s).replace(/[^a-z]/g, "");
 /** The entity a system from before said it was, on its Platform. */
 const chosen = (cards: Card[], held: string | undefined) => { const t = held && cards.find((c) => c.app === PLATFORM)?.rows.find((r) => r.id === held)?.fieldType?.of; return t && !Array.isArray(t) ? cards.find((c) => c.id === t.id && c.kind === "entity") : undefined; };
 /** The entity a system has for one of them, and which of its fields the app fills in. One nobody has opened since it was made may have it the old way. */
-export function builtIn(diagram: Drawing, is: BuiltIn | "player"): { id: string; fills: string[] } | undefined {
+export function builtIn(diagram: Drawing, is: BuiltIn | Place | "player"): { id: string; fills: string[] } | undefined {
   const cards = (diagram?.cards ?? []) as Card[], b = of(is), card = (b && chosen(cards, b.held)) ?? cards.find((c) => c.app === is) ?? (b?.mark ? cards.find((c) => c.app === b.mark) : undefined);
   return card && { id: card.id, fills: card.rows.filter((r) => r.app && r.group !== "Publishes").map((r) => r.name) };
 }
@@ -49,6 +59,27 @@ export function carried(diagram: Drawing): { id: string; parts: { name: string; 
   return [{ id: WORLD_READY, parts: [{ name: "world", type: called("world") }, { name: "gmUser", type: called("user") }] },
     ...(changed ? [{ id: changed, parts: [{ name: "run", type: called("run") }] }] : []),
     ...(joined ? [{ id: joined, parts: [{ name: "run", type: called("run") }, ...(who ? [{ name: "character", type: who.name }] : [])] }] : [])];
+}
+/** Puts Location and Level on it. One the designer had drawn for it is that one: a "Level" of their own is only when a place has many of them, since it can as well be a character's. */
+function putPlaces(cards: Card[], at: { x: number; y: number }, inPlay: (c: Card) => boolean, taken: (name: string) => boolean) {
+  const drawn = cards.filter((c) => c.kind === "entity" && (!c.app || isPlace(c)) && !inPlay(c)), called = (name: string) => drawn.find((c) => !c.app && plain(c.name) === name);
+  const many = (r: Row, c: Card) => (r.fieldType ? r.fieldType.kind === "list" && !Array.isArray(r.fieldType.of) && r.fieldType.of?.id === c.id : r.ref === c.id && r.type.endsWith("[]"));
+  const add = (is: Place, x: number): Card => { const card: Card = { id: "app-" + is, name: ["", "Map "].map((b) => b + BUILT_NAMES[is]).find((n) => !taken(n)) ?? BUILT_NAMES[is] + " on a map", kind: "entity", app: is, position: { x: at.x + x, y: at.y }, rows: [] }; cards.push(card); return card; };
+  const location = drawn.find((c) => c.app === "location") ?? called("location") ?? add("location", 0), old = called("level");
+  const level = drawn.find((c) => c.app === "level") ?? called("map level") ?? (old && drawn.some((c) => (c === location || plain(c.name) === "map") && c.rows.some((r) => many(r, old))) ? old : undefined) ?? add("level", 390);
+  location.app = "location"; level.app = "level";
+  const free = (c: Card, names: string[]) => names.find((n) => !c.rows.some((r) => plain(r.name) === plain(n)))!;
+  /** The app's row for one of these fields: the one it was, or one of the designer's that's just that, by its own name. */
+  const keep = (c: Card, is: PlaceField, fits: (r: Row) => boolean, names: string[], type: Pick<Row, "type" | "fieldType">) => {
+    const could = c.rows.filter((r) => ["Fields", "Attributes", "Relationships"].includes(r.group) && fits(r)), had = could.find((r) => placeField(c, r) === is) ?? could.find((r) => /background|picture|image|map/.test(plain(r.name))) ?? could[0];
+    for (const r of c.rows) if (r !== had && placeField(c, r) === is) delete r.app;
+    if (!had) c.rows.push({ id: `app-${c.app}-${is}`, group: "Fields", name: free(c, names), ...type, app: true });
+    else { const { ref: _, ...rest } = had; c.rows[c.rows.indexOf(had)] = { ...rest, group: "Fields", ...type, app: true }; }
+  };
+  const media = (r: Row) => r.fieldType?.name === "Media", scale = (r: Row) => r.fieldType?.name === "Number" && plain(r.name) === "scale";
+  keep(location, "levels", (r) => many(r, level), ["levels", "map levels", "levels of it"], { type: "List of " + level.name, fieldType: { kind: "list", of: { kind: "entity", id: level.id } } });
+  keep(level, "picture", media, ["picture", "map picture", "picture of it"], { type: "Media", fieldType: { kind: "primitive", name: "Media" } });
+  keep(level, "scale", (r) => scale(r) || (!!r.app && r.fieldType?.name === "Number"), ["scale", "map scale", "scale of it"], { type: "Number", fieldType: { kind: "primitive", name: "Number" } });
 }
 const words = (parts: { name: string; type: string }[]) => parts.map((p) => p.name + ":" + p.type).join(", ");
 
@@ -79,6 +110,7 @@ export function withBuiltIns<D extends { cards: object[] }>(diagram: D): D {
     if (!had) card.rows.unshift(row);
     else if (had.app || ((had.ref === to.id || had.fieldType?.id === to.id) && !cards.some((c) => c.mutation?.field === had.id))) card.rows[card.rows.indexOf(had)] = row;
   }
+  putPlaces(cards, { x: left + BUILT.length * 390, y: top }, inPlay, taken);
   const run = the("run"), said = run.rows.find((r) => r.group === "Publishes" && (r.id === joined || plain(r.name) === plain(JOINED)));
   if (said) Object.assign(said, { name: JOINED, app: true }); else run.rows.push({ id: "app-run-" + JOINED, group: "Publishes", name: JOINED, type: "", app: true });
   // One the designer drew for this before the app had it is that one, by any spelling of its name.

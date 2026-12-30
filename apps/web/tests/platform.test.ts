@@ -13,8 +13,8 @@ const holding = (name: string, card: Card, more = {}) => ({ ...row("Fields", nam
 
 test("a new system has them all, connected, and nothing else", () => {
   const doc = of();
-  assert.deepEqual(doc.cards.map((c) => c.name), ["User", "System", "World", "Campaign", "Run", "Platform"]);
-  assert.deepEqual([the(doc, "user"), the(doc, "system"), the(doc, "world"), the(doc, "campaign"), the(doc, "run")].map(says), [[], [], ["system: System"], ["world: World"], ["campaign: Campaign", "characterJoined: run:Run", "stateChanged: run:Run"]]);
+  assert.deepEqual(doc.cards.map((c) => c.name), ["User", "System", "World", "Campaign", "Run", "Location", "Level", "Platform"]);
+  assert.deepEqual([the(doc, "user"), the(doc, "system"), the(doc, "world"), the(doc, "campaign"), the(doc, "run"), the(doc, "location"), the(doc, "level")].map(says), [[], [], ["system: System"], ["world: World"], ["campaign: Campaign", "characterJoined: run:Run", "stateChanged: run:Run"], ["levels: List of Level"], ["picture: Media", "scale: Number"]]);
   assert.deepEqual(says(the(doc, "platform")), ["users: List of User", "admin: User", "systems: List of System", "worlds: List of World", "worldReady: world:World, gmUser:User", "createWorld: system:System, gmUser:User", "startWorld: world:World"]);
   assert.equal(withOwn(doc), doc);
   for (const c of doc.cards) assert.match(removalProblem(doc, c)!, /is the app’s own, so it can’t be removed/);
@@ -27,6 +27,23 @@ test("one that was drawn already is that one, with all that's on it; an action c
   assert.deepEqual([the(doc, "user").id, the(doc, "world").id], [user.id, world.id]);
   assert.deepEqual(says(the(doc, "world")), ["system: System", "owner: User"]);
   assert.deepEqual([doc.cards.find((c) => c.id === run.id)!.app, the(doc, "run").name], [undefined, "Run 2"]);
+});
+
+test("a Location and a Map Level drawn already are those, and the fields the engine reads are theirs by the names they had", () => {
+  const typed = (name: string, type: string) => ({ ...row("Fields", name, type), fieldType: { kind: "primitive", name: type } }) as never;
+  const level = entity("Map Level", 0, 0, [typed("name", "Text"), typed("backgroundImage", "Media"), typed("scale", "Number")]), map = entity("Map", 0, 0, [{ ...row("Relationships", "levels", "Map Level[]"), ref: level.id } as never]), place = entity("Location", 0, 0, [typed("name", "Text"), { ...row("Relationships", "floors", "Map Level[]"), ref: level.id } as never]);
+  const doc = of([level, map, place]), l = the(doc, "level"), at = the(doc, "location");
+  assert.deepEqual([l.id, l.name, at.id], [level.id, "Level", place.id]);
+  assert.deepEqual([says(l), says(at), says(doc.cards.find((c) => c.id === map.id)!)], [["name: Text", "backgroundImage: Media", "scale: Number"], ["name: Text", "floors: List of Level"], ["levels: Level[]"]]);
+  assert.deepEqual([l.rows.map((r) => isAppRow(l, r)), at.rows.map((r) => isAppRow(at, r)), l.rows.map((r) => r.id)], [[false, true, true], [false, true], level.rows.map((r) => r.id)]);
+  assert.equal(withOwn(doc), doc);
+});
+
+test("a Level that no place has is the designer's own, like a character's", () => {
+  const own = entity("Level", 0, 0, [row("Fields", "bonus", "Number")]), doc = of([own]);
+  assert.deepEqual([doc.cards.find((c) => c.id === own.id)!.app, the(doc, "level").name], [undefined, "Map Level"]);
+  assert.deepEqual(says(the(doc, "location")), ["levels: List of Map Level"]);
+  assert.equal(withOwn(doc), doc);
 });
 
 test("what was chosen on Platform before is the app's own now, its joining event and rule too", () => {

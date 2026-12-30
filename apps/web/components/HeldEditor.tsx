@@ -9,7 +9,9 @@ import { addHeld, removeHeld, saveHeld, saveOwn } from "../app/holds-actions";
 import { typedFrom, valuesFrom, type Typed, type TypedAsk } from "../lib/held";
 import { useConfirm } from "./Confirm";
 import { ConditionField, type Asking } from "./ConditionField";
+import { LevelPicture } from "./LevelPicture";
 import { MediaField } from "./MediaField";
+import { useTokenSpace } from "./SystemLists";
 
 type Choice = { id: string; name: string };
 /** The world's media, and how something new joins it. */
@@ -78,7 +80,7 @@ function about(b: HeldBlank): string | null {
 
 /** One of the things a world holds, or a new one, or (with no `list`) the world itself: the fields its entity has, each by its type. Everything shown is saved. */
 export function HeldEditor({ worldId, here, list, into = null, of, initial, picks, media, asking = null, pickedBy, goes = [] }: { worldId: string; here: string; list: string | null; /** Where a new one is made, when that's in a field and not in a list. */ into?: Exclude<CreateHeld["in"], string> | null; of: Pick<HeldList["can"][number], "id" | "name" | "blanks">; initial: HeldThing | null; picks: Record<string, Choice[]>; media: MediaAsset[]; /** What a condition can be, when a field holds one. */ asking?: Asking | null; /** What has this one picked. */ pickedBy: string[]; /** What else goes with it. */ goes?: string[] }) {
-  const router = useRouter(), confirm = useConfirm();
+  const router = useRouter(), confirm = useConfirm(), { unit } = useTokenSpace();
   const [loaded, setLoaded] = useState(initial);
   const [typed, setTyped] = useState<Typed>(() => typedFrom(of.blanks, initial?.values ?? {}));
   const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
@@ -108,7 +110,9 @@ export function HeldEditor({ worldId, here, list, into = null, of, initial, pick
     });
   };
 
-  return (
+  // A level is seen as it is on the form, saved or not.
+  const at = (place: HeldBlank["place"]) => { const b = of.blanks.find((x) => x.place === place); return b ? String(typed[b.key] ?? "") : undefined; }, picture = at("picture");
+  const form = (
     <form className="flex flex-col gap-4" aria-busy={busy} onSubmit={(e) => { e.preventDefault(); save(); }}>
       <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0">
         <Section title={of.name}>
@@ -120,7 +124,7 @@ export function HeldEditor({ worldId, here, list, into = null, of, initial, pick
             if (b.keys || b.many) return <div key={b.key} className="flex flex-col gap-1.5"><Several b={b} ways={ways} picks={can} media={library} id={id} typed={typed[b.key] as string[]} set={set(b.key)} /></div>;
             if (b.type === "media") return <div key={b.key} className="flex flex-col gap-1.5"><span className="text-label text-fg-secondary">{b.label}</span><Control b={b} picks={can} media={library} value={typed[b.key] as string} set={set(b.key)} /></div>;
             if (b.type === "pick") return <One key={b.key} id={id} label={b.label} b={b} under={null} ways={ways} picks={can} media={library} value={typed[b.key] as string} set={set(b.key)} />;
-            return <Field key={b.key} id={id} label={b.label}><Control b={b} picks={can} media={library} value={typed[b.key] as string} set={set(b.key)} /></Field>;
+            return <Field key={b.key} id={id} label={b.label} hint={b.place === "scale" ? `How many ${unit} across the picture is.` : undefined}><Control b={b} picks={can} media={library} value={typed[b.key] as string} set={set(b.key)} /></Field>;
           })}
         </Section>
       </fieldset>
@@ -130,5 +134,12 @@ export function HeldEditor({ worldId, here, list, into = null, of, initial, pick
         <Button kind="primary" type="submit" disabled={busy || !dirty}>{loaded ? "Save" : `Add ${of.name}`}</Button>
       </div>
     </form>
+  );
+  if (picture === undefined) return form;
+  return (
+    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <LevelPicture url={assets.find((a) => a.id === picture)?.url ?? null} across={Number(at("scale")) || null} unit={unit} />
+      {form}
+    </div>
   );
 }

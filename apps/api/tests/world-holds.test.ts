@@ -221,7 +221,7 @@ test("a thing is made where it lives: in the world's own field, then in that thi
     const put = async (thing: string | null, field: string, is: string, values: object, status = 201) => { const r = await call("", "POST", { in: { thing, field, under: null }, is, values }); assert.equal(r.status, status, JSON.stringify(r.body)); return r.body; };
     const root = await put(null, "location", "place", { name: "Sword Coast" }), town = await put(root.id, "locations", "place", { name: "Town" }), map = await put(root.id, "map", "plan", {}), street = await put(map.id, "levels", "level", { name: "Street" }), cellar = await put(map.id, "levels", "level", { name: "Cellar" });
     const loose = async () => (await call("/loose")).body, thing = async (id: string) => (await loose()).things.find((t: any) => t.id === id);
-    assert.deepEqual([(await call("")).body, (await call("/own")).body.own.thing.values.location, (await thing(root.id)).values, (await thing(map.id)).values.levels], [[], root.id, { name: "Sword Coast", locations: [town.id], map: map.id }, [street.id, cellar.id]]);
+    assert.deepEqual([(await call("")).body, (await call("/own")).body.own.thing.values.location, (await thing(root.id)).values, (await thing(map.id)).values.levels], [[], root.id, { name: "Sword Coast", locations: [town.id], map: map.id, levels: null }, [street.id, cellar.id]]);
     assert.deepEqual([root.in, root.what, map.name], ["*", "Location", "Map"]);
     assert.equal((await s.t.call(w + "/start", s.gm, { method: "POST", json: {} })).body.world.values.find((v: any) => v.name === "Location").words, "Sword Coast");
     for (const [at, field, is, why] of [[null, "location", "place", /already has one/], [root.id, "locations", "level", /can't have one of those/], [root.id, "name", "place", /no such field/]] as const) assert.match((await put(at, field, is, {}, 400)).message, why);
@@ -236,5 +236,30 @@ test("a thing is made where it lives: in the world's own field, then in that thi
     assert.equal((await thing(root.id)).values.map, null);
     assert.equal((await call("/" + root.id, "DELETE", undefined, (await thing(root.id)).revision)).status, 204);
     assert.deepEqual([(await loose()).things, (await call("/own")).body.own.thing.values.location], [[], null]);
+  } finally { await s.t.app.close(); }
+});
+
+test("Location and Level are there without being drawn: a level is at one location, and is measured by more than nothing", async () => {
+  const s = await start();
+  try {
+    const drawn = withBuiltIns(diagram([])) as any, card = (app: string) => drawn.cards.find((c: any) => c.app === app);
+    card("world").rows.push({ id: "w-loc", group: "Relationships", name: "places", ref: card("location").id, type: "Location[]" }); card("location").rows.push(text("l-name", "name")); card("level").rows.push(text("v-name", "name"));
+    await s.draw(drawn);
+    const at = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id + "/holds", [place, level] = [card("location").id, card("level").id];
+    const make = (json: object) => s.t.call(at, s.gm, { method: "POST", json }), change = (t: any, values: object) => s.t.call(`${at}/${t.id}`, s.gm, { method: "PATCH", ifMatch: t.revision, json: { values } });
+    const [town, fort] = [(await make({ in: "places", is: place, values: { name: "Town" } })).body, (await make({ in: "places", is: place, values: { name: "Fort" } })).body];
+    const street = await make({ in: { thing: town.id, field: "levels", under: null }, is: level, values: { name: "Street", scale: 120 } });
+    assert.equal(street.status, 201, JSON.stringify(street.body));
+    const loose = (await s.t.call(at + "/loose", s.gm)).body;
+    assert.deepEqual([loose.can.find((c: any) => c.id === level).blanks.map((b: any) => [b.label, b.type, b.place]), loose.can.find((c: any) => c.id === place).blanks.map((b: any) => [b.label, b.place])], [[["Picture", "media", "picture"], ["Scale", "number", "scale"], ["Name", "text", undefined]], [["Levels", "levels"], ["Name", undefined]]]);
+    for (const [t, values, why] of [[fort, { name: "Fort", levels: [street.body.id] }, "Street is already a level of Town."], [street.body, { name: "Street", scale: 0 }, "Scale has to be more than 0."]] as const) {
+      const r = await change(t, values);
+      assert.deepEqual([r.status, r.body.message], [400, why]);
+    }
+    const now = (await s.t.call(at, s.gm)).body[0].things.find((t: any) => t.id === town.id);
+    assert.equal((await change(now, { name: "Town", levels: [street.body.id, street.body.id] })).body.message, "Street is here twice.");
+    // Taken out of one, it can go to another.
+    assert.equal((await change(now, { name: "Town", levels: [] })).status, 200);
+    assert.equal((await change(fort, { name: "Fort", levels: [street.body.id] })).status, 200);
   } finally { await s.t.app.close(); }
 });
