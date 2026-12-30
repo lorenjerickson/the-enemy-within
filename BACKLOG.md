@@ -6,7 +6,7 @@
 
 ## System diagrams · 2026-12-24
 
-**Grants is called Granted Actions.** Loren, 2026-12-29: "make the label Granted Actions and you've got a deal". The part of an entity on the domain canvas, its filter and the guide; what's stored keeps its name. Built on `slice/granted-actions`, not merged.
+**Grants is called Granted Actions.** Loren, 2026-12-29: "make the label Granted Actions and you've got a deal". The part of an entity on the domain canvas, its filter and the guide; what's stored keeps its name. Merged into local main 2026-12-29 on Loren's "merge it" (`bc2e5bd8`), not pushed.
 - Known: Loren may push back on it later: "there's no way to model an action on the canvas right now".
 
 **"Can be on a map" is a checkbox.** Loren, 2026-12-29: ""on a map" values don't make sense", then "yes, a checkbox makes sense". Any number of entities can have it, and a kind of one has it too. It replaces choosing which of a run's tokens or areas an entity stands in for. Merged into local main 2026-12-29 on Loren's "merge it" (`8e69b8c5`), not pushed.
