@@ -3,6 +3,7 @@ import { ChangeHeld, CreateHeld, IF_MATCH, type HeldAsks, type HeldList, type He
 import type { ArtifactId } from "@wanderlust/domain";
 import { WORLDS_OWN, blanksOf, cantFill, cantPick, filledIn, inputBlank, inLibrary, inLists, isPicked, picksIn, worldLists, worldsOwn, calledIn, goesWith, inNone, LIVES, ownEntities, type Held } from "@wanderlust/engine/system/held-by-world";
 import { gatherConditions, vocabularyOf } from "@wanderlust/engine/system/conditions";
+import { copiesFor, isTemplate, leftBy, renamed } from "@wanderlust/engine/system/templates";
 import { systemConditions } from "@wanderlust/engine/system/held-conditions";
 import { invalid, listMedia, notFound, type FoldedArtifact, type LinkInput, type WorldScope } from "@wanderlust/services";
 import { signed } from "./auth/guard.ts";
@@ -15,8 +16,8 @@ import { systemOf, type PlayedSystem } from "./system.ts";
  * and fills in their fields. Nothing here knows what any of them is. What one has of another is a link to it (D14a), one
  * for each field and thing, saying where in the field it is.
  */
-type Kept = Held & { revision: number };
-const PICKED = "holds:", ASKED = "asks:";
+type Kept = Held & { revision: number; /** What it's a copy of. */ source?: string };
+const PICKED = "holds:", ASKED = "asks:", SOURCE = "source";
 /** The field a link is what's picked in, if it's one of those. */
 const fieldOf = (kind: string) => [PICKED, ASKED].flatMap((p) => (kind.startsWith(p) ? [kind.slice(p.length)] : []))[0];
 const keptOf = (a: FoldedArtifact<"thing">): Kept => {
@@ -33,7 +34,7 @@ const keptOf = (a: FoldedArtifact<"thing">): Kept => {
     const key = l.kind.slice(ASKED.length), c = asked[key] ?? a.fields.values[key];
     if (given(c)) asked[key] = { ...(c as object), with: { ...given(c), ...Object.fromEntries((l.attrs as { at: string[] }).at.map((k) => [k, l.to])) } };
   }
-  return { id: a.id, in: a.fields.in, is: a.fields.is, values: { ...a.fields.values, ...picked, ...asked }, revision: a.base };
+  return { id: a.id, in: a.fields.in, is: a.fields.is, values: { ...a.fields.values, ...picked, ...asked }, revision: a.base, source: a.links.find((l) => l.kind === SOURCE)?.to };
 };
 /** What's picked, as the links to keep. */
 const linksOf = (system: PlayedSystem, is: string, values: Record<string, unknown>): LinkInput[] => {
@@ -54,7 +55,10 @@ export const heldIn = async (repos: Repos, s: WorldScope): Promise<Kept[]> => {
 const nameOf = (system: PlayedSystem, h: Held) => (h.in === WORLDS_OWN ? worldsOwn(system.bundle)?.name : undefined) ?? calledIn(system.bundle, h);
 const view = (system: PlayedSystem, h: Kept, all: Kept[], onMaps: string[] = []): HeldThing =>
   ({ id: h.id, is: h.is, onMaps, what: h.in === WORLDS_OWN ? nameOf(system, h) : ownEntities(system.bundle).find((c) => c.id === h.is)?.name ?? "",
-    in: h.in === WORLDS_OWN || inNone(system.bundle, [h]).length ? LIVES : h.in, name: nameOf(system, h), revision: h.revision, values: filledIn(system.bundle, h.is, h.values, all) as HeldThing["values"] });
+    in: h.in === WORLDS_OWN || inNone(system.bundle, [h]).length ? LIVES : h.in, name: nameOf(system, h), revision: h.revision, values: filledIn(system.bundle, h.is, h.values, all) as HeldThing["values"],
+    ...(isTemplate(system.bundle, h.is) ? { template: true as const } : {}), ...sourceOf(system, h, all) });
+/** What it was made from, while the world still has that. */
+const sourceOf = (system: PlayedSystem, h: Kept, all: Kept[]): Pick<HeldThing, "source"> => { const from = h.source && all.find((x) => x.id === h.source); return from ? { source: { id: from.id, name: nameOf(system, from) } } : {}; };
 const ifMatch = (req: unknown): number => {
   const raw = ((req as { headers: Record<string, string | undefined> }).headers[IF_MATCH] ?? "").replace(/"/g, "").trim();
   if (!/^\d+$/.test(raw)) throw invalid("Name the revision you changed in If-Match.");
@@ -156,23 +160,49 @@ export class WorldHoldsController {
     const having = (id: string) => ({ ...now, [b.key]: b.keys ? { ...(was as object | null), [at.under!]: id } : b.many ? [...((was as unknown[] | null) ?? []), id] : id });
     const mine = Object.keys(now).filter((k) => at.thing !== null || own!.blanks.some((x) => x.key === k)), values = (id: string) => Object.fromEntries(Object.entries(having(id)).filter(([k]) => mine.includes(k)));
     // It has to go there before it's made.
-    const list = worldLists(system.bundle).find((l) => l.can.some((c) => c.id === h.is))?.key ?? LIVES, bad = cantFill(system.bundle, h.is, h.values) ?? cantPick(system.bundle, { ...owner, values: values("new") }, [...all, { id: "new", in: list, ...h, revision: 0 }]);
+    // A template made here is this one's own, not one for others to be copied from.
+    const list = (isTemplate(system.bundle, h.is) ? undefined : worldLists(system.bundle).find((l) => l.can.some((c) => c.id === h.is)))?.key ?? LIVES, bad = cantFill(system.bundle, h.is, h.values) ?? cantPick(system.bundle, { ...owner, values: values("new") }, [...all, { id: "new", in: list, ...h, revision: 0 }]);
     if (bad) throw invalid(bad);
     const made = await this.made(s, system, all, { in: list, ...h }), held = [...all, { id: made.id, in: list, ...h, revision: made.revision }];
     try {
       await (owner.id ? this.saved(s, system, held, owner.id, owner.revision, values(made.id)) : this.made(s, system, held, { in: WORLDS_OWN, is: owner.is, values: values(made.id) }));
     } catch (e) {
-      await this.repos.authoring.remove(s, "thing", made.id as ArtifactId, made.revision);
-      this.announce(s, made.id, made.revision + 1, true);
+      await this.unmake(s, [made]);
       throw e;
     }
     return made;
   }
+  private async unmake(s: WorldScope, things: { id: string; revision: number }[]) {
+    for (const x of things) {
+      await this.repos.authoring.remove(s, "thing", x.id as ArtifactId, x.revision);
+      this.announce(s, x.id, x.revision + 1, true);
+    }
+  }
+  /** Does this with what's to be kept once each template chosen in it is a copy of its own. If it can't be, the copies go again. */
+  private async withCopies<T>(s: WorldScope, system: PlayedSystem, all: Kept[], h: Held, keep: (values: Held["values"], all: Kept[]) => Promise<T>): Promise<T> {
+    this.kept(system, h, all);
+    const { values, copies } = copiesFor(system.bundle, all, h), ids = new Map<string, string>(), made: Kept[] = [];
+    try {
+      for (const c of copies) {
+        const own = { in: LIVES, is: c.is, values: renamed(system.bundle, c.is, c.values, ids) }, { name, values: plain, links } = this.kept(system, { id: "", ...own }, [...all, ...made]);
+        const x = await this.repos.authoring.create(s, { kind: "thing", fields: { name, in: own.in, is: own.is, values: plain }, links: [...links, { kind: SOURCE, to: c.from as ArtifactId }] });
+        ids.set(c.id, x.id);
+        made.push(keptOf(x));
+        this.announce(s, x.id, x.base);
+      }
+      return await keep(renamed(system.bundle, h.is, values, ids), [...all, ...made]);
+    } catch (e) {
+      await this.unmake(s, made.reverse());
+      throw e;
+    }
+  }
   private async made(s: WorldScope, system: PlayedSystem, all: Kept[], h: Omit<Held, "id">): Promise<HeldThing> {
-    const { name, values, links } = this.kept(system, { id: "", ...h }, all);
-    const made = await this.repos.authoring.create(s, { kind: "thing", fields: { name, in: h.in, is: h.is, values }, links });
-    this.announce(s, made.id, made.base);
-    return view(system, keptOf(made), all);
+    return this.withCopies(s, system, all, { id: "", ...h }, async (own, all) => {
+      const { name, values, links } = this.kept(system, { id: "", ...h, values: own }, all);
+      const made = await this.repos.authoring.create(s, { kind: "thing", fields: { name, in: h.in, is: h.is, values }, links });
+      this.announce(s, made.id, made.base);
+      return view(system, keptOf(made), all);
+    });
   }
 
   @Patch(":id")
@@ -184,12 +214,18 @@ export class WorldHoldsController {
   private async saved(s: WorldScope, system: PlayedSystem, held: Kept[], id: string, base: number, values: Held["values"]): Promise<HeldThing> {
     const now = await this.repos.authoring.get(s, "thing", id as ArtifactId);
     if (!now) throw notFound();
-    const next = this.kept(system, { ...keptOf(now), values }, held);
-    // What isn't on its form, because the system has no field for it any more, stays as it was; what's gone from the world doesn't.
-    const others = now.links.filter((l) => !next.picks.has(fieldOf(l.kind) ?? "") && held.some((h) => h.id === l.to)).map(({ kind, to, attrs }) => ({ kind, to, attrs }) as LinkInput);
-    const changed = await this.repos.authoring.revise(s, "thing", id as ArtifactId, base, { fields: { name: next.name, values: { ...now.fields.values, ...next.values } }, links: [...others, ...next.links] });
-    this.announce(s, changed.id, changed.base);
-    return view(system, keptOf(changed), held);
+    const was = keptOf(now);
+    return this.withCopies(s, system, held, { ...was, values }, async (own, held) => {
+      const next = this.kept(system, { ...was, values: own }, held);
+      // What isn't on its form, because the system has no field for it any more, stays as it was; what's gone from the world doesn't.
+      const others = now.links.filter((l) => !next.picks.has(fieldOf(l.kind) ?? "") && held.some((h) => h.id === l.to)).map(({ kind, to, attrs }) => ({ kind, to, attrs }) as LinkInput);
+      const changed = await this.repos.authoring.revise(s, "thing", id as ArtifactId, base, { fields: { name: next.name, values: { ...now.fields.values, ...next.values } }, links: [...others, ...next.links] });
+      this.announce(s, changed.id, changed.base);
+      // A copy is only for what it was made for, so one that's taken out is gone.
+      const left = leftBy(system.bundle, held, was, keptOf(changed));
+      await this.unmake(s, held.filter((x) => left.includes(x.id)));
+      return view(system, keptOf(changed), held.filter((x) => !left.includes(x.id)));
+    });
   }
 
   @Delete(":id")
@@ -200,10 +236,7 @@ export class WorldHoldsController {
     await this.repos.authoring.remove(s, "thing", id as ArtifactId, base);
     this.announce(s, id, base + 1, true);
     // What lives only in it goes with it.
-    for (const h of all.filter((x) => inside.includes(x.id))) {
-      await this.repos.authoring.remove(s, "thing", h.id as ArtifactId, h.revision);
-      this.announce(s, h.id, h.revision + 1, true);
-    }
+    await this.unmake(s, all.filter((x) => inside.includes(x.id)));
     // None of them is on any map any more either.
     for (const p of (await this.placed(s)).filter((x) => x.thing === id || inside.includes(x.thing))) {
       await this.repos.authoring.remove(s, "placement", p.id, p.base);

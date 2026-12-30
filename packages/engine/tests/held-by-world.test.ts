@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { copiesFor, isTemplate, leftBy } from "../src/system/templates.ts";
 import { goesWith, inNone, LIVES, blanksOf, cantFill, cantPick, filledIn, fillWorld, inLibrary, inLists, worldLists, worldsOwn, WORLDS_OWN } from "../src/system/held-by-world.ts";
 import { entityOf } from "../src/system/on-the-map.ts";
 
@@ -144,4 +145,22 @@ test("a thing made in another's field is the world's: the rules get that very th
 test("a relationship from World to many is one of its lists, as a list field is", () => {
   const p = { kinds: { world: { name: "World", drawn: true, fields: { heroes: { type: "pc", name: "heroes", link: true, many: true }, chief: { type: "pc", name: "chief", link: true } } }, pc: { name: "Character", drawn: true, fields: {} } }, lists: {}, diagram: { cards: [{ id: "world", app: "world", name: "World", kind: "entity", rows: [] }] } };
   assert.deepEqual([worldLists(p).map((l) => l.key), worldsOwn(p)!.blanks.map((b) => [b.key, b.many])], [["heroes"], [["chief", false]]]);
+});
+
+test("a template is copied when it's chosen, with the templates in it and what's only in it; one that's already the thing's own isn't", () => {
+  const link = (type: string, name: string, many?: true) => ({ type, name, link: true, ...(many ? { many } : {}) });
+  const p = { kinds: { world: { name: "World", drawn: true, fields: { items: link("item", "items", true), beasts: link("beast", "beasts", true) } }, item: { name: "Item", drawn: true, template: true, fields: { name: { type: "text", name: "name" } } }, sword: { name: "Sword", drawn: true, kindOf: "item", fields: {} },
+    beast: { name: "Beast", drawn: true, template: true, fields: { name: { type: "text", name: "name" }, gear: link("item", "gear", true), scores: link("scores", "scores"), lair: link("lair", "lair"), knows: link("skill", "knows") } }, scores: { name: "Scores", drawn: true, fields: { hp: { type: "int", name: "hp" } } }, skill: { name: "Skill", drawn: true, fields: {} }, lair: { name: "Lair", drawn: true, fields: { guards: link("beast", "guards", true) } } },
+    lists: {}, diagram: { cards: [{ id: "world", app: "world", name: "World", kind: "entity", rows: [] }] } };
+  assert.deepEqual(["sword", "item", "skill"].map((k) => isTemplate(p, k)), [true, true, false]);
+  const rusty = one("rusty", "items", "sword", { name: "Rusty" }), bones = one("bones", "beasts", "beast", { name: "Bones", gear: ["rusty"], scores: "sc", lair: null, knows: "sneak" }), sc = one("sc", LIVES, "scores", { hp: 13 }), sneak = one("sneak", LIVES, "skill", {}), wise = one("wise", "beasts", "beast", { knows: "sneak" });
+  const crypt = one("crypt", LIVES, "lair", { guards: ["bones", "bones"] }), held = [rusty, bones, sc, sneak, wise, one("crypt", LIVES, "lair", { guards: [] })];
+  const { values, copies } = copiesFor(p, held, crypt);
+  assert.deepEqual(copies.map((c) => [c.id, c.from, c.is]), [["copy:0", "rusty", "sword"], ["copy:1", "sc", "scores"], ["copy:2", "bones", "beast"], ["copy:3", "rusty", "sword"], ["copy:4", "sc", "scores"], ["copy:5", "bones", "beast"]]);
+  assert.deepEqual([values, copies[2]!.values], [{ guards: ["copy:2", "copy:5"] }, { name: "Bones", gear: ["copy:0"], scores: "copy:1", lair: null, knows: "sneak" }], "what isn't a template and is another's too is the same one");
+  // Its own copy stays as it is, and goes with all that's in it when it's taken out.
+  const mine = one("b2", LIVES, "beast", { name: "Bones", gear: ["r2"] }), r2 = one("r2", LIVES, "sword", {}), had = one("crypt", LIVES, "lair", { guards: ["b2"] }), all = [rusty, bones, sc, sneak, mine, r2, had];
+  assert.deepEqual(copiesFor(p, all, had), { values: { guards: ["b2"] }, copies: [] });
+  assert.deepEqual([leftBy(p, all, had, { ...had, values: { guards: [] } }), leftBy(p, all, had, had)], [["b2", "r2"], []]);
+  assert.deepEqual(leftBy(p, [...all], one("crypt", LIVES, "lair", { guards: ["bones"] }), had), [], "one the GM wrote stays");
 });

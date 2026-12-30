@@ -792,6 +792,8 @@ function finishApplication(doc: Diagram, apply: Card) {
 export const isToken = (c: Card) => canBeOnMap(c) && c.stands !== "hazards" && c.stands !== "triggers";
 /** What makes an entity able to be on a map, when it's something it's a kind of and not itself. */
 export const onMapFrom = (doc: Diagram, card: Card) => lineage(doc.cards, card).slice(1).find(canBeOnMap);
+/** What makes an entity a template, when it's something it's a kind of and not itself. */
+export const templateFrom = (doc: Diagram, card: Card) => lineage(doc.cards, card).slice(1).find((c) => c.template);
 /** Says whether an entity can be on a map. What it was in a run before is kept, and holds again once it can. */
 export function putOnMap(card: Card, can: boolean) {
   delete card.onMap;

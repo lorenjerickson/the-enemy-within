@@ -6,14 +6,13 @@ import type { CreateHeld, HeldBlank, HeldList, HeldThing, MediaAsset } from "@wa
 import { Button, Field, Input, Section, Select } from "@wanderlust/ui";
 import { asWords, nice } from "@wanderlust/engine/system/phrases";
 import { addHeld, removeHeld, saveHeld, saveOwn } from "../app/holds-actions";
-import { typedFrom, valuesFrom, type Typed, type TypedAsk } from "../lib/held";
+import { savedAs, typedFrom, valuesFrom, type Choice, type Typed, type TypedAsk } from "../lib/held";
 import { useConfirm } from "./Confirm";
 import { ConditionField, type Asking } from "./ConditionField";
 import { LevelPicture } from "./LevelPicture";
 import { MediaField } from "./MediaField";
 import { useTokenSpace } from "./SystemLists";
 
-type Choice = { id: string; name: string };
 /** The world's media, and how something new joins it. */
 export type Media = { worldId: string; assets: MediaAsset[]; added: (a: MediaAsset) => void };
 const shown = (v: string) => nice(asWords(v));
@@ -48,6 +47,7 @@ function One({ id, label, b, under, ways, picks, media, value, set }: { id: stri
 
 /** A field that holds several: one for each of an enum's values, or a list. */
 function Several({ b, ways, picks, media, id, typed, set }: { b: HeldBlank; ways: Ways; picks: Choice[]; media: Media; id: string; typed: string[] | Record<string, string>; set: (v: string[] | Record<string, string>) => void }) {
+  const there = picks.filter((p) => !p.own);
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
       <legend className="mb-1.5 p-0 text-label text-fg-secondary">{b.label}</legend>
@@ -61,10 +61,10 @@ function Several({ b, ways, picks, media, id, typed, set }: { b: HeldBlank; ways
             <div key={i} className="flex items-center gap-2">
               <Control aria-label={`${b.label} ${i + 1}`} b={b} picks={picks} media={media} value={v} set={(x) => set((typed as string[]).map((y, n) => (n === i ? x : y)))} />
               {b.type === "pick" && v && <Button type="button" kind="ghost" aria-label={`Open ${b.label} ${i + 1}`} onClick={() => ways.open(v)}>Open</Button>}
-              <Button type="button" kind="ghost" aria-label={`Take out ${b.label} ${i + 1}`} onClick={() => set((typed as string[]).filter((_, n) => n !== i))}>Take out</Button>
+              <Button type="button" kind="ghost" aria-label={`${picks.find((p) => p.id === v)?.own ? "Remove" : "Take out"} ${b.label} ${i + 1}`} onClick={() => set((typed as string[]).filter((_, n) => n !== i))}>{picks.find((p) => p.id === v)?.own ? "Remove" : "Take out"}</Button>
             </div>
           ))}
-          <span className="flex gap-2">{b.type === "pick" && <Button type="button" onClick={() => ways.make(b, null)}>{newOne(b)}</Button>}{(b.type !== "pick" || picks.length > 0) && <Button type="button" onClick={() => set([...(typed as string[]), ""])}>{b.type === "pick" ? "Add one that’s there" : `Add to ${b.label}`}</Button>}</span>
+          <span className="flex gap-2">{b.type === "pick" && <Button type="button" onClick={() => ways.make(b, null)}>{newOne(b)}</Button>}{(b.type !== "pick" || there.length > 0) && <Button type="button" onClick={() => set([...(typed as string[]), ""])}>{b.type === "pick" ? (there.every((p) => p.copy) ? "Add a copy" : "Add one that’s there") : `Add to ${b.label}`}</Button>}</span>
         </>
       )}
     </fieldset>
@@ -90,17 +90,17 @@ export function HeldEditor({ worldId, here, list, into = null, of, initial, pick
   const set = (key: string) => (v: Typed[string]) => { setNote(null); setTyped((t) => ({ ...t, [key]: v })); };
 
   /** Saves what's here, then goes back to where it's listed, or on to `then`. */
-  const save = (then?: (id: string) => string) => start(async () => {
+  const save = (then?: (saved: HeldThing, sent: HeldThing["values"]) => string) => start(async () => {
     const values = valuesFrom(of.blanks, typed, asking?.asks), r = list === null ? await saveOwn(worldId, loaded!, values) : loaded ? await saveHeld(worldId, loaded, values) : await addHeld(worldId, { in: into ?? list, is: of.id, values });
     if (!r.ok) return setNote({ text: r.message, error: true });
-    if (then) return router.push(then(r.value.id));
+    if (then) return router.push(then(r.value, values));
     if (!loaded) return router.push(here);
     setLoaded(r.value);
     setTyped(typedFrom(of.blanks, r.value.values));
     setNote({ text: "Saved." });
   });
-  const things = `/worlds/${worldId}/things`, on = (to: (id: string) => string) => (dirty ? save(to) : router.push(to(loaded!.id)));
-  const ways: Ways = { open: (id) => on(() => `${things}/${id}`), make: (b, under) => on((id) => `${things}/new?${new URLSearchParams({ ...(list === null ? {} : { in: id }), field: b.key, ...(under === null ? {} : { under }) })}`) };
+  const things = `/worlds/${worldId}/things`, on = (to: (saved: HeldThing, sent: HeldThing["values"]) => string) => (dirty ? save(to) : router.push(to(loaded!, loaded!.values)));
+  const ways: Ways = { open: (id) => on((t, sent) => `${things}/${savedAs(id, sent, t.values)}`), make: (b, under) => on(({ id }) => `${things}/new?${new URLSearchParams({ ...(list === null ? {} : { in: id }), field: b.key, ...(under === null ? {} : { under }) })}`) };
   const remove = async () => {
     if (!loaded || !(await confirm({ title: `Remove ${loaded.name}?`, message: `${pickedBy.length ? `It’s picked in ${pickedBy.join(", ")}, and won’t be any more. ` : ""}${loaded.onMaps.length ? `It’s on the map of ${loaded.onMaps.join(" and ")}, and comes off it. ` : ""}${goes.length ? `What’s only in it goes too: ${goes.join(", ")}. ` : ""}It stays in published versions.`, confirm: "Remove", danger: true }))) return;
     start(async () => {

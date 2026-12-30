@@ -66,7 +66,7 @@ import { choiceFor, editableDiagram, propertyChoices, propertySource } from "../
 import { isMany, relationshipLabel, setRelationshipTarget } from "../lib/relationships";
 import { saveDiagram } from "../app/diagram-actions";
 import { autoSaver, PAUSE } from "../lib/auto-save";
-import { portUnder, blocksOf, handledAbove, handleEvent, stopHandling, subscriptions, grant, addRule, ruleFor, putOnMap, onMapFrom,
+import { portUnder, blocksOf, handledAbove, handleEvent, stopHandling, subscriptions, grant, addRule, ruleFor, putOnMap, onMapFrom, templateFrom,
   type Card,
   type Row,
   ruleShown,
@@ -161,7 +161,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
   const listing = selected && !rules && c.kind === "enum" && (!list || list.editable);
   /** The events some entity handles. */
   const said = rules ? [] : subscriptions(doc), heard = new Set(said.map((w) => w.sourceHandle)), toChosen = new Set(said.filter((w) => w.target === chosen).map((w) => w.sourceHandle));
-  const mapped = c.kind === "entity" ? onMapFrom(doc, c) : undefined;
+  const mapped = c.kind === "entity" ? onMapFrom(doc, c) : undefined, copied = c.kind === "entity" ? templateFrom(doc, c) : undefined;
   const parts = [...groups, "Starts"].every((g) => collapsed.includes(sectionKey(c.id, g)));
   return (
     <div className={"sg-card" + (selected ? " chosen" : "") + (everyFacet.every((f) => !shows(f)) ? " sg-bare" : "")}>
@@ -187,6 +187,11 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
       {!rules && c.kind === "entity" && shows("Map") && ((editing && !isBuiltIn(c)) || canBeOnMap(c)) && (
         <div className="sg-kind">
           {editing ? <label className="nodrag nopan"><input type="checkbox" checked={!!mapped || canBeOnMap(c)} disabled={!!mapped} onChange={(e) => { const can = e.target.checked; change(c.id, (x) => putOnMap(x, can)); }} /><span>Can be on a map{mapped && `, because ${mapped.name} can`}</span></label> : <span>Can be on a map</span>}
+        </div>
+      )}
+      {!rules && c.kind === "entity" && ((editing && !isBuiltIn(c)) || c.template || copied) && (
+        <div className="sg-kind">
+          {editing ? <label className="nodrag nopan"><input type="checkbox" checked={!!copied || !!c.template} disabled={!!copied} onChange={(e) => { const on = e.target.checked; change(c.id, (x) => { if (on) x.template = true; else delete x.template; }); }} /><span>Template: choosing one makes a copy{copied && `, because ${copied.name} is one`}</span></label> : <span>Template</span>}
         </div>
       )}
       {c.operation === "Publish event" && (

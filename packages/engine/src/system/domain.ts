@@ -11,12 +11,12 @@ import { PLATFORM } from "./platform.ts";
 
 type FieldType = { kind: string; id?: string; name?: string; /** A map's. */ key?: string; value?: FieldType; match?: string; /** The entities it can be one of, or what a list is of. */ of?: string[] | FieldType };
 type Row = { id: string; name: string; type: string; group: string; ref?: string; event?: string; comes?: Comes; lasts?: string; inUse?: true; grantor?: true; fieldType?: FieldType };
-type Card = { id: string; name: string; kind: string; app?: string; kindOf?: string; onMap?: boolean; stands?: Stands; values?: Record<string, unknown>; list?: string; publish?: { entity: string; event: string }; rows: Row[] };
+type Card = { id: string; name: string; kind: string; app?: string; kindOf?: string; onMap?: boolean; template?: true; stands?: Stands; values?: Record<string, unknown>; list?: string; publish?: { entity: string; event: string }; rows: Row[] };
 type Field = { type: string; name?: string; row?: string; link?: true; many?: true; /** What it holds is in use: its actions are for whoever has it. */ inUse?: true; /** On an action: it's what granted it. */ grantor?: true; /** In a map of things: the thing's field that has to be the key it's under. */ match?: string };
 /** Which tokens on a map an entity is. */
 type Stands = "characters" | "creatures" | "all" | "hazards" | "triggers";
 type Comes = "declared" | "moved" | "second" | "completes" | "enters" | "leaves" | "inside" | "used" | "unused" | "encounter";
-type Kind = { onMap?: true; stands?: Stands; name?: string; /** The one this is a kind of. */ kindOf?: string; mine?: boolean; drawn?: true; fields?: Record<string, Field>; /** The actions it grants. */ grants?: string[]; /** As an action: what its fields are, unless they're asked for. */ values?: Record<string, unknown> };
+type Kind = { onMap?: true; /** Choosing one makes a copy. */ template?: true; stands?: Stands; name?: string; /** The one this is a kind of. */ kindOf?: string; mine?: boolean; drawn?: true; fields?: Record<string, Field>; /** The actions it grants. */ grants?: string[]; /** As an action: what its fields are, unless they're asked for. */ values?: Record<string, unknown> };
 type Event = { mine?: boolean; drawn?: true; on?: string; comes?: Comes; /** The action's field that says how many seconds it lasts at most. */ lasts?: string; phrase?: string; roles: Record<string, { kind: string; count: string }>; fields: Record<string, string>; say?: string };
 type Domain = { kinds?: Record<string, Kind>; events?: Record<string, Event>; commands?: Record<string, Command> };
 type Said = {
@@ -32,7 +32,7 @@ const plain = (s: string) => s.trim().toLowerCase();
 const and = (xs: string[]) => [...new Set(xs)].join(" and ");
 
 /** Whether it can be on a map, and which of a run's tokens or areas it is when it was said to be some. */
-const map = (c: Card): Pick<Kind, "onMap" | "stands"> => (canBeOnMap(c) ? { onMap: true, ...(c.stands ? { stands: c.stands } : {}) } : {});
+const map = (c: Card): Pick<Kind, "onMap" | "stands" | "template"> => ({ ...(canBeOnMap(c) ? { onMap: true as const, ...(c.stands ? { stands: c.stands } : {}) } : {}), ...(c.template ? { template: true as const } : {}) });
 /** The system with the entities and events this drawing holds, and what stands in the way. */
 export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said): { bundle: Bundle; problems: string[] } {
   const out = structuredClone(b), problems: string[] = [], domain = out as unknown as Domain;
@@ -63,7 +63,7 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
     if (c.app === PLATFORM) continue; // the app's own: no rule takes one or makes one
     if (kinds[c.id] && !kinds[c.id]!.drawn) { // it came with the system
       if (c.kindOf) kinds[c.id]!.kindOf = c.kindOf; else delete kinds[c.id]!.kindOf;
-      delete kinds[c.id]!.stands; delete kinds[c.id]!.onMap;
+      delete kinds[c.id]!.stands; delete kinds[c.id]!.onMap; delete kinds[c.id]!.template;
       Object.assign(kinds[c.id]!, map(c));
       continue;
     }

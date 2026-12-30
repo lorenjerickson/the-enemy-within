@@ -28,6 +28,7 @@ export default async function WorldThingPage({ params, searchParams }: { params:
         {way.filter((x) => page(x) !== `${p.base}/fields`).map((x) => <span key={x.id} className="contents"><span aria-hidden="true">›</span><Link href={page(x)} className="text-fg-muted no-underline hover:text-fg">{nameIn(all, x)}</Link></span>)}
       </nav>
       <h2 className="m-0 text-title text-fg">{thing ? thing.name : `${of ? `New ${of.name}` : "New"}, for ${b!.label}`}</h2>
+      {thing?.source && <p className="m-0 text-small text-fg-secondary">Made from <Link href={`${p.base}/things/${thing.source.id}`} className="text-fg">{thing.source.name}</Link>. Changing one doesn’t change the other.</p>}
       {of ? <HeldEditor key={thing?.id ?? `new-${owner}-${field}-${of.id}`} worldId={w} here={back ? page(back) : p.base} list="*" into={thing ? null : { thing: owner ?? null, field: field!, under: under ?? null }} of={of} initial={thing} picks={picksFor(all, of.blanks, thing?.id)} media={media} asking={ask}
         pickedBy={thing ? pickedBy(all, thing.id) : []} goes={thing ? goesToo(all, thing.id).map((t) => nameIn(all, t)) : []} />
         : <div className="flex flex-wrap gap-2">{kinds.map((c) => <Link key={c.id} href={`${p.base}/things/new?${query(c.id)}`} className={buttonClasses()}>{c.name}</Link>)}</div>}

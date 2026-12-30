@@ -41,7 +41,7 @@ export const valuesFrom = (blanks: HeldBlank[], typed: Typed, asks: HeldAsks | n
   }));
 
 /** What a thing is called where it's one of several: by where it is, when it has no name of its own. `lists`: all that the world has. */
-export const nameIn = (lists: HeldList[], t: HeldThing): string => { const by = t.name === t.what ? holderOf(lists, t.id) : undefined; return by ? `${t.name} (${by.name})` : t.name; };
+export const nameIn = (lists: HeldList[], t: HeldThing): string => { const by = t.name === t.what || t.name === t.source?.name ? holderOf(lists, t.id) : undefined; return by ? `${t.name} (${by.name})` : t.name; };
 const thingsIn = (lists: HeldList[]) => [...new Map(lists.flatMap((l) => l.things.map((t) => [t.id, { t, blanks: l.can.find((c) => c.id === t.is)?.blanks ?? [] }] as const))).values()];
 const pickedIn = (b: HeldBlank, t: HeldThing): unknown[] => (b.type !== "pick" && b.type !== "condition" ? [] : [t.values[b.key]].flatMap((v): unknown[] => (v && typeof v === "object" ? Object.values("with" in v && b.type === "condition" ? (v as HeldCondition).with : v) : [v])));
 /** The first thing that has this one in a field. */
@@ -59,11 +59,36 @@ export const goesToo = (lists: HeldList[], id: string): HeldThing[] => {
 };
 /** Whether a level is at a location other than this one. */
 const atAnother = (lists: HeldList[], id: string, me?: string) => thingsIn(lists).some(({ t, blanks }) => t.id !== me && blanks.some((b) => b.place === "levels" && pickedIn(b, t).includes(id)));
-/** What can be picked for each field that picks: all that the world has of it, and for a location's levels only what isn't another's. `me`: what has the fields. */
-export const picksFor = (lists: HeldList[], blanks: HeldBlank[], me?: string): Record<string, { id: string; name: string }[]> =>
-  Object.fromEntries(blanks.filter((b) => b.type === "pick").map((b) => [b.key, byName(thingsIn(lists).flatMap(({ t }) => (b.of.includes(t.is) && !(b.place === "levels" && atAnother(lists, t.id, me)) ? [{ id: t.id, name: nameIn(lists, t) }] : [])))]));
-/** What can be given to a condition, by its type. */
-export const givesFor = (lists: HeldList[], asks: HeldAsks): Record<string, { id: string; name: string }[]> => picksFor(lists, Object.entries(asks.types).map(([key, b]) => ({ ...b, key })));
+/** One of the things to pick from; `copy`: picking it makes a copy, and `own`: it's the one that has the field's alone, so it goes when it's taken out. */
+export type Choice = { id: string; name: string; copy?: true; own?: true };
+/**
+ * What can be picked for each field that picks: all that the world has of it, for a location's levels only what isn't
+ * another's, and of a template what there is to copy and this thing's own. `me`: what has the fields.
+ */
+export const picksFor = (lists: HeldList[], blanks: HeldBlank[], me?: string): Record<string, Choice[]> => {
+  const all = thingsIn(lists), has = (mine: boolean) => new Set(all.filter(({ t }) => (t.id === me) === mine).flatMap(({ t, blanks: its }) => its.filter((b) => b.type === "pick").flatMap((b) => pickedIn(b, t))));
+  const [mine, others] = [has(true), has(false)];
+  const choice = (b: HeldBlank, t: HeldThing): Choice | undefined => {
+    if (!b.of.includes(t.is) || (b.place === "levels" && atAnother(lists, t.id, me))) return undefined;
+    if (!t.template) return { id: t.id, name: nameIn(lists, t) };
+    if (t.in === "*" && mine.has(t.id) && !others.has(t.id)) return { id: t.id, name: t.name, own: true };
+    return t.source ? undefined : { id: t.id, name: `A copy of ${nameIn(lists, t)}`, copy: true };
+  };
+  return Object.fromEntries(blanks.filter((b) => b.type === "pick").map((b) => [b.key, byName(all.flatMap(({ t }) => choice(b, t) ?? []))]));
+};
+/** What's where one was, once what's in the fields was saved: the same thing, or the copy made of it. */
+export function savedAs(id: string, sent: Record<string, HeldValue>, now: Record<string, HeldValue>): string {
+  for (const [k, v] of Object.entries(sent)) {
+    if (v === id) return typeof now[k] === "string" ? now[k] as string : id;
+    if (!v || typeof v !== "object" || (!Array.isArray(v) && "with" in v)) continue; // a list has a `with` of its own
+    const at = Object.entries(v).find(([, x]) => x === id)?.[0], got = at !== undefined && (now[k] as Record<string, unknown> | null)?.[at];
+    if (typeof got === "string") return got;
+  }
+  return id;
+}
+/** What can be given to a condition, by its type: those very things. */
+export const givesFor = (lists: HeldList[], asks: HeldAsks): Record<string, { id: string; name: string }[]> =>
+  Object.fromEntries(Object.entries(asks.types).filter(([, b]) => b.type === "pick").map(([key, b]) => [key, byName(thingsIn(lists).flatMap(({ t }) => (b.of.includes(t.is) ? [{ id: t.id, name: nameIn(lists, t) }] : [])))]));
 /** Everything that has this one picked, and in which field. */
 export const pickedBy = (lists: HeldList[], id: string): string[] =>
   lists.flatMap((l) => l.things.flatMap((t) => (l.can.find((c) => c.id === t.is)?.blanks ?? []).filter((b) => pickedIn(b, t).includes(id)).map((b) => `${t.name} (${b.label})`)));

@@ -6,6 +6,13 @@
 
 ## System diagrams · 2026-12-24
 
+**Templates: choosing one makes a copy.** Loren: "maybe it would be easier to mark entities that are templates", "minimally a granted item should record its source", and "i don't think that updating placed entity copies should be assumed". An entity is marked Template on the canvas, and so are its kinds. In a world, choosing one of its things in any field makes a copy that belongs to what has the field, with copies of the templates in it and of what's only in it. The copy records its source, and neither changes the other afterwards. A new one made in a field is that thing's own too, and isn't in World's list. Taken out and saved, a copy is gone. What a condition is asked about is the very thing, never a copy. Built on `slice/templates`, not merged.
+
+- Next: placing on a level.
+- Known: no rule or condition can read what a copy was made from yet.
+- Known: what was chosen before its entity was a template is still shared, until what has it is next saved.
+- Known: a copy can't be moved from one thing to another.
+
 **Location and Level are built in.** Loren: "i think the engine needs to understand both Map and Map Level", then "we could consolidate Location and Map, let Location contain an array of Levels", and "proceed with bite 1". Every system has a Location, with its levels, and a Level, with a picture and a scale: how far across the picture is, in the system's unit. Ones already drawn (Location; Map Level, or a Level that a place has many of) become them and keep their fields; the engine reads the Media field and the Number called scale by the names they had. A level is at one location only. The GM sees a level's picture beside its fields, measured, with a bar that shows a round distance at any zoom. Merged into local main 2026-12-29 on Loren's "merge it" (`0e827852`), not pushed.
 
 - Next: templates are copied when they're chosen and record their source; then placing on a level.

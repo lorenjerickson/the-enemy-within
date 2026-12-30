@@ -263,3 +263,40 @@ test("Location and Level are there without being drawn: a level is at one locati
     assert.equal((await change(fort, { name: "Fort", levels: [street.body.id] })).status, 200);
   } finally { await s.t.app.close(); }
 });
+
+test("choosing a template makes a copy that says what it's from: neither changes the other, and it goes when it's taken out", async () => {
+  const s = await start();
+  try {
+    const drawn = withBuiltIns(diagram([{ ...entity("item", "Item", [text("i-name", "name"), plain("i-worth", "worth")]), template: true } as never, { ...entity("beast", "Beast", [text("b-name", "name"), listOf("b-gear", "gear", "item", "Item")]), template: true } as never, entity("den", "Den", [text("d-name", "name"), listOf("d-in", "beasts", "beast", "Beast")])])) as any;
+    drawn.cards.find((c: any) => c.app === "world").rows.push(...[["items", "item", "Item"], ["bestiary", "beast", "Beast"], ["dens", "den", "Den"]].map(([name, ref, of]) => ({ id: "w-" + name, group: "Relationships", name, ref, type: of + "[]" })));
+    await s.draw(drawn);
+    const at = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id + "/holds";
+    const make = async (json: object) => { const r = await s.t.call(at, s.gm, { method: "POST", json }); assert.equal(r.status, 201, JSON.stringify(r.body)); return r.body; }, change = async (t: any, values: object) => { const r = await s.t.call(`${at}/${t.id}`, s.gm, { method: "PATCH", ifMatch: t.revision, json: { values } }); assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body; };
+    const loose = async () => (await s.t.call(at + "/loose", s.gm)).body.things as any[], listed = async () => (await s.t.call(at, s.gm)).body.map((l: any) => l.things.length);
+    const sword = await make({ in: "items", is: "item", values: { name: "Sword", worth: 5 } });
+    // What's written in a list with one in it has a copy too.
+    const bones = await make({ in: "bestiary", is: "beast", values: { name: "Skeleton", gear: [sword.id] } });
+    const [its] = await loose();
+    assert.deepEqual([its.source, its.values, bones.values.gear, its.template, sword.source], [{ id: sword.id, name: "Sword" }, { name: "Sword", worth: 5 }, [its.id], true, undefined]);
+    const den = await make({ in: "dens", is: "den", values: { name: "Crypt", beasts: [bones.id, bones.id] } });
+    assert.deepEqual([new Set([...den.values.beasts, bones.id]).size, (await loose()).length, await listed()], [3, 5, [1, 1, 1]]);
+    const all = await loose(), first = all.find((t) => t.id === den.values.beasts[0]);
+    assert.deepEqual([first.source.name, all.find((t) => t.id === first.values.gear[0]).source.name], ["Skeleton", "Sword"]);
+    await change(sword, { name: "Sword", worth: 9 });
+    await change(all.find((t) => t.id === first.values.gear[0]), { name: "Captain's sword", worth: 50 });
+    assert.deepEqual((await loose()).filter((t) => t.is === "item").map((t) => [t.name, t.values.worth]), [["Captain's sword", 50], ["Sword", 5], ["Sword", 5]]);
+    // Saved again, it keeps its own; without one, that one and its sword are gone.
+    const again = await change(den, { name: "Crypt", beasts: den.values.beasts });
+    assert.deepEqual([again.values.beasts, (await loose()).length], [den.values.beasts, 5]);
+    await change(again, { name: "Crypt", beasts: [den.values.beasts[1]] });
+    assert.deepEqual((await loose()).map((t) => t.name).sort(), ["Skeleton", "Sword", "Sword"]);
+    // A new one made there is that one's own, and isn't in the world's list. The template can go: its copies stay.
+    const own = await make({ in: { thing: den.id, field: "beasts", under: null }, is: "beast", values: { name: "Ghoul" } });
+    assert.deepEqual([own.in, own.source, await listed()], ["*", undefined, [1, 1, 1]]);
+    assert.equal((await s.t.call(`${at}/${bones.id}`, s.gm, { method: "DELETE", ifMatch: bones.revision })).status, 204);
+    assert.deepEqual((await loose()).filter((t) => t.is === "beast").map((t) => [t.name, t.source]), [["Ghoul", undefined], ["Skeleton", undefined]]);
+    // One that can't be saved leaves no copies behind.
+    const wolf = await make({ in: "bestiary", is: "beast", values: { name: "Wolf", gear: [sword.id] } }), n = (await loose()).length, late = await s.t.call(`${at}/${den.id}`, s.gm, { method: "PATCH", ifMatch: 1, json: { values: { name: "Crypt", beasts: [wolf.id, wolf.id] } } });
+    assert.deepEqual([late.status, (await loose()).length], [409, n]);
+  } finally { await s.t.app.close(); }
+});

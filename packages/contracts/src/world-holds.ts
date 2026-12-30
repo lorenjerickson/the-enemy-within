@@ -23,7 +23,7 @@ export const HeldBlank = z.object({
   choices: z.array(z.string()), many: z.boolean(), keys: z.array(z.string()).nullable(), starts: HeldValue,
 });
 export type HeldBlank = z.infer<typeof HeldBlank>;
-export const HeldThing = z.object({ id: z.string(), /** Which of World's lists it's in; "*" when it was made in another thing's field. */ in: z.string(), is: z.string(), what: z.string(), name: z.string(), revision: z.number().int(), values: z.record(z.string(), HeldValue), /** The maps it's placed on. */ onMaps: z.array(z.string()) });
+export const HeldThing = z.object({ id: z.string(), /** Which of World's lists it's in; "*" when it was made in another thing's field. */ in: z.string(), is: z.string(), what: z.string(), name: z.string(), revision: z.number().int(), values: z.record(z.string(), HeldValue), /** It's of an entity that's copied when it's chosen. */ template: z.literal(true).optional(), /** What it's a copy of. */ source: z.object({ id: z.string(), name: z.string() }).optional(), /** The maps it's placed on. */ onMaps: z.array(z.string()) });
 export type HeldThing = z.infer<typeof HeldThing>;
 export const HeldList = z.object({ key: z.string(), label: z.string(), can: z.array(z.object({ id: z.string(), name: z.string(), /** It can be put on a map. */ onMap: z.boolean(), blanks: z.array(HeldBlank) })), things: z.array(HeldThing) });
 export type HeldList = z.infer<typeof HeldList>;

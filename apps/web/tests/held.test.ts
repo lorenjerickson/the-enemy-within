@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { HeldAsks, HeldBlank, HeldList } from "@wanderlust/contracts";
 import { downOf, far, roundLength } from "../lib/level-scale";
-import { givesFor, goesToo, nameIn, wayTo, pickedBy, picksFor, typedFrom, valuesFrom } from "../lib/held.ts";
+import { savedAs, givesFor, goesToo, nameIn, wayTo, pickedBy, picksFor, typedFrom, valuesFrom } from "../lib/held.ts";
 
 const blank = (key: string, type: HeldBlank["type"], more: Partial<HeldBlank> = {}): HeldBlank => ({ key, label: key, type, holds: "", choices: [], many: false, keys: null, starts: null, from: [], of: [], ...more });
 const blanks = [blank("name", "text"), blank("strength", "number", { starts: 10 }), blank("inspired", "yes-no"), blank("scores", "number", { keys: ["STR", "DEX"], starts: { STR: 10 } }), blank("tongues", "text", { many: true }), blank("skills", null)];
@@ -71,4 +71,12 @@ test("a location is offered its own levels and those at no other", () => {
 
 test("a level's picture measures by how far across it is", () => {
   assert.deepEqual([downOf(120, { width: 3000, height: 2000 }), [0.7, 1, 9.9, 23, 140, 5000].map(roundLength), far(80, "ft"), far(1234.56, "m")], [80, [0.5, 1, 5, 20, 100, 5000], "80 ft", "1,234.6 m"]);
+});
+
+test("of a template there's what to copy and the thing's own, and once it's saved the copy is where it was picked", () => {
+  const gear = blank("gear", "pick", { of: ["item"], holds: "Item", many: true }), t = (id: string, where: string, is: string, more = {}) => ({ id, in: where, is, what: is, name: id, revision: 1, values: {}, onMaps: [], ...more });
+  const lists: HeldList[] = [{ key: "*", label: "", can: [{ id: "pc", name: "Character", onMap: false, blanks: [gear] }, { id: "item", name: "Item", onMap: false, blanks: [] }], things: [t("Ann", "*", "pc", { values: { gear: ["Own"] } }), t("Bo", "*", "pc", { values: { gear: ["Bos"] } }),
+    t("Sword", "items", "item", { template: true }), t("Own", "*", "item", { template: true, source: { id: "Sword", name: "Sword" } }), t("Bos", "*", "item", { template: true, source: { id: "Sword", name: "Sword" } })] }];
+  assert.deepEqual(picksFor(lists, [gear], "Ann").gear, [{ id: "Sword", name: "A copy of Sword", copy: true }, { id: "Own", name: "Own", own: true }]);
+  assert.deepEqual([savedAs("Sword", { gear: ["Own", "Sword"] }, { gear: ["Own", "New"] }), savedAs("Sword", { one: "Sword" }, { one: "New" }), savedAs("Own", { gear: ["Own"] }, { gear: ["Own"] })], ["New", "New", "Own"]);
 });
