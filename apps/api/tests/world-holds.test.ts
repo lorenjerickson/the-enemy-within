@@ -450,6 +450,24 @@ test("a color is kept as text like #ffd27f, so a Text field made one keeps it; w
   } finally { await s.t.app.close(); }
 });
 
+test("a light keeps its falloff when the field the app had to number gets its name back", async () => {
+  const s = await start();
+  try {
+    const d = withBuiltIns(diagram([entity("lamp", "Light", [plain("l-area", "area", "Area"), plain("l-fall", "fallOff", "Text")])])) as any, light = d.cards.find((c: any) => c.id === "lamp");
+    d.cards.find((c: any) => c.app === "world").rows.push({ id: "w-l", group: "Relationships", name: "lamps", ref: "lamp", type: "Lamp[]" });
+    await s.draw(d);
+    const at = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id + "/holds", lamps = async () => (await s.t.call(at, s.gm)).body.find((l: any) => l.key === "lamps"), fades = async () => { const l = await lamps(); return l.things[0]?.values[l.can[0].blanks.find((x: any) => x.light === "fades").key]; };
+    const key = (await lamps()).can[0].blanks.find((x: any) => x.light === "fades").key;
+    assert.equal((await s.t.call(at, s.gm, { method: "POST", json: { in: "lamps", is: "lamp", values: { [key]: 7 } } })).status, 201);
+    assert.equal(await fades(), 7);
+    light.rows = light.rows.filter((r: any) => r.id !== "l-fall");
+    await s.draw(d);
+    const now = await s.t.call("/systems/" + s.sys.id, s.gm);
+    assert.deepEqual(now.body.diagram.cards.find((c: any) => c.id === "lamp").rows.filter((r: any) => /fall/i.test(r.name)).map((r: any) => r.name), ["fallOff"]);
+    assert.equal(await fades(), 7);
+  } finally { await s.t.app.close(); }
+});
+
 test("an effect on a light is one of the kinds every system has, or a kind of one, each with its own fields; its numbers have their range", async () => {
   const s = await start();
   try {

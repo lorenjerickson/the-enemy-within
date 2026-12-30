@@ -890,7 +890,7 @@ export function readsFor(c: Card, r: Row): string {
   if (r.opens) return "While it’s yes, its line is drawn open and stops nothing.";
   if (r.stopsArea) return "What stops its area: a structure that stops any of the same.";
   const said = reads[c.app + (r.fieldType?.kind === "entity" ? " level" : isPlainType(r, "Line") ? " line" : isPlainType(r, "Area") ? " area" : "")] ?? (["door", "window"].includes(c.app ?? "") ? reads[r.name.trim().toLowerCase()] : undefined);
-  return said ?? (c.app === "light" ? (held ? "What moves or changes its light." : "Where its light falls.") : "The app fills this in.");
+  return said ?? (c.app === "light" ? (held ? "What moves or changes its light." : r.type === "Area" ? "Where its light falls." : "What it’s called on the map.") : "The app fills this in.");
 }
 /** Wires an entity to an action it grants, or says why not. */
 export function grant(doc: Diagram, card: Card, action: Card, moved?: Row): string | undefined {

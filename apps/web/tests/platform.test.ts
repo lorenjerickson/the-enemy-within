@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Diagram } from "@wanderlust/contracts";
 import { isAppRow, joinedEvent } from "@wanderlust/engine/system/platform";
-import { addRule, type Card, entity, handleEvent, implement, prune, row, withOwn } from "../lib/diagram";
+import { addRule, type Card, entity, handleEvent, implement, prune, readsFor, row, withOwn } from "../lib/diagram";
 import { removalProblem } from "../lib/field-types";
 
 const of = (cards: Card[] = []) => withOwn({ version: 1, cards, wires: [] } as unknown as Diagram);
@@ -51,6 +51,19 @@ test("a Light and a Light Effect drawn already are those, with the fields the en
   assert.deepEqual([l, e, at].map((c) => c.rows.map((r) => `${r.name}: ${r.type}${isAppRow(c, r) ? " *" : ""}`)), [["area: Area *", "color: Color *", "fallOff: Number *", "reach: Number", "effect: List of Light Effect *", "name: Text *", "on: Boolean *"], ["type: Text", "name: Text", "speed: Number *", "steady: Boolean *"], ["illuminationLevel: Number *", "scale: Number *", "backgroundColor: Color", "lights: List of Light *", "picture: Media *", "structures: List of Map Structure *", "hazards: List of Hazard *", "terrain: List of Terrain *"]]);
   assert.deepEqual([l.rows.slice(0, 5).map((r) => r.id), e.rows[0]!.effect, "does" in e.rows[0]!, the(doc, "flicker").kindOf], [light.rows.map((r) => r.id), undefined, false, effect.id]);
   assert.equal(withOwn(doc), doc);
+});
+
+test("a field the app had to number, because the designer's own had its name but held something else, gets its name when that's gone", () => {
+  const typed = (name: string, type: string) => ({ ...row("Fields", name, type), fieldType: { kind: "primitive", name: type } }) as never, says = (doc: Diagram) => the(doc, "light").rows.filter((r) => /fall/i.test(r.name)).map((r) => [r.id, r.name, r.type]);
+  const light = entity("Light", 0, 0, [typed("area", "Area"), typed("fallOff", "Text")]), own = light.rows[1]!.id, doc = of([light]);
+  assert.deepEqual(says(doc), [[own, "fallOff", "Text"], ["app-light-fallOff", "fallOff 2", "Number"]]);
+  assert.equal(withOwn(doc), doc);
+  const gone = { ...doc, cards: doc.cards.map((c) => (c.app === "light" ? { ...c, rows: c.rows.filter((r) => r.id !== own) } : c)) }, now = withOwn(gone);
+  assert.deepEqual(says(now), [["app-light-fallOff", "fallOff", "Number"]]);
+  assert.equal(withOwn(now), now);
+  assert.deepEqual(the(now, "light").rows.filter((r) => ["name", "area"].includes(r.name)).map((r) => readsFor(the(now, "light"), r)), ["Where its light falls.", "What it’s called on the map."]);
+  // One of a designer's own that ends in a number keeps it.
+  assert.deepEqual(says(of([entity("Light", 0, 0, [typed("area", "Area"), typed("fallOff 2", "Number")])])).map((r) => r[1]), ["fallOff 2"]);
 });
 
 test("the structures, the hazard and the enum drawn already are those, as they were filled in; a Door that's a kind of something else isn't", () => {

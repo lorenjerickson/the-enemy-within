@@ -33,9 +33,13 @@ export function maker(cards: Card[], at: { x: number; y: number }, taken: (name:
     return { card, made: !had };
   };
   const put = (c: Card, f: Pick<Reads, "id" | "name" | "is" | "marks" | "starts">, had: Row | undefined) => {
-    if (had) { const { ref: _, ...rest } = had; c.rows[c.rows.indexOf(had)] = { ...rest, group: "Fields", ...f.is, ...f.marks, app: true }; return; }
-    let name = f.name; const names = hasIn(c).map((r) => plain(r.name)); for (let i = 2; names.includes(plain(name)); i++) name = f.name + " " + i;
-    const id = `app-${c.app}-${f.id}`;
+    const id = `app-${c.app}-${f.id}`, names = hasIn(c).filter((r) => r !== had).map((r) => plain(r.name));
+    if (had) {
+      // One the app had to number, because the name was taken, gets its name when that's free again.
+      const { ref: _, ...rest } = had, numbered = had.id === id && had.name.startsWith(f.name + " ") && /^\d+$/.test(had.name.slice(f.name.length + 1)) && !names.includes(plain(f.name));
+      c.rows[c.rows.indexOf(had)] = { ...rest, ...(numbered ? { name: f.name } : {}), group: "Fields", ...f.is, ...f.marks, app: true }; return;
+    }
+    let name = f.name; for (let i = 2; names.includes(plain(name)); i++) name = f.name + " " + i;
     c.rows.push({ id, group: "Fields", name, ...f.is, ...f.marks, app: true });
     if (f.starts) c.values = { ...Object.fromEntries(Object.entries(f.starts).map(([k, v]) => [id + k, v])), ...c.values };
   };

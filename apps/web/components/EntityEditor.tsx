@@ -2,7 +2,7 @@ import { byName } from "@wanderlust/contracts";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import type { Diagram } from "@wanderlust/contracts";
 import { canBeGrantor, readsFor, type Card, eventUsers, commandUsers, ruleFor, inherited, partsOf, type Part, type Row, renameEvent, row, setParts, startFields } from "../lib/diagram";
-import { isAppRow } from "@wanderlust/engine/system/platform";
+import { isAppRow, withBuiltIns } from "@wanderlust/engine/system/platform";
 import { listWords, matchUsers, ONE_OF_POSITION, PRIMITIVES } from "../lib/field-types";
 import { actionEventOf } from "@wanderlust/contracts/diagram";
 import { oneOfWords } from "@wanderlust/engine/system/maps";
@@ -86,12 +86,17 @@ export function EntityRows({ card, group, doc, edit, say, port, draw, drop }: { 
   const at = (c: Card, id: string) => c.rows.find((r) => r.id === id)!;
   /** The row, now the designer's: the app no longer fills it in. */
   const own = (c: Card, id: string) => { const r = at(c, id); delete r.app; return r; };
+  /** A field of the app's that was numbered, because one of the designer's had its name, has it as soon as that's free. */
+  const freed = (d: Diagram) => {
+    const names = new Map(withBuiltIns(d).cards.flatMap((c) => (c as Card).rows.map((r) => [r.id, r.name] as const)));
+    for (const c of d.cards) for (const r of c.rows) if (isAppRow(c, r)) r.name = names.get(r.id) ?? r.name;
+  };
   const rows = card.rows.filter((r) => r.group === group);
   const remove = (r: Row) => {
     const users = group === "Commands" ? commandUsers(doc, r.id) : group === "Publishes" ? eventUsers(doc, r.id) : matchUsers(doc, r.id);
     if (users.length) return say(`${r.name} is used by ${users.join(" and ")}, so it can't be removed.`);
     if (group === "Commands" && ruleFor(doc, r.id)) return drop?.(r.id);
-    edit((c) => { c.rows = c.rows.filter((x) => x.id !== r.id); });
+    edit((c, d) => { c.rows = c.rows.filter((x) => x.id !== r.id); freed(d); });
   };
   const parts = (r: Row, next: Part[]) => edit((c, d) => setParts(d, at(c, r.id), next));
   const free = (name: string, taken: string[]) => { let n = name; for (let i = 2; taken.includes(n); i++) n = name + " " + i; return n; };
@@ -100,7 +105,7 @@ export function EntityRows({ card, group, doc, edit, say, port, draw, drop }: { 
       {rows.map((r) => (
         isAppRow(card, r) ? <div key={r.id} className="sg-edit-row sg-own"><b>{r.name}</b><span className="sg-muted">{listWords(r.type)}</span>{port(r)}<small className="sg-app-row">{group === "Fields" ? readsFor(card, r) : "The app says when this happens."}</small></div> : <Fragment key={r.id}>
           <div className={"sg-edit-row" + (group === "Fields" && (r.name.length > SHORT_NAME || (!["map", "oneOf", "list"].includes(r.fieldType?.kind ?? "") && r.type.length > SHORT)) ? " sg-long" : "")}>
-            <NameInput label={(group === "Fields" ? "Field name · " : group === "Commands" ? "Command name · " : "Event name · ") + r.name} value={r.name} change={(name) => edit((c, d) => (group === "Fields" ? void (own(c, r.id).name = name) : renameEvent(d, at(c, r.id), name)))} />
+            <NameInput label={(group === "Fields" ? "Field name · " : group === "Commands" ? "Command name · " : "Event name · ") + r.name} value={r.name} change={(name) => edit((c, d) => { if (group !== "Fields") return renameEvent(d, at(c, r.id), name); own(c, r.id).name = name; freed(d); })} />
             {group === "Fields" && <FieldTypePicker doc={doc} row={r} label={"Field type · " + r.name} change={(fn) => {
               const users = matchUsers(doc, r.id);
               if (users.length) return say(`${users.join(" and ")} matches its key to ${r.name}, so its type can't change. Choose another match there first.`);
