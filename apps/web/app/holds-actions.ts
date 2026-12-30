@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import type { ChangeHeld, CreateHeld, HeldThing, HeldValue, ScopeRef } from "@wanderlust/contracts";
+import { pickedBy } from "../lib/held";
 import { homeOf } from "../lib/held-at";
 import { holdsOf, worldThings } from "../lib/things";
 
@@ -41,6 +42,11 @@ export async function addPart(at: ScopeRef, owner: string, field: string, part: 
   if (!r.ok) return { ok: false, message: said(r.error) };
   const has = (await worldThings(at)).all.flatMap((l) => l.things).find((t) => t.id === owner);
   return has ? { ok: true, value: { made: r.value, owner: has } } : { ok: false, message: "What that was for is gone. Reload the page." };
+}
+/** Removes what was taken out of what had it, when nothing else does: a trigger that isn't a copy stays in the world until then. Quietly too. */
+export async function dropPart(at: ScopeRef, id: string): Promise<void> {
+  const { all } = await worldThings(at), t = all.flatMap((l) => l.things).find((x) => x.id === id);
+  if (t && !t.template && !pickedBy(all, id).length) await (await holdsOf(at)).remove(t);
 }
 /** One field of something, whatever else of it has changed since. Quietly too. */
 export async function saveField(at: ScopeRef, id: string, field: string, value: HeldValue): Promise<Answer<HeldThing>> {

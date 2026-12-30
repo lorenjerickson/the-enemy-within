@@ -24,9 +24,9 @@ export function lightIn(blanks: HeldBlank[], values: Values, effects: Effect[]):
 /** Its field for the effects it has. */
 export const effectsIn = (blanks: HeldBlank[], can: HeldList["can"]): HeldBlank | undefined => blanks.find((b) => b.type === "pick" && b.many && b.of.some((is) => can.find((c) => c.id === is)?.does));
 
-/** A light where it's clicked: as big as this one of the same shape, or as four of the system's token spaces, as the original's were. */
-export function lightAt(shape: Shape, at: Spot, space: number, like?: Area | null): Drawn {
-  const size = { radius: space * 4, length: space * 6, width: space * 4 }, same = like?.shape === shape ? like : null;
+/** An area where it's clicked: a light's or a hazard's as big as this one of the same shape, or as four of the system's token spaces, as the original's were; `big`: how much of that. */
+export function lightAt(shape: Shape, at: Spot, space: number, like?: Area | null, big = 1): Drawn {
+  const size = { radius: space * 4 * big, length: space * 6 * big, width: space * 4 * big }, same = like?.shape === shape ? like : null;
   return { shape, ...Object.fromEntries(sizesOf(shape).map((k) => [k, same?.[k] ?? size[k]])), x: at.x, y: at.y, facing: same?.facing ?? 0 } as Drawn;
 }
 const DOES: Record<Does, string> = { dims: "flickers", color: "changes color", off: "goes on and off", reach: "changes reach", fades: "changes falloff" };
@@ -43,7 +43,7 @@ export function effectWords(does: Does, is: "rate" | "amount" | "takes", v: Held
   if (is === "takes") return { value, words: `${round(value, 100)} ${value === 1 ? "second" : "seconds"}` };
   return { value, words: does === "off" ? `off ${pct} of the time` : does === "dims" ? `dims by up to ${pct}` : does === "reach" ? `shrinks by up to ${pct}` : `up to ${pct}` };
 }
-/** The effects a light has now, in the order it has them; one that's still being saved is last. */
+/** The effects a light has now, or the triggers a hazard has, in the order it has them; one that's still being saved is last. */
 export function partsOf(light: Piece, all: Piece[], field: string | undefined): Piece[] {
   const ids = field ? [light.values[field] ?? []].flat() as unknown[] : [], mine = all.filter((p) => p.in && (p.in === light.key || p.in === light.thing?.id)), rank = (p: Piece) => { const i = ids.indexOf(p.thing?.id); return i < 0 ? ids.length : i; };
   return mine.map((p, i) => ({ p, i })).sort((a, b) => rank(a.p) - rank(b.p) || a.i - b.i).map((x) => x.p);

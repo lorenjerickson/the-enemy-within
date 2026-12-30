@@ -5,12 +5,13 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerE
 import type { HeldBlank, HeldThing, HeldValue, MediaAsset, ScopeRef } from "@wanderlust/contracts";
 import { asWords, nice } from "@wanderlust/engine/system/phrases";
 import { Button, Field, Input, Select } from "@wanderlust/ui";
-import { addHeld, addPart, saveField, saveHeld, takeOff } from "../app/holds-actions";
+import { addHeld, addPart, dropPart, saveField, saveHeld, takeOff } from "../app/holds-actions";
 import { valuesFrom, type Choice } from "../lib/held";
 import { homeOf } from "../lib/held-at";
 import { isShape, type Shape } from "@wanderlust/engine/system/area";
-import { cornersOf, dragged, drawnIn, gripsOf, kept, pulled, SHAPE_NAMES, type Drawn, type Grip } from "../lib/level-areas";
+import { cornersOf, dragged, drawnIn, gripsOf, kept, middleOf, pulled, SHAPE_NAMES, type Drawn, type Grip } from "../lib/level-areas";
 import { within, type Spot } from "../lib/level-board";
+import { broughtTo, colorOf, hazardWords, sortOf } from "../lib/level-hazards";
 import { areaOf, effectIn, lightAt, lightIn, lightWords, partsOf } from "../lib/level-lights";
 import { bent, shifted, snapped } from "../lib/level-lines";
 import { downOf, far, roundLength } from "../lib/level-scale";
@@ -19,6 +20,7 @@ import { broken, calledIn as structureIn, canOpen, drawnOf, flipped, goesIn, gri
 import { putBack } from "../lib/way-back";
 import type { Media } from "./HeldEditor";
 import { HeldSetting, plainly } from "./HeldSetting";
+import { HazardArea, HazardMark, HazardSettings, Tie, TriggerMark } from "./HazardLayer";
 import { Illumination, LightMark, LightSettings, LightSwitch, ShapeIcon } from "./LightLayer";
 import { LevelLight } from "./LevelLight";
 import { cutOff, Lands, Outline, type Mark } from "./LevelPicture";
@@ -30,12 +32,12 @@ import { useMapView, ZoomControls } from "./W2Location";
 
 type Drag = { x: number; y: number; from: Spot; moved: boolean } & ({ kind: "pan" } | { kind: "press"; on: string | null } | { kind: "move"; key: string } | { kind: "grip"; key: string; grip: string } | { kind: "draw"; start: Spot; on: string | null });
 /** Which layer something on the level is in, when it isn't a structure. The area a campaign's party starts in is in none, so it's always there. */
-const layerOf = (m: Mark): Layer | null => (m.light ? "Lighting" : m.ground ? "Terrain" : m.area ? (m.own ? null : "Hazards") : "Tokens");
+const layerOf = (m: Mark): Layer | null => (m.light ? "Lighting" : m.ground ? "Terrain" : m.trigger ? "Triggers" : m.area ? (m.own ? null : "Hazards") : "Tokens");
 /** Where one is: its line or its area. */
 type Place = { line: Spot[] } | { area: Drawn };
 /** The layers whose tools are here, and what each calls what's in it. */
-const HERE: Partial<Record<Layer, { one: string; all: string; none: string }>> = { Structure: { one: "structure", all: "structures", none: "Nothing drawn yet." }, Lighting: { one: "light", all: "lights", none: "No lights yet." } };
-/** What it's called in its layer's list: a light by its name, and anything else by what it is first. */
+const HERE: Partial<Record<Layer, { one: string; all: string; none: string; /** Its tools are the shapes of an area. */ shapes?: true }>> = { Structure: { one: "structure", all: "structures", none: "Nothing drawn yet." }, Lighting: { one: "light", all: "lights", none: "No lights yet.", shapes: true }, Hazards: { one: "hazard", all: "hazards", none: "No hazards yet.", shapes: true } };
+/** What it's called in its layer's list: a light or a hazard by its name, and anything else by what it is first. */
 const calledIn = (k: Kind, p: Piece) => (k.area && nameKey(k) && String(p.values[nameKey(k)!] ?? "").trim()) || structureIn(k, p);
 const ORDER: Shape[] = ["circle", "cone", "rectangle", "line"];
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -45,18 +47,21 @@ const CHECK = "h-4 w-4 accent-amber";
 /**
  * A level's map, edited where it's seen (Loren, 2026-12-30: "I want the original Layers approach back"). The layers are on the left;
  * the chosen one's tools and what's in it are on the right. A tool stays on until it's put away, everything is saved as it's
- * done, and nothing leaves the map. Structure and Lighting are here; the other layers say where theirs are until they are too.
+ * done, and nothing leaves the map. Structure, Lighting and Hazards are here; the other layers say where theirs are until they are too.
  */
-export function LevelMapEditor({ scope, level, back, url, across, without: givenDark, kinds, effects, pieces: given, others, lands, ways, leadsTo, newLevel, media, chosen, live }: {
+export function LevelMapEditor({ scope, level, back, url, across, without: givenDark, kinds, parts: partKinds, pieces: given, others, lands, ways, leadsTo, newLevel, media, chosen, live }: {
   scope: ScopeRef; /** Where changes made somewhere else are heard. */ live: string; level: { id: string; name: string }; back: { href: string; name: string }; url: string; across: number; /** The level's field for how light it is with no lights on, and what that is now. */ without: { key: string; label: string; value: number | null } | null;
-  kinds: Kind[]; /** What can be done to a light. */ effects: Kind[]; pieces: Piece[]; /** What else is on it, which its own layers don't change here yet. */ others: Mark[]; lands: Coming[]; ways: Way[];
+  kinds: Kind[]; /** What can be done to a light, and what can set a hazard off. */ parts: Kind[]; pieces: Piece[]; /** What else is on it, which its own layers don't change here yet. */ others: Mark[]; lands: Coming[]; ways: Way[];
   /** The levels a way can lead to, and where a new one goes. */ leadsTo: Choice[]; newLevel: NewLevel | null; media: MediaAsset[]; chosen: string | null;
 }) {
   const router = useRouter(), { unit, space } = useTokenSpace(), levelPage = `${homeOf(scope)}/things/${level.id}`;
-  const kind = useMemo(() => new Map([...effects, ...kinds].map((k) => [k.is, k])), [kinds, effects]), of = (p: Piece) => kind.get(p.is)!;
+  const kind = useMemo(() => new Map([...partKinds, ...kinds].map((k) => [k.is, k])), [kinds, partKinds]), of = (p: Piece) => kind.get(p.is)!;
   const [pieces, setPieces] = useState(given), now = useRef(given), [note, setNote] = useState<string | null>(null);
-  const [layer, setLayer] = useState<Layer | null>(() => { const p = chosen && given.find((x) => x.key === chosen); return p ? of(p).layer : null; }), [hidden, setHidden] = useState<ReadonlySet<Layer>>(new Set()), [tool, setTool] = useState<string | null>(null), [copy, setCopy] = useState(""), [sel, setSel] = useState<string | null>(chosen), [clearing, setClearing] = useState(false), [query, setQuery] = useState("");
-  const [drag, setDrag] = useState<Drag | null>(null), [place, setPlace] = useState<Place | null>(null), [lightIs, setLightIs] = useState(kinds.find((k) => k.area)?.is ?? null), [dark, setDark] = useState(givenDark?.value ?? 1), last = useRef<string | null>(null);
+  const [layer, setLayer] = useState<Layer | null>(() => { const p = chosen && given.find((x) => x.key === chosen); return p ? of(p).layer : null; }), [hidden, setHidden] = useState<ReadonlySet<Layer>>(new Set()), [tool, setTool] = useState<string | null>(null), [copy, setCopy] = useState(""), [sel, choose] = useState<string | null>(() => given.find((x) => x.key === chosen)?.in ?? chosen), [clearing, setClearing] = useState(false), [query, setQuery] = useState("");
+  const [drag, setDrag] = useState<Drag | null>(null), [place, setPlace] = useState<Place | null>(null), [areaIs, setAreaIs] = useState<string | null>(null), [part, openPart] = useState<string | null>(() => (given.find((x) => x.key === chosen)?.in ? chosen : null)), [aim, setAim] = useState<Shape | null>(null), [dark, setDark] = useState(givenDark?.value ?? 1), last = useRef<string | null>(null);
+
+  /** Chooses one: a light, a hazard, a line; and of a hazard, which of its triggers is open, whose area `aim` is being drawn as. */
+  const setSel = (key: string | null, its: string | null = null) => { choose(key); openPart(its); setAim(null); };
 
   // What's here is what's true; it's saved behind, one thing after another, in the order it was done.
   const tail = useRef(Promise.resolve()), waiting = useRef(0), rest = useRef<ReturnType<typeof setTimeout>>(undefined), timers = useRef(new Map<string, ReturnType<typeof setTimeout>>()), seen = useRef(new Set(given.map((p) => p.key))), removed = useRef(new Set<string>());
@@ -81,28 +86,30 @@ export function LevelMapEditor({ scope, level, back, url, across, without: given
       setNote(r.message);
     });
   };
-  /** The light an effect is in. */
-  const lightOf = (p: Piece) => now.current.find((x) => !x.in && (x.key === p.in || x.thing?.id === p.in));
-  const dropEffect = (p: Piece) => {
-    const l = lightOf(p), id = p.thing?.id, field = l && of(l).effects;
+  /** What an effect or a trigger is a part of. */
+  const ownerOf = (p: Piece) => now.current.find((x) => !x.in && (x.key === p.in || x.thing?.id === p.in));
+  const dropOne = (p: Piece) => {
+    const l = ownerOf(p), id = p.thing?.id, field = l && of(l).parts;
     update((all) => all.filter((x) => x.key !== p.key));
     if (!l || !id || !field) return;
     removed.current.add(id);
     change(l.key, { ...l.values, [field]: ([l.values[field] ?? []].flat() as string[]).filter((x) => x !== id) });
+    // What isn't a copy stays when it's taken out, so it's removed itself.
+    if (of(p).area) queue(() => dropPart(scope, id));
   };
-  /** Gives a light one more effect, after those it has. */
-  const addEffect = (light: string, k: Kind, values: Piece["values"], copying?: HeldThing): string => {
+  /** Gives a light one more effect, or a hazard one more trigger, after those it has. */
+  const addOne = (owner: string, k: Kind, values: Piece["values"], copying?: HeldThing): string => {
     const key = crypto.randomUUID();
-    update((all) => [...all, { key, is: k.is, in: light, thing: null, values }]);
+    update((all) => [...all, { key, is: k.is, in: owner, thing: null, values }]);
     setNote(null);
     queue(async () => {
-      const sent = find(key)?.values, l = find(light), field = l && of(l).effects;
+      const sent = find(key)?.values, l = find(owner), field = l && of(l).parts;
       if (!sent) return;
       const r = l?.thing && field ? await addPart(scope, l.thing.id, field, { is: k.is, ...(copying ? { from: copying.id, values: {} } : { values: sent }) }).catch(() => null) : null;
       if (!r?.ok) { update((all) => all.filter((p) => p.key !== key)); return setNote(r?.message ?? "That wasn’t saved. Check your connection, then try again."); }
-      const { made, owner } = r.value;
-      put(light, (p) => ({ ...p, thing: owner, values: { ...p.values, [field!]: [...([p.values[field!] ?? []].flat() as string[]), made.id] } }));
-      if (!find(key)) return dropEffect({ key, is: k.is, in: light, thing: made, values: made.values });
+      const { made, owner: has } = r.value;
+      put(owner, (p) => ({ ...p, thing: has, values: { ...p.values, [field!]: [...([p.values[field!] ?? []].flat() as string[]), made.id] } }));
+      if (!find(key)) return dropOne({ key, is: k.is, in: owner, thing: made, values: made.values });
       put(key, (p) => ({ ...p, thing: made, values: p.values === sent ? made.values : p.values }));
     });
     return key;
@@ -132,7 +139,7 @@ export function LevelMapEditor({ scope, level, back, url, across, without: given
       if (r.ok) return put(key, (x) => ({ ...x, thing: r.value, values: x.values === sent ? r.value.values : x.values }));
       put(key, (x) => ({ ...x, values: x.thing!.values }));
       // An effect that couldn't be taken out is still there.
-      [p.thing.values[of(p).effects ?? ""] ?? []].flat().forEach((id) => removed.current.delete(String(id)));
+      [p.thing.values[of(p).parts ?? ""] ?? []].flat().forEach((id) => removed.current.delete(String(id)));
       setNote(r.message);
     });
   };
@@ -144,7 +151,7 @@ export function LevelMapEditor({ scope, level, back, url, across, without: given
     clearTimeout(timers.current.get(key));
     timers.current.set(key, setTimeout(() => save(key), 500));
   };
-  const remove = (key: string) => { const p = find(key); if (!p) return; clearTimeout(timers.current.get(key)); timers.current.delete(key); if (p.in) return dropEffect(p); const gone = [p, ...partsOf(p, now.current, of(p).effects)]; update((all) => all.filter((x) => !gone.includes(x))); setSel(null); setNote(null); off(gone); };
+  const remove = (key: string) => { const p = find(key); if (!p) return; clearTimeout(timers.current.get(key)); timers.current.delete(key); if (p.in) { if (part === key) { openPart(null); setAim(null); } return dropOne(p); } const gone = [p, ...partsOf(p, now.current, of(p).parts)]; update((all) => all.filter((x) => !gone.includes(x))); setSel(null); setNote(null); off(gone); };
   const clear = () => { const all = now.current.filter((p) => of(p).layer === layer); update((is) => is.filter((p) => !all.includes(p))); setSel(null); setClearing(false); setNote(null); off(all); };
   /** How light it is with no lights on: seen at once, and saved when it's been let be. */
   const darken = (to: number) => {
@@ -187,8 +194,9 @@ export function LevelMapEditor({ scope, level, back, url, across, without: given
   }, [W, H]);
   const perUnit = wide * view.zoom, px = perUnit ? 1 / perUnit : 0, bar = perUnit ? roundLength(140 / perUnit) : null;
 
-  const here = layer && HERE[layer] && !hidden.has(layer) ? layer : null, structures = here === "Structure", lighting = here === "Lighting", picked = pieces.find((p) => p.key === sel) ?? null;
-  const shape = lighting && isShape(tool) ? tool : null, drawing = shape ? (lightIs && kind.get(lightIs)) || null : tool && structures ? kind.get(tool) ?? null : null;
+  const here = layer && HERE[layer] && !hidden.has(layer) ? layer : null, structures = here === "Structure", lighting = here === "Lighting", hazards = here === "Hazards", areas = lighting || hazards, picked = pieces.find((p) => p.key === (part ?? sel)) ?? null;
+  const tools = kinds.filter((k) => k.layer === layer), areaKind = tools.find((k) => k.area && k.is === areaIs) ?? tools.find((k) => k.area) ?? null;
+  const shape = areas && isShape(tool) ? tool : hazards && part ? aim : null, drawing = shape ? (tool ? areaKind : picked && of(picked)) : tool && structures ? kind.get(tool) ?? null : null;
   const spot = (e: { clientX: number; clientY: number }): Spot => { const m = svg.current?.getScreenCTM(), p = m ? new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()) : { x: 0, y: 0 }; return { x: p.x, y: p.y }; };
   const inside = (p: Spot) => within(p, W, H), shownArea = (p: Piece): Drawn | null => { const v = p.values[of(p).line]; return of(p).area ? drawnIn(v) : null; };
   const lines = (but?: string, only: (k: Kind) => boolean = () => true) => now.current.flatMap((p) => { const l = p.key !== but && only(of(p)) && lineOf(of(p), p); return l ? [l] : []; });
@@ -203,14 +211,26 @@ export function LevelMapEditor({ scope, level, back, url, across, without: given
     return inside(snapped(inside(q), lines(but), 10 * px));
   };
   /** The light the next one starts like: the last that was added or chosen here, or the last there is. */
-  const like = () => { const all = now.current.filter((p) => of(p).area && p.is === drawing?.is); return all.find((p) => p.key === last.current) ?? all.at(-1); };
+  const like = () => { const all = now.current.filter((p) => of(p).layer === "Lighting" && of(p).area && p.is === drawing?.is); return all.find((p) => p.key === last.current) ?? all.at(-1); };
   /** A light like the last one, there; or a copy of one of the world's own. */
   const addLight = (k: Kind, at: Spot | Drawn): string => {
     const from = k.copies.find((c) => c.id === copy), was = from ? undefined : like(), name = nameKey(k), on = k.blanks.find((b) => b.light === "on"), area = "shape" in at ? at : lightAt(shape!, at, space, from ? areaOf(k, from) : was && areaOf(k, was)), start = startsAs(k, level.id, area, from);
-    const key = add(k, was ? { ...start, ...was.values, ...(name ? { [name]: null } : {}), ...(on ? { [on.key]: start[on.key]! } : {}), ...(k.effects ? { [k.effects]: null } : {}), [k.line]: start[k.line]! } : start, from);
-    if (was) for (const e of partsOf(was, now.current, k.effects)) addEffect(key, of(e), e.values);
+    const key = add(k, was ? { ...start, ...was.values, ...(name ? { [name]: null } : {}), ...(on ? { [on.key]: start[on.key]! } : {}), ...(k.parts ? { [k.parts]: null } : {}), [k.line]: start[k.line]! } : start, from);
+    if (was) for (const e of partsOf(was, now.current, k.parts)) addOne(key, of(e), e.values);
     return (last.current = key);
   };
+  /** The hazard on this level that the next one's a copy of; what's a copy of the world's own is among the kind's. */
+  const twin = () => (hazards ? now.current.find((p) => p.key === copy) : undefined);
+  /** A new hazard there, or a copy of one: what sets that off is copied with it, as far from it as it was. */
+  const addHazard = (k: Kind, at: Spot | Drawn): string => {
+    const from = k.copies.find((c) => c.id === copy), was = from ? undefined : twin(), like = from ?? was, area = "shape" in at ? at : lightAt(shape!, at, space, like && areaOf(k, like), 0.5), start = startsAs(k, level.id, area, from), old = was && shownArea(was);
+    const key = add(k, was ? { ...start, ...was.values, ...(k.parts ? { [k.parts]: null } : {}), [k.line]: start[k.line]! } : start, from);
+    if (was) for (const t of partsOf(was, now.current, k.parts)) { const its = shownArea(t); addOne(key, of(t), { ...t.values, ...(its && old ? { [of(t).line]: kept(broughtTo(its, old, area)) } : {}) }); }
+    return key;
+  };
+  const addArea = (k: Kind, at: Spot | Drawn) => (hazards ? addHazard : addLight)(k, at);
+  /** Where a trigger is, as it was drawn; the shape's put away with that. */
+  const aimed = (at: Spot | Drawn) => { const p = find(part!); setAim(null); if (p) change(p.key, { ...p.values, [of(p).line]: kept("shape" in at ? at : lightAt(aim!, at, space, areaOf(of(p), p), 0.25)) }); };
   /** What's being drawn or changed, as it is with the pointer here. */
   const reshaped = (d: Drag, e: PointerEvent): Place | null => {
     const p = spot(e);
@@ -224,14 +244,16 @@ export function LevelMapEditor({ scope, level, back, url, across, without: given
     const n = Number(d.grip.split(" ")[1]);
     return { line: bent(l, d.grip, settle(p, of(piece), l[n ? n - 1 : 1]!, e.shiftKey, d.key)) };
   };
+  /** Chooses what was clicked: a trigger is opened under its hazard. */
+  const pick = (p: Piece) => { if (p.in) return setSel(ownerOf(p)?.key ?? null, p.key); if (of(p).area) last.current = p.key; setSel(p.key); };
   const down = (e: PointerEvent<SVGSVGElement>) => {
     svg.current?.setPointerCapture(e.pointerId);
     const at = { x: e.clientX, y: e.clientY, from: spot(e), moved: false }, on = (e.target as Element).closest("[data-piece]")?.getAttribute("data-piece") ?? null, grip = (e.target as Element).closest("[data-grip]")?.getAttribute("data-grip");
     if (e.button === 2 || e.button === 1) return setDrag({ ...at, kind: "pan" });
     if (e.button !== 0) return;
-    if (here && grip && sel) return setDrag({ ...at, kind: "grip", key: sel, grip });
+    if (here && grip && on) return setDrag({ ...at, kind: "grip", key: on, grip });
     if (drawing && !drawing.full) return setDrag({ ...at, kind: "draw", start: shape ? inside(at.from) : settle(at.from, drawing, null, false), on });
-    setDrag(here && on && (on === sel || lighting) ? { ...at, kind: "move", key: on } : { ...at, kind: "press", on: here ? on : null });
+    setDrag(here && on && (on === sel || areas) ? { ...at, kind: "move", key: on } : { ...at, kind: "press", on: here ? on : null });
   };
   const over = (e: PointerEvent<SVGSVGElement>) => {
     if (!drag || (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4)) return;
@@ -245,9 +267,10 @@ export function LevelMapEditor({ scope, level, back, url, across, without: given
     setPlace(null);
     if (!d || d.kind === "pan") return;
     if (l && d.kind === "draw" && drawing) { if (lengthOf(l) > 0.3) { const from = drawing.copies.find((c) => c.id === copy); add(drawing, startsAs(drawing, level.id, l, from), from); setSel(null); } return; }
-    if (d.kind === "draw" && drawing && shape && (area || !d.moved) && !d.on) { addLight(drawing, area ?? d.start); return setSel(null); }
-    if (area && d.kind === "draw" && drawing) { addLight(drawing, area); return setSel(null); }
-    if (area && (d.kind === "grip" || d.kind === "move")) { const p = find(d.key)!; setSel(p.key); return change(d.key, { ...p.values, [of(p).line]: kept(area) }); }
+    if (d.kind === "draw" && aim && part && !tool) { if (area || !d.moved) aimed(area ?? d.start); return; }
+    if (d.kind === "draw" && drawing && shape && (area || !d.moved) && !d.on) { addArea(drawing, area ?? d.start); return setSel(null); }
+    if (area && d.kind === "draw" && drawing) { addArea(drawing, area); return setSel(null); }
+    if (area && (d.kind === "grip" || d.kind === "move")) { const p = find(d.key)!; pick(p); return change(d.key, { ...p.values, [of(p).line]: kept(area) }); }
     if (l && (d.kind === "grip" || d.kind === "move")) { const p = find(d.key)!; return change(d.key, { ...p.values, [of(p).line]: { points: l } }); }
     if (d.moved || d.kind === "grip") return;
     const on = d.kind === "move" ? d.key : d.on, p = on ? find(on) : undefined;
@@ -255,8 +278,9 @@ export function LevelMapEditor({ scope, level, back, url, across, without: given
       const k = of(p), two = broken(lineOf(k, p)!, d.from), name = nameKey(k);
       if (two) { change(p.key, { ...p.values, [k.line]: { points: two[0] } }); add(k, { ...p.values, ...(name ? { [name]: null } : {}), [k.line]: { points: two[1] } }); }
     }
-    if (p && of(p).area) { last.current = p.key; setTool(null); }
-    setSel(p?.key ?? null);
+    if (p && of(p).area) setTool(null);
+    if (p) pick(p);
+    else setSel(null);
   };
   const key = (e: KeyboardEvent<SVGSVGElement>) => {
     const step = e.shiftKey ? 200 : 60, by = e.shiftKey ? 5 : 1, piece = here && picked && !drawing ? picked : null;
@@ -264,10 +288,10 @@ export function LevelMapEditor({ scope, level, back, url, across, without: given
     const go = (x: number, y: number) => () => (piece ? nudge(x * by, y * by) : view.panBy(-x * step, -y * step));
     const keys: Record<string, () => void> = {
       "+": () => view.zoomBy(1.25), "=": () => view.zoomBy(1.25), "-": () => view.zoomBy(1 / 1.25), "0": view.fit, ArrowLeft: go(-1, 0), ArrowRight: go(1, 0), ArrowUp: go(0, -1), ArrowDown: go(0, 1),
-      Escape: () => { if (drag) { setDrag(null); setPlace(null); } else if (sel) setSel(null); else setTool(null); },
+      Escape: () => { if (drag) { setDrag(null); setPlace(null); } else if (aim) setAim(null); else if (part) openPart(null); else if (sel) setSel(null); else setTool(null); },
       ...(piece ? { Delete: () => remove(piece.key), Backspace: () => remove(piece.key) } : {}),
       // In the middle of what's shown; it's chosen, so the arrows move it from there.
-      ...(drawing && !drawing.full ? { Enter: () => { const [x, y, w, h] = view.viewBox.split(" ").map(Number) as [number, number, number, number], mid = { x: x + w / 2, y: y + h / 2 }; if (shape) { setSel(addLight(drawing, inside(mid))); return setTool(null); } const a = settle(mid, drawing, null, false), k = add(drawing, startsAs(drawing, level.id, [a, settle({ x: a.x + w / 10, y: a.y }, drawing, a, false)])); setTool(null); setSel(k); } } : {}),
+      ...(drawing && !drawing.full ? { Enter: () => { const [x, y, w, h] = view.viewBox.split(" ").map(Number) as [number, number, number, number], mid = { x: x + w / 2, y: y + h / 2 }; if (aim && !tool) return aimed(inside(mid)); if (shape) { setSel(addArea(drawing, inside(mid))); return setTool(null); } const a = settle(mid, drawing, null, false), k = add(drawing, startsAs(drawing, level.id, [a, settle({ x: a.x + w / 10, y: a.y }, drawing, a, false)])); setTool(null); setSel(k); } } : {}),
     }, does = keys[e.key];
     if (does) { e.preventDefault(); does(); }
   };
@@ -278,12 +302,20 @@ export function LevelMapEditor({ scope, level, back, url, across, without: given
   const ghost = drag?.kind === "draw" && place && "line" in place && drawing ? place.line : null, inWalls = [...shown.filter((x) => goesIn(x.k)).map((x) => x.line), ...(ghost && goesIn(drawing!) ? [ghost] : [])];
   const marks = useMemo((): Mark[] => [...others, ...shown.map((x) => ({ id: x.p.key, name: "", at: x.line[0]!, line: x.line, blocks: x.blocks }))], [others, pieces, place]); // eslint-disable-line react-hooks/exhaustive-deps
   const cuts = useMemo(() => new Map(others.flatMap((m) => { const cut = m.area && cutOff(m.area, m.stoppedBy, marks); return cut ? [[m.id, cut] as const] : []; })), [others, marks]);
-  const drawn = drag?.kind === "draw" && place && "area" in place && drawing ? place.area : null, as = drawn && like();
-  const lamps = [...pieces.filter((p) => of(p).area).map((p) => { const k = of(p), at = inHand?.key === p.key && "area" in inHand.place ? inHand.place.area : shownArea(p), parts = partsOf(p, pieces, k.effects); return { key: p.key, p, k, area: at, light: lightIn(k.blanks, p.values, parts.flatMap((e) => effectIn(of(e).does, of(e).blanks, e.values) ?? [])), stops: stopsOf(k, p) }; }),
-    ...(drawn ? [{ key: "drawn", p: null, k: drawing!, area: drawn, light: lightIn(drawing!.blanks, as?.values ?? {}, as ? partsOf(as, pieces, drawing!.effects).flatMap((e) => effectIn(of(e).does, of(e).blanks, e.values) ?? []) : []), stops: stopsOf(drawing!, as ?? { values: {} }) }] : [])];
+  const drawn = drag?.kind === "draw" && place && "area" in place && drawing ? place.area : null, as = drawn && lighting ? like() : null;
+  const lamps = [...pieces.filter((p) => of(p).area && of(p).layer === "Lighting").map((p) => { const k = of(p), at = inHand?.key === p.key && "area" in inHand.place ? inHand.place.area : shownArea(p), parts = partsOf(p, pieces, k.parts); return { key: p.key, p, k, area: at, light: lightIn(k.blanks, p.values, parts.flatMap((e) => effectIn(of(e).does, of(e).blanks, e.values) ?? [])), stops: stopsOf(k, p) }; }),
+    ...(drawn && lighting ? [{ key: "drawn", p: null, k: drawing!, area: drawn, light: lightIn(drawing!.blanks, as?.values ?? {}, as ? partsOf(as, pieces, drawing!.parts).flatMap((e) => effectIn(of(e).does, of(e).blanks, e.values) ?? []) : []), stops: stopsOf(drawing!, as ?? { values: {} }) }] : [])];
+  /** Where one is now, in hand or not. */
+  const areaNow = (p: Piece) => (inHand?.key === p.key && "area" in inHand.place ? inHand.place.area : drawn && aim && !tool && p.key === part ? drawn : shownArea(p));
+  const source = twin() ?? areaKind?.copies.find((c) => c.id === copy) ?? { values: {} };
+  const dangers = [...pieces.filter((p) => !p.in && of(p).layer === "Hazards").map((p) => { const k = of(p); return { key: p.key, p: p as Piece | null, k, area: areaNow(p), sort: sortOf(k, p), stops: stopsOf(k, p), triggers: partsOf(p, pieces, k.parts).map((t) => ({ p: t, area: areaNow(t) })) }; }),
+    ...(drawn && hazards && tool ? [{ key: "drawn", p: null, k: drawing!, area: drawn, sort: sortOf(drawing!, source), stops: stopsOf(drawing!, source), triggers: [] }] : [])];
+  const reach = useMemo(() => new Map(dangers.map((d) => [d.key, d.area && cutOff(d.area, d.stops, marks)])), [pieces, place, marks, copy]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** What the grips are on: the open trigger, or else the chosen light or hazard. */
+  const held = areas && !drawing && picked && of(picked).area ? { key: picked.key, area: areaNow(picked) } : null;
   // Worked out again only when how something's lit has changed, and not as a name is typed.
   const litNow = JSON.stringify(lamps.flatMap((l) => (l.area && l.light && !l.light.off ? [{ ...l.light, off: undefined, id: l.key, area: l.area, cut: cutOff(l.area, l.stops, marks) }] : []))), lights = useMemo(() => JSON.parse(litNow) as Parameters<typeof LevelLight>[0]["lights"], [litNow]);
-  const count = (l: Layer) => (HERE[l] ? pieces.filter((p) => !p.in && of(p).layer === l).length : others.filter((m) => layerOf(m) === l).length), says = layer ? HERE[layer] : undefined, mine = pieces.filter((p) => !p.in && of(p).layer === layer), tools = kinds.filter((k) => k.layer === layer);
+  const count = (l: Layer) => (HERE[l] ? pieces.filter((p) => !p.in && of(p).layer === l).length : others.filter((m) => layerOf(m) === l).length), says = layer ? HERE[layer] : undefined, mine = pieces.filter((p) => !p.in && of(p).layer === layer);
   const middle = ghost && { x: (ghost[0]!.x + ghost[1]!.x) / 2, y: (ghost[0]!.y + ghost[1]!.y) / 2 };
 
   return (
@@ -303,9 +335,10 @@ export function LevelMapEditor({ scope, level, back, url, across, without: given
             </g>
           );
         })}
+        {image && !!px && !hidden.has("Hazards") && dangers.map((d) => d.area && <g key={d.key} data-hazard={d.key} className="pointer-events-none"><HazardArea area={d.area} cut={reach.get(d.key) ?? null} color={colorOf(d.sort)} px={px} /></g>)}
         {image && !!px && !hidden.has("Structure") && <>
           {[...shown].sort((a, b) => Number(goesIn(a.k)) - Number(goesIn(b.k))).map(({ p, k, line: l, open, locked }) => (
-            <g key={p.key} data-piece={p.key} className={structures && !drawing ? "cursor-pointer" : undefined}>
+            <g key={p.key} data-piece={structures ? p.key : undefined} className={structures && !drawing ? "cursor-pointer" : undefined}>
               <title>{calledIn(k, p)}</title>
               <StructureMark line={l} drawn={k.built === "wall" ? drawnOf(l, inWalls) : [l]} built={k.built} open={open} locked={locked} px={px} on={structures && p.key === sel} />
             </g>
@@ -322,8 +355,18 @@ export function LevelMapEditor({ scope, level, back, url, across, without: given
             {on && <g className="pointer-events-none" strokeDasharray={`${8 * px} ${6 * px}`}><Outline area={l.area} px={px * 0.7} color="#ffc400" className="fill-none" /></g>}
             <g data-piece={l.p ? l.key : undefined} className={drawing ? undefined : "cursor-pointer"}>{l.p && <title>{calledIn(l.k, l.p)}</title>}<LightMark at={l.area} color={l.light?.color} px={px} on={on} off={!!l.light?.off} /></g>
           </g>); })}
-        {/* Over every light, so that none is in the way of the chosen one's. */}
-        {image && !!px && lighting && !drawing && lamps.filter((l) => l.key === sel && l.area).flatMap((l) => [...gripsOf(l.area!, 26 * px).map((g) => ({ ...g, id: g.grip as string })), ...(l.area!.shape === "cone" ? [{ grip: "side", id: "side other", at: cornersOf(l.area!)[1]!, does: "Widen or narrow" }] : [])].map((g) => <g key={g.id} data-piece={l.key} data-grip={g.id} className={g.grip === "turn" ? "cursor-grab" : "cursor-crosshair"}><title>{g.does}</title><circle cx={g.at.x} cy={g.at.y} r={12 * px} fill="transparent" /><circle cx={g.at.x} cy={g.at.y} r={7 * px} fill="#ffc400" stroke="#1b1307" strokeWidth={2 * px} /></g>))}
+        {/* What sets a hazard off is joined to it, middle to middle, whether it's chosen or not (Loren, 2026-12-30). */}
+        {image && !!px && !hidden.has("Hazards") && <g className={hazards ? undefined : "pointer-events-none"}>
+          {dangers.flatMap((d) => d.triggers.map((t) => d.area && t.area && <Tie key={t.p.key} from={t.area} to={d.area} px={px} on={d.key === sel} />))}
+          {dangers.flatMap((d) => d.triggers.map((t) => t.area && <g key={t.p.key} data-piece={hazards ? t.p.key : undefined} className={hazards && !drawing ? "cursor-pointer" : undefined}><title>{calledIn(of(t.p), t.p)}</title><TriggerMark area={t.area} px={px} on={hazards && t.p.key === part} /></g>))}
+          {dangers.map((d) => { const on = hazards && (d.key === sel || !d.p); return d.area && (
+            <g key={d.key}>
+              {on && !part && <g className="pointer-events-none" strokeDasharray={`${8 * px} ${6 * px}`}><Outline area={d.area} px={px * 0.7} color="#ffc400" className="fill-none" /></g>}
+              <g data-piece={hazards && d.p ? d.key : undefined} className={hazards && !drawing ? "cursor-pointer" : undefined}>{d.p && <title>{calledIn(d.k, d.p)}</title>}<HazardMark at={middleOf(d.area)} color={colorOf(d.sort)} px={px} on={on} /></g>
+            </g>); })}
+        </g>}
+        {/* Over all of them, so that none is in the way of the chosen one's. */}
+        {image && !!px && held?.area && [held].flatMap((l) => [...gripsOf(l.area!, 26 * px).map((g) => ({ ...g, id: g.grip as string })), ...(l.area!.shape === "cone" ? [{ grip: "side", id: "side other", at: cornersOf(l.area!)[1]!, does: "Widen or narrow" }] : [])].map((g) => <g key={g.id} data-piece={l.key} data-grip={g.id} className={g.grip === "turn" ? "cursor-grab" : "cursor-crosshair"}><title>{g.does}</title><circle cx={g.at.x} cy={g.at.y} r={12 * px} fill="transparent" /><circle cx={g.at.x} cy={g.at.y} r={7 * px} fill="#ffc400" stroke="#1b1307" strokeWidth={2 * px} /></g>))}
         {drawn && <g transform={`translate(${drawn.x} ${drawn.y}) scale(${px})`} className="pointer-events-none"><rect x={-34} y={-50} width={68} height={24} rx={6} className="fill-canvas" /><text y={-33} textAnchor="middle" fontSize={13} fontWeight={600} className="fill-fg">{far(drawn.radius ?? drawn.length!, unit)}</text></g>}
       </svg>
       {bar && image && <div className="pointer-events-none absolute bottom-5 left-[270px] rounded-[6px] bg-surface-1/95 px-2 py-1.5 text-small text-fg"><div aria-hidden="true" className="mb-1 h-1.5 border-x border-b border-fg" style={{ width: bar * perUnit }} />{far(bar, unit)}</div>}
@@ -340,7 +383,7 @@ export function LevelMapEditor({ scope, level, back, url, across, without: given
               <button type="button" aria-pressed={eye} aria-label={`Show ${l}`} title={eye ? `Hide ${l}` : `Show ${l}`} onClick={() => setHidden((h) => { const n = new Set(h); if (!n.delete(l)) n.add(l); return n; })} className={`grid h-8 w-9 shrink-0 cursor-pointer place-items-center border-0 bg-transparent p-0 ${eye ? "text-fg-secondary" : "text-fg-muted"}`}>
                 <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" opacity={eye ? 1 : 0.5} />{eye ? <circle cx="12" cy="12" r="3" /> : <path d="M4 20 20 4" />}</svg>
               </button>
-              <button type="button" aria-pressed={on} onClick={() => { setLayer(on ? null : l); setTool(null); setSel(null); setClearing(false); setQuery(""); setCopy(""); }} className={`flex h-8 min-w-0 flex-1 cursor-pointer items-center justify-between rounded-[6px] border-0 px-2 text-left text-small ${on ? "bg-amber-tint font-semibold text-fg" : "bg-transparent text-fg hover:bg-surface-2"}`}><span>{l}</span>{" "}{!!count(l) && <span className="font-normal text-fg-secondary">{count(l)}</span>}</button>
+              <button type="button" aria-pressed={on} onClick={() => { setLayer(on ? null : l); setTool(null); setSel(null); setClearing(false); setQuery(""); setCopy(""); setAreaIs(null); }} className={`flex h-8 min-w-0 flex-1 cursor-pointer items-center justify-between rounded-[6px] border-0 px-2 text-left text-small ${on ? "bg-amber-tint font-semibold text-fg" : "bg-transparent text-fg hover:bg-surface-2"}`}><span>{l}</span>{" "}{!!count(l) && <span className="font-normal text-fg-secondary">{count(l)}</span>}</button>
             </li>); })}</ul>
         </nav>
       </aside>
@@ -351,13 +394,18 @@ export function LevelMapEditor({ scope, level, back, url, across, without: given
           {!says ? <Elsewhere layer={layer} names={others.filter((m) => layerOf(m) === layer).map((m) => m.name)} levelPage={levelPage} /> : <>
             <div className="flex flex-col gap-2.5 border-b border-line-subtle px-4 pb-3.5">
               {layer === "Lighting" && givenDark && <Illumination label={givenDark.label} value={dark} set={darken} />}
-              {layer === "Lighting" && !!tools.length && <h3 className="m-0 mt-1 text-small font-semibold text-fg-secondary">Add a light</h3>}
-              {layer === "Lighting" && tools.length > 1 && <Select aria-label="What it is" value={lightIs ?? ""} onChange={(e) => { setLightIs(e.target.value); setCopy(""); }}>{tools.map((k) => <option key={k.is} value={k.is}>{kindName(k)}</option>)}</Select>}
+              {says.shapes && !!tools.length && <h3 className={`m-0 text-small font-semibold text-fg-secondary ${layer === "Lighting" ? "mt-1" : ""}`}>Add a {says.one}</h3>}
+              {says.shapes && tools.length > 1 && <Select aria-label="What it is" value={areaKind?.is ?? ""} onChange={(e) => { setAreaIs(e.target.value); setCopy(""); }}>{tools.map((k) => <option key={k.is} value={k.is}>{kindName(k)}</option>)}</Select>}
+              {layer === "Hazards" && areaKind && !!(areaKind.copies.length || mine.some((p) => p.is === areaKind.is)) && <Field id="start-from" label="Start from"><Select value={copy} onChange={(e) => setCopy(e.target.value)}>
+                <option value="">A new {kindName(areaKind).toLowerCase()}</option>
+                {areaKind.copies.map((c) => <option key={c.id} value={c.id}>A copy of {c.name}</option>)}
+                {mine.filter((p) => p.is === areaKind.is).map((p) => <option key={p.key} value={p.key}>A copy of {calledIn(areaKind, p)}, here</option>)}
+              </Select></Field>}
               <div className="grid grid-cols-2 gap-2">
-                {(layer === "Lighting" ? (tools.length ? SHAPES.map(([id, name]) => ({ id: id as string, name, full: !!kind.get(lightIs ?? "")?.full, icon: <ShapeIcon shape={id} /> })) : []) : tools.map((k) => ({ id: k.is, name: kindName(k), full: k.full, icon: <span aria-hidden="true" className="h-[5px] w-4 shrink-0 rounded-full" style={{ background: toneOf(k.built) }} /> }))).map((t) => <button key={t.id} type="button" aria-pressed={tool === t.id} disabled={t.full} onClick={() => { setTool(tool === t.id ? null : t.id); if (layer !== "Lighting") setCopy(""); setSel(null); setHidden((h) => { const n = new Set(h); n.delete(layer); return n; }); }} className={`flex h-10 min-w-0 cursor-pointer items-center gap-2 rounded-[6px] border px-2.5 text-left text-small font-semibold text-fg disabled:cursor-default disabled:opacity-45 ${tool === t.id ? "border-amber bg-amber-tint" : "border-line bg-surface-2"}`}>{t.icon}<span className="truncate">{t.name}</span></button>)}
+                {(says.shapes ? (tools.length ? SHAPES.map(([id, name]) => ({ id: id as string, name, full: !!areaKind?.full, icon: <ShapeIcon shape={id} /> })) : []) : tools.map((k) => ({ id: k.is, name: kindName(k), full: k.full, icon: <span aria-hidden="true" className="h-[5px] w-4 shrink-0 rounded-full" style={{ background: toneOf(k.built) }} /> }))).map((t) => <button key={t.id} type="button" aria-pressed={tool === t.id} disabled={t.full} onClick={() => { setTool(tool === t.id ? null : t.id); if (!says.shapes) setCopy(""); setSel(null); setHidden((h) => { const n = new Set(h); n.delete(layer); return n; }); }} className={`flex h-10 min-w-0 cursor-pointer items-center gap-2 rounded-[6px] border px-2.5 text-left text-small font-semibold text-fg disabled:cursor-default disabled:opacity-45 ${tool === t.id ? "border-amber bg-amber-tint" : "border-line bg-surface-2"}`}>{t.icon}<span className="truncate">{t.name}</span></button>)}
               </div>
-              <p className="m-0 min-h-[54px] text-small text-fg-secondary">{!tools.length ? `This system has nothing to ${layer === "Lighting" ? "light a level with" : "draw on a level"}.` : shape ? `${shape === "rectangle" ? "Click to put a light there, or drag from corner to corner to say how much it lights." : `Click to put a light there, or drag from ${shape === "circle" ? "its middle" : "where it is"} to say how far it reaches.`}${copy ? "" : " Then add another: each starts like the last one."}` : drawing ? goesIn(drawing) ? `Drag along a wall to put a ${kindName(drawing).toLowerCase()} in it. The wall opens around it.` : `Drag to draw a ${kindName(drawing).toLowerCase()}, then another. Ends that meet are joined. Hold Shift for a straight line.` : layer === "Lighting" ? "Choose a shape of light to add, or click a light on the map to change it." : "Choose what to draw, or click something on the map to change it. Shift-click a line to break it in two."}</p>
-              {!!drawing?.copies.length && <Select aria-label="Copy of" value={copy} onChange={(e) => setCopy(e.target.value)}><option value="">A new {kindName(drawing).toLowerCase()}</option>{drawing.copies.map((c) => <option key={c.id} value={c.id}>A copy of {c.name}</option>)}</Select>}
+              <p className="m-0 min-h-[54px] text-small text-fg-secondary">{!tools.length ? `This system has nothing to ${layer === "Lighting" ? "light a level with" : layer === "Hazards" ? "endanger a level with" : "draw on a level"}.` : layer === "Hazards" ? shape && tool ? `Drag from ${shape === "circle" ? "its middle" : shape === "rectangle" ? "corner to corner" : "where it starts"} to draw it, or click to put one there.` : "Choose a shape to draw, or click a hazard or a trigger on the map to change it." : shape ? `${shape === "rectangle" ? "Click to put a light there, or drag from corner to corner to say how much it lights." : `Click to put a light there, or drag from ${shape === "circle" ? "its middle" : "where it is"} to say how far it reaches.`}${copy ? "" : " Then add another: each starts like the last one."}` : drawing ? goesIn(drawing) ? `Drag along a wall to put a ${kindName(drawing).toLowerCase()} in it. The wall opens around it.` : `Drag to draw a ${kindName(drawing).toLowerCase()}, then another. Ends that meet are joined. Hold Shift for a straight line.` : layer === "Lighting" ? "Choose a shape of light to add, or click a light on the map to change it." : "Choose what to draw, or click something on the map to change it. Shift-click a line to break it in two."}</p>
+              {layer !== "Hazards" && !!drawing?.copies.length && <Select aria-label="Copy of" value={copy} onChange={(e) => setCopy(e.target.value)}><option value="">A new {kindName(drawing).toLowerCase()}</option>{drawing.copies.map((c) => <option key={c.id} value={c.id}>A copy of {c.name}</option>)}</Select>}
               {!!mine.length && (clearing ? (
                 <div role="alertdialog" aria-label={`Clear ${says.all}`} className="flex flex-col gap-2.5 rounded-[6px] bg-danger-tint p-3">
                   <p className="m-0 text-small text-fg">Clear {mine.length === 1 ? `the 1 ${says.one}` : `all ${mine.length} ${says.all}`} on this level? This can’t be undone.</p>
@@ -367,9 +415,10 @@ export function LevelMapEditor({ scope, level, back, url, across, without: given
               {note && <p role="alert" className="m-0 text-small text-danger">{note}</p>}
             </div>
             <Rows key={layer} says={says} pieces={mine} of={of} sel={sel} query={query} setQuery={setQuery} pick={(k) => { setSel(k === sel ? null : k); if (layer === "Lighting") last.current = k; setTool(null); }}
-              icon={(p) => { const l = lamps.find((x) => x.p === p); return l ? <LightSwitch color={l.light?.color} on={!l.light?.off} name={calledIn(l.k, p)} flip={(() => { const b = l.k.blanks.find((x) => x.light === "on"); return b && ((on: boolean) => change(p.key, { ...p.values, [b.key]: on })); })()} /> : null; }}
-              size={(p) => { const l = lamps.find((x) => x.p === p), line = lineOf(of(p), p); return l ? lightWords(l.area, l.light, (n) => far(n, unit)) : line ? far(lengthOf(line), unit) : "not drawn"; }}>
-              {(p) => of(p).area ? <LightSettings key={p.key} p={p} k={of(p)} area={areaOf(of(p), p)} parts={partsOf(p, pieces, of(p).effects)} of={of} effects={effects} unit={unit} home={homeOf(scope)} media={media} worldId={scope.worldId} change={change} add={(k, from) => addEffect(p.key, k, { ...Object.fromEntries(k.blanks.map((b) => [b.key, b.starts])), ...from?.values }, from)} remove={remove} /> : <Settings key={p.key} p={p} k={of(p)} unit={unit} home={homeOf(scope)} change={(v, soon) => change(p.key, v, soon)} remove={() => remove(p.key)} leadsTo={leadsTo} way={ways.find((w) => w.id === p.thing?.id)} newLevel={newLevel}
+              icon={(p) => { const d = dangers.find((x) => x.p === p); if (d) return <span aria-hidden="true" className="ml-2.5 h-3.5 w-3.5 shrink-0 rounded-[3px]" style={{ background: colorOf(d.sort) }} />; const l = lamps.find((x) => x.p === p); return l ? <LightSwitch color={l.light?.color} on={!l.light?.off} name={calledIn(l.k, p)} flip={(() => { const b = l.k.blanks.find((x) => x.light === "on"); return b && ((on: boolean) => change(p.key, { ...p.values, [b.key]: on })); })()} /> : null; }}
+              size={(p) => { const d = dangers.find((x) => x.p === p); if (d) return hazardWords(d.sort, d.area, d.triggers.length); const l = lamps.find((x) => x.p === p), line = lineOf(of(p), p); return l ? lightWords(l.area, l.light, (n) => far(n, unit)) : line ? far(lengthOf(line), unit) : "not drawn"; }}>
+              {(p) => of(p).layer === "Hazards" ? <HazardSettings key={p.key} p={p} k={of(p)} triggers={partsOf(p, pieces, of(p).parts)} of={of} kinds={partKinds} open={part} toggle={(t) => { openPart(part === t ? null : t); setAim(null); setTool(null); }} tool={tool ? null : aim} draw={(s) => { setTool(null); setAim(aim === s ? null : s); setHidden((h) => { const n = new Set(h); n.delete("Hazards"); return n; }); }}
+                unit={unit} home={homeOf(scope)} media={media} worldId={scope.worldId} change={change} add={(k) => { setTool(null); setSel(p.key, addOne(p.key, k, Object.fromEntries(k.blanks.map((b) => [b.key, b.starts])))); }} remove={remove} shapes={SHAPES} /> : of(p).area ? <LightSettings key={p.key} p={p} k={of(p)} area={areaOf(of(p), p)} parts={partsOf(p, pieces, of(p).parts)} of={of} effects={partKinds} unit={unit} home={homeOf(scope)} media={media} worldId={scope.worldId} change={change} add={(k, from) => addOne(p.key, k, { ...Object.fromEntries(k.blanks.map((b) => [b.key, b.starts])), ...from?.values }, from)} remove={remove} /> : <Settings key={p.key} p={p} k={of(p)} unit={unit} home={homeOf(scope)} change={(v, soon) => change(p.key, v, soon)} remove={() => remove(p.key)} leadsTo={leadsTo} way={ways.find((w) => w.id === p.thing?.id)} newLevel={newLevel}
                 media={media} worldId={scope.worldId} make={async (values) => { const r = await addHeld(scope, { in: newLevel!.in, is: newLevel!.is, values }); if (!r.ok) return r.message; const to = of(p).blanks.find((b) => b.leads === "to")!, is = find(p.key); if (is) change(p.key, { ...is.values, [to.key]: r.value.id }); return null; }}
                 back={async (b) => { await tail.current; const r = await putBack(scope, b); if (!r.ok) return setNote(r.message); router.push(`${homeOf(scope)}/things/${b.in.thing}/map?on=${r.value.id}`); }} />}
             </Rows>
@@ -384,17 +433,17 @@ export function LevelMapEditor({ scope, level, back, url, across, without: given
 
 /** A layer whose tools aren't here yet: what's in it, and where that's changed until they are. */
 function Elsewhere({ layer, names, levelPage }: { layer: Layer; names: string[]; levelPage: string }) {
-  const there = ["Hazards", "Terrain", "Map"].includes(layer);
+  const there = ["Terrain", "Map"].includes(layer);
   return (
     <div className="flex min-h-0 flex-col gap-3 overflow-auto px-4 pb-4 text-small text-fg-secondary">
       {!!names.length && <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-fg">{[...names].sort((a, b) => a.localeCompare(b)).map((n, i) => <li key={i}>{n}</li>)}</ul>}
-      <p className="m-0">{there ? <>{layer === "Map" ? "The picture and its scale are" : `${layer} ${layer === "Terrain" ? "is" : "are"}`} still changed on <Link href={levelPage} className="text-fg">the level’s page</Link>. The tools for it come here next.</> : "There are no tools for this layer yet."}</p>
+      <p className="m-0">{layer === "Triggers" ? <>What sets a hazard off is under that hazard, in the Hazards layer. A trigger that’s on the level by itself is still changed on <Link href={levelPage} className="text-fg">the level’s page</Link>.</> : there ? <>{layer === "Map" ? "The picture and its scale are" : `${layer} ${layer === "Terrain" ? "is" : "are"}`} still changed on <Link href={levelPage} className="text-fg">the level’s page</Link>. The tools for it come here next.</> : "There are no tools for this layer yet."}</p>
     </div>
   );
 }
 
 /** What's on the level, by what it is and then its name, with the chosen one's settings open in its place. */
-function Rows({ says, pieces, of, sel, query, setQuery, pick, icon, size, children }: { says: { one: string; all: string; none: string }; pieces: Piece[]; of: (p: Piece) => Kind; sel: string | null; query: string; setQuery: (q: string) => void; pick: (key: string) => void; /** What a light has before its name. */ icon: (p: Piece) => ReactNode; size: (p: Piece) => string; children: (p: Piece) => ReactNode }) {
+function Rows({ says, pieces, of, sel, query, setQuery, pick, icon, size, children }: { says: { one: string; all: string; none: string }; pieces: Piece[]; of: (p: Piece) => Kind; sel: string | null; query: string; setQuery: (q: string) => void; pick: (key: string) => void; /** What a light or a hazard has before its name. */ icon: (p: Piece) => ReactNode; size: (p: Piece) => string; children: (p: Piece) => ReactNode }) {
   const list = useRef<HTMLUListElement>(null), was = useRef<{ key: string | null; name: string }>({ key: null, name: "" });
   useEffect(() => { if (sel) list.current?.querySelector(`[data-row="${sel}"]`)?.scrollIntoView({ block: "nearest" }); }, [sel]);
   const chosen = pieces.find((p) => p.key === sel), called = (p: Piece) => calledIn(of(p), p);

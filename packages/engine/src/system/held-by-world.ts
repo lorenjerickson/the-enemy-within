@@ -63,7 +63,7 @@ export type Blank = {
   party?: PartyField;
 };
 /** One of World's lists, and the entities that can go in it. */
-export type WorldList = { key: string; label: string; /** The field it is, of World or of Campaign. */ field: string; of: Own; /** It's the characters every world and campaign has. */ characters?: true; can: { id: string; name: string; /** It can be put on a map. */ onMap: boolean; /** Which of what's built on a level it is, or is a kind of. */ structure?: Structure; /** What it does to a light that has it. */ does?: Does; /** Only its kinds do anything, so one is made of those. */ general?: true }[] };
+export type WorldList = { key: string; label: string; /** The field it is, of World or of Campaign. */ field: string; of: Own; /** It's the characters every world and campaign has. */ characters?: true; can: { id: string; name: string; /** It can be put on a map. */ onMap: boolean; /** Which of what's built on a level it is, or is a kind of. */ structure?: Structure; /** It's a danger on a level, or what sets one off. */ danger?: "hazard" | "trigger"; /** What it does to a light that has it. */ does?: Does; /** Only its kinds do anything, so one is made of those. */ general?: true }[] };
 /** One of the things in it, as it's kept. */
 export type Held = { id: string; in: string; is: string; values: Record<string, unknown> };
 
@@ -99,7 +99,11 @@ export function inCampaign<B extends object>(bundle: B): B {
   return campaigns.get(bundle) as B;
 }
 const whose = (bundle: object): Own[] => ((bundle as { inCampaign?: true }).inCampaign ? [CAMPAIGNS_OWN, WORLDS_OWN] : [WORLDS_OWN]);
-const canBe = (bundle: object, id: string, name?: string) => { const does = doesTo(bundle, id), structure = lineage((x) => (bundle as System).kinds?.[x]?.kindOf, id).flatMap((k) => { const is = (bundle as System).diagram?.cards.find((c) => c.id === k)?.app; return STRUCTURE_KINDS.includes(is as Structure) ? [is as Structure] : []; })[0]; return { id, name: name ?? id, onMap: placeable(bundle, id), ...(does ? { does } : {}), ...(structure ? { structure } : {}), ...((bundle as System).diagram?.cards.find((c) => c.id === id)?.app === "lightEffect" || isBare(bundle as System, id) ? { general: true as const } : {}) }; };
+const canBe = (bundle: object, id: string, name?: string) => {
+  const b = bundle as System, does = doesTo(bundle, id), apps = lineage((x) => b.kinds?.[x]?.kindOf, id).map((k) => b.diagram?.cards.find((c) => c.id === k)?.app);
+  const structure = apps.find((is): is is Structure => STRUCTURE_KINDS.includes(is as Structure)), danger = apps.find((is): is is "hazard" | "trigger" => is === "hazard" || is === "trigger");
+  return { id, name: name ?? id, onMap: placeable(bundle, id), ...(does ? { does } : {}), ...(structure ? { structure } : {}), ...(danger ? { danger } : {}), ...(b.diagram?.cards.find((c) => c.id === id)?.app === "lightEffect" || isBare(b, id) ? { general: true as const } : {}) };
+};
 /** The lists World has of the designer's own entities, in the order they're drawn; in a campaign, Campaign's first. */
 export const worldLists = (bundle: object): WorldList[] => whose(bundle).flatMap((own) => listsOf(bundle, own));
 function listsOf(bundle: object, own: Own): WorldList[] {

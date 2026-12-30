@@ -881,13 +881,15 @@ export function readsFor(c: Card, r: Row): string {
   if (c.app === "level" && held) return "The engine draws these on the level.";
   const reads: Record<string, string> = {
     mapStructure: "What it stops while it isn’t open.", "door line": "Where it is on the level.", "window line": "Where it is on the level.", "wall line": "Where it is on the level.", "levelTransition line": "Where it is on the level.",
-    openable: "Whether it can be opened.", locked: "Whether it’s locked.", "hazard area": "How far it reaches.", "terrain area": "The ground it covers.",
+    openable: "Whether it can be opened.", locked: "Whether it’s locked.", "hazard area": "How far it reaches.", "trigger area": "Where it’s set off.", "terrain area": "The ground it covers.",
   };
   if (r.ground) return "What it stops, at its edge.";
   if (r.cast) return c.app === "campaign" ? "Its own characters, beside the world’s." : "The characters every campaign in it has too.";
   if (r.party) return { level: "The level the party starts on.", area: "Where the party’s tokens go when a run starts. The GM draws it on that level." }[r.party];
   if (r.leads) return { from: "The level it’s on. It’s filled in by itself.", to: "The level it leads to.", both: "Both ways: it comes out at the nearest one there that leads back. One way: at the same position." }[r.leads];
   if (r.opens) return "While it’s yes, its line is drawn open and stops nothing.";
+  if (["hazard", "trigger"].includes(c.app ?? "") && isPlainType(r, "Text")) return "What it’s called on the map.";
+  if (c.app === "hazard" && held) return "What sets it off. The map joins each to it with a line.";
   if (r.stopsArea) return "What stops its area: a structure that stops any of the same.";
   const said = reads[c.app + (r.fieldType?.kind === "entity" ? " level" : isPlainType(r, "Line") ? " line" : isPlainType(r, "Area") ? " area" : "")] ?? (["door", "window"].includes(c.app ?? "") ? reads[r.name.trim().toLowerCase()] : undefined);
   return said ?? (c.app === "light" ? (held ? "What moves or changes its light." : r.type === "Area" ? "Where its light falls." : "What it’s called on the map.") : "The app fills this in.");

@@ -62,6 +62,11 @@ function Num({ id, label, unit, value, least, set }: { id: string; label: string
   return <span className="flex items-end gap-2 self-start text-small text-fg-secondary"><Field id={id} label={label} className="min-w-0"><Input type="number" step="any" min={least} className="w-[84px]" value={text} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} onChange={(e) => { setText(e.target.value); const n = Number(e.target.value); if (e.target.value.trim() && Number.isFinite(n) && (least === undefined || n >= least)) set(n); }} /></Field><span className="pb-2">{unit}</span></span>;
 }
 const SIZE: Record<Size, string> = { radius: "Radius", length: "Length", width: "Width" };
+/** How big an area is and which way it faces, each kept as it's typed. `id`: whose it is. */
+export const Sizes = ({ id, area, unit, set }: { id: string; area: Area; unit: string; set: (to: Partial<Area>) => void }) => <>
+  {sizesOf(area.shape).map((s) => <Num key={s} id={`${id}-${s}`} label={s === "width" && area.shape === "cone" ? "Width at the end" : SIZE[s]} unit={unit} value={area[s] ?? null} least={0.5} set={(n) => set({ [s]: n })} />)}
+  {area.shape !== "circle" && <Num id={`${id}-facing`} label="Facing" unit="°" value={area.facing ?? 0} set={(n) => set({ facing: ((n % 360) + 360) % 360 })} />}
+</>;
 
 /** One light's settings, each saved as it's changed, with its effects under them. */
 export function LightSettings({ p, k, area, parts, of, effects, unit, home, media, worldId, change, add, remove }: {
@@ -71,20 +76,17 @@ export function LightSettings({ p, k, area, parts, of, effects, unit, home, medi
   const v = p.values, name = nameKey(k), its = (is: HeldBlank["light"]) => k.blanks.find((b) => b.light === is), color = its("color"), fades = its("fades"), [open, setOpen] = useState<string | null>(null);
   const [assets, setAssets] = useState(media), library: Media = { worldId, assets, added: (a) => setAssets((all) => [a, ...all]) };
   const set = (key: string, to: HeldValue, soon = true) => change(p.key, { ...v, [key]: to }, soon), reshape = (to: Partial<Area>) => area && set(k.line, kept({ ...area, ...to }));
-  const rest = k.blanks.filter((b) => b.key !== name && !b.light && plainly(b)), more = k.blanks.some((b) => ![k.line, k.effects, name].includes(b.key) && !b.light && !plainly(b));
-  const kinds = [...effects].filter((e) => k.blanks.find((b) => b.key === k.effects)?.of.includes(e.is)).sort((a, b) => kindName(a).localeCompare(kindName(b)));
+  const rest = k.blanks.filter((b) => b.key !== name && !b.light && plainly(b)), more = k.blanks.some((b) => ![k.line, k.parts, name].includes(b.key) && !b.light && !plainly(b));
+  const kinds = [...effects].filter((e) => k.blanks.find((b) => b.key === k.parts)?.of.includes(e.is)).sort((a, b) => kindName(a).localeCompare(kindName(b)));
   return (
     <div className="flex flex-col gap-3 px-2.5 pb-3 pt-1">
       {name && <Field id="set-name" label="Name"><Input value={String(v[name] ?? "")} maxLength={120} onChange={(e) => set(name, e.target.value || null)} /></Field>}
       <div className="grid grid-cols-2 gap-3">
-        {area ? <>
-          {sizesOf(area.shape).map((s) => <Num key={s} id={`set-${s}`} label={s === "width" && area.shape === "cone" ? "Width at the end" : SIZE[s]} unit={unit} value={area[s] ?? null} least={0.5} set={(n) => reshape({ [s]: n })} />)}
-          {area.shape !== "circle" && <Num id="set-facing" label="Facing" unit="°" value={area.facing ?? 0} set={(n) => reshape({ facing: ((n % 360) + 360) % 360 })} />}
-        </> : <p className="col-span-2 m-0 text-small text-fg-secondary">It isn’t on the map yet.</p>}
+        {area ? <Sizes id="set" area={area} unit={unit} set={reshape} /> : <p className="col-span-2 m-0 text-small text-fg-secondary">It isn’t on the map yet.</p>}
         {color && <Field id="set-color" label={told(color)}><input id="set-color" type="color" className={SWATCH} value={String(v[color.key] ?? color.starts ?? "#ffffff")} onChange={(e) => set(color.key, e.target.value)} /></Field>}
       </div>
       {fades && (() => { const is = v[fades.key] ?? fades.starts, n = typeof is === "number" ? is : FALLOFF_K; return <Slide label={told(fades)} words={falloffWords(n)} value={n} from={LIGHT_FROM_TO.fades[0]} to={LIGHT_FROM_TO.fades[1]} step={1} set={(x) => set(fades.key, x)} ends={["soft", "sharp"]} />; })()}
-      {k.effects && !!(kinds.length || parts.length) && (
+      {k.parts && !!(kinds.length || parts.length) && (
         <div role="group" aria-label="Effects" className="flex flex-col gap-1.5"><span className="text-small text-fg-secondary">Effects</span>
           {parts.map((e) => <Effect key={e.key} p={e} k={of(e)} library={library} open={open === e.key} toggle={() => setOpen(open === e.key ? null : e.key)} change={(to, soon) => change(e.key, to, soon)} remove={() => remove(e.key)} />)}
           <Select aria-label="Add an effect" value="" onChange={(e) => { const [is, from] = e.target.value.split(" "), what = kinds.find((x) => x.is === is); if (what) setOpen(add(what, what.copies.find((c) => c.id === from))); }}>

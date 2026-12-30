@@ -6,6 +6,16 @@
 
 ## System diagrams · 2026-12-24
 
+### The Hazards layer of the map editor
+
+Built on `slice/map-editor-hazards`, not merged.
+
+- A level's hazards are drawn, copied, changed, searched and cleared on its map, in the Hazards layer. Each is striped in a color by its type and ends at whatever it's blocked by.
+- What sets a hazard off is under it, with an area of its own drawn on the map. A faint line joins the middle of each trigger to the middle of its hazard, always (Loren, 2026-12-30).
+- Trigger is built into every system, with a name and an area. Hazard has a name and a list of triggers. A designer's own are used where they're drawn, by the names they were given.
+- A copy of a hazard has triggers of its own. One that's taken out of its hazard is removed, as it isn't a template.
+- What a trigger does when it goes off isn't here: that belongs to runs, which are halted. A trigger that's on a level by itself is still changed on the level's page.
+
 - **A Number a designer added is the one the app reads.** Why "fallOff 2" was there: "Add field" makes a Number with no more than the word for its type, and what builds fields in only knew one whose type had been chosen, so it added its own beside it. It knows both now, for every built-in field that's a Number, a level's scale too. Merged into local main 2026-12-30 on Loren's "merge it" (`cad0655c`), not pushed. A system that has both already keeps both: removing the designer's own gives the app's its plain name, and "map scale" on a level is "scale" then too.
 - **"fallOff 2" is called fallOff again (Loren, 2026-12-30: "something added a fallOff 2 field which I can't rename").** When a designer's own field had the name of one the app builds in but held another type, the app added its own with a number, and kept the number after theirs was removed. It now takes the plain name as soon as that's free: at once on the canvas, and on opening for a system that already has one. What things in a world hold in that field is kept. Merged into local main 2026-12-30 on Loren's "merge it" (`c7d738ae`), not pushed. Open: what to do while both are there. Known: a field renamed, then another added under its old name, can't be saved ("Light already has ..."), because a field keeps the key it started with.
 - **The map editor's Lighting layer (Loren, 2026-12-30: "merge it, lighting next"; "build it").** How light the level is with no lights on is a slider, seen as it's dragged. A light is one of the four shapes an Area has, put down with a click or dragged to its size; the tool stays on and each new one starts like the last, effects and all. A light's name, size, color, falloff and effects are changed in the list or, for its place and size, on the map; each can be put out from its row. Lights are searched and cleared as structures are. `on` and `name` are built into Light in every system: a light is on until it says it isn't. A system from before has them once it's opened, which now saves what the app has more of (it used to wait for the designer's next edit). The level's form no longer lists its lights or its illumination. Merged into local main 2026-12-30 on Loren's "merge it" (`c7d738ae`), not pushed. Not in it: Hazards, Terrain and Map, which are still changed on the level's page.

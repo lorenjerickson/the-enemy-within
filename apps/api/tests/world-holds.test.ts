@@ -411,6 +411,29 @@ test("structures, hazards and what they block are in every system: a hazard says
     const { keyed } = blank("Wall", "blocks");
     assert.deepEqual([blank("Hazard", "blockedBy").stopsArea, blank("Hazard", "blockedBy").keyed, blank("Hazard", "area").stoppedBy, blank("Light", "area").stoppedBy], [true, keyed, undefined, [`${keyed}/light`]]);
     assert.deepEqual(blank("Level", "structures").place + blank("Level", "hazards").place, "placedplaced");
+    assert.deepEqual(can.filter((c) => c.danger).map((c) => [c.name, c.danger]).sort(), [["Hazard", "hazard"], ["Trigger", "trigger"]]);
+  } finally { await s.t.app.close(); }
+});
+
+test("a trigger made in a hazard is that hazard's: a copy of the hazard has its own, and what sets it off goes when it does", async () => {
+  const s = await start();
+  try {
+    const d = withBuiltIns(diagram([])) as any, card = (app: string) => d.cards.find((c: any) => c.app === app);
+    card("hazard").template = true;
+    card("world").rows.push({ id: "w-l", group: "Relationships", name: "levels", ref: card("level").id, type: "Level[]" }, { id: "w-h", group: "Relationships", name: "hazards", ref: card("hazard").id, type: "Hazard[]" });
+    await s.draw(d);
+    const at = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id + "/holds", loose = async () => (await s.t.call(at + "/loose", s.gm)).body, can = (await loose()).can as any[], is = (danger: string) => can.find((c) => c.danger === danger).id;
+    const make = async (json: object) => { const r = await s.t.call(at, s.gm, { method: "POST", json }); assert.equal(r.status, 201, JSON.stringify(r.body)); return r.body; }, circle = (x: number) => ({ shape: "circle", radius: 5, x, y: 5, facing: 0 });
+    const inn = await make({ in: "levels", is: can.find((c) => c.name === "Level").id, values: {} });
+    const vent = await make({ in: "hazards", is: is("hazard"), values: { name: "Vent", area: circle(10) } }), wire = await make({ in: { thing: vent.id, field: "triggers", under: null }, is: is("trigger"), values: { name: "Wire", area: circle(20) } });
+    const copy = await make({ in: { thing: inn.id, field: "hazards", under: null }, is: is("hazard"), from: vent.id, values: { area: circle(40) } });
+    const triggers = async () => (await loose()).things.filter((t: any) => t.is === is("trigger")), all = await triggers();
+    assert.equal(all.length, 2);
+    assert.deepEqual([copy.values.name, copy.values.triggers.length, copy.values.triggers.includes(wire.id), all.map((t: any) => t.values.name)], ["Vent", 1, false, ["Wire", "Wire"]]);
+    const level = (await s.t.call(at, s.gm)).body.find((l: any) => l.key === "levels").things[0];
+    const r = await s.t.call(at + "/" + inn.id, s.gm, { method: "PATCH", ifMatch: level.revision, json: { values: { ...level.values, hazards: [] } } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.deepEqual((await triggers()).map((t: any) => t.id), [wire.id]);
   } finally { await s.t.app.close(); }
 });
 
