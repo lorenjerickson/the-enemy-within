@@ -57,6 +57,24 @@ function One({ id, label, b, under, ways, picks, media, value, set }: { id: stri
   );
 }
 
+/** The level a campaign starts on: one of those its locations have. */
+function Starts({ id, b, ways, picks, value, set }: { id: string; b: HeldBlank; ways: Ways; picks: Choice[]; value: string; set: (v: string) => void }) {
+  return (
+    <div className="flex items-end gap-2">
+      <Field id={id} label={b.label} hint={picks.length ? undefined : "There are no levels yet. Add one to a location first."} className="grow"><Select value={value} onChange={(e) => set(e.target.value)}><option value="">—</option>{picks.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></Field>
+      {value && <Button type="button" aria-label={`Open ${b.label}`} onClick={() => ways.open(value)}>Open</Button>}
+    </div>
+  );
+}
+/** The area on that level the party starts in: it's drawn there. */
+function StartsIn({ b, level, drawn, open }: { b: HeldBlank; level: Choice | undefined; drawn: boolean; open: (id: string) => void }) {
+  return (
+    <div className="flex flex-col gap-1.5"><span className="text-label text-fg-secondary">{b.label}</span>
+      {level ? <div className="flex flex-wrap items-center gap-3"><p className="m-0 text-body text-fg">{drawn ? `Drawn on ${level.name}.` : "Not drawn yet."}</p><Button type="button" onClick={() => open(level.id)}>{drawn ? "See it" : `Draw it on ${level.name}`}</Button></div> : <p className="m-0 text-small text-fg-muted">Choose the level first, then draw it there.</p>}
+    </div>
+  );
+}
+
 /** A field that holds several: one for each of an enum's values, or a list. */
 function Several({ b, ways, picks, media, id, typed, set }: { b: HeldBlank; ways: Ways; picks: Choice[]; media: Media; id: string; typed: string[] | Record<string, string>; set: (v: string[] | Record<string, string>) => void }) {
   const there = picks.filter((p) => !p.own);
@@ -150,7 +168,7 @@ export function HeldEditor({ scope, here, list, into = null, of, initial, picks,
   const set = (key: string) => (v: Typed[string]) => { setNote(null); setTyped((t) => ({ ...t, [key]: v })); };
 
   // It leaves from the level it's on, whatever was said before.
-  const from = leaves && of.blanks.find((b) => b.leads === "from"), filled = () => ({ ...valuesFrom(of.blanks, typed, asking?.asks), ...(from ? { [from.key]: leaves.id } : {}) });
+  const from = leaves && of.blanks.find((b) => b.leads === "from"), filled = () => ({ ...loaded?.values, ...valuesFrom(of.blanks, typed, asking?.asks), ...(from ? { [from.key]: leaves.id } : {}) });
 
   /** Saves what's here, then goes back to where it's listed, or on to `then`. */
   const save = (then?: (saved: HeldThing, sent: HeldThing["values"]) => string) => start(async () => {
@@ -183,7 +201,7 @@ export function HeldEditor({ scope, here, list, into = null, of, initial, picks,
   /** Saves what's here so that it can be left: the thing as it is then, or nothing when it couldn't be. */
   const keep: Keep = async () => {
     if (!dirty || !loaded) return loaded;
-    const r = await saveHeld(scope, loaded, filled());
+    const r = list === null ? await saveOwn(scope, loaded, filled(), campaign) : await saveHeld(scope, loaded, filled());
     if (!r.ok) { setNote({ text: r.message, error: true }); return null; }
     setLoaded(r.value);
     setTyped(typedFrom(of.blanks, r.value.values));
@@ -191,6 +209,7 @@ export function HeldEditor({ scope, here, list, into = null, of, initial, picks,
   };
   // A level is seen as it is on the form, saved or not.
   const at = (place: HeldBlank["place"]) => { const b = of.blanks.find((x) => x.place === place); return b ? String(typed[b.key] ?? "") : undefined; }, picture = at("picture");
+  const starts = of.blanks.find((x) => x.party === "level");
   const form = (
     <form className="flex flex-col gap-4" aria-busy={busy} onSubmit={(e) => { e.preventDefault(); save(); }}>
       <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0">
@@ -202,6 +221,8 @@ export function HeldEditor({ scope, here, list, into = null, of, initial, picks,
             if (!b.type) return <div key={b.key} className="flex flex-col gap-1.5"><span className="text-label text-fg-secondary">{b.label}</span><p className="m-0 text-small text-fg-muted">{about(b)}</p></div>;
             if (b.type === "condition") return <ConditionField key={b.key} id={id} b={b} of={of} thing={loaded?.name ?? `New ${of.name}`} asking={asking!} media={library} value={typed[b.key] as TypedAsk} set={set(b.key)} />;
             if (b.type === "line") return <Points key={b.key} b={b} unit={unit} typed={typed[b.key] as string[]} set={set(b.key)} />;
+            if (b.party === "area" && !around) return <StartsIn key={b.key} b={b} level={starts && (picks[starts.key] ?? []).find((x) => x.id === typed[starts.key])} drawn={!!loaded?.values[b.key] && loaded.values[starts!.key] === typed[starts!.key]} open={ways.open} />;
+            if (b.party === "level") return <Starts key={b.key} id={id} b={b} ways={ways} picks={can} value={typed[b.key] as string} set={set(b.key)} />;
             if (b.type === "area") return <Reach key={b.key} id={id} b={b} unit={unit} typed={typed[b.key] as Record<string, string>} set={set(b.key)} />;
             if (b.type === "position") return <Where key={b.key} b={b} unit={unit} typed={typed[b.key] as Record<string, string>} set={set(b.key)} />;
             if (b.keys || b.many) return <div key={b.key} className="flex flex-col gap-1.5"><Several b={b} ways={ways} picks={can} media={library} id={id} typed={typed[b.key] as string[]} set={set(b.key)} /></div>;

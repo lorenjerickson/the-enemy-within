@@ -2,7 +2,7 @@
  * Templates: an entity whose things are copied when they're chosen, so that whatever has one has its own. A copy is made
  * with everything that's in the template then, and nothing done to the template later changes it.
  */
-import { type Held, blanksOf, filledIn, goesWith, inNone, picksIn } from "./held-by-world.ts";
+import { type Held, blanksOf, filledIn, goesWith, hasIn, inNone, picksIn } from "./held-by-world.ts";
 import { lineage } from "./kinds.ts";
 
 type System = { kinds?: Record<string, { kindOf?: string; template?: boolean } | undefined> };
@@ -28,10 +28,10 @@ export const renamed = (bundle: object, is: string, values: Record<string, unkno
  */
 export function copiesFor(bundle: object, held: Held[], h: Held): { values: Record<string, unknown>; copies: Copy[] } {
   const by = new Map(held.map((x) => [x.id, x])), loose = new Set(inNone(bundle, held).map((x) => x.id)), copies: Copy[] = [];
-  const others = new Set(held.filter((x) => x.id !== h.id).flatMap((x) => picksIn(bundle, x.is, x.values).filter((p) => !p.asks).map((p) => p.id)));
+  const others = new Set(held.filter((x) => x.id !== h.id).flatMap((x) => hasIn(bundle, x.is, x.values).filter((p) => !p.asks).map((p) => p.id)));
   let values = h.values;
   const mine = new Set<string>();
-  for (const p of picksIn(bundle, h.is, h.values)) {
+  for (const p of hasIn(bundle, h.is, h.values)) {
     const t = by.get(p.id);
     if (p.asks || !t || !isTemplate(bundle, t.is)) continue; // what a condition is asked about is that very thing
     if (loose.has(t.id) && !others.has(t.id) && !mine.has(t.id)) { mine.add(t.id); continue; }
@@ -45,10 +45,10 @@ export function copiesFor(bundle: object, held: Held[], h: Held): { values: Reco
     const make = (t: Held): string => {
       done.set(t.id, null); // one that has itself, in the end, has nothing there
       let v: Record<string, unknown> = filledIn(bundle, t.is, t.values, held);
-      const picks = picksIn(bundle, t.is, v);
+      const picks = picksIn(bundle, t.is, v), has = new Set(hasIn(bundle, t.is, v).map((p) => p.key));
       for (const p of [...picks.filter((x) => !x.asks), ...picks.filter((x) => x.asks)]) {
         const u = by.get(p.id);
-        if (u && (done.has(u.id) || (!p.asks && (inside.has(u.id) || isTemplate(bundle, u.is))))) v = put(v, p, done.has(u.id) ? done.get(u.id)! : make(u));
+        if (u && (done.has(u.id) || (!p.asks && (inside.has(u.id) || (isTemplate(bundle, u.is) && has.has(p.key)))))) v = put(v, p, done.has(u.id) ? done.get(u.id)! : make(u));
       }
       const id = `copy:${copies.length}`;
       copies.push({ id, from: t.id, is: t.is, values: v });
@@ -60,7 +60,7 @@ export function copiesFor(bundle: object, held: Held[], h: Held): { values: Reco
 }
 /** What goes once a thing is kept as it is now: the copies it had, or what was placed on it, that it hasn't any more, and all that's only in them. */
 export function leftBy(bundle: object, held: Held[], was: Held, now: Held): string[] {
-  const after = [...held.filter((x) => x.id !== now.id), now], loose = new Set(inNone(bundle, after).map((x) => x.id)), has = new Set(after.flatMap((x) => picksIn(bundle, x.is, x.values).filter((p) => !p.asks).map((p) => p.id))), by = new Map(after.map((x) => [x.id, x]));
+  const after = [...held.filter((x) => x.id !== now.id), now], loose = new Set(inNone(bundle, after).map((x) => x.id)), has = new Set(after.flatMap((x) => hasIn(bundle, x.is, x.values).filter((p) => !p.asks).map((p) => p.id))), by = new Map(after.map((x) => [x.id, x]));
   const placed = new Set(blanksOf(bundle, was.is).filter((b) => b.place === "placed").map((b) => b.key));
-  return [...new Set(picksIn(bundle, was.is, was.values).filter((p) => !p.asks && !has.has(p.id) && loose.has(p.id) && (placed.has(p.key) || isTemplate(bundle, by.get(p.id)!.is))).flatMap((p) => goesWith(bundle, after, p.id)))];
+  return [...new Set(hasIn(bundle, was.is, was.values).filter((p) => !p.asks && !has.has(p.id) && loose.has(p.id) && (placed.has(p.key) || isTemplate(bundle, by.get(p.id)!.is))).flatMap((p) => goesWith(bundle, after, p.id)))];
 }

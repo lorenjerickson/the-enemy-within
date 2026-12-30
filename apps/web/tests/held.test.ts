@@ -4,7 +4,7 @@ import type { HeldAsks, HeldBlank, HeldList } from "@wanderlust/contracts";
 import { downOf, far, roundLength } from "../lib/level-scale";
 import { cornersOf, dragged, gripsOf, pulled } from "../lib/level-areas";
 import { bent, cornersAndMiddles, halfway, joined, shifted, snapped } from "../lib/level-lines";
-import { boardOf, within } from "../lib/level-board";
+import { boardOf, startOn, within } from "../lib/level-board";
 import { savedAs, givesFor, goesToo, nameIn, wayTo, pickedBy, picksFor, shown, typedFrom, valuesFrom } from "../lib/held.ts";
 
 const blank = (key: string, type: HeldBlank["type"], more: Partial<HeldBlank> = {}): HeldBlank => ({ key, label: key, type, holds: "", choices: [], many: false, keys: null, starts: null, from: [], of: [], ...more });
@@ -203,4 +203,14 @@ test("a campaign's characters and the world's it has are shown as one list, by n
   const ours = list("campaign:characters", ["Vex"], true), theirs = list("characters", ["Ada", "Winston"], true), dens = list("dens", ["Crypt"]);
   assert.deepEqual(shown([ours, theirs, dens]).map((l) => [l.key, l.things.map((t) => `${t.name} ${t.in}`)]), [["campaign:characters", ["Ada characters", "Vex campaign:characters", "Winston characters"]], ["dens", ["Crypt dens"]]]);
   assert.deepEqual(shown([theirs, dens]), [theirs, dens]);
+});
+
+test("the level a campaign's party starts on has one area to draw, which is the campaign's; no other level has it", () => {
+  const level = { id: "s", in: "*", is: "level", what: "Level", name: "Street", revision: 1, values: {}, onMaps: [] }, can = [{ id: "level", name: "Level", onMap: false, blanks: [] }], lists: HeldList[] = [{ key: "*", label: "", can, things: [level] }];
+  const with_ = (where: object | null) => ({ of: { id: "play", name: "Campaign", blanks: [blank("at", "pick", { of: ["level"], party: "level" }), blank("where", "area", { label: "Starting area", party: "area" })] }, thing: { ...level, id: "c", is: "play", name: "Campaign", values: { at: "s", where } as never } });
+  const board = (where: object | null) => boardOf(lists, can, level, undefined, startOn(with_(where), "s"));
+  assert.deepEqual([startOn(with_(null), "other"), startOn(null, "s")], [null, null]);
+  assert.deepEqual([board(null).tools.map((t) => [t.name, t.key, t.own?.id]), board(null).placed], [[["starting area", "where", "c"]], []]);
+  const drawn = board({ shape: "circle", radius: 5, x: 3, y: 4, facing: 0 });
+  assert.deepEqual([drawn.tools, drawn.placed.map((p) => [p.name, p.at, p.own, p.thing.id])], [[], [["Starting area", { x: 3, y: 4 }, true, "c"]]]);
 });

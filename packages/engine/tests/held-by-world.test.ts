@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { copiesFor, isTemplate, leftBy } from "../src/system/templates.ts";
-import { goesWith, inNone, LIVES, blanksOf, cantFill, cantPick, CAMPAIGNS_OWN, filledIn, fillWorld, inCampaign, inLibrary, inLists, worldLists, worldsOwn, WORLDS_OWN } from "../src/system/held-by-world.ts";
+import { goesWith, inNone, LIVES, blanksOf, cantFill, cantPick, CAMPAIGNS_OWN, startMoved, filledIn, fillWorld, inCampaign, inLibrary, inLists, worldLists, worldsOwn, WORLDS_OWN } from "../src/system/held-by-world.ts";
 import { entityOf } from "../src/system/on-the-map.ts";
 
 const kinds = {
@@ -204,4 +204,15 @@ test("a campaign has what its Campaign entity says too: its lists before World's
   const world = { $is: "world" } as any, campaign = { $is: "play", world } as any; fillWorld(c, world, held, campaign);
   assert.deepEqual([world.characters.map((x: any) => x.name), campaign.characters.map((x: any) => x.name), campaign.startsAt.$is, campaign.world === world], [["Ada"], ["Vex"], "beast", true]);
   assert.deepEqual([goesWith(c, held, "d"), inNone(c, held).map((h) => h.id), inNone(w, held).map((h) => h.id)], [["d"], ["d"], ["v", "d"]]);
+});
+
+test("a campaign says which level its party starts on, and that level is still its location's; the area drawn there isn't kept for another level", () => {
+  const k = { ...kinds, place: { name: "Location", drawn: true, fields: { levels: { type: "floor[]", name: "levels" } } }, floor: { name: "Level", drawn: true, template: true, fields: {} }, play: { name: "Campaign", drawn: true, fields: { at: { type: "floor", name: "starting level", party: "level" }, where: { type: "area", name: "starting area", party: "area" } } } };
+  const c = inCampaign({ ...b, kinds: k, diagram: { cards: [...cards, { id: "play", app: "campaign", name: "Campaign", kind: "entity", rows: [] }] } } as any), box = { shape: "circle", radius: 5, x: 1, y: 2, facing: 0 };
+  assert.deepEqual(worldsOwn(c, CAMPAIGNS_OWN)!.blanks.map((x) => [x.label, x.type, x.party]), [["Starting level", "pick", "level"], ["Starting area", "area", "area"]]);
+  const own = { id: "o", in: CAMPAIGNS_OWN, is: "play", values: { at: "s", where: box } }, held = [{ id: "p", in: LIVES, is: "place", values: { levels: ["s"] } }, { id: "s", in: LIVES, is: "floor", values: {} }, own];
+  assert.deepEqual([goesWith(c, held, "p"), copiesFor(c, held, own).copies], [["p", "s"], []], "it goes with its location, and it's that very level that's chosen");
+  const moved = (now: object) => startMoved(c, own.values, { ...own.values, ...now }).where;
+  assert.deepEqual([moved({}), moved({ at: "t" }), moved({ at: null }), moved({ at: "t", where: { ...box, x: 9 } })], [box, null, null, { ...box, x: 9 }]);
+  assert.equal(moved({ at: "t", where: Object.fromEntries(Object.entries(box).reverse()) }), null, "in whatever order it's said");
 });

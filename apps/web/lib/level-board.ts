@@ -1,4 +1,4 @@
-import type { HeldBlank, HeldList, HeldThing, HeldValue } from "@wanderlust/contracts";
+import type { HeldBlank, HeldList, HeldThing, HeldValue, WorldsOwn } from "@wanderlust/contracts";
 import { type Drawn, areaIn, drawnIn } from "./level-areas";
 import { type Area, type Shape, sizesOf } from "@wanderlust/engine/system/area";
 import type { Effect } from "@wanderlust/engine/system/light";
@@ -8,11 +8,15 @@ import { spotIn, waysOf, type Ways } from "./level-ways";
 
 export type Spot = { x: number; y: number };
 /** What can be put on a level: one of an entity that has a position, an area or a line, in a field of the level's. `key`: which field of its that is; `area`, the shape it starts as, or "" when that's still to be chosen, and nothing when it hasn't one; `line`, that it's drawn as one. `tone`: which of the level's kinds of line it is, to tell them apart. `what`: its one field that says what's there, and what that can be. */
-export type Tool = { field: string; is: string; name: string; key: string; area?: Shape | ""; /** What stops its area. */ stoppedBy?: string[]; line?: true; tone?: number; /** The area it has already, all its sizes said: it only has to go somewhere. */ stamp?: Area; /** The world's templates of it, that one can be a copy of. */ copies: { id: string; name: string; area?: Shape; stamp?: Area; stoppedBy: string[] }[]; what: { key: string; label: string; choices: Choice[] } | null; /** What it says by itself: a way to another level is on this one. */ says?: HeldThing["values"] };
+export type Tool = { field: string; is: string; name: string; key: string; area?: Shape | ""; /** What stops its area. */ stoppedBy?: string[]; line?: true; tone?: number; /** The area it has already, all its sizes said: it only has to go somewhere. */ stamp?: Area; /** The world's templates of it, that one can be a copy of. */ copies: { id: string; name: string; area?: Shape; stamp?: Area; stoppedBy: string[] }[]; what: { key: string; label: string; choices: Choice[] } | null; /** What it says by itself: a way to another level is on this one. */ says?: HeldThing["values"]; /** It's a field of the campaign's own, not something on the level. */ own?: HeldThing };
 /** Something that's put on it: `at` is null when it has no position, so it isn't on the picture; `area` is all it takes up, when it has one, and `line` its points. */
-export type Placed = { thing: HeldThing; name: string; key: string; at: Spot | null; area?: Drawn; line?: Spot[]; tone?: number; /** Its line is open now. */ open?: true; /** The level it leads to, when it's a way to one: null while it isn't said. */ leads?: string | null; /** What stops its area, and what its line stops now: nothing while it's open. */ stoppedBy?: string[]; blocks?: string[]; /** It's what the ground is here. */ ground?: true; /** It lights the level. */ light?: Light };
+export type Placed = { thing: HeldThing; name: string; key: string; at: Spot | null; area?: Drawn; line?: Spot[]; tone?: number; /** Its line is open now. */ open?: true; /** The level it leads to, when it's a way to one: null while it isn't said. */ leads?: string | null; /** What stops its area, and what its line stops now: nothing while it's open. */ stoppedBy?: string[]; blocks?: string[]; /** It's what the ground is here. */ ground?: true; /** It lights the level. */ light?: Light; /** It's the campaign's own field: `thing` is the campaign. */ own?: true };
+/** The campaign that starts on this level, and its field for the area its party starts in. */
+export type Start = { campaign: HeldThing; area: HeldBlank };
 /** How fast a light fades and its color, each when it says. */
 export type Light = { fades?: number; color?: string; effects?: Effect[] };
+/** The campaign's area for this level, when it's the one its party starts on. */
+export const startOn = (campaign: WorldsOwn["campaign"], level: string): Start | null => { const its = (is: "level" | "area") => campaign?.of.blanks.find((b) => b.party === is), at = its("level"), area = its("area"); return campaign && at && area && campaign.thing.values[at.key] === level ? { campaign: campaign.thing, area } : null; };
 export type Board = { id: string; tools: Tool[]; placed: Placed[]; /** How light the level is with no lights on, when it says. */ without: number | null; /** Where its ways to other levels lead, and what comes here from another. */ ways: Ways };
 
 type Can = HeldList["can"][number];
@@ -20,7 +24,7 @@ const spotOf = (v: HeldValue | undefined): Spot | null => { const { x, y } = (v 
 /** The one field that says what's there, when there's just one that could. Something with an area or a line is there itself. */
 export const whatIn = (blanks: HeldBlank[]): HeldBlank | undefined => { const ones = blanks.filter((b) => b.type === "pick" && !b.many && !b.keys && !b.leads); return ones.length === 1 && !blanks.some((b) => b.type === "area" || b.type === "line") ? ones[0] : undefined; };
 /** What's on a level and what can be put there, from everything the world has. */
-export function boardOf(lists: HeldList[], can: Can[], level: HeldThing, url?: (picture: string) => string | null): Board {
+export function boardOf(lists: HeldList[], can: Can[], level: HeldThing, url?: (picture: string) => string | null, start: Start | null = null): Board {
   const all = new Map(lists.flatMap((l) => l.things.map((t) => [t.id, t] as const))), of = (is: string) => can.find((c) => c.id === is), fields = (of(level.is)?.blanks ?? []).filter((b) => b.place === "placed");
   const spot = (c: Can | undefined) => c && spotIn(c.blanks), ways = waysOf(lists, can, level, url), leads = new Map(ways.ways.map((w) => [w.id, w.to?.name ?? null]));
   const lines = [...new Set(fields.flatMap((b) => b.of))].filter((is) => spot(of(is))?.type === "line"), tone = (is: string) => (lines.includes(is) ? { line: true as const, tone: lines.indexOf(is) } : {});
@@ -52,6 +56,11 @@ export function boardOf(lists: HeldList[], can: Can[], level: HeldThing, url?: (
     return [{ thing, name: name === `${thing.name} (${level.name})` ? thing.name : name, key: position.key, ...(leads.has(thing.id) ? { leads: leads.get(thing.id)! } : {}), ...(line ? { line, at: line[0]!, tone: lines.indexOf(thing.is), ...(of(thing.is)!.blanks.some((b) => b.opens && (thing.values[b.key] ?? b.starts) === true) ? { open: true as const } : { blocks: saysYes(of(thing.is)!.blanks, thing.values) }) } : area ? { area, stoppedBy: stops(of(thing.is)!.blanks, thing.values), ...(of(thing.is)!.blanks.some((b) => b.ground) ? { ground: true as const, blocks: saysYes(of(thing.is)!.blanks.filter((b) => b.ground), thing.values) } : {}), light: lightOf(of(thing.is)!.blanks, thing.values), at: { x: area.x, y: area.y } } : { at: position.type !== "position" ? null : spotOf(thing.values[position.key]) }) }];
   });
   const dark = of(level.is)?.blanks.find((b) => b.light === "without"), without = dark && (level.values[dark.key] ?? dark.starts);
+  if (start) {
+    const { campaign, area: { key, label } } = start, area = drawnIn(campaign.values[key]);
+    if (area) placed.push({ thing: campaign, name: label, key, area, at: { x: area.x, y: area.y }, own: true });
+    else tools.unshift({ field: key, is: campaign.is, name: label.slice(0, 1).toLowerCase() + label.slice(1), key, area: "", copies: [], what: null, own: campaign });
+  }
   return { id: level.id, tools, placed, without: typeof without === "number" ? without : null, ways };
 }
 /** A spot on a level this far across and down, to a tenth. */

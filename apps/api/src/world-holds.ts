@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Req } from "@nestjs/common";
 import { ChangeHeld, CreateHeld, IF_MATCH, type HeldAsks, type HeldList, type HeldThing, type WorldsOwn } from "@wanderlust/contracts";
 import type { ArtifactId } from "@wanderlust/domain";
-import { CAMPAIGNS_OWN, inCampaign, isOwn, LIBRARY, WORLDS_OWN, type Own, blanksOf, cantFill, cantPick, filledIn, inputBlank, inLibrary, inLists, isPicked, picksIn, worldLists, worldsOwn, calledIn, goesWith, inNone, LIVES, ownEntities, type Held } from "@wanderlust/engine/system/held-by-world";
+import { CAMPAIGNS_OWN, inCampaign, isOwn, LIBRARY, WORLDS_OWN, type Own, blanksOf, cantFill, cantPick, filledIn, inputBlank, inLibrary, inLists, isPicked, picksIn, worldLists, worldsOwn, calledIn, goesWith, inNone, startMoved, LIVES, ownEntities, type Held } from "@wanderlust/engine/system/held-by-world";
 import { gatherConditions, vocabularyOf } from "@wanderlust/engine/system/conditions";
 import { copiesFor, isTemplate, leftBy, renamed } from "@wanderlust/engine/system/templates";
 import { systemConditions } from "@wanderlust/engine/system/held-conditions";
@@ -131,11 +131,12 @@ export class WorldHoldsController {
     const its = (own: Own) => {
       const of = worldsOwn(system.bundle, own);
       if (!of) return null;
-      const thing = view(system, this.ownIn(held, own, of.id), held);
-      return { of, thing: { ...thing, values: Object.fromEntries(of.blanks.flatMap((b) => (b.key in thing.values ? [[b.key, thing.values[b.key]!]] : []))) } };
+      return { of, thing: this.itself(of.blanks, view(system, this.ownIn(held, own, of.id), held)) };
     };
     return { own: its(WORLDS_OWN), campaign: s.level === "campaign" ? its(CAMPAIGNS_OWN) : null };
   }
+  /** The world or the campaign with only the fields that are filled in for it itself. */
+  private itself = (blanks: { key: string }[], thing: HeldThing): HeldThing => ({ ...thing, values: Object.fromEntries(blanks.flatMap((b) => (b.key in thing.values ? [[b.key, thing.values[b.key]!]] : []))) });
   private ownIn = (held: Kept[], own: Own, is: string): Kept => held.find((h) => h.in === own && h.is === is) ?? { id: "", in: own, is, values: {}, revision: 0 };
 
   @Put("own")
@@ -153,7 +154,7 @@ export class WorldHoldsController {
     const other = Object.keys(values).find((k) => !of.blanks.some((b) => b.key === k));
     if (other) throw invalid(`There's no field called ${other} to fill in.`);
     const now = this.ownIn(held, own, of.id), base = ifMatch(req);
-    return now.id ? this.saved(s, system, held, now.id, base, values) : this.made(s, system, held, { in: own, is: of.id, values });
+    return this.itself(of.blanks, await (now.id ? this.saved(s, system, held, now.id, base, own === CAMPAIGNS_OWN ? startMoved(system.bundle, filledIn(system.bundle, now.is, now.values, held), values) : values) : this.made(s, system, held, { in: own, is: of.id, values })));
   }
 
   @Post()

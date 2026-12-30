@@ -60,6 +60,8 @@ const row = z.object({
   ground: z.literal(true).optional().catch(undefined),
   // Of World and Campaign: the characters each has.
   cast: z.literal(true).optional().catch(undefined),
+  // Of Campaign: where its party starts.
+  party: z.enum(["level", "area"]).optional().catch(undefined),
   property: z.object({ root: key, via: key.optional(), owner: key, field: key, part: key.optional() }).optional(),
 });
 const definition = z.object({

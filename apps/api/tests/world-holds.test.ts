@@ -519,20 +519,44 @@ test("a campaign's GM fills in what the system's Campaign has: its lists, its ow
 
     // It starts where the world already is; then somewhere made for it, that only it has.
     const own = async (at: string) => (await ok(at + "/holds/own")).campaign;
-    assert.deepEqual([(await own(a)).of.blanks.map((x: any) => x.key), (await own(a)).thing.revision, await own("")], [["startingLocation", "tagline"], 0, null]);
+    assert.deepEqual([(await own(a)).of.blanks.filter((x: any) => !x.party).map((x: any) => x.key), (await own(a)).thing.revision, await own("")], [["startingLocation", "tagline"], 0, null]);
     const saved = await ok(a + "/holds/own/campaign", "PUT", { values: { startingLocation: port.id, tagline: "Under the city" } }, 0);
     assert.equal((await send(a + "/holds", "POST", { in: { thing: "campaign", field: "startingLocation", under: null }, is: place, values: { name: "Cellar" } })).status, 400, "it has one already");
     await ok(a + "/holds/own/campaign", "PUT", { values: { startingLocation: null } }, saved.revision);
     const cellar = await ok(a + "/holds", "POST", { in: { thing: "campaign", field: "startingLocation", under: null }, is: place, values: { name: "Cellar" } });
-    assert.deepEqual((await own(a)).thing.values, { startingLocation: cellar.id, tagline: "Under the city" });
+    assert.deepEqual((({ startingLocation, tagline }) => ({ startingLocation, tagline }))((await own(a)).thing.values), { startingLocation: cellar.id, tagline: "Under the city" });
     const says = async (at: string) => (await ok(at + "/start", "POST", {})).campaign?.values.map((v: any) => [v.name, v.words]);
-    assert.deepEqual(await says(a), [["World", "Faerun"], ["Characters", "Vex"], ["StartingLocation", "Cellar"], ["Tagline", "Under the city"]]);
-    assert.deepEqual([(await ok(b + "/holds"))[0].things, (await own(b)).thing.values, await says("")], [[], { startingLocation: null, tagline: null }, undefined]);
+    assert.deepEqual(await says(a), [["World", "Faerun"], ["Starting level", "nothing"], ["Starting area", "nothing"], ["Characters", "Vex"], ["StartingLocation", "Cellar"], ["Tagline", "Under the city"]]);
+    assert.deepEqual([(await ok(b + "/holds"))[0].things, Object.values((await own(b)).thing.values), await says("")], [[], [null, null, null, null], undefined]);
     for (const [at, path] of [["", "/holds/own/campaign"]] as const) assert.equal((await send(at + path, "PUT", { values: {} }, 0)).status, 404);
     assert.deepEqual((await ok(a + "/holds/loose")).things.map((x: any) => x.name).sort(), ["Cellar", "Waterdeep"]);
 
     // It's published with the campaign, and stays when the world's next version comes in.
     await ok("/holds/own", "PUT", { values: { location: port.id } }, (await ok("/holds/own")).own.thing.revision); await ok("/versions", "POST", {}); await ok(a + "/rebase", "POST", { to: 2 }); await ok(a + "/versions", "POST", {});
     assert.deepEqual([(await ok(a + "/holds"))[0].things.map((x: any) => x.id), (await own(a)).thing.values.startingLocation], [[vex.id], cellar.id]);
+  } finally { await s.t.app.close(); }
+});
+
+test("a campaign's party starts on one of the world's levels, in an area that's the campaign's; it goes when the party starts on another", async () => {
+  const s = await start();
+  try {
+    const d = withBuiltIns(diagram([])) as any, card = (app: string) => d.cards.find((c: any) => c.app === app), place = card("location").id, level = card("level").id;
+    card("world").rows.push({ id: "w-l", group: "Relationships", name: "location", ref: place, type: "Location" });
+    card("level").rows.push(text("v-name", "name"));
+    await s.draw(d);
+    const w = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id, ok = async (path: string, method = "GET", json?: object, ifMatch?: number) => { const r = await s.t.call(w + path, s.gm, { method, ...(json ? { json } : {}), ...(ifMatch === undefined ? {} : { ifMatch }) }); assert.ok(r.status < 300, `${method} ${path}: ${r.status} ${JSON.stringify(r.body)}`); return r.body; };
+    const levels = (await ok("/holds/loose")).can.find((c: any) => c.id === place).blanks.find((b: any) => b.place === "levels").key, port = await ok("/holds", "POST", { in: { thing: null, field: "location", under: null }, is: place, values: {} });
+    const [street, cellar] = [await ok("/holds", "POST", { in: { thing: port.id, field: levels, under: null }, is: level, values: { name: "Street" } }), await ok("/holds", "POST", { in: { thing: port.id, field: levels, under: null }, is: level, values: { name: "Cellar" } })];
+    await ok("/versions", "POST", {});
+    const [a, b] = [await ok("/campaigns", "POST", { name: "A" }), await ok("/campaigns", "POST", { name: "B" })].map((c) => "/campaigns/" + c.id) as [string, string], own = async (at: string) => (await ok(at + "/holds/own")).campaign;
+    const [at, where] = (await own(a)).of.blanks.filter((x: any) => x.party).map((x: any) => x.key) as [string, string], box = { shape: "rectangle", length: 20, width: 10, x: 30, y: 40, facing: 0 };
+    const one = await ok(a + "/holds/own/campaign", "PUT", { values: { [at]: street.id, [where]: box } }, 0);
+    assert.deepEqual([(await own(a)).thing.values, (await own(b)).thing.values, await own("")], [{ [at]: street.id, [where]: box }, { [at]: null, [where]: null }, null]);
+    const two = await ok(a + "/holds/own/campaign", "PUT", { values: { [at]: cellar.id, [where]: box } }, one.revision);
+    assert.deepEqual(two.values, { [at]: cellar.id, [where]: null });
+    // Its location goes with its levels, though the party started on one.
+    const here = (await ok(a + "/holds/loose")).things.find((x: any) => x.id === port.id);
+    await ok(a + "/holds/" + port.id, "DELETE", undefined, here.revision);
+    assert.deepEqual([(await ok(a + "/holds/loose")).things, (await own(a)).thing.values[at], (await ok(b + "/holds/loose")).things.length], [[], null, 3]);
   } finally { await s.t.app.close(); }
 });

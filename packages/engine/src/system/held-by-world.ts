@@ -24,6 +24,7 @@ import { KIND_DOES } from "./lights-built-in.ts";
 import { type Line, lineForRules, lineProblem } from "./line.ts";
 import { placeable, startsAs, type Thing } from "./on-the-map.ts";
 import { asWords, nice } from "./phrases.ts";
+import type { PartyField } from "./start-built-in.ts";
 import type { LeadsField } from "./transitions.ts";
 import { isCondition, known, SELF, type Asked, type HeldCondition } from "./held-conditions.ts";
 import { type BuiltIn, type PlaceField, builtIn, isBuiltIn, isMade, isPlace, placeField } from "./platform.ts";
@@ -55,6 +56,8 @@ export type Blank = {
   effect?: EffectField;
   /** What a way to another level has it for. */
   leads?: LeadsField;
+  /** On Campaign: the level its party starts on, or the area on it. */
+  party?: PartyField;
 };
 /** One of World's lists, and the entities that can go in it. */
 export type WorldList = { key: string; label: string; /** The field it is, of World or of Campaign. */ field: string; of: Own; /** It's the characters every world and campaign has. */ characters?: true; can: { id: string; name: string; /** It can be put on a map. */ onMap: boolean; /** What it does to a light that has it. */ does?: Does; /** Only its kinds do anything, so one is made of those. */ general?: true }[] };
@@ -132,7 +135,7 @@ export function blanksOf(bundle: object, entity: string): Blank[] {
   const hasSpot = (id: string) => Object.values(fieldsOf(kinds, id)).some((f) => ["position", "area", "line"].includes(f.type));
   return Object.entries(fieldsOf(kinds, entity)).map(([key, f]) => {
     const x = blank(key, called(f, key), holdsIn(f), starts[key]), place = f.row ? places.get(f.row) : undefined;
-    return { ...x, ...((f as { opens?: true }).opens && x.type === "yes-no" ? { opens: true as const } : {}), ...((f as { light?: LightField }).light && !x.many && !x.keys && ["number", "color"].includes(x.type!) ? { light: (f as { light?: LightField }).light } : {}), ...((f as { effect?: EffectField }).effect ? { effect: (f as { effect?: EffectField }).effect } : {}), ...((f as { leads?: LeadsField }).leads ? { leads: (f as { leads?: LeadsField }).leads } : {}), ...(x.type === "yes-no" && x.keys ? { keyed: mapOf(holdsIn(f))!.key, ...((f as { stopsArea?: true }).stopsArea ? { stopsArea: true as const } : {}), ...((f as { ground?: true }).ground ? { ground: true as const } : {}) } : {}), ...(x.type === "area" && stops.length ? { stoppedBy: stops } : {}), ...(place ? { place } : isLevel && x.type === "pick" && x.of.some(hasSpot) ? { place: "placed" as const } : {}) };
+    return { ...x, ...((f as { opens?: true }).opens && x.type === "yes-no" ? { opens: true as const } : {}), ...((f as { light?: LightField }).light && !x.many && !x.keys && ["number", "color"].includes(x.type!) ? { light: (f as { light?: LightField }).light } : {}), ...((f as { effect?: EffectField }).effect ? { effect: (f as { effect?: EffectField }).effect } : {}), ...((f as { leads?: LeadsField }).leads ? { leads: (f as { leads?: LeadsField }).leads } : {}), ...((f as { party?: PartyField }).party ? { party: (f as { party?: PartyField }).party } : {}), ...(x.type === "yes-no" && x.keys ? { keyed: mapOf(holdsIn(f))!.key, ...((f as { stopsArea?: true }).stopsArea ? { stopsArea: true as const } : {}), ...((f as { ground?: true }).ground ? { ground: true as const } : {}) } : {}), ...(x.type === "area" && stops.length ? { stoppedBy: stops } : {}), ...(place ? { place } : isLevel && x.type === "pick" && x.of.some(hasSpot) ? { place: "placed" as const } : {}) };
   });
 }
 /** What an input of a condition is given, by its type: a value, one of World's things, or one of the app's own that the app gives it. */
@@ -271,9 +274,18 @@ export function ownEntities(bundle: object): WorldList["can"] {
   const b = bundle as System, app = appsOwn(b);
   return Object.entries(b.kinds ?? {}).filter(([id, k]) => k.drawn && !app.has(id)).map(([id, k]) => canBe(bundle, id, k.name));
 }
+/** Whether a field only says which one: a level is where it is, whatever leads to it or starts on it. */
+export const pointsAt = (b: { leads?: LeadsField; party?: PartyField }): boolean => b.party === "level" || b.leads === "from" || b.leads === "to";
+/** What's picked in the fields that have what's in them, and don't only say which one. */
+export const hasIn = (bundle: object, entity: string, values: Record<string, unknown>): Pick[] => { const points = new Set(blanksOf(bundle, entity).filter(pointsAt).map((b) => b.key)); return picksIn(bundle, entity, values).filter((p) => !points.has(p.key)); };
+/** Campaign's own fields as they're kept: an area that was drawn on another level than the party starts on now isn't. */
+export function startMoved(bundle: object, was: Record<string, unknown>, now: Record<string, unknown>): Record<string, unknown> {
+  const blanks = worldsOwn(bundle, CAMPAIGNS_OWN)?.blanks ?? [], [level, area] = (["level", "area"] as const).map((is) => blanks.find((b) => b.party === is)?.key), plain = (v: unknown) => JSON.stringify(v && typeof v === "object" ? Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)) : v ?? null), same = (k: string) => plain(was[k]) === plain(now[k]);
+  return level && area && level in now && was[level] && !same(level) && (!(area in now) || same(area)) ? { ...now, [area]: null } : now;
+}
 /** What goes when one is removed, by id, itself first. */
 export const goesWith = (bundle: object, held: Held[], id: string): string[] =>
-  goes(new Map(held.filter((h) => h.id && h.in !== LIBRARY).map((h) => [h.id, picksIn(bundle, h.is, filledIn(bundle, h.is, h.values, held)).map((p) => p.id)])), new Set(inNone(bundle, held).map((h) => h.id)), id);
+  goes(new Map(held.filter((h) => h.id && h.in !== LIBRARY).map((h) => [h.id, hasIn(bundle, h.is, filledIn(bundle, h.is, h.values, held)).map((p) => p.id)])), new Set(inNone(bundle, held).map((h) => h.id)), id);
 /** The things in World's lists, by list, and how to put what's filled in for something into it, with the very things it has picked. */
 function resolved<H extends Held>(bundle: object, held: H[]) {
   const lists = worldLists(bundle).map((list) => ({ list, things: held.filter((h) => h.in === list.key && list.can.some((c) => c.id === h.is)).map((h) => { const thing = named(alone(bundle, h, held), "thing:" + h.id); return { held: h, thing, name: callIt(bundle, thing) }; }) }));

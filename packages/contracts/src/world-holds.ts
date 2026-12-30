@@ -33,6 +33,8 @@ export const HeldBlank = z.object({
   effect: z.enum(["rate", "amount", "takes", "colors", "steady"]).optional(),
   /** What a way to another level has it for: the level it's on, the one it leads to, and whether it goes both ways. */
   leads: z.enum(["from", "to", "both"]).optional(),
+  /** On Campaign: the level its party starts on, or the area on it. */
+  party: z.enum(["level", "area"]).optional(),
   /** What the engine reads it for: a location's levels, or a level's picture, how far across that is, and what's placed on it. */
   place: z.enum(["levels", "picture", "scale", "placed"]).optional(),
   /** A `pick` is the id of one of the world's things that's one of these entities; `from`, which of World's lists have some. `media` is the id of something in the world's media library. */

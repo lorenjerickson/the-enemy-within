@@ -5,7 +5,7 @@ import { useState, useTransition, type ComponentProps } from "react";
 import { useRouter } from "next/navigation";
 import { homeOf } from "../lib/held-at";
 import { Button } from "@wanderlust/ui";
-import { removeHeld } from "../app/holds-actions";
+import { removeHeld, saveOwn } from "../app/holds-actions";
 import type { Board, Placed } from "../lib/level-board";
 import { useConfirm } from "./Confirm";
 import { HeldEditor } from "./HeldEditor";
@@ -16,8 +16,8 @@ import { useTokenSpace } from "./SystemLists";
 export function LevelBeside({ scope, here, level, board, spot, name, more, url, across, editor }: { scope: ScopeRef; here: string; level: string; board: Board; spot: Placed; name: string; more: boolean; url: string | null; across: number | null; editor: Omit<ComponentProps<typeof HeldEditor>, "around"> }) {
   const router = useRouter(), confirm = useConfirm(), { unit } = useTokenSpace(), [busy, start] = useTransition(), [note, setNote] = useState<string | null>(null);
   const remove = async () => {
-    if (!(await confirm({ title: `Take ${name} off ${level}?`, message: "It’s gone from the level, with anything that’s only in it. It stays in published versions.", confirm: "Take it off", danger: true }))) return;
-    start(async () => { const r = await removeHeld(scope, spot.thing); if (r.ok) router.push(here); else setNote(r.message); });
+    if (!(await confirm({ title: `Take ${name} off ${level}?`, message: spot.own ? "The party won’t have a place to start here until another is drawn. It stays in published versions." : "It’s gone from the level, with anything that’s only in it. It stays in published versions.", confirm: "Take it off", danger: true }))) return;
+    start(async () => { const r = spot.own ? await saveOwn(scope, spot.thing, { ...spot.thing.values, [spot.key]: null }, true) : await removeHeld(scope, spot.thing); if (r.ok) router.push(here); else setNote(r.message); });
   };
   return <HeldEditor key={editor.initial!.id} {...editor} around={(form, keep) => (
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">

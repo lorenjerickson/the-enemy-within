@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { asking } from "../lib/asking";
 import { goesToo, nameIn, pickedBy, picksFor, shown, wayTo } from "../lib/held";
-import { boardOf, whatIn } from "../lib/level-board";
+import { boardOf, startOn, whatIn } from "../lib/level-board";
 import { liveUrl, place, worldMedia } from "../lib/scope";
 import { worldThings } from "../lib/things";
 import { HeldEditor } from "./HeldEditor";
@@ -55,9 +55,11 @@ export async function HeldThingPage({ params, searchParams }: { params: Promise<
   const way = thing ? wayTo(all, thing.id) : [...wayTo(all, holder!.id), holder!], back = way.at(-1);
   const [ask, media] = of ? await Promise.all([asking(w, of.blanks, all), of.blanks.some((x) => x.type === "media" || x.type === "condition") ? worldMedia(w) : []]) : [null, []];
   // A level's page has what's on it; with one of those open, its fields are beside the picture in place of the level's.
-  const board = thing && of?.blanks.some((x) => x.place === "picture") ? boardOf(all, can, thing, (picture) => media.find((m) => m.id === picture)?.url ?? null) : null, spot = board && on ? board.placed.find((x) => x.thing.id === on) : undefined;
+  const board = thing && of?.blanks.some((x) => x.place === "picture") ? boardOf(all, can, thing, (picture) => media.find((m) => m.id === picture)?.url ?? null, startOn(campaign, thing.id)) : null, spot = board && on ? board.placed.find((x) => x.thing.id === on) : undefined;
   if (board && on && !spot) redirect(page(thing!));
   const beside = spot && await (async () => {
+    // The area a campaign's party starts in is a field of the campaign: it's the only one of those that's here.
+    if (spot.own) return { shows: { ...spot.thing, name: spot.name }, kind: { ...campaign!.of, name: spot.name, blanks: campaign!.of.blanks.filter((b) => b.key === spot.key) }, more: false, ask: null, media: [] };
     const own = can.find((c) => c.id === spot.thing.is)!, key = whatIn(own.blanks)?.key, what = key ? things.find((t) => t.id === spot.thing.values[key]) : undefined, shows = what ?? spot.thing, kind = all.flatMap((l) => l.can).find((c) => c.id === shows.is)!;
     return { shows, kind, more: !!what && own.blanks.length > 2, ask: await asking(w, kind.blanks, all), media: kind.blanks.some((x) => x.type === "media" || x.type === "condition") ? await worldMedia(w) : [] };
   })();
@@ -75,7 +77,7 @@ export async function HeldThingPage({ params, searchParams }: { params: Promise<
       {thing?.source && <p className="m-0 text-small text-fg-secondary">Made from <Link href={`${p.base}/things/${thing.source.id}`} className="text-fg">{thing.source.name}</Link>. Changing one doesn’t change the other.</p>}
       {beside ? (
         <LevelBeside scope={p.scope} here={page(thing!)} level={thing!.name} board={board!} spot={spot!} name={beside.shows.name} more={beside.more} url={media.find((m) => m.id === value("picture"))?.url ?? null} across={Number(value("scale")) || null}
-          editor={{ scope: p.scope, here: page(thing!), list: "*", of: beside.kind, initial: beside.shows, leaves: beside.shows === spot!.thing ? leaves(beside.kind, thing!) : null, picks: picksFor(all, beside.kind.blanks, beside.shows.id), media: beside.media, asking: beside.ask, pickedBy: [] }} />
+          editor={{ scope: p.scope, here: page(thing!), list: spot!.own ? null : "*", campaign: spot!.own, of: beside.kind, initial: beside.shows, leaves: beside.shows === spot!.thing ? leaves(beside.kind, thing!) : null, picks: picksFor(all, beside.kind.blanks, beside.shows.id), media: beside.media, asking: beside.ask, pickedBy: [] }} />
       ) : of ? <HeldEditor board={board} key={thing?.id ?? `new-${owner}-${field}-${of.id}`} scope={p.scope} here={back ? page(back) : p.base} list="*" into={thing ? null : { thing: owner ?? null, field: field!, under: under ?? null }} of={of} initial={thing} picks={picksFor(all, of.blanks, thing?.id)} media={media} asking={ask}
         pickedBy={thing ? pickedBy(all, thing.id) : []} leaves={back ? leaves(of, back) : null} goes={thing ? goesToo(all, thing.id).map((t) => nameIn(all, t)) : []} />
         : <div className="flex flex-wrap gap-2">{kinds.map((c) => <Link key={c.id} href={`${p.base}/things/new?${query(c.id)}`} className={buttonClasses()}>{c.name}</Link>)}</div>}

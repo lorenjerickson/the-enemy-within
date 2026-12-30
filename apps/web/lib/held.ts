@@ -77,7 +77,7 @@ export function wayTo(lists: HeldList[], id: string): HeldThing[] {
 }
 /** What else goes when one is removed, because it lives only in it. */
 export const goesToo = (lists: HeldList[], id: string): HeldThing[] => {
-  const all = thingsIn(lists), out = new Set(goes(new Map(all.map(({ t, blanks }) => [t.id, blanks.flatMap((b) => pickedIn(b, t)).filter((x): x is string => typeof x === "string")])), new Set(all.filter(({ t }) => t.in === "*").map(({ t }) => t.id)), id).slice(1));
+  const all = thingsIn(lists), out = new Set(goes(new Map(all.map(({ t, blanks }) => [t.id, blanks.filter((b) => !b.party && b.leads !== "from" && b.leads !== "to").flatMap((b) => pickedIn(b, t)).filter((x): x is string => typeof x === "string")])), new Set(all.filter(({ t }) => t.in === "*").map(({ t }) => t.id)), id).slice(1));
   return all.filter(({ t }) => out.has(t.id)).map(({ t }) => t);
 };
 /** Whether a level is at another location than this, or something placed is on another level. */

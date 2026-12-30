@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { homeOf } from "../lib/held-at";
 import { Button, Select } from "@wanderlust/ui";
-import { addHeld, saveHeld } from "../app/holds-actions";
+import { addHeld, saveHeld, saveOwn } from "../app/holds-actions";
 import { isShape, type Shape } from "@wanderlust/engine/system/area";
 import { kept as areaKept, SHAPE_NAMES } from "../lib/level-areas";
 import { type Board, type Placed, type Spot, type Tool } from "../lib/level-board";
@@ -17,7 +17,7 @@ import { type Mark, LevelPicture, toneOf } from "./LevelPicture";
 const DRAW: Record<Shape, string> = { rectangle: "Now drag from one corner to the other.", circle: "Now drag from its middle to its edge.", cone: "Now drag from its point to its far end.", line: "Now drag from one end to the other." };
 /**
  * A level's picture with what's on it. To add something the GM says what it is, then clicks where it goes; it's the
- * level's from then on, and its fields open beside the picture. Something with an area is drawn there, in the shape the GM
+ * level's from then on, and its fields open beside the picture. On the level a campaign starts on, the area its party starts in is drawn the same way, and is the campaign's. Something with an area is drawn there, in the shape the GM
  * chooses. Dragging something changes its position or its area and nothing else.
  */
 export function LevelBoard({ scope, board, chosen = null, beside, url, across, unit, keep, without }: {
@@ -33,7 +33,7 @@ export function LevelBoard({ scope, board, chosen = null, beside, url, across, u
   const stop = () => { setTool(null); setWhat(""); setShape(""); setFrom(""); setNote(null); };
   const place = (at: Spot | HeldValue) => tool && !busy && start(async () => {
     if (!(await keep())) return;
-    const r = await addHeld(scope, { in: { thing: board!.id, field: tool.field, under: null }, is: tool.is, ...(from ? { from } : {}), values: { ...tool.says, [tool.key]: at, ...(tool.what && what ? { [tool.what.key]: what } : {}) } });
+    const r = tool.own ? await saveOwn(scope, tool.own, { ...tool.own.values, [tool.key]: at }, true) : await addHeld(scope, { in: { thing: board!.id, field: tool.field, under: null }, is: tool.is, ...(from ? { from } : {}), values: { ...tool.says, [tool.key]: at, ...(tool.what && what ? { [tool.what.key]: what } : {}) } });
     if (!r.ok) return setNote(r.message);
     stop();
     open(r.value.id);
@@ -47,7 +47,7 @@ export function LevelBoard({ scope, board, chosen = null, beside, url, across, u
       // When it's what's open beside the picture, what's been filled in there is kept too.
       const kept = id === beside ? await keep() : p.thing;
       if (!kept) return show(p.thing, p);
-      const r = await saveHeld(scope, kept, { ...kept.values, [p.key]: to.line ? { points: to.line } : to.area ? areaKept(to.area) : to.at });
+      const values = { ...kept.values, [p.key]: to.line ? { points: to.line } : to.area ? areaKept(to.area) : to.at }, r = p.own ? await saveOwn(scope, kept, values, true) : await saveHeld(scope, kept, values);
       if (r.ok) return show(r.value, to);
       show(kept, p);
       setNote(r.message);

@@ -6,6 +6,11 @@
 
 ## System diagrams · 2026-12-24
 
+**A campaign has a starting level, and a starting area on it.** Loren: "when the GM is editing the starting level, they are offered the option of defining a starting area, where the party tokens are placed automatically when the run starts". Both are built into Campaign (`start-built-in.ts`), so no other level carries the field. The GM chooses the level on the campaign's page, and that level then offers "Add starting area". Choosing another level clears the area. Removing a location now removes its levels even when a level transition or a campaign points at one. Built on `slice/starting-level`, not merged.
+
+- Known: nothing is placed in the area yet, because runs don't use the new levels. A designer's own `startingLocation` stays until they remove it.
+- Next: runs start from a published campaign, and the party is placed in the starting area.
+
 **A campaign has what the system's Campaign says (2026-12-30).** Loren: "merge it, then on to campaigns". Each list on the Campaign entity has a page in a campaign, and its own fields are filled in from the campaign's home, the way World's are in a world. Something made for a campaign is only there. Merged into local main 2026-12-30 on Loren's "merge it, then record a new wrinkle" (`d2549509`), not pushed.
 
 - **Creature and Character are built in.** Loren: "Characters are simply singleton instances of creatures, and they can be controlled by either players or the GM, it's all one list". A Creature is a template and a Character is a kind of it that isn't. World and Campaign each have characters, and a campaign shows both as one list, filtered by World or Campaign. Ones the designer drew by those names are those, with what's on them. A system whose only token was another entity keeps it for its tokens.
