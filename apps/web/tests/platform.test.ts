@@ -59,6 +59,13 @@ test("a Number that was added and never had its type changed is the one the app 
   assert.deepEqual(doc.cards.flatMap((c) => c.rows.filter((r) => / 2$|^map /.test(r.name)).map((r) => c.name + "." + r.name)), []);
 });
 
+test("a level's map scale is its scale once the designer's own is gone, and stays beside it until then", () => {
+  const level = entity("Level", 0, 0, [row("Fields", "scale", "Number"), { ...row("Fields", "map scale", "Number"), id: "app-level-scale", fieldType: { kind: "primitive", name: "Number" }, app: true } as never]); (level as { app?: string }).app = "level";
+  const scales = (doc: Diagram) => the(doc, "level").rows.filter((r) => /scale/.test(r.name)).map((r) => [r.id, r.name]), doc = of([level]), own = level.rows[0]!.id;
+  assert.deepEqual(scales(doc), [[own, "scale"], ["app-level-scale", "map scale"]]);
+  assert.deepEqual(scales(withOwn({ ...doc, cards: doc.cards.map((c) => ({ ...c, rows: c.rows.filter((r) => r.id !== own) })) })), [["app-level-scale", "scale"]]);
+});
+
 test("a field the app had to number, because the designer's own had its name but held something else, gets its name when that's gone", () => {
   const typed = (name: string, type: string) => ({ ...row("Fields", name, type), fieldType: { kind: "primitive", name: type } }) as never, says = (doc: Diagram) => the(doc, "light").rows.filter((r) => /fall/i.test(r.name)).map((r) => [r.id, r.name, r.type]);
   const light = entity("Light", 0, 0, [typed("area", "Area"), typed("fallOff", "Text")]), own = light.rows[1]!.id, doc = of([light]);

@@ -81,7 +81,11 @@ function putPlaces(cards: Card[], at: { x: number; y: number }, inPlay: (c: Card
     const could = c.rows.filter((r) => ["Fields", "Attributes", "Relationships"].includes(r.group) && fits(r)), had = could.find((r) => placeField(c, r) === is) ?? could.find((r) => /background|picture|image|map/.test(plain(r.name))) ?? could[0];
     for (const r of c.rows) if (r !== had && placeField(c, r) === is) delete r.app;
     if (!had) c.rows.push({ id: `app-${c.app}-${is}`, group: "Fields", name: free(c, names), ...type, app: true });
-    else { const { ref: _, ...rest } = had; c.rows[c.rows.indexOf(had)] = { ...rest, group: "Fields", ...type, app: true }; }
+    else {
+      // One the app called "map scale", because the name was taken, gets its name when that's free again.
+      const { ref: _, ...rest } = had, back = had.id === `app-${c.app}-${is}` && names.indexOf(had.name) > 0 && !c.rows.some((r) => plain(r.name) === names[0]);
+      c.rows[c.rows.indexOf(had)] = { ...rest, ...(back ? { name: names[0]! } : {}), group: "Fields", ...type, app: true };
+    }
   };
   const media = (r: Row) => r.fieldType?.name === "Media", scale = (r: Row) => (r.fieldType ? r.fieldType.name : r.type) === "Number" && plain(r.name) === "scale"; // one whose type was never changed has only the word
   keep(location, "levels", (r) => many(r, level), ["levels", "map levels", "levels of it"], { type: "List of " + level.name, fieldType: { kind: "list", of: { kind: "entity", id: level.id } } });
