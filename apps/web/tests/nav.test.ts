@@ -46,3 +46,9 @@ test("in a world on the designer's own system, each list its World has is an are
   assert.deepEqual(nav.map((i) => i.label), ["Atlas", "Characters", "Foes", "Discoveries", "Objectives", "Media", "Campaigns"]);
   assert.equal(currentItem(nav, "/worlds/w1/holds/characters/x1")?.key, "holds-characters");
 });
+
+test("what a system's Campaign has comes before the world's in a campaign, and the app's own Characters says whose they are beside a list of them", () => {
+  const nav = campaignNav("w", "c", [{ key: "campaign:characters", label: "Characters" }, { key: "structures", label: "Structures" }]);
+  assert.deepEqual(nav.slice(0, 6).map((i) => i.label), ["Atlas", "Characters", "Structures", "Bestiary", "Items", "Player characters"]);
+  assert.equal(currentItem(nav, "/worlds/w/campaigns/c/holds/campaign:characters/x1")?.key, "holds-campaign:characters");
+});

@@ -57,7 +57,7 @@ test("a world of a system with nothing drawn on it just knows its system; one th
     const ok = async (path: string, json: object) => (await s.t.call(path, s.gm, { method: "POST", json })).body;
     await s.draw(diagram([]));
     const w = "/worlds/" + (await ok("/worlds", { name: "Plain", systemId: s.sys.id })).id;
-    assert.deepEqual(await ok(w + "/start", {}), { world: { name: "Plain", what: "World", values: [{ name: "System", words: "From nothing" }] }, problem: null });
+    assert.deepEqual(await ok(w + "/start", {}), { world: { name: "Plain", what: "World", values: [{ name: "System", words: "From nothing" }] }, campaign: null, problem: null });
     await s.draw(model({ steps: [step("d", "Constant", [out("d.value", "value", "Dice formula")], { dice: "1d20" }), step("rd", "Roll dice", [inp("rd.formula", "formula", "Dice formula"), out("rd.total", "total", "Number")]), change("luck", { owner: "world", field: "w-asked", type: "Number", way: "gain", value: 0 })],
       wires: ["d.value > rd.formula", "rd.total > luck.value", "ready.triggered > luck.when", "ready.world > luck.target"] }));
     const r = await ok(w + "/start", {});

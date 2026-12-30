@@ -139,7 +139,7 @@ function about(b: HeldBlank): string | null {
 
 export type Keep = () => Promise<HeldThing | null>;
 /** One of the things a world holds, or a new one, or (with no `list`) the world itself: the fields its entity has, each by its type. Everything shown is saved. */
-export function HeldEditor({ scope, here, list, into = null, of, initial, picks, media, asking = null, pickedBy, goes = [], leaves = null, board = null, around }: { /** The world, or a campaign's copy of it. */ scope: ScopeRef; here: string; /** What's on a level, once it's one. */ board?: Board | null; /** What it's shown in, when it's beside something; `keep` saves it so that it can be left. */ around?: (form: ReactNode, keep: Keep) => ReactNode; list: string | null; /** Where a new one is made, when that's in a field and not in a list. */ into?: Exclude<CreateHeld["in"], string> | null; of: Pick<HeldList["can"][number], "id" | "name" | "blanks">; initial: HeldThing | null; picks: Record<string, Choice[]>; media: MediaAsset[]; /** What a condition can be, when a field holds one. */ asking?: Asking | null; /** What has this one picked. */ pickedBy: string[]; /** What else goes with it. */ goes?: string[]; /** The level it's on, when it's a way to another. */ leaves?: { id: string; name: string } | null }) {
+export function HeldEditor({ scope, here, list, into = null, of, initial, picks, media, asking = null, pickedBy, goes = [], leaves = null, board = null, around, campaign = false }: { /** With no `list`, it's the campaign itself and not the world. */ campaign?: boolean; /** The world, or a campaign's copy of it. */ scope: ScopeRef; here: string; /** What's on a level, once it's one. */ board?: Board | null; /** What it's shown in, when it's beside something; `keep` saves it so that it can be left. */ around?: (form: ReactNode, keep: Keep) => ReactNode; list: string | null; /** Where a new one is made, when that's in a field and not in a list. */ into?: Exclude<CreateHeld["in"], string> | null; of: Pick<HeldList["can"][number], "id" | "name" | "blanks">; initial: HeldThing | null; picks: Record<string, Choice[]>; media: MediaAsset[]; /** What a condition can be, when a field holds one. */ asking?: Asking | null; /** What has this one picked. */ pickedBy: string[]; /** What else goes with it. */ goes?: string[]; /** The level it's on, when it's a way to another. */ leaves?: { id: string; name: string } | null }) {
   const router = useRouter(), confirm = useConfirm(), { unit } = useTokenSpace();
   const [loaded, setLoaded] = useState(initial);
   const [typed, setTyped] = useState<Typed>(() => typedFrom(of.blanks, initial?.values ?? {}));
@@ -154,7 +154,7 @@ export function HeldEditor({ scope, here, list, into = null, of, initial, picks,
 
   /** Saves what's here, then goes back to where it's listed, or on to `then`. */
   const save = (then?: (saved: HeldThing, sent: HeldThing["values"]) => string) => start(async () => {
-    const values = filled(), r = list === null ? await saveOwn(scope, loaded!, values) : loaded ? await saveHeld(scope, loaded, values) : await addHeld(scope, { in: into ?? list, is: of.id, values });
+    const values = filled(), r = list === null ? await saveOwn(scope, loaded!, values, campaign) : loaded ? await saveHeld(scope, loaded, values) : await addHeld(scope, { in: into ?? list, is: of.id, values });
     if (!r.ok) return setNote({ text: r.message, error: true });
     if (then) return router.push(then(r.value, values));
     if (!loaded) return router.push(here);
@@ -163,7 +163,7 @@ export function HeldEditor({ scope, here, list, into = null, of, initial, picks,
     setNote({ text: "Saved." });
   });
   const things = `${homeOf(scope)}/things`, on = (to: (saved: HeldThing, sent: HeldThing["values"]) => string) => (dirty ? save(to) : router.push(to(loaded!, loaded!.values)));
-  const ways: Ways = { open: (id) => on((t, sent) => `${things}/${savedAs(id, sent, t.values)}`), make: (b, under) => on(({ id }) => `${things}/new?${new URLSearchParams({ ...(list === null ? {} : { in: id }), field: b.key, ...(under === null ? {} : { under }) })}`) };
+  const ways: Ways = { open: (id) => on((t, sent) => `${things}/${savedAs(id, sent, t.values)}`), make: (b, under) => on(({ id }) => `${things}/new?${new URLSearchParams({ ...(list === null ? (campaign ? { in: "campaign" } : {}) : { in: id }), field: b.key, ...(under === null ? {} : { under }) })}`) };
   const remove = async () => {
     if (!loaded || !(await confirm({ title: `Remove ${loaded.name}?`, message: `${pickedBy.length ? `It’s picked in ${pickedBy.join(", ")}, and won’t be any more. ` : ""}${loaded.onMaps.length ? `It’s on the map of ${loaded.onMaps.join(" and ")}, and comes off it. ` : ""}${goes.length ? `What’s only in it goes too: ${goes.join(", ")}. ` : ""}It stays in published versions.`, confirm: "Remove", danger: true }))) return;
     start(async () => {

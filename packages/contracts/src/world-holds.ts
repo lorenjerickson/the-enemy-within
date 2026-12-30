@@ -46,10 +46,11 @@ export const HeldList = z.object({ key: z.string(), label: z.string(), can: z.ar
 export type HeldList = z.infer<typeof HeldList>;
 
 /** World's own fields and what's in them; nothing in a world whose system has no World of its own. Its revision is 0 until it's first saved. */
-export const WorldsOwn = z.object({ own: z.object({ of: z.object({ id: z.string(), name: z.string(), blanks: z.array(HeldBlank) }), thing: HeldThing }).nullable() });
+const Own = z.object({ of: z.object({ id: z.string(), name: z.string(), blanks: z.array(HeldBlank) }), thing: HeldThing });
+export const WorldsOwn = z.object({ own: Own.nullable(), /** In a campaign, Campaign's own fields the same way. */ campaign: Own.nullable() });
 export type WorldsOwn = z.infer<typeof WorldsOwn>;
 
-/** Where one is made: in one of World's lists, or in a field of another thing, or of the world itself when `thing` is null; `under`, when the field has one for each key. */
+/** Where one is made: in one of World's lists, or in a field of another thing, or of the world itself when `thing` is null, or of the campaign itself when it's "campaign"; `under`, when the field has one for each key. */
 export const CreateHeld = z.object({ in: z.union([z.string(), z.object({ thing: z.string().nullable(), field: z.string(), under: z.string().nullable() }).strict()]), is: z.string(), values: z.record(z.string(), HeldValue), /** In a field of another thing: a copy of this template, but for these values. */ from: z.string().optional() }).strict();
 export type CreateHeld = z.infer<typeof CreateHeld>;
 export const ChangeHeld = z.object({ values: z.record(z.string(), HeldValue) }).strict();
@@ -66,6 +67,7 @@ export const WORLD_HOLDS_ROUTES = {
   loose: { method: "GET", path: "/worlds/:w/holds/loose", body: null, answer: HeldList },
   own: { method: "GET", path: "/worlds/:w/holds/own", body: null, answer: WorldsOwn },
   saveOwn: { method: "PUT", path: "/worlds/:w/holds/own", body: ChangeHeld, answer: HeldThing },
+  saveCampaignsOwn: { method: "PUT", path: "/worlds/:w/campaigns/:c/holds/own/campaign", body: ChangeHeld, answer: HeldThing },
   change: { method: "PATCH", path: "/worlds/:w/holds/:id", body: ChangeHeld, answer: HeldThing },
   remove: { method: "DELETE", path: "/worlds/:w/holds/:id", body: null, answer: null },
 } as const;

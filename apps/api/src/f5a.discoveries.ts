@@ -15,7 +15,7 @@ import { RUN_QUEUE, type RunQueue } from "./runs.queue.ts";
 import { signed } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
 import { DRAFTS, REPOS, type Drafts, type Repos } from "./deps.ts";
-import { systemOf } from "./system.ts";
+import { systemIn } from "./world-holds.ts";
 
 /**
  * F5a's calls: discoveries in a world's or a campaign's draft, and a run's own (the GM's, made by the run's events),
@@ -160,7 +160,7 @@ class Discoveries {
   }
   /** World's lists, as each is called, when any of these kinds is what's in them. */
   protected async lists(s: ReadScope, kinds: string[]) {
-    return new Map(kinds.includes("thing") ? worldLists((await systemOf(this.repos, s)).bundle).map((l) => [l.key, l.label] as const) : []);
+    return new Map(kinds.includes("thing") ? worldLists((await systemIn(this.repos, s)).bundle).map((l) => [l.key, l.label] as const) : []);
   }
   protected where(f: FoldedArtifact, kind: string, levels: Map<string, string>, lists: Map<string, string>) {
     if (kind === "thing") return lists.get(String((f.fields as Record<string, unknown>).in)) ?? null;

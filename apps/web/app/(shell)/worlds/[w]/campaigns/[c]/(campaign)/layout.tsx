@@ -12,11 +12,11 @@ import { AreaBody, AreaHeader, AreaNav } from "../../../../../../../components/S
 export default async function CampaignArea({ children, params }: { children: ReactNode; params: Promise<{ w: string; c: string }> }) {
   const { w, c } = await params;
   const p = await place(w, c);
-  const items = campaignNav(w, c, p.ownSystem ? await (await holdsOf(p.scope)).lists().then(must) : []);
+  const holds = p.ownSystem ? await (await holdsOf(p.scope)).lists().then(must) : [], items = campaignNav(w, c, holds);
   const counts = await (await api()).world(w).campaign(c).counts();
   const name = p.campaignName ?? "";
   return (
-    <AreaBody nav={<AreaNav label="Campaign" title={name} subtitle={p.worldName} back={{ label: `${p.worldName} campaigns`, href: `/worlds/${w}/campaigns` }} items={items} counts={counts.ok ? counts.value : undefined} />}>
+    <AreaBody nav={<AreaNav label="Campaign" title={name} subtitle={p.worldName} back={{ label: `${p.worldName} campaigns`, href: `/worlds/${w}/campaigns` }} items={items} counts={{ ...(counts.ok ? counts.value : {}), ...Object.fromEntries(holds.map((l) => [`holds-${l.key}`, l.things.length])) }} />}>
       <AreaHeader
         crumbs={<><Link href={`/worlds/${w}/campaigns`} className="text-fg-muted no-underline hover:text-fg">{p.worldName}</Link> › {name}</>}
         items={items}

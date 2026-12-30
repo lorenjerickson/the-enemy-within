@@ -12,7 +12,7 @@ import { LevelBeside } from "./LevelBeside";
 import { LiveRefresh } from "./LiveRefresh";
 import { TitleLibrary } from "./TitleLibrary";
 
-/** One of the lists the system's World entity has: what the world has in it, `new`, or one of them. */
+/** One of the lists the system's World entity has, or its Campaign: what there is in it, `new`, or one of them. */
 export async function HeldListPage({ params, searchParams }: { params: Promise<{ w: string; c?: string; list: string; id?: string[] }>; searchParams: Promise<{ q?: string; is?: string }> }) {
   const { w, c, list: key, id } = await params, { q, is } = await searchParams, p = await place(w, c);
   const { lists, all } = await worldThings({ worldId: w, campaignId: c ?? null }), list = lists.find((l) => l.key === decodeURIComponent(key));
@@ -21,7 +21,7 @@ export async function HeldListPage({ params, searchParams }: { params: Promise<{
   if (!id?.length) return (
     <>
       <TitleLibrary entries={list.things.map((t) => ({ id: t.id, name: t.name, meta: several ? t.what : undefined }))} base={p.base} path={`holds/${list.key}`} noun={several ? `to ${list.label}` : list.can[0]!.name} plural={list.label} glyph="list" q={q} campaign={false}
-        empty={`The system's World has a list called ${list.label}. What you add here is in this ${c ? "campaign" : "world"}.`} />
+        empty={`The system's ${list.key.startsWith("campaign:") ? "Campaign" : "World"} has a list called ${list.label}. What you add here is in this ${c ? "campaign" : "world"}.`} />
       <LiveRefresh url={liveUrl()} scope={p.scope} />
     </>
   );
@@ -41,13 +41,13 @@ export async function HeldListPage({ params, searchParams }: { params: Promise<{
 
 /** One of the world's things that lives in another, or `new`: one made in a field of another, or of the world itself. */
 export async function HeldThingPage({ params, searchParams }: { params: Promise<{ w: string; c?: string; id: string }>; searchParams: Promise<{ in?: string; field?: string; under?: string; is?: string; on?: string }> }) {
-  const { w, c, id } = await params, { in: owner, field, under, is, on } = await searchParams, [p, { lists, own, all }] = await Promise.all([place(w, c), worldThings({ worldId: w, campaignId: c ?? null })]);
+  const { w, c, id } = await params, { in: owner, field, under, is, on } = await searchParams, [p, { lists, own, campaign, all }] = await Promise.all([place(w, c), worldThings({ worldId: w, campaignId: c ?? null })]);
   const things = all.flatMap((l) => l.things), can = all.at(-1)!.can, blanksFor = (of: string) => can.find((c) => c.id === of)?.blanks ?? [];
-  const page = (x: { id: string }) => (own && x.id === (own.thing.id || "world") ? `${p.base}/fields` : `${p.base}/things/${x.id}`);
+  const page = (x: { id: string }) => (own && x.id === (own.thing.id || "world") ? `${p.base}/fields` : campaign && x.id === (campaign.thing.id || "campaign") ? `${p.base}/own` : `${p.base}/things/${x.id}`), itself = owner === "campaign" ? campaign : owner ? null : own;
   const thing = id === "new" ? null : things.find((t) => t.id === id);
   if (thing === undefined) notFound();
-  if (thing && thing.in !== "*") redirect(own && thing.id === own.thing.id ? `${p.base}/fields` : `${p.base}/holds/${thing.in}/${thing.id}`);
-  const holder = thing ? undefined : owner ? things.find((t) => t.id === owner) : things.find((t) => own && t.id === (own.thing.id || "world")), b = holder && (owner ? blanksFor(holder.is) : own!.of.blanks).find((x) => x.key === field);
+  if (thing && thing.in !== "*") redirect([own, campaign].some((x) => x && x.thing.id === thing.id) ? page(thing) : `${p.base}/holds/${thing.in}/${thing.id}`);
+  const holder = thing ? undefined : itself ? things.find((t) => t.id === (itself.thing.id || (owner ? "campaign" : "world"))) : things.find((t) => t.id === owner), b = holder && (itself ? itself.of.blanks : blanksFor(holder.is)).find((x) => x.key === field);
   if (!thing && b?.type !== "pick") notFound();
   const kinds = b ? can.filter((c) => b.of.includes(c.id) && !c.general).sort((x, y) => x.name.localeCompare(y.name)) : [], of = can.find((c) => c.id === (thing ? thing.is : kinds.length === 1 ? kinds[0]!.id : kinds.some((k) => k.id === is) ? is : undefined));
   const way = thing ? wayTo(all, thing.id) : [...wayTo(all, holder!.id), holder!], back = way.at(-1);
@@ -67,7 +67,7 @@ export async function HeldThingPage({ params, searchParams }: { params: Promise<
     <section className="flex flex-col gap-4">
       <nav aria-label="Where it is" className="flex flex-wrap items-center gap-1.5 text-small text-fg-muted">
         <Link href={p.base} className="text-fg-muted no-underline hover:text-fg">{p.campaignName ?? p.worldName}</Link>
-        {way.filter((x) => page(x) !== `${p.base}/fields`).map((x) => <span key={x.id} className="contents"><span aria-hidden="true">›</span><Link href={page(x)} className="text-fg-muted no-underline hover:text-fg">{nameIn(all, x)}</Link></span>)}
+        {way.filter((x) => ![`${p.base}/fields`, `${p.base}/own`].includes(page(x))).map((x) => <span key={x.id} className="contents"><span aria-hidden="true">›</span><Link href={page(x)} className="text-fg-muted no-underline hover:text-fg">{nameIn(all, x)}</Link></span>)}
       </nav>
       <h2 className="m-0 text-title text-fg">{thing ? thing.name : `${of ? `New ${of.name}` : "New"}, for ${b!.label}`}</h2>
       {thing?.source && <p className="m-0 text-small text-fg-secondary">Made from <Link href={`${p.base}/things/${thing.source.id}`} className="text-fg">{thing.source.name}</Link>. Changing one doesn’t change the other.</p>}
@@ -82,14 +82,15 @@ export async function HeldThingPage({ params, searchParams }: { params: Promise<
 }
 
 /** World's own fields, as its system's World entity has them, filled in for this world. */
-export async function WorldFieldsPage({ params }: { params: Promise<{ w: string; c?: string }> }) {
-  const { w, c } = await params, [p, { own, all }] = await Promise.all([place(w, c), worldThings({ worldId: w, campaignId: c ?? null })]);
+export async function WorldFieldsPage({ params, campaign = false }: { params: Promise<{ w: string; c?: string }>; /** Campaign's own fields, not World's. */ campaign?: boolean }) {
+  const { w, c } = await params, [p, { all, ...has }] = await Promise.all([place(w, c), worldThings({ worldId: w, campaignId: c ?? null })]);
+  const own = campaign ? has.campaign : has.own;
   if (!own) notFound();
   const [ask, media] = await Promise.all([asking(w, own.of.blanks, all), own.of.blanks.some((b) => b.type === "media" || b.type === "condition") ? worldMedia(w) : []]);
   return (
     <section className="flex flex-col gap-4">
       <Link href={p.base} className="inline-flex items-center gap-1 text-small text-fg-muted no-underline hover:text-fg"><Icon name="back" /> {p.campaignName ?? p.worldName}</Link>
-      <HeldEditor scope={p.scope} here={p.base} list={null} of={own.of} initial={own.thing} picks={picksFor(all, own.of.blanks)} media={media} asking={ask} pickedBy={[]} />
+      <HeldEditor scope={p.scope} here={p.base} list={null} campaign={campaign} of={own.of} initial={own.thing} picks={picksFor(all, own.of.blanks)} media={media} asking={ask} pickedBy={[]} />
     </section>
   );
 }

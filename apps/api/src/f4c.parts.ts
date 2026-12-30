@@ -13,7 +13,7 @@ import {
   type AuthoringScope, type CampaignScope, type FoldedArtifact, type FoldedLink, type ObjectStore, type RunScope, type WorldScope,
 } from "@wanderlust/services";
 import { worldLists } from "@wanderlust/engine/system/held-by-world";
-import { systemOf } from "./system.ts";
+import { systemIn } from "./world-holds.ts";
 import type { RunToken } from "@wanderlust/engine/run";
 import type { z } from "zod";
 import { signed } from "./auth/guard.ts";
@@ -175,12 +175,12 @@ class PartsRoutes {
       }
     }
     if (sp.kind === "placement") {
-      if ([f.creature, f.character, f.thing].filter(Boolean).length !== 1) throw invalid("A placement is of one creature, one character or one thing in World's lists: choose one.");
+      if ([f.creature, f.character, f.thing].filter(Boolean).length !== 1) throw invalid("A placement is of one creature, one character or one thing in World's or Campaign's lists: choose one.");
       if (f.thing) {
         // Something the world holds is a token when its system says its entity is one.
-        const [thing, system] = await Promise.all([this.repos.authoring.get(s, "thing", f.thing as ArtifactId), systemOf(this.repos, s)]);
+        const [thing, system] = await Promise.all([this.repos.authoring.get(s, "thing", f.thing as ArtifactId), systemIn(this.repos, s)]);
         const can = thing && worldLists(system.bundle).find((l) => l.key === thing.fields.in)?.can.find((c) => c.id === thing.fields.is);
-        if (!thing || !can) throw invalid("That isn't in any of World's lists.");
+        if (!thing || !can) throw invalid("That isn't in any of World's or Campaign's lists.");
         if (!can.onMap) throw invalid(`The system doesn't have ${can.name} on a map.`);
         return;
       }

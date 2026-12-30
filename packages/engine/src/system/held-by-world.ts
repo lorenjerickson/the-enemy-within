@@ -10,6 +10,8 @@
  * A field that holds a condition has one of the system's, or one drawn for that thing alone, and what it's given is picked
  * the same way. A Media field is too, from the world's media library. World's other fields are filled in the same way too,
  * for the world itself.
+ * A campaign has what its Campaign entity says as well, beside its copy of what the world holds, and in the same way (Loren,
+ * 2026-12-30): `inCampaign` is the system as a campaign sees it.
  */
 import { isDice } from "../dice.ts";
 import { fieldsOf, lineage } from "./kinds.ts";
@@ -55,7 +57,7 @@ export type Blank = {
   leads?: LeadsField;
 };
 /** One of World's lists, and the entities that can go in it. */
-export type WorldList = { key: string; label: string; can: { id: string; name: string; /** It can be put on a map. */ onMap: boolean; /** What it does to a light that has it. */ does?: Does; /** Only its kinds do anything, so one is made of those. */ general?: true }[] };
+export type WorldList = { key: string; label: string; /** The field it is, of World or of Campaign. */ field: string; of: Own; can: { id: string; name: string; /** It can be put on a map. */ onMap: boolean; /** What it does to a light that has it. */ does?: Does; /** Only its kinds do anything, so one is made of those. */ general?: true }[] };
 /** One of the things in it, as it's kept. */
 export type Held = { id: string; in: string; is: string; values: Record<string, unknown> };
 
@@ -66,6 +68,10 @@ export const LIBRARY = "media";
 export const inLibrary = (id: string, name = ""): Held => ({ id, in: LIBRARY, is: LIBRARY, values: { name } });
 /** Where what's filled in for World itself is, among what the world holds: it's in none of World's lists. */
 export const WORLDS_OWN = "world";
+/** And for the campaign itself. */
+export const CAMPAIGNS_OWN = "campaign";
+export type Own = typeof WORLDS_OWN | typeof CAMPAIGNS_OWN;
+export const isOwn = (h: { in: string }): boolean => h.in === WORLDS_OWN || h.in === CAMPAIGNS_OWN;
 /** Where one is that was made in another's field, and that World has no list for. */
 export const LIVES = "*";
 /** Whether what's in a field is something the world has, picked by its id. */
@@ -80,25 +86,34 @@ const hasThings = (v: unknown): boolean => !!v && typeof v === "object" && ("$is
 
 /** A Map Structure with nowhere to be on a level: only its kinds are anywhere. */
 const isBare = (b: System, id: string) => b.diagram?.cards.find((c) => c.id === id)?.app === "mapStructure" && !Object.values(fieldsOf(b.kinds ?? {}, id)).some((f) => ["position", "area", "line"].includes(f.type));
+const campaigns = new WeakMap<object, object>();
+/** The system as a campaign sees it: Campaign's lists and fields are there to fill in too. */
+export function inCampaign<B extends object>(bundle: B): B {
+  if (!campaigns.has(bundle)) campaigns.set(bundle, { ...bundle, inCampaign: true });
+  return campaigns.get(bundle) as B;
+}
+const whose = (bundle: object): Own[] => ((bundle as { inCampaign?: true }).inCampaign ? [CAMPAIGNS_OWN, WORLDS_OWN] : [WORLDS_OWN]);
 const canBe = (bundle: object, id: string, name?: string) => { const does = doesTo(bundle, id); return { id, name: name ?? id, onMap: placeable(bundle, id), ...(does ? { does } : {}), ...((bundle as System).diagram?.cards.find((c) => c.id === id)?.app === "lightEffect" || isBare(bundle as System, id) ? { general: true as const } : {}) }; };
-/** The lists World has of the designer's own entities, in the order they're drawn. */
-export function worldLists(bundle: object): WorldList[] {
-  const b = bundle as System, kinds = b.kinds ?? {}, world = builtIn(b.diagram, "world")?.id;
+/** The lists World has of the designer's own entities, in the order they're drawn; in a campaign, Campaign's first. */
+export const worldLists = (bundle: object): WorldList[] => whose(bundle).flatMap((own) => listsOf(bundle, own));
+function listsOf(bundle: object, own: Own): WorldList[] {
+  const b = bundle as System, kinds = b.kinds ?? {}, world = builtIn(b.diagram, own)?.id;
   const app = appsOwn(b);
   if (!world || !kinds[world]) return [];
   return Object.entries(fieldsOf(kinds, world)).flatMap(([key, f]) => {
     const each = eachOf(holdsIn(f)), of = each === undefined ? [] : (oneOf(each) ?? [each]).filter((id) => kinds[id] && !app.has(id));
     const can = [...new Set([...of, ...Object.keys(kinds).filter((k) => of.some((o) => isKindOf(b, k, o)))])];
-    return can.length ? [{ key, label: called(f, key), can: can.map((id) => canBe(bundle, id, kinds[id]!.name)) }] : [];
+    // World and Campaign can each have a list by the same name.
+    return can.length ? [{ key: own === WORLDS_OWN ? key : `${own}:${key}`, field: key, of: own, label: called(f, key), can: can.map((id) => canBe(bundle, id, kinds[id]!.name)) }] : [];
   });
 }
 
-/** World itself, with its own fields to fill in: not its name or what else the app fills in, and not its lists, which have pages of their own. */
-export function worldsOwn(bundle: object): { id: string; name: string; blanks: Blank[] } | undefined {
-  const b = bundle as System, world = builtIn(b.diagram, "world"), kind = world && b.kinds?.[world.id];
+/** World itself, or Campaign, with its own fields to fill in: not its name or what else the app fills in, and not its lists, which have pages of their own. */
+export function worldsOwn(bundle: object, own: Own = WORLDS_OWN): { id: string; name: string; blanks: Blank[] } | undefined {
+  const b = bundle as System, world = builtIn(b.diagram, own), kind = world && b.kinds?.[world.id];
   if (!world || !kind) return undefined;
-  const not = new Set(["name", ...world.fills, ...worldLists(bundle).map((l) => l.key)]);
-  return { id: world.id, name: kind.name ?? "World", blanks: blanksOf(bundle, world.id).filter((x) => !not.has(x.key)) };
+  const not = new Set(["name", ...world.fills, ...listsOf(bundle, own).map((l) => l.field)]);
+  return { id: world.id, name: kind.name ?? (own === WORLDS_OWN ? "World" : "Campaign"), blanks: blanksOf(bundle, world.id).filter((x) => !not.has(x.key)) };
 }
 
 /** What an effect does to the light that has it, when it's a kind of one the engine knows. */
@@ -216,7 +231,7 @@ function askedOf(bundle: object, c: HeldCondition, me: Thing, of: (id: string) =
 }
 /** What of a pick is still one of the things it can be. */
 const stillThere = (b: Blank, v: Filled, held: Held[]): Filled => {
-  const ok = (x: Plain | null | undefined) => (held.some((h) => h.id === x && b.of.includes(h.is) && h.in !== WORLDS_OWN) ? x! : null);
+  const ok = (x: Plain | null | undefined) => (held.some((h) => h.id === x && b.of.includes(h.is) && !isOwn(h)) ? x! : null);
   return v === null || typeof v !== "object" || isCondition(v) ? ok(v as Plain | null) : Array.isArray(v) ? v.map(ok).filter((x) => x !== null) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, ok(x)]));
 };
 /** What each field to fill in has now: what was kept, or what it starts as when nothing was or it no longer fits. `held`: all the world holds. */
@@ -249,7 +264,7 @@ function alone(bundle: object, h: Held, held: Held[]): Thing {
 /** The world's things that are in none of World's lists: made in another's field, or in a list that World hasn't any more. */
 export function inNone<H extends Held>(bundle: object, held: H[]): H[] {
   const b = bundle as System, app = appsOwn(b), lists = worldLists(bundle);
-  return held.filter((h) => h.in !== WORLDS_OWN && b.kinds?.[h.is] && !app.has(h.is) && !lists.some((l) => l.key === h.in && l.can.some((c) => c.id === h.is)));
+  return held.filter((h) => !isOwn(h) && b.kinds?.[h.is] && !app.has(h.is) && !lists.some((l) => l.key === h.in && l.can.some((c) => c.id === h.is)));
 }
 /** The entities of the designer's own, each as one of World's lists would have it: what a thing in none of them can be. */
 export function ownEntities(bundle: object): WorldList["can"] {
@@ -284,20 +299,24 @@ function resolved<H extends Held>(bundle: object, held: H[]) {
 export const inLists = <H extends Held>(bundle: object, held: H[]): { list: WorldList; things: { held: H; thing: Thing; name: string }[] }[] => resolved(bundle, held).lists;
 /** What a thing the world has is called. */
 export const calledIn = (bundle: object, h: Held): string => callIt(bundle, alone(bundle, h, []));
-/** Puts into a world what it holds: what's filled in for World itself, then what's in each of its lists. */
-export function fillWorld(bundle: object, world: Thing, held: Held[]): void {
-  const { lists, pick } = resolved(bundle, held), own = worldsOwn(bundle);
-  if (own) {
-    const h = held.find((x) => x.in === WORLDS_OWN && x.is === own.id) ?? { id: "", in: WORLDS_OWN, is: own.id, values: {} }, thing = pick(h, alone(bundle, h, held));
-    for (const { key } of own.blanks.filter((x) => x.type)) { if (thing[key] === undefined) delete world[key]; else world[key] = thing[key]; }
+/** Puts into a world what it holds, and into a campaign what it does: what's filled in for it itself, then what's in each of its lists. */
+export function fillWorld(bundle: object, world: Thing, held: Held[], campaign?: Thing): void {
+  const { lists, pick } = resolved(bundle, held);
+  for (const [of, it] of [[WORLDS_OWN, world], [CAMPAIGNS_OWN, campaign]] as const) if (it) fill(of, it);
+  function fill(of: Own, world: Thing) {
+    const own = worldsOwn(bundle, of);
+    if (own) {
+      const h = held.find((x) => x.in === of && x.is === own.id) ?? { id: "", in: of, is: own.id, values: {} }, thing = pick(h, alone(bundle, h, held));
+      for (const { key } of own.blanks.filter((x) => x.type)) { if (thing[key] === undefined) delete world[key]; else world[key] = thing[key]; }
+    }
+    for (const { list, things } of lists) if (list.of === of && things.length) world[list.field] = [...((world[list.field] as Thing[] | undefined) ?? []), ...things.map((t) => t.thing)];
   }
-  for (const { list, things } of lists) if (things.length) world[list.key] = [...((world[list.key] as Thing[] | undefined) ?? []), ...things.map((t) => t.thing)];
 }
 /** Why one can't have what's picked for it, if it can't: something isn't there to pick, or doesn't go under its key. */
 export function cantPick(bundle: object, h: Held, held: Held[]): string | undefined {
   const fits = filledIn(bundle, h.is, h.values, held), blanks = blanksOf(bundle, h.is), all = picksIn(bundle, h.is, h.values), kept = picksIn(bundle, h.is, fits);
   const gone = all.find((p) => !kept.some((q) => q.key === p.key && q.id === p.id && q.at === p.at) && !(p.asks ? false : kept.some((q) => q.key === p.key && q.id === p.id)));
-  if (gone) { const b = blanks.find((x) => x.key === gone.key)!; return `${b.label} has something that isn't ${b.type === "media" ? "in Media" : `the world's to put there`}.`; }
+  if (gone) { const b = blanks.find((x) => x.key === gone.key)!; return `${b.label} has something that isn't ${b.type === "media" ? "in Media" : `the ${(bundle as { inCampaign?: true }).inCampaign ? "campaign" : "world"}'s to put there`}.`; }
   const twice = levelTwice(bundle, h, blanks, held);
   if (twice) return twice;
   const now = [...held.filter((x) => x.id !== h.id), h], thing = resolved(bundle, now).pick(h, alone(bundle, h, now));

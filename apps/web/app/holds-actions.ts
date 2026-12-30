@@ -21,9 +21,9 @@ export async function saveHeld(at: ScopeRef, loaded: { id: string; revision: num
   fresh(at);
   return r;
 }
-/** What's filled in for World itself. */
-export async function saveOwn(at: ScopeRef, loaded: { revision: number }, values: ChangeHeld["values"]): Promise<Answer<HeldThing>> {
-  const r = await (await holdsOf(at)).saveOwn(loaded.revision, values);
+/** What's filled in for World itself, or for Campaign. */
+export async function saveOwn(at: ScopeRef, loaded: { revision: number }, values: ChangeHeld["values"], campaign = false): Promise<Answer<HeldThing>> {
+  const r = await (await holdsOf(at)).saveOwn(loaded.revision, values, campaign);
   if (!r.ok) return { ok: false, message: said(r.error) };
   fresh(at);
   return r;

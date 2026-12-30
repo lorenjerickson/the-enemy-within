@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { copiesFor, isTemplate, leftBy } from "../src/system/templates.ts";
-import { goesWith, inNone, LIVES, blanksOf, cantFill, cantPick, filledIn, fillWorld, inLibrary, inLists, worldLists, worldsOwn, WORLDS_OWN } from "../src/system/held-by-world.ts";
+import { goesWith, inNone, LIVES, blanksOf, cantFill, cantPick, CAMPAIGNS_OWN, filledIn, fillWorld, inCampaign, inLibrary, inLists, worldLists, worldsOwn, WORLDS_OWN } from "../src/system/held-by-world.ts";
 import { entityOf } from "../src/system/on-the-map.ts";
 
 const kinds = {
@@ -193,4 +193,15 @@ test("a line is two points or more; the rules get it with how long it is", () =>
   const points = [{ x: 0, y: 0 }, { x: 3, y: 4 }, { x: 3, y: 10 }];
   assert.deepEqual([{ points }, null, { points: points.slice(0, 1) }, { points: [{ x: 1 }, { x: 2 }] }, "wall"].map((run) => cantFill(p, "wall", { run } as never)), [undefined, undefined, "Run has to have two points or more.", ...Array(2).fill("Run has to be points, each so far across and so far down.")]);
   assert.deepEqual(inLists(p, [one("a", "walls", "wall", { run: { points } })])[0]!.things[0]!.thing.run, { $is: "line", length: 11, points: points.map((x) => ({ $is: "position", ...x })) });
+});
+
+test("a campaign has what its Campaign entity says too: its lists before World's, even by the same name, and its own fields; World alone has none of that", () => {
+  const k = { ...kinds, play: { name: "Campaign", drawn: true, fields: { name: { type: "text", name: "name" }, world: { type: "world", name: "world" }, characters: { type: "pc[]", name: "characters" }, startsAt: { type: "beast", name: "startsAt" } } } };
+  const w = { ...b, kinds: k, diagram: { cards: [...cards, { id: "play", app: "campaign", name: "Campaign", kind: "entity", rows: [{ id: "r", group: "Fields", name: "world", type: "World", app: true }] }] } } as any, c = inCampaign(w);
+  assert.deepEqual([worldLists(c).map((l) => l.key), worldLists(w).map((l) => l.key), inCampaign(w) === c], [["campaign:characters", "characters", "foes"], ["characters", "foes"], true]);
+  assert.deepEqual([worldsOwn(c, CAMPAIGNS_OWN)!.blanks.map((x) => x.key), worldsOwn(c)!.blanks.filter((x) => x.type).map((x) => x.key)], [["startsAt"], ["days", "chief"]]);
+  const one = (id: string, at: string, is: string, values = {}) => ({ id, in: at, is, values }), held = [one("a", "characters", "pc", { name: "Ada" }), one("v", "campaign:characters", "rogue", { name: "Vex" }), one("d", LIVES, "beast"), one("o", CAMPAIGNS_OWN, "play", { startsAt: "d" })];
+  const world = { $is: "world" } as any, campaign = { $is: "play", world } as any; fillWorld(c, world, held, campaign);
+  assert.deepEqual([world.characters.map((x: any) => x.name), campaign.characters.map((x: any) => x.name), campaign.startsAt.$is, campaign.world === world], [["Ada"], ["Vex"], "beast", true]);
+  assert.deepEqual([goesWith(c, held, "d"), inNone(c, held).map((h) => h.id), inNone(w, held).map((h) => h.id)], [["d"], ["d"], ["v", "d"]]);
 });

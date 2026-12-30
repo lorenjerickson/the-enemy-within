@@ -35,7 +35,7 @@ export function worldNav(w: string, ownSystem = false, holds: { key: string; lab
   return ownSystem ? [all[0]!, ...own, ...all.slice(1).filter((i) => !CENTURY.includes(i.key))] : all;
 }
 
-/** A campaign's navigation: its own areas, Players and Runs. `holds`: as a world's, for its copy of the world. */
+/** A campaign's navigation: its own areas, Players and Runs. `holds`: the lists its system's Campaign entity has, then World's, for its copy of the world. When one is called Characters, the app's own, where the players' are, says so. */
 export function campaignNav(w: string, c: string, holds: { key: string; label: string }[] = []): Item[] {
   const b = `/worlds/${w}/campaigns/${c}`;
   return [
@@ -43,7 +43,7 @@ export function campaignNav(w: string, c: string, holds: { key: string; label: s
     ...holds.map((l) => item(`holds-${l.key}`, l.label, "list", b, [`holds/${l.key}`])),
     item("bestiary", "Bestiary", "ghost", b, ["creatures"]),
     item("items", "Items", "box", b, ["items"]),
-    item("characters", "Characters", "user", b, ["characters", "professions"], [["Catalog", "characters"], ["Professions", "professions"]]),
+    item("characters", holds.some((l) => l.label.toLowerCase() === "characters") ? "Player characters" : "Characters", "user", b, ["characters", "professions"], [["Catalog", "characters"], ["Professions", "professions"]]),
     item("players", "Players", "users", b, ["players"]),
     item("effects", "Effects", "zap", b, ["effects"]),
     item("rules", "Rules", "branch", b, ["actions", "scripts"], [["Actions", "actions"], ["Scripts", "scripts"]]),

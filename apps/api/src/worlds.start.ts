@@ -8,8 +8,8 @@ import { builtIn } from "@wanderlust/engine/system/platform";
 import type { AuthoringScope } from "@wanderlust/services";
 import { signed } from "./auth/guard.ts";
 import { REPOS, type Repos } from "./deps.ts";
-import { systemOf, type PlayedSystem } from "./system.ts";
-import { heldIn } from "./world-holds.ts";
+import type { PlayedSystem } from "./system.ts";
+import { heldIn, systemIn } from "./world-holds.ts";
 
 type Someone = { id: string; name: string };
 /** What the rules just made is known by what holds it and where, so it's the same one each time. */
@@ -28,8 +28,8 @@ export function nameMade(from: Thing[], known: Set<Thing>, first = "") {
  * for it and put in its lists, and its own rules hear that it's ready. This happens each time a world is opened, and nothing of it is kept: what the rules
  * make has the same id every time, so what changes later in a run finds it again.
  */
-export function startWorld(system: PlayedSystem, name: string, gm: Someone, others: Someone[] = [], /** What the GM put in it. */ held: Held[] = []): { world?: Thing; users: Map<string, Thing>; problem: string | null } {
-  const bundle = system.bundle as { system?: { id?: string; name?: string } }, diagram = (system.bundle as { diagram?: { cards: object[] } }).diagram, [is, whose, on] = [builtIn(diagram, "world"), builtIn(diagram, "user"), builtIn(diagram, "system")];
+export function startWorld(system: PlayedSystem, name: string, gm: Someone, others: Someone[] = [], /** What the GM put in it. */ held: Held[] = [], /** The campaign it's the copy of, by name. */ campaign?: string): { world?: Thing; campaign?: Thing; users: Map<string, Thing>; problem: string | null } {
+  const bundle = system.bundle as { system?: { id?: string; name?: string } }, diagram = (system.bundle as { diagram?: { cards: object[] } }).diagram, [is, whose, on, plays] = [builtIn(diagram, "world"), builtIn(diagram, "user"), builtIn(diagram, "system"), builtIn(diagram, "campaign")];
   const make = (entity: string, id: string, called: string) => named({ ...system.starts(entity), $is: entity, name: called } as Thing, id);
   /** Whoever was someone the app filled in before there were users is known by what the logs of runs from then call them. */
   const user = whose?.id === "app-player" ? "player:" : "user:";
@@ -37,13 +37,15 @@ export function startWorld(system: PlayedSystem, name: string, gm: Someone, othe
     const users = new Map(whose ? [gm, ...others].map((u) => [u.id, make(whose.id, user + u.id, u.name)]) : []), known: Record<string, unknown> = { name, owner: users.get(gm.id), system: on && make(on.id, "system", bundle.system?.name ?? "") };
     if (!is) return { users };
     const world = Object.assign(make(is.id, "world", name), Object.fromEntries(is.fills.flatMap((k) => (known[k] === undefined ? [] : [[k, known[k]]])))) as Thing;
-    fillWorld(system.bundle, world, held);
-    giveApp(reached([world]), { world });
-    return { users, world };
+    const its = campaign !== undefined && plays ? (make(plays.id, "campaign", campaign) as Thing) : undefined;
+    if (its && plays!.fills.includes("world")) its.world = world;
+    fillWorld(system.bundle, world, held, its);
+    giveApp(reached([world, ...(its ? [its] : [])]), { world, campaign: its });
+    return { users, world, campaign: its };
   };
-  const made = fresh() as { world?: Thing; users: Map<string, Thing> };
+  const made = fresh() as { world?: Thing; campaign?: Thing; users: Map<string, Thing> };
   if (!made.world) return { ...made, problem: null };
-  const known = new Set(reached([made.world, ...made.users.values()])), problem = system.worldReady(made.world, made.users.get(gm.id) ?? null);
+  const known = new Set(reached([made.world, ...(made.campaign ? [made.campaign] : []), ...made.users.values()])), problem = system.worldReady(made.world, made.users.get(gm.id) ?? null);
   if (problem) return { ...(fresh() as typeof made), problem };
   nameMade([made.world, ...made.users.values()], known);
   return { ...made, problem: null };
@@ -57,8 +59,9 @@ export class StartWorldController {
   @Post()
   @HttpCode(200)
   async start(@Req() req: unknown): Promise<WorldStarted> {
-    const s = signed(req).scope as AuthoringScope, [world, system, held] = await Promise.all([this.repos.scopes.world(s), systemOf(this.repos, s), heldIn(this.repos, s)]);
-    const gm = await this.repos.accounts.byId(world.gmUserId), { world: thing, problem } = startWorld(system, world.name, { id: world.gmUserId, name: gm?.name ?? "The GM" }, [], held);
-    return { world: thing ? { name: callIt(system.bundle, thing), what: whatIs(system.bundle, thing), values: valuesOf(system.bundle, thing, new Map(held.map((h) => [h.id, String(h.values.name ?? "")]))) } : null, problem };
+    const s = signed(req).scope as AuthoringScope, [world, campaign, system, held] = await Promise.all([this.repos.scopes.world(s), s.level === "campaign" ? this.repos.scopes.campaign(s) : null, systemIn(this.repos, s), heldIn(this.repos, s)]);
+    const gm = await this.repos.accounts.byId(world.gmUserId), { world: thing, campaign: its, problem } = startWorld(system, world.name, { id: world.gmUserId, name: gm?.name ?? "The GM" }, [], held, campaign?.name), called = new Map(held.map((h) => [h.id, String(h.values.name ?? "")]));
+    const says = (t: Thing | undefined) => (t ? { name: callIt(system.bundle, t), what: whatIs(system.bundle, t), values: valuesOf(system.bundle, t, called) } : null);
+    return { world: says(thing), campaign: says(its), problem };
   }
 }
