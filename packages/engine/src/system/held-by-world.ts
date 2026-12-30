@@ -62,7 +62,7 @@ export type Held = { id: string; in: string; is: string; values: Record<string, 
 type System = { kinds?: Record<string, { name?: string; kindOf?: string; drawn?: boolean; fields?: Record<string, { type: string; name?: string; row?: string; many?: true }> }>; lists?: Record<string, { name?: string; values?: unknown }>; diagram?: { cards: { id: string; app?: string; list?: string; rows?: { id: string }[] }[] } };
 const TYPES: Record<string, Blank["type"]> = { int: "number", text: "text", bool: "yes-no", diceFormula: "dice", media: "media", condition: "condition", position: "position", area: "area", line: "line", color: "color" };
 /** What's in the world's media library, among what the world holds: what a Media field is picked from. */
-const LIBRARY = "media";
+export const LIBRARY = "media";
 export const inLibrary = (id: string, name = ""): Held => ({ id, in: LIBRARY, is: LIBRARY, values: { name } });
 /** Where what's filled in for World itself is, among what the world holds: it's in none of World's lists. */
 export const WORLDS_OWN = "world";

@@ -6,6 +6,11 @@
 
 ## System diagrams · 2026-12-24
 
+**A campaign has its own copy of the world (2026-12-30).** Loren: "campaigns should work from a copy of the world, so those kinds of changes should be possible without affecting the world used by other campaigns, or instances of the same campaign". A campaign starts from the world's latest published version. Its GM can change, add or remove what the world holds, and the world's own fields, and only that campaign sees it. The update rule is as it was: nothing comes in until the GM presses Update, and the campaign's version wins. Built on `slice/campaign-copy`, not merged.
+
+- Known: runs still read the world itself, not their campaign's copy. A thing changed in a campaign isn't marked as changed and can't be put back to the world's version. A picture a campaign uses can't be removed from the world's media.
+- Next: runs start from a published version of their campaign. Then the Campaign entity's own fields and lists.
+
 **Terrain comes built in** (Loren, 2026-12-30: "yes. that tracks, do it"). The engine knows the area it covers and what it blocks, by Blocking Type; anything else about it is the system's rules. It starts blocking nothing. What it blocks stops at its edge, from outside or from within, so light and hazards go around it as they do walls. A Terrain drawn already is that one. Merged into local main 2026-12-30 on Loren's "merge it" (`7ec6b9f4`), not pushed.
 - Known: blocking movement, vision and hearing for characters waits for runs to use levels.
 - Next: retiring the old Atlas, then system and campaign.

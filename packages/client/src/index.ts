@@ -500,6 +500,19 @@ export function wanderlustClient(o: ClientOptions) {
     generate: (description: string) => call("POST", G6_ROUTES.generate(id(worldId)), MediaAsset, { description }),
     register: (assetId: string) => call("POST", G6_ROUTES.media(id(worldId)), MediaAsset, { assetId }),
   });
+  const holdsAt = (at: string) => ({
+    lists: () => call("GET", `${at}/holds`, z.array(HeldList)),
+    /** World's own fields, and saving them; `revision` is 0 before the first time. */
+    own: () => call("GET", `${at}/holds/own`, WorldsOwn),
+    /** The conditions its system has, and how what they take is filled in. */
+    /** What's in none of World's lists, as one more list with no name. */
+    loose: () => call("GET", `${at}/holds/loose`, HeldList),
+    asks: () => call("GET", `${at}/holds/asks`, HeldAsks),
+    saveOwn: (revision: number, values: ChangeHeld["values"]) => call("PUT", `${at}/holds/own`, HeldThing, { values }, revision),
+    add: (thing: CreateHeld) => call("POST", `${at}/holds`, HeldThing, thing),
+    save: (loaded: { id: string; revision: number }, values: ChangeHeld["values"]) => call("PATCH", `${at}/holds/${id(loaded.id)}`, HeldThing, { values }, loaded.revision),
+    remove: (loaded: { id: string; revision: number }) => call("DELETE", `${at}/holds/${id(loaded.id)}`, null, undefined, loaded.revision),
+  });
   const world = (worldId: string) => ({
     ...drafts({ worldId, campaignId: null }),
     media: media(worldId),
@@ -513,25 +526,16 @@ export function wanderlustClient(o: ClientOptions) {
     /** Opening a world starts it: its own rules hear that it's ready. */
     start: () => call("POST", `/worlds/${id(worldId)}/start`, WorldStarted),
     /** What the world holds, as its system's World entity says: each list, what can go in it and what's in it. */
-    holds: {
-      lists: () => call("GET", `/worlds/${id(worldId)}/holds`, z.array(HeldList)),
-      /** World's own fields, and saving them; `revision` is 0 before the first time. */
-      own: () => call("GET", `/worlds/${id(worldId)}/holds/own`, WorldsOwn),
-      /** The conditions its system has, and how what they take is filled in. */
-      /** What's in none of World's lists, as one more list with no name. */
-      loose: () => call("GET", `/worlds/${id(worldId)}/holds/loose`, HeldList),
-      asks: () => call("GET", `/worlds/${id(worldId)}/holds/asks`, HeldAsks),
-      saveOwn: (revision: number, values: ChangeHeld["values"]) => call("PUT", `/worlds/${id(worldId)}/holds/own`, HeldThing, { values }, revision),
-      add: (thing: CreateHeld) => call("POST", `/worlds/${id(worldId)}/holds`, HeldThing, thing),
-      save: (loaded: { id: string; revision: number }, values: ChangeHeld["values"]) => call("PATCH", `/worlds/${id(worldId)}/holds/${id(loaded.id)}`, HeldThing, { values }, loaded.revision),
-      remove: (loaded: { id: string; revision: number }) => call("DELETE", `/worlds/${id(worldId)}/holds/${id(loaded.id)}`, null, undefined, loaded.revision),
-    },
+    holds: holdsAt(`/worlds/${id(worldId)}`),
     /** V3b: what the GM chooses from (damage types, durations, what modifiers change), from the world's system. */
     lists: () => call("GET", `/worlds/${id(worldId)}/home/lists`, WorldLists),
     campaigns: () => call("GET", `/worlds/${id(worldId)}/campaigns`, z.array(CampaignCard)),
     newCampaign: (name: string) => call("POST", `/worlds/${id(worldId)}/campaigns`, CampaignCard, { name }),
     campaign: (campaignId: string) => ({
       ...drafts({ worldId, campaignId }),
+      /** The campaign's own copy of what the world holds, and what its rules make of it. */
+      holds: holdsAt(`/worlds/${id(worldId)}/campaigns/${id(campaignId)}`),
+      start: () => call("POST", `/worlds/${id(worldId)}/campaigns/${id(campaignId)}/start`, WorldStarted),
       updateToLatest: () => call("POST", `/worlds/${id(worldId)}/campaigns/${id(campaignId)}/pin`, CampaignCard),
       /** F1: the campaign's own versions, newest first, and publishing the next. */
       versions: () => call("GET", `/worlds/${id(worldId)}/campaigns/${id(campaignId)}/versions`, z.array(CampaignVersion)),

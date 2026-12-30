@@ -9,7 +9,7 @@ import type { ArtifactId, MediaFields, UserId } from "@wanderlust/domain";
 import { conflict, notFound, refused } from "./errors.ts";
 import { mediaKey, type ObjectStore } from "./objects.ts";
 import type { AuthoringRepository, FoldedArtifact } from "./authoring.ts";
-import type { WorldScope, Scope } from "./scope.ts";
+import type { AuthoringScope, WorldScope, Scope } from "./scope.ts";
 
 export type MediaKind = MediaFields["kind"];
 export type MediaUse = MediaFields["use"];
@@ -94,7 +94,7 @@ export async function changeMedia(authoring: Authoring, media: MediaRepository, 
 }
 
 /** What uses each asset, by asset id: items whose picture it is (their "image" link), levels whose map it is, tiles, sounds, and what the world holds. */
-export async function usersByAsset(authoring: Pick<AuthoringRepository, "list">, scope: WorldScope) {
+export async function usersByAsset(authoring: Pick<AuthoringRepository, "list">, scope: AuthoringScope) {
   const by = new Map<string, { kind: string; id: string; name: string }[]>();
   const add = (to: string, user: { kind: string; id: string; name: string }) => by.set(to, [...(by.get(to) ?? []), user]);
   const levels = await authoring.list(scope, "level"); // F4a: a level's map image
@@ -115,7 +115,7 @@ export async function usersByAsset(authoring: Pick<AuthoringRepository, "list">,
 }
 
 /** What uses one asset (see usersByAsset). */
-export async function usersOf(authoring: Pick<AuthoringRepository, "list">, scope: WorldScope, id: string) {
+export async function usersOf(authoring: Pick<AuthoringRepository, "list">, scope: AuthoringScope, id: string) {
   return (await usersByAsset(authoring, scope)).get(id) ?? [];
 }
 

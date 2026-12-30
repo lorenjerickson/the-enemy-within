@@ -3,7 +3,7 @@ import { ChangeMedia, GenerateMedia, MediaFilter, RegisterMedia, UploadRequest, 
 import type { ArtifactId } from "@wanderlust/domain";
 import {
   UPLOAD_SECONDS, VIEW_SECONDS, beginUpload, changeMedia, clearStale, getMedia, listMedia, mediaKey, notFound, refused,
-  registerUpload, removeMedia, usersByAsset, type MediaRecord, type ObjectStore, type WorldScope,
+  registerUpload, conflict, removeMedia, usersByAsset, usersOf, type CampaignScope, type MediaRecord, type ObjectStore, type WorldScope,
 } from "@wanderlust/services";
 import { signed } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
@@ -103,7 +103,13 @@ export class MediaController {
   @HttpCode(204)
   @Needs({ changes: true })
   async remove(@Req() req: unknown, @Param("m") id: string) {
-    await removeMedia(this.repos.authoring, this.repos.media, this.objects(), this.scope(req), id as ArtifactId);
+    const s = this.scope(req);
+    // One that only a campaign has in its own copy of the world is used too.
+    for (const { id: campaignId } of await this.repos.scopes.campaigns(s)) {
+      const usedBy = await usersOf(this.repos.authoring, (await this.repos.scopes.prove(s.userId, { worldId: s.worldId, campaignId }, "gm")) as CampaignScope, id);
+      if (usedBy.length) throw Object.assign(conflict("It's still used."), { details: { usedBy } });
+    }
+    await removeMedia(this.repos.authoring, this.repos.media, this.objects(), s, id as ArtifactId);
   }
 }
 

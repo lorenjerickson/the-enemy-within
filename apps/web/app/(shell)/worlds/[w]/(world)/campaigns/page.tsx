@@ -29,7 +29,7 @@ export default async function Campaigns({ params }: { params: Promise<{ w: strin
             <Card
               key={c.id}
               link={Link}
-              href={`/worlds/${w}/campaigns/${c.id}/items`}
+              href={`/worlds/${w}/campaigns/${c.id}`}
               placeholder={<Icon name="book" className="size-8" />}
               title={c.name}
               description={c.pinnedVersion ? `Plays version ${c.pinnedVersion} of this world.` : "Not pinned to a version yet."}

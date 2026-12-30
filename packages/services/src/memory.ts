@@ -601,7 +601,12 @@ export function inMemoryRepositories() {
     if (!parsed.success) throw invalid(parsed.error.issues.map((i) => i.message).join("; "));
   };
   const checkLinks = (scope: AuthoringScope, ls: LinkInput[] | undefined) => {
-    for (const l of ls ?? []) visible(scope, l.to);
+    for (const l of ls ?? []) {
+      // The world's media is the same in all of its campaigns, whatever version they're on.
+      const a = artifacts.get(l.to);
+      if (scope.level === "campaign" && a?.kind === "media" && a.worldId === scope.worldId && a.origin === worldOf(scope.worldId).layer && !latestIn(a.origin, a.id)?.tombstone) continue;
+      visible(scope, l.to);
+    }
   };
   /** D14: scripts unique case aside within the world; discoveries within their origin layer. */
   const checkName = (a: Pick<Artifact, "id" | "kind" | "worldId" | "origin">, name: string) => {

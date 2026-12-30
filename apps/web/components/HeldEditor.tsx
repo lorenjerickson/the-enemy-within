@@ -2,9 +2,10 @@
 import { byName } from "@wanderlust/contracts";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import type { CreateHeld, HeldBlank, HeldList, HeldThing, MediaAsset } from "@wanderlust/contracts";
+import type { CreateHeld, HeldBlank, HeldList, HeldThing, MediaAsset, ScopeRef } from "@wanderlust/contracts";
 import { Button, Field, Input, Section, Select } from "@wanderlust/ui";
 import { asWords, nice } from "@wanderlust/engine/system/phrases";
+import { homeOf } from "../lib/held-at";
 import { addHeld, removeHeld, saveHeld, saveOwn } from "../app/holds-actions";
 import { savedAs, typedFrom, valuesFrom, type Choice, type Typed, type TypedAsk } from "../lib/held";
 import { useConfirm } from "./Confirm";
@@ -138,12 +139,12 @@ function about(b: HeldBlank): string | null {
 
 export type Keep = () => Promise<HeldThing | null>;
 /** One of the things a world holds, or a new one, or (with no `list`) the world itself: the fields its entity has, each by its type. Everything shown is saved. */
-export function HeldEditor({ worldId, here, list, into = null, of, initial, picks, media, asking = null, pickedBy, goes = [], leaves = null, board = null, around }: { worldId: string; here: string; /** What's on a level, once it's one. */ board?: Board | null; /** What it's shown in, when it's beside something; `keep` saves it so that it can be left. */ around?: (form: ReactNode, keep: Keep) => ReactNode; list: string | null; /** Where a new one is made, when that's in a field and not in a list. */ into?: Exclude<CreateHeld["in"], string> | null; of: Pick<HeldList["can"][number], "id" | "name" | "blanks">; initial: HeldThing | null; picks: Record<string, Choice[]>; media: MediaAsset[]; /** What a condition can be, when a field holds one. */ asking?: Asking | null; /** What has this one picked. */ pickedBy: string[]; /** What else goes with it. */ goes?: string[]; /** The level it's on, when it's a way to another. */ leaves?: { id: string; name: string } | null }) {
+export function HeldEditor({ scope, here, list, into = null, of, initial, picks, media, asking = null, pickedBy, goes = [], leaves = null, board = null, around }: { /** The world, or a campaign's copy of it. */ scope: ScopeRef; here: string; /** What's on a level, once it's one. */ board?: Board | null; /** What it's shown in, when it's beside something; `keep` saves it so that it can be left. */ around?: (form: ReactNode, keep: Keep) => ReactNode; list: string | null; /** Where a new one is made, when that's in a field and not in a list. */ into?: Exclude<CreateHeld["in"], string> | null; of: Pick<HeldList["can"][number], "id" | "name" | "blanks">; initial: HeldThing | null; picks: Record<string, Choice[]>; media: MediaAsset[]; /** What a condition can be, when a field holds one. */ asking?: Asking | null; /** What has this one picked. */ pickedBy: string[]; /** What else goes with it. */ goes?: string[]; /** The level it's on, when it's a way to another. */ leaves?: { id: string; name: string } | null }) {
   const router = useRouter(), confirm = useConfirm(), { unit } = useTokenSpace();
   const [loaded, setLoaded] = useState(initial);
   const [typed, setTyped] = useState<Typed>(() => typedFrom(of.blanks, initial?.values ?? {}));
   const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
-  const [assets, setAssets] = useState(media), library = { worldId, assets, added: (a: MediaAsset) => setAssets((all) => byName([a, ...all])) };
+  const [assets, setAssets] = useState(media), library = { worldId: scope.worldId, assets, added: (a: MediaAsset) => setAssets((all) => byName([a, ...all])) };
   const [busy, start] = useTransition();
   const dirty = !loaded || JSON.stringify(typed) !== JSON.stringify(typedFrom(of.blanks, loaded.values));
   const set = (key: string) => (v: Typed[string]) => { setNote(null); setTyped((t) => ({ ...t, [key]: v })); };
@@ -153,7 +154,7 @@ export function HeldEditor({ worldId, here, list, into = null, of, initial, pick
 
   /** Saves what's here, then goes back to where it's listed, or on to `then`. */
   const save = (then?: (saved: HeldThing, sent: HeldThing["values"]) => string) => start(async () => {
-    const values = filled(), r = list === null ? await saveOwn(worldId, loaded!, values) : loaded ? await saveHeld(worldId, loaded, values) : await addHeld(worldId, { in: into ?? list, is: of.id, values });
+    const values = filled(), r = list === null ? await saveOwn(scope, loaded!, values) : loaded ? await saveHeld(scope, loaded, values) : await addHeld(scope, { in: into ?? list, is: of.id, values });
     if (!r.ok) return setNote({ text: r.message, error: true });
     if (then) return router.push(then(r.value, values));
     if (!loaded) return router.push(here);
@@ -161,12 +162,12 @@ export function HeldEditor({ worldId, here, list, into = null, of, initial, pick
     setTyped(typedFrom(of.blanks, r.value.values));
     setNote({ text: "Saved." });
   });
-  const things = `/worlds/${worldId}/things`, on = (to: (saved: HeldThing, sent: HeldThing["values"]) => string) => (dirty ? save(to) : router.push(to(loaded!, loaded!.values)));
+  const things = `${homeOf(scope)}/things`, on = (to: (saved: HeldThing, sent: HeldThing["values"]) => string) => (dirty ? save(to) : router.push(to(loaded!, loaded!.values)));
   const ways: Ways = { open: (id) => on((t, sent) => `${things}/${savedAs(id, sent, t.values)}`), make: (b, under) => on(({ id }) => `${things}/new?${new URLSearchParams({ ...(list === null ? {} : { in: id }), field: b.key, ...(under === null ? {} : { under }) })}`) };
   const remove = async () => {
     if (!loaded || !(await confirm({ title: `Remove ${loaded.name}?`, message: `${pickedBy.length ? `It’s picked in ${pickedBy.join(", ")}, and won’t be any more. ` : ""}${loaded.onMaps.length ? `It’s on the map of ${loaded.onMaps.join(" and ")}, and comes off it. ` : ""}${goes.length ? `What’s only in it goes too: ${goes.join(", ")}. ` : ""}It stays in published versions.`, confirm: "Remove", danger: true }))) return;
     start(async () => {
-      const r = await removeHeld(worldId, loaded);
+      const r = await removeHeld(scope, loaded);
       if (!r.ok) return setNote({ text: r.message, error: true });
       router.push(here);
     });
@@ -182,7 +183,7 @@ export function HeldEditor({ worldId, here, list, into = null, of, initial, pick
   /** Saves what's here so that it can be left: the thing as it is then, or nothing when it couldn't be. */
   const keep: Keep = async () => {
     if (!dirty || !loaded) return loaded;
-    const r = await saveHeld(worldId, loaded, filled());
+    const r = await saveHeld(scope, loaded, filled());
     if (!r.ok) { setNote({ text: r.message, error: true }); return null; }
     setLoaded(r.value);
     setTyped(typedFrom(of.blanks, r.value.values));
@@ -222,7 +223,7 @@ export function HeldEditor({ worldId, here, list, into = null, of, initial, pick
   const without = of.blanks.find((x) => x.light === "without"), light = without && String(typed[without.key] ?? "").trim();
   return (
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-      <LevelBoard worldId={worldId} board={board} url={assets.find((a) => a.id === picture)?.url ?? null} across={Number(at("scale")) || null} unit={unit} keep={keep} without={light ? Number(light) : null} />
+      <LevelBoard scope={scope} board={board} url={assets.find((a) => a.id === picture)?.url ?? null} across={Number(at("scale")) || null} unit={unit} keep={keep} without={light ? Number(light) : null} />
       {form}
     </div>
   );

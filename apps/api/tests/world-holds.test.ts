@@ -462,3 +462,39 @@ test("an effect on a light is one of the kinds every system has, or a kind of on
     for (const [is, values] of [["candle", { speed: 21 }], ["app-colorChange", { colors: ["#ff0000", "blue"] }], ["app-flicker", { colors: ["#ff0000"] }]] as const) assert.equal((await make(is, values)).status, 400);
   } finally { await s.t.app.close(); }
 });
+
+test("a campaign has its own copy of what the world's version holds: what it changes, adds or takes away is only there, and the world's own changes come when it's updated", async () => {
+  const s = await start();
+  try {
+    const d = withBuiltIns(diagram([])) as any, card = (app: string) => d.cards.find((c: any) => c.app === app), level = card("level").id, [stairs, light] = [card("wall").id, card("light").id];
+    card("world").rows.push({ id: "w-l", group: "Relationships", name: "levels", ref: level, type: "Level[]" }, text("w-motto", "motto")); card("level").rows.push(text("v-name", "name"));
+    await s.draw(d);
+    const w = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id, ok = async (path: string, method = "GET", json?: object, ifMatch?: number) => { const r = await s.t.call(w + path, s.gm, { method, ...(json ? { json } : {}), ...(ifMatch === undefined ? {} : { ifMatch }) }); assert.ok(r.status < 300, `${method} ${path}: ${r.status} ${JSON.stringify(r.body)}`); return r.body; };
+    const line = (y: number) => ({ points: [{ x: 1, y }, { x: 5, y }] }), wall = (at: string, thing: string, y: number) => ok(at + "/holds", "POST", { in: { thing, field: "structures", under: null }, is: stairs, values: { line: line(y) } });
+    const street = await ok("/holds", "POST", { in: "levels", is: level, values: { name: "Street" } }), bridge = await wall("", street.id, 1), post = await wall("", street.id, 2);
+    await ok("/holds/own", "PUT", { values: { motto: "Onward" } }, 0);
+    const before = await ok("/campaigns", "POST", { name: "Too early" }), names = async (at: string) => (await ok(at + "/holds")).find((l: any) => l.key === "levels").things.map((x: any) => [x.name, x.values.structures]);
+    assert.deepEqual(await names("/campaigns/" + before.id), [], "there's nothing to have a copy of until the world is published");
+    await ok("/versions", "POST", {});
+    const [a, b] = [await ok("/campaigns", "POST", { name: "A" }), await ok("/campaigns", "POST", { name: "B" })].map((c) => "/campaigns/" + c.id) as [string, string], all = [bridge.id, post.id];
+    assert.deepEqual([await names(a), await names(b)], [[["Street", all]], [["Street", all]]]);
+
+    // The bridge moves, the post goes, a wall and a light are put there, and the world's own words change: in A.
+    const find = async (at: string, id: string) => [...(await ok(at + "/holds")).flatMap((l: any) => l.things), ...(await ok(at + "/holds/loose")).things].find((x: any) => x.id === id);
+    const moved = await ok(`${a}/holds/${bridge.id}`, "PATCH", { values: { ...bridge.values, line: line(30) } }, (await find(a, bridge.id)).revision);
+    assert.deepEqual([moved.id, moved.values.line], [bridge.id, line(30)]);
+    const added = await wall(a, street.id, 4), lamp = await ok(a + "/holds", "POST", { in: { thing: street.id, field: "lights", under: null }, is: light, values: { color: "#ff0000" } });
+    await ok(`${a}/holds/${post.id}`, "DELETE", undefined, (await find(a, post.id)).revision);
+    await ok(a + "/holds/own", "PUT", { values: { motto: "Run" } }, (await ok(a + "/holds/own")).own.thing.revision);
+    const motto = async (at: string) => [(await ok(at + "/holds/own")).own.thing.values.motto, (await ok(at + "/start", "POST", {})).world.values.find((v: any) => v.name === "Motto").words];
+    assert.deepEqual([await names(a), (await find(a, street.id)).values.lights, await motto(a)], [[["Street", [bridge.id, added.id]]], [lamp.id], ["Run", "Run"]]);
+    for (const at of ["", b]) assert.deepEqual([await names(at), (await find(at, bridge.id)).values.line, (await find(at, street.id)).values.lights, await motto(at), await find(at, added.id)], [[["Street", all]], line(1), null, ["Onward", "Onward"], undefined], at || "the world");
+
+    // The world gets another wall on the same level and a new level. Each campaign has them once it's updated, and A keeps what it did.
+    const now = await wall("", street.id, 9); await ok("/holds", "POST", { in: "levels", is: level, values: { name: "Attic" } }); await ok("/versions", "POST", {});
+    assert.deepEqual([await names(a), await names(b)], [[["Street", [bridge.id, added.id]]], [["Street", all]]]);
+    await ok(a + "/rebase", "POST", { to: 2 });
+    const [attic, both] = await names(a);
+    assert.deepEqual([attic, both[0], [...both[1]].sort(), (await find(a, bridge.id)).values.line], [["Attic", null], "Street", [bridge.id, added.id, now.id].sort(), line(30)]);
+  } finally { await s.t.app.close(); }
+});

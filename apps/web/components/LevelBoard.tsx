@@ -1,7 +1,8 @@
 "use client";
-import type { HeldValue } from "@wanderlust/contracts";
+import type { HeldValue, ScopeRef } from "@wanderlust/contracts";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { homeOf } from "../lib/held-at";
 import { Button, Select } from "@wanderlust/ui";
 import { addHeld, saveHeld } from "../app/holds-actions";
 import { isShape, type Shape } from "@wanderlust/engine/system/area";
@@ -19,8 +20,8 @@ const DRAW: Record<Shape, string> = { rectangle: "Now drag from one corner to th
  * level's from then on, and its fields open beside the picture. Something with an area is drawn there, in the shape the GM
  * chooses. Dragging something changes its position or its area and nothing else.
  */
-export function LevelBoard({ worldId, board, chosen = null, beside, url, across, unit, keep, without }: {
-  worldId: string; board: Board | null; chosen?: string | null; /** Whose fields are beside it. */ beside?: string; url: string | null; across: number | null; unit: string;
+export function LevelBoard({ scope, board, chosen = null, beside, url, across, unit, keep, without }: {
+  scope: ScopeRef; board: Board | null; chosen?: string | null; /** Whose fields are beside it. */ beside?: string; url: string | null; across: number | null; unit: string;
   /** Saves what's beside it, before that's left. */ keep: Keep; /** How light the level is with no lights on, when that's being changed. */ without?: number | null;
 }) {
   const router = useRouter(), [busy, start] = useTransition(), [note, setNote] = useState<string | null>(null);
@@ -28,11 +29,11 @@ export function LevelBoard({ worldId, board, chosen = null, beside, url, across,
   const copy = tool?.copies.find((c) => c.id === from), stamp = from ? copy?.stamp : tool?.stamp;
   const [placed, setPlaced] = useState<Placed[]>(board?.placed ?? []);
   useEffect(() => { setPlaced(board?.placed ?? []); }, [board]);
-  const here = `/worlds/${worldId}/things/${board?.id}`, open = (id: string) => router.push(`${here}?on=${id}`);
+  const here = `${homeOf(scope)}/things/${board?.id}`, open = (id: string) => router.push(`${here}?on=${id}`);
   const stop = () => { setTool(null); setWhat(""); setShape(""); setFrom(""); setNote(null); };
   const place = (at: Spot | HeldValue) => tool && !busy && start(async () => {
     if (!(await keep())) return;
-    const r = await addHeld(worldId, { in: { thing: board!.id, field: tool.field, under: null }, is: tool.is, ...(from ? { from } : {}), values: { ...tool.says, [tool.key]: at, ...(tool.what && what ? { [tool.what.key]: what } : {}) } });
+    const r = await addHeld(scope, { in: { thing: board!.id, field: tool.field, under: null }, is: tool.is, ...(from ? { from } : {}), values: { ...tool.says, [tool.key]: at, ...(tool.what && what ? { [tool.what.key]: what } : {}) } });
     if (!r.ok) return setNote(r.message);
     stop();
     open(r.value.id);
@@ -46,7 +47,7 @@ export function LevelBoard({ worldId, board, chosen = null, beside, url, across,
       // When it's what's open beside the picture, what's been filled in there is kept too.
       const kept = id === beside ? await keep() : p.thing;
       if (!kept) return show(p.thing, p);
-      const r = await saveHeld(worldId, kept, { ...kept.values, [p.key]: to.line ? { points: to.line } : to.area ? areaKept(to.area) : to.at });
+      const r = await saveHeld(scope, kept, { ...kept.values, [p.key]: to.line ? { points: to.line } : to.area ? areaKept(to.area) : to.at });
       if (r.ok) return show(r.value, to);
       show(kept, p);
       setNote(r.message);
@@ -57,9 +58,9 @@ export function LevelBoard({ worldId, board, chosen = null, beside, url, across,
     if (!(await keep())) return;
     setNote(null);
     const size = b.url ? await new Promise<{ width: number; height: number } | null>((done) => { const i = new Image(); i.onload = () => done({ width: i.naturalWidth, height: i.naturalHeight }); i.onerror = () => done(null); i.src = b.url!; }) : null;
-    const r = await addHeld(worldId, { in: b.in, is: b.is, values: size && b.across ? fitted(b, b.across, downOf(b.across, size)) : b.values });
+    const r = await addHeld(scope, { in: b.in, is: b.is, values: size && b.across ? fitted(b, b.across, downOf(b.across, size)) : b.values });
     if (!r.ok) return setNote(r.message);
-    router.push(`/worlds/${worldId}/things/${b.in.thing}?on=${r.value.id}`);
+    router.push(`${homeOf(scope)}/things/${b.in.thing}?on=${r.value.id}`);
   });
   const off = placed.filter((p) => !p.at), choose = !!tool?.what && !what, shapes = !!tool && tool.area !== undefined && !shape && !stamp;
   return (
@@ -88,7 +89,7 @@ export function LevelBoard({ worldId, board, chosen = null, beside, url, across,
           </div>
         )}
       </LevelPicture>
-      {board && <LevelWays level={board.id} ways={board.ways} busy={busy} add={addBack} go={(thing, on) => start(async () => { if (await keep()) router.push(`/worlds/${worldId}/things/${thing}${on ? `?on=${on}` : ""}`); })} />}
+      {board && <LevelWays level={board.id} ways={board.ways} busy={busy} add={addBack} go={(thing, on) => start(async () => { if (await keep()) router.push(`${homeOf(scope)}/things/${thing}${on ? `?on=${on}` : ""}`); })} />}
       {note && <p role="alert" className="m-0 text-small text-danger">{note}</p>}
       {!!off.length && <p className="m-0 flex flex-wrap items-center gap-2 text-small text-fg-secondary">Not on the picture yet: {off.map((p) => <Button key={p.thing.id} type="button" kind="ghost" onClick={() => open(p.thing.id)}>{p.name}</Button>)}</p>}
     </div>

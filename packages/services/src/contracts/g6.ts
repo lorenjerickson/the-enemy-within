@@ -115,6 +115,19 @@ export function mediaStoreContract(make: MakeMedia) {
     await rejects(lib.remove(world, m.id), "not-found");
   });
 
+  test("a campaign can use what's put in the world's media after the version it's on, until that's removed", async () => {
+    const { scopes, authoring, gm, world, lib, objects } = await setUp();
+    const campaign = await scopes.createCampaign(world, "Nights"), id = (await lib.begin(world, png)).id;
+    await objects.put(mediaKey(world.worldId, id), new Uint8Array([1, 2, 3, 4]), "image/png");
+    await lib.register(world, id);
+    const item = await authoring.create(campaign, { kind: "item", fields: { name: "Hat" }, links: [{ kind: "image", to: id }] });
+    assert.deepEqual(item.links.map((l) => l.to), [id]);
+    const other = await scopes.createCampaign(await scopes.createWorld(gm, `World ${unique()}`), "Days");
+    await rejects(authoring.create(other, { kind: "item", fields: { name: "Hat" }, links: [{ kind: "image", to: id }] }), "not-found");
+    await authoring.remove(world, "media", id, (await authoring.get(world, "media", id))!.base);
+    await rejects(authoring.create(campaign, { kind: "item", fields: { name: "Cap" }, links: [{ kind: "image", to: id }] }), "not-found");
+  });
+
   test("uploads never registered are cleared after a day; recent ones stay", async () => {
     const { lib, objects, world } = await setUp();
     const m = await lib.begin(world, png);

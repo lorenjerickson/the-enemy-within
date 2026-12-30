@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { HeldList, WorldHome as Home } from "@wanderlust/contracts";
 import { Chip, Icon, buttonClasses, type ChipTone } from "@wanderlust/ui";
 import { api, must } from "../../../../../lib/api";
+import { WorldNow } from "../../../../../components/WorldNow";
 import { missingWords } from "../../../../../lib/guide";
 
 type Tile = { key: string; label: string; href: string; count: string; chip: { tone: ChipTone; text: string } | null };
@@ -34,8 +35,6 @@ export default async function WorldHome({ params }: { params: Promise<{ w: strin
   const world = (await api()).world(w);
   // Opening a world starts it, and what its own rules make of that is on the page.
   const [home, started, holds, { own }] = await Promise.all([world.home().then(must), world.start().then(must), world.holds.lists().then(must), world.holds.own().then(must)]);
-  // One thing the world itself has is a way into it.
-  const to = (label: string) => { const b = own?.of.blanks.find((x) => x.label === label && x.type === "pick" && !x.many && !x.keys), id = b && own!.thing.values[b.key]; return typeof id === "string" ? `/worlds/${w}/things/${id}` : undefined; };
   const first = home.missing[0] ? missingWords(home.missing[0], w, home.unmapped, home.unlit) : null;
   return (
     <>
@@ -43,18 +42,7 @@ export default async function WorldHome({ params }: { params: Promise<{ w: strin
         <h1 className="m-0 text-display text-fg">{home.name}</h1>
         <p className="m-0 text-small text-fg-secondary">Played on {home.system.name}</p>
       </header>
-      {started.world && (started.world.values.length > 0 || started.problem) && (
-        <section aria-label={started.world.what} className="flex flex-col gap-2 rounded-[8px] border border-line bg-surface-1 px-5 py-4">
-          <div className="flex items-center justify-between gap-4">
-            <h2 className="m-0 text-body-strong text-fg">{started.world.what}</h2>
-            {own?.of.blanks.some((b) => b.type) && <Link href={`/worlds/${w}/fields`} className={buttonClasses()}>Edit</Link>}
-          </div>
-          {started.problem && <p role="alert" className="m-0 text-small text-fg">It couldn’t get ready: {started.problem}</p>}
-          <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-small">
-            {started.world.values.map((v) => <div key={v.name} className="contents"><dt className="text-fg-secondary">{v.name}</dt><dd className="m-0 text-fg">{to(v.name) ? <Link href={to(v.name)!}>{v.words}</Link> : v.words}</dd></div>)}
-          </dl>
-        </section>
-      )}
+      <WorldNow base={`/worlds/${w}`} started={started} own={own} />
       {first && (
         <section aria-label="What's missing first" className="flex items-center gap-4 rounded-[8px] border border-amber bg-amber-tint px-5 py-4">
           <Icon name="map" />

@@ -5,7 +5,7 @@ import { giveApp } from "@wanderlust/engine/system/held-conditions";
 import { callIt, named, reached, valuesOf, whatIs } from "@wanderlust/engine/system/live";
 import type { Thing } from "@wanderlust/engine/system/on-the-map";
 import { builtIn } from "@wanderlust/engine/system/platform";
-import type { WorldScope } from "@wanderlust/services";
+import type { AuthoringScope } from "@wanderlust/services";
 import { signed } from "./auth/guard.ts";
 import { REPOS, type Repos } from "./deps.ts";
 import { systemOf, type PlayedSystem } from "./system.ts";
@@ -49,15 +49,15 @@ export function startWorld(system: PlayedSystem, name: string, gm: Someone, othe
   return { ...made, problem: null };
 }
 
-@Controller("worlds/:w/start")
+@Controller(["worlds/:w/start", "worlds/:w/campaigns/:c/start"])
 export class StartWorldController {
   constructor(@Inject(REPOS) private readonly repos: Repos) {}
 
-  /** The world's GM opens it: what it is once its rules have heard it's ready, or why they couldn't finish. */
+  /** The world's GM opens it, or a campaign's copy of it: what it is once its rules have heard it's ready, or why they couldn't finish. */
   @Post()
   @HttpCode(200)
   async start(@Req() req: unknown): Promise<WorldStarted> {
-    const s = signed(req).scope as WorldScope, [world, system, held] = await Promise.all([this.repos.scopes.world(s), systemOf(this.repos, s), heldIn(this.repos, s)]);
+    const s = signed(req).scope as AuthoringScope, [world, system, held] = await Promise.all([this.repos.scopes.world(s), systemOf(this.repos, s), heldIn(this.repos, s)]);
     const gm = await this.repos.accounts.byId(world.gmUserId), { world: thing, problem } = startWorld(system, world.name, { id: world.gmUserId, name: gm?.name ?? "The GM" }, [], held);
     return { world: thing ? { name: callIt(system.bundle, thing), what: whatIs(system.bundle, thing), values: valuesOf(system.bundle, thing, new Map(held.map((h) => [h.id, String(h.values.name ?? "")]))) } : null, problem };
   }

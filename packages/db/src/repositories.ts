@@ -629,7 +629,15 @@ export function postgresRepositories(pool: pg.Pool) {
     if (!parsed.success) throw invalid(parsed.error.issues.map((i) => i.message).join("; "));
   };
   const checkLinks = async (c: Client, s: AuthoringScope, ls: LinkInput[] | undefined) => {
-    for (const l of ls ?? []) await visible(c, s, l.to);
+    for (const l of ls ?? []) {
+      // The world's media is the same in all of its campaigns, whatever version they're on.
+      if (s.level === "campaign" && isId(l.to) && (await c.query(
+        `SELECT 1 FROM artifact a JOIN layer l ON l.world_id = a.world_id AND l.id = a.origin_layer_id AND l.kind = 'world'
+         WHERE a.world_id = $1 AND a.id = $2 AND a.kind = 'media'
+           AND NOT (SELECT r.tombstone FROM revision r WHERE r.world_id = a.world_id AND r.artifact_id = a.id AND r.layer_id = a.origin_layer_id ORDER BY r.number DESC LIMIT 1)`,
+        [s.worldId, l.to])).rows.length) continue;
+      await visible(c, s, l.to);
+    }
   };
   /** A row per link the layer changed on the artifact, saying it no longer does (giving back, F2d and F3d). */
   const undoLinks = async (c: Client, s: Scope, layer: LayerId, id: ArtifactId) => {
