@@ -66,7 +66,7 @@ import { choiceFor, editableDiagram, propertyChoices, propertySource } from "../
 import { isMany, relationshipLabel, setRelationshipTarget } from "../lib/relationships";
 import { saveDiagram } from "../app/diagram-actions";
 import { autoSaver, PAUSE } from "../lib/auto-save";
-import { portUnder, blocksOf, handledAbove, handleEvent, stopHandling, subscriptions, grant, addRule, ruleFor, putOnMap, onMapFrom, templateFrom,
+import { portUnder, blocksOf, handledAbove, handleEvent, stopHandling, subscriptions, grant, addRule, ruleFor, putOnMap, onMapFrom, setTemplate, templateFrom,
   type Card,
   type Row,
   ruleShown,
@@ -189,9 +189,9 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
           {editing ? <label className="nodrag nopan"><input type="checkbox" checked={!!mapped || canBeOnMap(c)} disabled={!!mapped} onChange={(e) => { const can = e.target.checked; change(c.id, (x) => putOnMap(x, can)); }} /><span>Can be on a map{mapped && `, because ${mapped.name} can`}</span></label> : <span>Can be on a map</span>}
         </div>
       )}
-      {!rules && c.kind === "entity" && ((editing && !isBuiltIn(c)) || c.template || copied) && (
+      {!rules && c.kind === "entity" && ((editing && !isBuiltIn(c)) || (c.template && !copied) || copied) && (
         <div className="sg-kind">
-          {editing ? <label className="nodrag nopan"><input type="checkbox" checked={!!copied || !!c.template} disabled={!!copied} onChange={(e) => { const on = e.target.checked; change(c.id, (x) => { if (on) x.template = true; else delete x.template; }); }} /><span>Template: choosing one makes a copy{copied && `, because ${copied.name} is one`}</span></label> : <span>Template</span>}
+          {editing ? <label className="nodrag nopan"><input type="checkbox" checked={c.template ?? !!copied} onChange={(e) => { const on = e.target.checked; change(c.id, (x) => setTemplate(doc, x, on)); }} /><span>Template: choosing one makes a copy{copied && (c.template === false ? `. ${copied.name} is one, this isn’t` : `, as ${copied.name} is one`)}</span></label> : <span>{c.template === false ? `Not a template, though ${copied?.name} is one` : "Template"}</span>}
         </div>
       )}
       {c.operation === "Publish event" && (

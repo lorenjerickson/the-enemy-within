@@ -6,8 +6,8 @@ import { type Held, blanksOf, filledIn, goesWith, inNone, picksIn } from "./held
 import { lineage } from "./kinds.ts";
 
 type System = { kinds?: Record<string, { kindOf?: string; template?: boolean } | undefined> };
-/** Whether an entity, or one it's a kind of, is a template. */
-export const isTemplate = (bundle: object, entity: string): boolean => { const kinds = (bundle as System).kinds ?? {}; return lineage((k) => kinds[k]?.kindOf, entity).some((k) => !!kinds[k]?.template); };
+/** Whether an entity is a template: as it says itself, or else as the nearest one it's a kind of that says. */
+export const isTemplate = (bundle: object, entity: string): boolean => { const kinds = (bundle as System).kinds ?? {}; return lineage((k) => kinds[k]?.kindOf, entity).map((k) => kinds[k]?.template).find((t) => t !== undefined) ?? false; };
 
 /** One to make, under a name to be told by until it has an id: `from` is what it's a copy of. */
 export type Copy = { id: string; from: string; is: string; values: Record<string, unknown> };

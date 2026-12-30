@@ -267,7 +267,7 @@ test("Location and Level are there without being drawn: a level is at one locati
 test("choosing a template makes a copy that says what it's from: neither changes the other, and it goes when it's taken out", async () => {
   const s = await start();
   try {
-    const drawn = withBuiltIns(diagram([{ ...entity("item", "Item", [text("i-name", "name"), plain("i-worth", "worth")]), template: true } as never, { ...entity("beast", "Beast", [text("b-name", "name"), listOf("b-gear", "gear", "item", "Item")]), template: true } as never, entity("den", "Den", [text("d-name", "name"), listOf("d-in", "beasts", "beast", "Beast")])])) as any;
+    const drawn = withBuiltIns(diagram([{ ...entity("item", "Item", [text("i-name", "name"), plain("i-worth", "worth")]), template: true } as never, { ...entity("beast", "Beast", [text("b-name", "name"), listOf("b-gear", "gear", "item", "Item")]), template: true } as never, { ...entity("hero", "Character", []), kindOf: "beast", template: false } as never, entity("den", "Den", [text("d-name", "name"), listOf("d-in", "beasts", "beast", "Beast")])])) as any;
     drawn.cards.find((c: any) => c.app === "world").rows.push(...[["items", "item", "Item"], ["bestiary", "beast", "Beast"], ["dens", "den", "Den"]].map(([name, ref, of]) => ({ id: "w-" + name, group: "Relationships", name, ref, type: of + "[]" })));
     await s.draw(drawn);
     const at = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id + "/holds";
@@ -295,6 +295,11 @@ test("choosing a template makes a copy that says what it's from: neither changes
     assert.deepEqual([own.in, own.source, await listed()], ["*", undefined, [1, 1, 1]]);
     assert.equal((await s.t.call(`${at}/${bones.id}`, s.gm, { method: "DELETE", ifMatch: bones.revision })).status, 204);
     assert.deepEqual((await loose()).filter((t) => t.is === "beast").map((t) => [t.name, t.source]), [["Ghoul", undefined], ["Skeleton", undefined]]);
+    // A character is a kind of beast that says it isn't a template: chosen, it's the one, and it's still there when it's taken out.
+    const who = await make({ in: "bestiary", is: "hero", values: { name: "Annika" } }), before = (await loose()).length, camp = await make({ in: "dens", is: "den", values: { name: "Camp", beasts: [who.id] } });
+    assert.deepEqual([who.template, camp.values.beasts, (await loose()).length], [undefined, [who.id], before]);
+    await change(camp, { name: "Camp", beasts: [] });
+    assert.ok((await s.t.call(at, s.gm)).body.find((l: any) => l.key === "bestiary").things.some((t: any) => t.id === who.id));
     // One that can't be saved leaves no copies behind.
     const wolf = await make({ in: "bestiary", is: "beast", values: { name: "Wolf", gear: [sword.id] } }), n = (await loose()).length, late = await s.t.call(`${at}/${den.id}`, s.gm, { method: "PATCH", ifMatch: 1, json: { values: { name: "Crypt", beasts: [wolf.id, wolf.id] } } });
     assert.deepEqual([late.status, (await loose()).length], [409, n]);

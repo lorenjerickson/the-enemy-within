@@ -165,6 +165,11 @@ test("a template is copied when it's chosen, with the templates in it and what's
   assert.deepEqual(leftBy(p, [...all], one("crypt", LIVES, "lair", { guards: ["bones"] }), had), [], "one the GM wrote stays");
 });
 
+test("a kind of a template can say it isn't one, for itself and its own kinds, and one of those that it is again", () => {
+  const p = { kinds: { beast: { name: "Beast", template: true }, wolf: { name: "Wolf", kindOf: "beast" }, pc: { name: "Character", kindOf: "beast", template: false }, rogue: { name: "Rogue", kindOf: "pc" }, thug: { name: "Thug", kindOf: "rogue", template: true } } };
+  assert.deepEqual(["beast", "wolf", "pc", "rogue", "thug"].map((k) => isTemplate(p, k)), [true, true, false, false, true]);
+});
+
 test("where something is is filled in as how far across and down, and the rules get it as a position; nowhere is nothing", () => {
   const p = { kinds: { world: { name: "World", drawn: true, fields: { spots: { type: "spot[]", name: "spots" } } }, spot: { name: "Spot", drawn: true, fields: { at: { type: "position", name: "at" }, path: { type: "position[]", name: "path" } } } }, lists: {}, diagram: { cards: [{ id: "world", app: "world", name: "World", kind: "entity", rows: [] }] } };
   assert.deepEqual(blanksOf(p, "spot").map((x) => [x.key, x.type, x.starts]), [["at", "position", null], ["path", null, null]]);

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { Declarable, Diagram } from "@wanderlust/contracts";
 import { askWords, nextAsk, typedValue } from "../lib/declare";
-import { onMapFrom, putOnMap } from "../lib/diagram";
+import { onMapFrom, putOnMap, setTemplate, templateFrom } from "../lib/diagram";
 
 const ask = (name: string, more: Partial<Declarable["asks"][number]> = {}) => ({ name, label: name, token: false, spot: false, options: [], type: null, ...more });
 
@@ -28,4 +28,17 @@ test("any entity can be said to be able to be on a map, which its kinds get; wha
   assert.deepEqual([hero.onMap, hero.stands], [false, "characters"]);
   putOnMap(hero, true);
   assert.deepEqual(["onMap" in hero, hero.stands], [false, "characters"]);
+});
+
+test("a kind of a template is one until it says it isn't, and only what differs is kept", () => {
+  const card = (id: string, more = {}) => ({ id, name: id, kind: "entity", position: { x: 0, y: 0 }, rows: [], ...more }) as never as Diagram["cards"][number];
+  const beast = card("Creature"), pc = card("Character", { kindOf: "Creature" }), rogue = card("Rogue", { kindOf: "Character" }), doc = { cards: [beast, pc, rogue], edges: [] } as never as Diagram;
+  setTemplate(doc, beast, true);
+  assert.deepEqual([templateFrom(doc, pc)?.name, templateFrom(doc, rogue)?.name], ["Creature", "Creature"]);
+  setTemplate(doc, pc, false);
+  assert.deepEqual([pc.template, templateFrom(doc, rogue)], [false, undefined]);
+  setTemplate(doc, pc, true);
+  assert.equal("template" in pc, false);
+  setTemplate(doc, beast, false);
+  assert.equal("template" in beast, false);
 });

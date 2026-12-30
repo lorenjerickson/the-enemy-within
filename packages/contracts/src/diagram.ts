@@ -94,8 +94,8 @@ const card = z.object({
   // Whether something of this entity, or of a kind of it, can be on a map. In a drawing from before this, one that `stands`
   // for something there can, until it's said not to.
   onMap: z.boolean().optional(),
-  // Choosing something of this entity, or of a kind of it, makes a copy of it.
-  template: z.literal(true).optional(),
+  // Choosing something of this entity, or of a kind of it that doesn't say otherwise, makes a copy of it.
+  template: z.boolean().optional(),
   // From before World's lists: which of a run's tokens or areas are this entity. Nothing sets it any more; runs still read it.
   stands: z.enum(["characters", "creatures", "all", "hazards", "triggers"]).optional(),
   // What an entity's fields start as, by the field, its own or what it gets from what it's a kind of; a map's by the field
