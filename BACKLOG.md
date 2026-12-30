@@ -6,7 +6,7 @@
 
 ## System diagrams · 2026-12-24
 
-**Templates: choosing one makes a copy.** Loren: "maybe it would be easier to mark entities that are templates", "minimally a granted item should record its source", and "i don't think that updating placed entity copies should be assumed". An entity is marked Template on the canvas, and so are its kinds. In a world, choosing one of its things in any field makes a copy that belongs to what has the field, with copies of the templates in it and of what's only in it. The copy records its source, and neither changes the other afterwards. A new one made in a field is that thing's own too, and isn't in World's list. Taken out and saved, a copy is gone. What a condition is asked about is the very thing, never a copy. Built on `slice/templates`, not merged.
+**Templates: choosing one makes a copy.** Loren: "maybe it would be easier to mark entities that are templates", "minimally a granted item should record its source", and "i don't think that updating placed entity copies should be assumed". An entity is marked Template on the canvas, and so are its kinds. In a world, choosing one of its things in any field makes a copy that belongs to what has the field, with copies of the templates in it and of what's only in it. The copy records its source, and neither changes the other afterwards. A new one made in a field is that thing's own too, and isn't in World's list. Taken out and saved, a copy is gone. What a condition is asked about is the very thing, never a copy. Merged into local main 2026-12-29 on Loren's "merge 2 first tho" (`debf016c`), not pushed.
 
 - Next: placing on a level.
 - Known: no rule or condition can read what a copy was made from yet.
