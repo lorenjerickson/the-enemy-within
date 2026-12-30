@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { HeldBlank, HeldList } from "@wanderlust/contracts";
-import { broken, calledIn, drawnOf, flipped, slid, stateOf, straight, structuresOf, wallAt } from "../lib/map-editor";
+import { broken, calledIn, drawnOf, flipped, slid, stateOf, straight, piecesOf, wallAt } from "../lib/map-editor";
 
 const blank = (key: string, type: HeldBlank["type"], more: Partial<HeldBlank> = {}): HeldBlank => ({ key, label: key, type, holds: "", from: [], of: [], choices: [], many: false, keys: null, starts: null, ...more });
 const keys = ["movement", "light"], own = [blank("name", "text"), blank("line", "line"), blank("blocks", "yes-no", { keys, keyed: "blocking", starts: { movement: true, light: true } })];
@@ -12,7 +12,7 @@ const t = (id: string, is: string, values = {}, more = {}) => ({ id, in: "*", is
 const at = (x: number, y: number) => ({ x, y });
 
 test("what can be drawn on a level is what's a line there, walls first, and each can be a copy of the world's own", () => {
-  const level = t("inn", "level", { structures: ["d", "l", "w"] }), { kinds, pieces } = structuresOf([{ key: "*", label: "", can, things: [level, t("d", "door"), t("w", "wall"), t("l", "light"), t("Oak", "door", {}, { in: "s", template: true })] }], can, level);
+  const level = t("inn", "level", { structures: ["d", "l", "w"] }), { kinds, pieces } = piecesOf([{ key: "*", label: "", can, things: [level, t("d", "door"), t("w", "wall"), t("l", "light"), t("Oak", "door", {}, { in: "s", template: true })] }], can, level);
   assert.deepEqual([kinds.map((k) => [k.is, k.copies.map((c) => c.name)]), pieces.map((p) => p.key)], [[["wall", []], ["door", ["Oak"]], ["stairs", []]], ["d", "w"]]);
 });
 
@@ -35,7 +35,7 @@ test("a line is broken where it's clicked, but not at its end; one that's kept s
 });
 
 test("an open door blocks nothing and isn't locked, a locked one isn't open, and one that can't be opened is neither", () => {
-  const level = t("inn", "level"), k = structuresOf([{ key: "*", label: "", can, things: [level] }], can, level).kinds.find((x) => x.is === "door")!, [openable, open, locked] = shuts as [HeldBlank, HeldBlank, HeldBlank];
+  const level = t("inn", "level"), k = piecesOf([{ key: "*", label: "", can, things: [level] }], can, level).kinds.find((x) => x.is === "door")!, [openable, open, locked] = shuts as [HeldBlank, HeldBlank, HeldBlank];
   const unlocked = flipped(k, { name: "Front door", locked: true }, open, true), shut = flipped(k, unlocked, locked, true), fixed = flipped(k, shut, openable, false);
   assert.deepEqual([unlocked, shut, fixed].map((values) => [stateOf(k, { values }), calledIn(k, { values })]), [
     [{ open: true, locked: false, blocks: [] }, "Door “Front door”, open"], [{ open: false, locked: true, blocks: ["blocking/movement", "blocking/light"] }, "Door “Front door”, locked"], [{ open: false, locked: false, blocks: ["blocking/movement", "blocking/light"] }, "Door “Front door”"]]);

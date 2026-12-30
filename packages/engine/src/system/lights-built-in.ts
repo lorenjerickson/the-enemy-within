@@ -9,7 +9,8 @@ export const KIND_DOES: Partial<Record<string, Does>> = { flicker: "dims", color
 
 const any = /./, STRENGTH: Reads = { id: "strength", name: "strength", is: plainType("Number"), had: /^amount$/, marks: { effect: "amount" } }, DURATION: Reads = { id: "duration", name: "duration", is: plainType("Number"), marks: { effect: "takes" } };
 const FIELDS: Record<Lit, Reads[]> = {
-  light: [{ id: "area", name: "area", is: plainType("Area"), had: any }, { id: "color", name: "color", is: plainType("Color"), had: any, marks: { light: "color" } }, { id: "fallOff", name: "fallOff", is: plainType("Number"), had: /^fade$/, marks: { light: "fades" } }],
+  // A light is on until it's put out (Loren, 2026-12-30), and has a name to be told by.
+  light: [{ id: "name", name: "name", is: plainType("Text") }, { id: "on", name: "on", is: plainType("Boolean"), had: /^(ison|lit|islit)$/, marks: { light: "on" }, starts: { "": true } }, { id: "area", name: "area", is: plainType("Area"), had: any }, { id: "color", name: "color", is: plainType("Color"), had: any, marks: { light: "color" } }, { id: "fallOff", name: "fallOff", is: plainType("Number"), had: /^fade$/, marks: { light: "fades" } }],
   lightEffect: [{ id: "speed", name: "speed", is: plainType("Number"), marks: { effect: "rate" } }, { id: "steady", name: "steady", is: plainType("Boolean"), marks: { effect: "steady" } }],
   flicker: [STRENGTH], colorChange: [{ id: "colors", name: "colors", is: { type: "List of Color", fieldType: { kind: "list", of: { kind: "primitive", name: "Color" } } }, had: any, marks: { effect: "colors" } }, DURATION], toggle: [DURATION], rangeChange: [STRENGTH], falloffChange: [STRENGTH],
 };

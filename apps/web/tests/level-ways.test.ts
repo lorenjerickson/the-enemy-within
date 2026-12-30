@@ -1,7 +1,7 @@
 import type { HeldBlank, HeldList } from "@wanderlust/contracts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { startsAs, structuresOf } from "../lib/map-editor";
+import { startsAs, piecesOf } from "../lib/map-editor";
 import { boardOf } from "../lib/level-board";
 import { fitted, waysOf } from "../lib/level-ways";
 
@@ -34,6 +34,6 @@ test("one way lands at the same position on the other level, and is on its pictu
 });
 
 test("what's put on a level to lead off it is on that level from the start, and is told by where it leads", () => {
-  const w = world([t("down", "Stairs", { line: line(10), to: "Cellar" }), t("new", "Stairs", { line: line(20) }), t("wall", "Wall", { line: line(0) })], []), b = boardOf(w.lists, can, w.street), { kinds } = structuresOf(w.lists, can, w.street), points = [{ x: 1, y: 1 }, { x: 2, y: 1 }];
+  const w = world([t("down", "Stairs", { line: line(10), to: "Cellar" }), t("new", "Stairs", { line: line(20) }), t("wall", "Wall", { line: line(0) })], []), b = boardOf(w.lists, can, w.street), { kinds } = piecesOf(w.lists, can, w.street), points = [{ x: 1, y: 1 }, { x: 2, y: 1 }];
   assert.deepEqual([kinds.map((k) => [k.name, startsAs(k, "Street", points).from]), b.placed.map((x) => x.leads)], [[["Wall", undefined], ["Stairs", "Street"]], ["Cellar", null, undefined]]);
 });

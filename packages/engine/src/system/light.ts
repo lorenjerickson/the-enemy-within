@@ -8,8 +8,8 @@ import { distanceFade, FALLOFF_K, lightFade } from "../structureLines.ts";
 import { type Area } from "./area.ts";
 
 type Spot = { x: number; y: number };
-/** What the engine reads a field for: how a light fades and its color, and on a level how light it is without any. */
-export type LightField = "fades" | "color" | "without";
+/** What the engine reads a field for: how a light fades, its color and whether it's on, and on a level how light it is without any. */
+export type LightField = "fades" | "color" | "on" | "without";
 /** From what a number like that can be to what. */
 export const LIGHT_FROM_TO = { fades: [0, 24], without: [0, 1], rate: [0, 20], amount: [0, 1], takes: [0, 60] } as const;
 export const isColor = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);

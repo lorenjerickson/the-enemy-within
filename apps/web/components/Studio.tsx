@@ -28,7 +28,7 @@ import { EnumNote, EnumRows } from "./EnumEditor";
 import { StartValues, EntityRows, NameInput } from "./EntityEditor";
 import { KIND_DOES } from "@wanderlust/engine/system/lights-built-in";
 import { STRUCTURE_KINDS } from "@wanderlust/engine/system/structures-built-in";
-import { isBuiltIn, isMade, isPlace, PLATFORM } from "@wanderlust/engine/system/platform";
+import { isBuiltIn, isMade, isPlace, PLATFORM, withBuiltIns } from "@wanderlust/engine/system/platform";
 import { CanvasControls } from "./CanvasControls";
 import { OnlyConnected, useOnlyConnected } from "./OnlyConnected";
 import { DiagramOutline, reveal, revealNew, spotBeside } from "./DiagramOutline";
@@ -371,10 +371,12 @@ const nodeTypes = { block: Block };
 const NONE: Facet[] = [];
 const ruleMime = "application/x-wanderlust-rule-node";
 /** What the canvas starts from. `doc` isn't what's `saved` when unsaved edits were brought back. */
-function starting(system: SystemView): { doc: Diagram; saved: Diagram; tab: string; found?: Found; view: StudioView } {
+function starting(system: SystemView): { doc: Diagram; saved: Diagram; tab: string; found?: Found; more: boolean; view: StudioView } {
   const saved = withOwn(withFalse(withHandled(system.diagram ? unifyFields(system.diagram) : fromSystem(system)))), kept = open(system.id, system.revision, saved);
   kept.doc = withOwn(withFalse(withHandled(kept.doc)));
-  return { ...kept, saved, view: restoreView(readView(system.id), kept.doc, system.revision) };
+  // What the app has that this system hasn't yet is saved like an edit, so its worlds have it once it's been opened here.
+  const more = !!system.diagram && withBuiltIns(system.diagram) !== system.diagram;
+  return { ...kept, more, saved: more ? { ...saved } : saved, view: restoreView(readView(system.id), kept.doc, system.revision) };
 }
 export default function Studio({ system }: { system: SystemView }) {
   // Resolve tab-local state after hydration, before React Flow fits its first set of nodes.
@@ -417,7 +419,7 @@ function Editor({ system }: { system: SystemView }) {
   const [link, choose] = useState("");
   // The conditions, filters and formulae open over the canvas, each over the one it was opened from.
   const [levels, setLevels] = useState<Level[]>([]);
-  const at = useRef(revision), typed = useRef(0), untouched = useRef<Diagram | undefined>(doc);
+  const at = useRef(revision), typed = useRef(0), untouched = useRef<Diagram | undefined>(initial.more && !initial.found ? undefined : doc);
   const saver = useRef<ReturnType<typeof autoSaver<Diagram, Awaited<ReturnType<typeof saveDiagram>>>>>(null);
   const counted = useRef(0), unsaved = useRef(new Set<number>()), names = useRef(new Map<number, string>());
   /** A new one, or one of the system's that isn't open already. */
@@ -669,7 +671,7 @@ function Editor({ system }: { system: SystemView }) {
   });
   useEffect(() => {
     if (doc === saved) setRefused("");
-    if (doc === untouched.current) return saver.current!.rest(doc); // only what they change is saved by itself
+    if (doc === untouched.current) return saver.current!.rest(doc); // only what they change is saved by itself, and what the app has more of now
     untouched.current = undefined;
     if (doc === saved) saver.current!.rest(doc);
     else saver.current!.edited(doc);

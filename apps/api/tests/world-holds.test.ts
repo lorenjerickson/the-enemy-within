@@ -442,7 +442,7 @@ test("a color is kept as text like #ffd27f, so a Text field made one keeps it; w
     const at = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id + "/holds", all = async () => (await s.t.call(at, s.gm)).body.find((l: any) => l.key === "lamps"), make = (values: object) => s.t.call(at, s.gm, { method: "POST", json: { in: "lamps", is: "lamp", values } });
     const a = await make({ dye: "#ffd27f" }), b = await make({ dye: "sort of red" });
     assert.deepEqual([a.status, b.status], [201, 201]);
-    assert.deepEqual((await all()).can[0].blanks.map((x: any) => [x.key, x.type, x.light, x.starts]).slice(1), [["dye", "text", undefined, null], ["fallOff", "number", "fades", null], ["color", "color", "color", "#ff0000"], ["effects", "pick", undefined, null]]);
+    assert.deepEqual((await all()).can[0].blanks.map((x: any) => [x.key, x.type, x.light, x.starts]).slice(1), [["dye", "text", undefined, null], ["fallOff", "number", "fades", null], ["color", "color", "color", "#ff0000"], ["name", "text", undefined, null], ["on", "yes-no", "on", null], ["effects", "pick", undefined, null]]);
     await s.draw(drawn("Color"));
     assert.deepEqual((await all()).things.map((x: any) => x.values.dye), ["#ffd27f", null]);
     for (const [values, why] of [[{ color: "red" }, /color, like #ffd27f/], [{ fallOff: 25 }, /from 0 to 24/], [{ fallOff: -1 }, /from 0 to 24/]] as const) { const r = await make(values); assert.equal(r.status, 400); assert.match(r.body.message, why); }

@@ -72,7 +72,7 @@ export function LevelPicture({ url, across, unit, marks = [], chosen = null, pla
     return () => seen.disconnect();
   }, [W, H, now]);
   const all = useMemo(() => marks.map((m) => (carried?.id === m.id ? carried : m)), [marks, carried]), cuts = useMemo(() => new Map(all.flatMap((m) => { const cut = m.area && cutOff(m.area, m.stoppedBy, all); return cut ? [[m.id, cut] as const] : []; })), [all]);
-  const lights = useMemo(() => all.flatMap((m) => (m.area && m.light ? [{ ...m.light, id: m.id, area: m.area, cut: cuts.get(m.id) ?? null }] : [])), [all, cuts]);
+  const lights = useMemo(() => all.flatMap((m) => (m.area && m.light && !m.light.off ? [{ ...m.light, id: m.id, area: m.area, cut: cuts.get(m.id) ?? null }] : [])), [all, cuts]);
   const inWalls = all.flatMap((m) => (m.line && (m.built === "door" || m.built === "window") ? [m.line] : []));
   const perUnit = wide * view.zoom, bar = across && perUnit ? roundLength(140 / perUnit) : null, px = perUnit ? 1 / perUnit : 0;
   const spot = (e: { clientX: number; clientY: number }): Spot => { const m = svg.current?.getScreenCTM(); const p = m ? new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()) : { x: 0, y: 0 }; return { x: p.x, y: p.y }; };

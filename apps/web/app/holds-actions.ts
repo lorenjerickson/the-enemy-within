@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import type { ChangeHeld, CreateHeld, HeldThing, ScopeRef } from "@wanderlust/contracts";
+import type { ChangeHeld, CreateHeld, HeldThing, HeldValue, ScopeRef } from "@wanderlust/contracts";
 import { homeOf } from "../lib/held-at";
 import { holdsOf, worldThings } from "../lib/things";
 
@@ -34,6 +34,19 @@ export async function removeHeld(at: ScopeRef, loaded: { id: string; revision: n
   if (!r.ok) return { ok: false, message: said(r.error) };
   fresh(at);
   return { ok: true, value: null };
+}
+/** Gives something one more in a field of its own, and says how both are after: a light an effect. Quietly, as the map editor asks. */
+export async function addPart(at: ScopeRef, owner: string, field: string, part: Pick<CreateHeld, "is" | "values" | "from">): Promise<Answer<{ made: HeldThing; owner: HeldThing }>> {
+  const r = await (await holdsOf(at)).add({ in: { thing: owner, field, under: null }, ...part });
+  if (!r.ok) return { ok: false, message: said(r.error) };
+  const has = (await worldThings(at)).all.flatMap((l) => l.things).find((t) => t.id === owner);
+  return has ? { ok: true, value: { made: r.value, owner: has } } : { ok: false, message: "What that was for is gone. Reload the page." };
+}
+/** One field of something, whatever else of it has changed since. Quietly too. */
+export async function saveField(at: ScopeRef, id: string, field: string, value: HeldValue): Promise<Answer<HeldThing>> {
+  const now = (await worldThings(at)).all.flatMap((l) => l.things).find((t) => t.id === id);
+  if (!now) return { ok: false, message: "That's gone. Reload the page." };
+  return saveHeld(at, now, { ...now.values, [field]: value }, true);
 }
 /** Takes these off a level, all at once: what's only there is gone with that. Quietly, as the map editor asks. */
 export async function takeOff(at: ScopeRef, level: string, ids: string[]): Promise<Answer<null>> {

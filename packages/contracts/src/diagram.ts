@@ -52,7 +52,7 @@ const row = z.object({
   // Of something with an area: it's stopped by a line on the map that says yes to anything this says yes to.
   stopsArea: z.literal(true).optional(),
   // What the engine reads a field of its own for, on a light or a level, and on an effect on a light. One that says something it no longer does says nothing.
-  light: z.enum(["fades", "color", "without"]).optional().catch(undefined),
+  light: z.enum(["fades", "color", "on", "without"]).optional().catch(undefined),
   effect: z.enum(["rate", "amount", "takes", "colors", "steady"]).optional().catch(undefined),
   // What the engine reads a Level Transition's fields for.
   leads: z.enum(["from", "to", "both"]).optional().catch(undefined),

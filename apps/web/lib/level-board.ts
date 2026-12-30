@@ -2,6 +2,7 @@ import type { HeldBlank, HeldList, HeldThing, HeldValue, WorldsOwn } from "@wand
 import { type Drawn, areaIn, drawnIn } from "./level-areas";
 import { type Area, type Shape, sizesOf } from "@wanderlust/engine/system/area";
 import type { Effect } from "@wanderlust/engine/system/light";
+import { effectIn, lightIn, lights } from "./level-lights";
 import { lineIn } from "./level-lines";
 import type { Built } from "./map-editor";
 import { nameIn, picksFor, type Choice } from "./held";
@@ -14,11 +15,11 @@ export type Tool = { field: string; is: string; name: string; key: string; area?
 export type Placed = { thing: HeldThing; name: string; key: string; at: Spot | null; area?: Drawn; line?: Spot[]; /** Which of what's built on a level it is. */ built?: Built; /** Its line is open now, or it's locked. */ open?: true; locked?: true; /** The level it leads to, when it's a way to one: null while it isn't said. */ leads?: string | null; /** What stops its area, and what its line stops now: nothing while it's open. */ stoppedBy?: string[]; blocks?: string[]; /** It's what the ground is here. */ ground?: true; /** It lights the level. */ light?: Light; /** It's the campaign's own field: `thing` is the campaign. */ own?: true };
 /** The campaign that starts on this level, and its field for the area its party starts in. */
 export type Start = { campaign: HeldThing; area: HeldBlank };
-/** How fast a light fades and its color, each when it says. */
-export type Light = { fades?: number; color?: string; effects?: Effect[] };
+/** How fast a light fades, its color and its effects, each when it says. */
+export type Light = { fades?: number; color?: string; effects?: Effect[]; /** It's been put out. */ off?: true };
 /** The campaign's area for this level, when it's the one its party starts on. */
 export const startOn = (campaign: WorldsOwn["campaign"], level: string): Start | null => { const its = (is: "level" | "area") => campaign?.of.blanks.find((b) => b.party === is), at = its("level"), area = its("area"); return campaign && at && area && campaign.thing.values[at.key] === level ? { campaign: campaign.thing, area } : null; };
-export type Board = { id: string; /** Which of the level's fields are only what's drawn in the map editor, so its form is without them. */ drawn: string[]; tools: Tool[]; placed: Placed[]; /** How light the level is with no lights on, when it says. */ without: number | null; /** Where its ways to other levels lead, and what comes here from another. */ ways: Ways };
+export type Board = { id: string; /** Which of the level's fields are only changed in the map editor, so its form is without them. */ drawn: string[]; tools: Tool[]; placed: Placed[]; /** How light the level is with no lights on, when it says. */ without: number | null; /** Where its ways to other levels lead, and what comes here from another. */ ways: Ways };
 
 type Can = HeldList["can"][number];
 const spotOf = (v: HeldValue | undefined): Spot | null => { const { x, y } = (v ?? {}) as Partial<Spot>; return typeof v === "object" && typeof x === "number" && typeof y === "number" ? { x, y } : null; };
@@ -30,14 +31,8 @@ export function boardOf(lists: HeldList[], can: Can[], level: HeldThing, url?: (
   const spot = (c: Can | undefined) => c && spotIn(c.blanks), ways = waysOf(lists, can, level, url), leads = new Map(ways.ways.map((w) => [w.id, w.to?.name ?? null]));
   /** What an area is before it's anywhere: its shape, and itself when it's as big as it'll be. */
   const before = (v: HeldValue | undefined) => { const a = areaIn(v); return a ? { area: a.shape, ...(sizesOf(a.shape).every((k) => a[k] != null) ? { stamp: a } : {}) } : {}; };
-  /** The effects a light has, in the order it has them: those of a kind that does something. */
-  const effectsOf = (blanks: HeldBlank[], values: HeldThing["values"]): Effect[] => blanks.filter((b) => b.type === "pick").flatMap((b) => { const v = values[b.key]; return v && typeof v === "object" ? Object.values(v) : [v]; }).flatMap((id) => {
-    const thing = all.get(String(id)), says = of(thing?.is ?? "")?.blanks.filter((b) => b.effect) ?? [], at = (is: HeldBlank["effect"]) => { const b = says.find((x) => x.effect === is); return b && (thing!.values[b.key] ?? b.starts); };
-    const does = of(thing?.is ?? "")?.does, number = (is: "rate" | "amount" | "takes") => { const n = at(is); return typeof n === "number" ? { [is]: n } : {}; }, colors = [at("colors")].flat().filter((c) => typeof c === "string");
-    return does ? [{ does, ...number("rate"), ...number("amount"), ...number("takes"), ...(colors.length ? { colors } : {}), ...(at("steady") === true ? { steady: true } : {}) }] : [];
-  });
-  /** What a field says about light, for whatever says something about it. */
-  const lightOf = (blanks: HeldBlank[], values: HeldThing["values"]): Light | undefined => { const says = blanks.filter((b) => b.light), at = (is: HeldBlank["light"]) => { const b = says.find((x) => x.light === is); return b && (values[b.key] ?? b.starts); }, fades = at("fades"), color = at("color"), effects = says.length ? effectsOf(blanks, values) : []; return says.length ? { ...(typeof fades === "number" ? { fades } : {}), ...(typeof color === "string" ? { color } : {}), ...(effects.length ? { effects } : {}) } : undefined; };
+  /** What a thing's fields say about light, with the effects it has, in the order it has them: those of a kind that does something. */
+  const lightOf = (blanks: HeldBlank[], values: HeldThing["values"]): Light | undefined => lightIn(blanks, values, !lights(blanks) ? [] : blanks.filter((b) => b.type === "pick").flatMap((b) => { const v = values[b.key]; return v && typeof v === "object" ? Object.values(v) : [v]; }).flatMap((id) => { const t = all.get(String(id)), c = of(t?.is ?? ""); return (t && c && effectIn(c.does, c.blanks, t.values)) ?? []; }));
   /** What its fields say yes to, each as the enum it's of and the value. */
   const saysYes = (blanks: HeldBlank[], values: HeldThing["values"]) => blanks.flatMap((b) => (b.keyed ? Object.entries((values[b.key] ?? b.starts ?? {}) as Record<string, unknown>).flatMap(([k, v]) => (v === true ? [`${b.keyed}/${k}`] : [])) : []));
   /** What stops its area: what it says, and what stops anything like it. */
@@ -46,7 +41,7 @@ export function boardOf(lists: HeldList[], can: Can[], level: HeldThing, url?: (
   const templates = (is: string, key: string) => (all.size ? [...all.values()] : []).filter((t) => t.is === is && t.template && t.in !== "*").map((t) => ({ id: t.id, name: t.name, ...before(t.values[key]), stoppedBy: stops(of(is)?.blanks ?? [], t.values) })).sort((a, b) => a.name.localeCompare(b.name));
   const tools = fields.flatMap((b) => b.of.flatMap((is): Tool[] => {
     const c = of(is), position = spot(c), from = c?.blanks.find((x) => x.leads === "from"), what = c && whatIn(c.blanks), full = !b.many && !b.keys && !!level.values[b.key];
-    return !c || !position || position.type === "line" || b.keys || full ? [] : [{ field: b.key, is, name: c.name, key: position.key, ...(position.type === "area" ? { area: "" as const, ...before(position.starts), stoppedBy: stops(c.blanks, {}) } : {}), copies: b.many ? templates(is, position.key) : [], what: what ? { key: what.key, label: what.label, choices: picksFor(lists, [what])[what.key]! } : null, ...(from ? { says: { [from.key]: level.id } } : {}) }];
+    return !c || !position || position.type === "line" || (position.type === "area" && lights(c.blanks)) || b.keys || full ? [] : [{ field: b.key, is, name: c.name, key: position.key, ...(position.type === "area" ? { area: "" as const, ...before(position.starts), stoppedBy: stops(c.blanks, {}) } : {}), copies: b.many ? templates(is, position.key) : [], what: what ? { key: what.key, label: what.label, choices: picksFor(lists, [what])[what.key]! } : null, ...(from ? { says: { [from.key]: level.id } } : {}) }];
   }));
   const placed = fields.flatMap((b) => { const v = level.values[b.key]; return v && typeof v === "object" ? Object.values(v) : [v]; }).flatMap((id): Placed[] => {
     const thing = all.get(String(id)), position = spot(thing && of(thing.is));
@@ -61,7 +56,9 @@ export function boardOf(lists: HeldList[], can: Can[], level: HeldThing, url?: (
     if (area) placed.push({ thing: campaign, name: label, key, area, at: { x: area.x, y: area.y }, own: true });
     else tools.unshift({ field: key, is: campaign.is, name: label.slice(0, 1).toLowerCase() + label.slice(1), key, area: "", copies: [], what: null, own: campaign });
   }
-  const at = (is: string) => spot(of(is))?.type, drawn = fields.filter((b) => b.of.some((is) => at(is) === "line") && b.of.every((is) => !at(is) || at(is) === "line")).map((b) => b.key);
+  // What's built there and what lights it is changed on the map.
+  const there = (is: string) => { const c = of(is), at = spot(c)?.type; return at === "line" || (at === "area" && lights(c!.blanks)); };
+  const drawn = [...fields.filter((b) => b.of.some(there) && b.of.every((is) => !spot(of(is)) || there(is))).map((b) => b.key), ...(dark ? [dark.key] : [])];
   return { id: level.id, drawn, tools, placed, without: typeof without === "number" ? without : null, ways };
 }
 /** A spot on a level this far across and down, to a tenth. */

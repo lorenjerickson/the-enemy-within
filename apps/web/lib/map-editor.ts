@@ -1,21 +1,24 @@
-import type { HeldBlank, HeldList, HeldThing } from "@wanderlust/contracts";
+import type { HeldBlank, HeldList, HeldThing, HeldValue } from "@wanderlust/contracts";
 import { leftOf } from "@wanderlust/engine/system/reach";
 import { asWords, nice } from "@wanderlust/engine/system/phrases";
 import type { Spot } from "./level-board";
 import { cornersAndMiddles, joined, lineIn, shifted } from "./level-lines";
+import type { Does } from "@wanderlust/engine/system/light";
+import { type Drawn, kept as areaKept } from "./level-areas";
+import { effectsIn, lights } from "./level-lights";
 import { spotIn } from "./level-ways";
 
 /**
  * A level's map editor (Loren, 2026-12-30): the original app's layers, on the left, and the chosen layer's tools on the
- * right. This is what its Structure layer knows: what can be drawn, where it lands, and how it's told.
+ * right. This is what its Structure layer knows: what can be drawn, where it lands, and how it's told (its Lighting layer's is level-lights.ts).
  */
 export const LAYERS = ["Controls", "Notes", "VFX", "Lighting", "Sounds", "Hazards", "Triggers", "Discoveries", "Tokens", "Structure", "Terrain", "Tiles", "Templates", "Map", "Background"] as const;
 export type Layer = (typeof LAYERS)[number];
 export type Built = NonNullable<HeldList["can"][number]["structure"]>;
 /** Something that can be drawn on the level: in which of its fields, and which field of its own is its line. `full`: there's no room for another. */
-export type Kind = { field: string; is: string; name: string; built?: Built; line: string; blanks: HeldBlank[]; full: boolean; /** The world's own of it, that one can be a copy of. */ copies: HeldThing[] };
+export type Kind = { /** Which layer it's in. */ layer: Layer; field: string; is: string; name: string; built?: Built; line: string; /** That field is an area: it's a light. */ area?: true; /** Its field for its effects. */ effects?: string; /** What it does to the light it's in: it's an effect. */ does?: Does; blanks: HeldBlank[]; full: boolean; /** The world's own of it, that one can be a copy of. */ copies: HeldThing[] };
 /** Something drawn: `key` stays the same while it's being saved, `thing` is as it was last saved, and `values` as it is now. */
-export type Piece = { key: string; is: string; thing: HeldThing | null; values: HeldThing["values"] };
+export type Piece = { key: string; is: string; /** The light it's an effect of. */ in?: string; thing: HeldThing | null; values: HeldThing["values"] };
 
 /** A door and a window go in a wall, which opens around them. */
 export const goesIn = (k: Pick<Kind, "built"> | undefined) => k?.built === "door" || k?.built === "window";
@@ -39,7 +42,10 @@ export function flipped(k: Kind, values: Piece["values"], b: HeldBlank, on: bool
 export const canOpen = (k: Kind, p: Pick<Piece, "values">): boolean => { const v = said(k, p, (b) => b.shuts === "openable"); return typeof v === "boolean" ? v : k.built === "door"; };
 const opensAs = (k: Kind, values: Piece["values"]) => Object.fromEntries(k.blanks.filter((b) => b.shuts === "openable").map((b) => [b.key, canOpen(k, { values })]));
 /** What one has when it's drawn: what its fields start as, or the one it's a copy of, its line, and the level it's on when it leads off it. */
-export const startsAs = (k: Kind, level: string, line: Spot[], copy?: HeldThing): Piece["values"] => ({ ...Object.fromEntries(k.blanks.map((b) => [b.key, b.starts])), ...copy?.values, ...Object.fromEntries(k.blanks.filter((b) => b.leads === "from").map((b) => [b.key, level])), [k.line]: { points: line }, ...opensAs(k, copy?.values ?? {}) });
+export const startsAs = (k: Kind, level: string, at: Spot[] | Drawn, copy?: HeldThing): Piece["values"] => ({ ...Object.fromEntries(k.blanks.map((b) => [b.key, b.starts])), ...copy?.values, ...Object.fromEntries(k.blanks.filter((b) => b.leads === "from").map((b) => [b.key, level])), [k.line]: Array.isArray(at) ? { points: at } : areaKept(at), ...opensAs(k, copy?.values ?? {}) });
+
+/** What stops its area: what stops anything like it, and what it says itself. */
+export const stopsOf = (k: Kind, p: Pick<Piece, "values">): string[] => [...new Set(k.blanks.flatMap((b) => [...(b.stoppedBy ?? []), ...(b.stopsArea && b.keyed ? Object.entries((p.values[b.key] ?? b.starts ?? {}) as Record<string, unknown>).flatMap(([v, yes]) => (yes === true ? [`${b.keyed}/${v}`] : [])) : [])]))];
 
 const words = (s: string) => nice(asWords(s));
 export const kindName = (k: Pick<Kind, "name">) => words(k.name);
@@ -50,16 +56,21 @@ export function calledIn(k: Kind, p: Pick<Piece, "values">): string {
 }
 export const lengthOf = (line: Spot[]) => line.slice(1).reduce((n, p, i) => n + Math.hypot(p.x - line[i]!.x, p.y - line[i]!.y), 0);
 
-/** Everything that can be drawn on a level, and what is, from all that the world has. */
-export function structuresOf(lists: HeldList[], can: HeldList["can"], level: HeldThing): { kinds: Kind[]; pieces: Piece[] } {
+/** Everything that can be drawn on a level or shines there, and what is, from all that the world has; `effects` are the kinds a light can have, and those it has are pieces too, each in its light. */
+export function piecesOf(lists: HeldList[], can: HeldList["can"], level: HeldThing): { kinds: Kind[]; effects: Kind[]; pieces: Piece[] } {
   const all = new Map(lists.flatMap((l) => l.things.map((t) => [t.id, t] as const))), of = (is: string) => can.find((c) => c.id === is);
+  const copies = (is: string) => [...all.values()].filter((t) => t.is === is && t.template && t.in !== "*").sort((x, y) => x.name.localeCompare(y.name)), ids = (v: HeldValue | undefined) => (v && typeof v === "object" ? Object.values(v) : [v]).filter((x): x is string => typeof x === "string");
   const kinds = (of(level.is)?.blanks ?? []).filter((b) => b.place === "placed" && !b.keys).flatMap((b) => b.of.flatMap((is): Kind[] => {
-    const c = of(is), at = c && spotIn(c.blanks);
-    return c && at?.type === "line" ? [{ field: b.key, is, name: c.name, built: c.structure, line: at.key, blanks: c.blanks, full: !b.many && !!level.values[b.key], copies: b.many ? [...all.values()].filter((t) => t.is === is && t.template && t.in !== "*").sort((x, y) => x.name.localeCompare(y.name)) : [] }] : [];
+    const c = of(is), at = c && spotIn(c.blanks), light = !!c && at?.type === "area" && lights(c.blanks);
+    return c && at && (at.type === "line" || light) ? [{ layer: light ? "Lighting" : "Structure", field: b.key, is, name: c.name, built: c.structure, line: at.key, ...(light ? { area: true as const, effects: effectsIn(c.blanks, can)?.key } : {}), blanks: c.blanks, full: !b.many && !!level.values[b.key], copies: b.many ? copies(is) : [] }] : [];
   })).filter((k, i, them) => them.findIndex((x) => x.is === k.is) === i);
   const order = ["wall", "door", "window", "levelTransition"], rank = (k: Kind) => (k.built ? order.indexOf(k.built) : order.length);
-  const has = [...new Set((of(level.is)?.blanks ?? []).filter((b) => b.place === "placed").flatMap((b) => { const v = level.values[b.key]; return (v && typeof v === "object" ? Object.values(v) : [v]).filter((x): x is string => typeof x === "string"); }))];
-  return { kinds: kinds.sort((a, b) => rank(a) - rank(b)), pieces: has.flatMap((id) => { const t = all.get(id); return t && kinds.some((k) => k.is === t.is) ? [{ key: t.id, is: t.is, thing: t, values: t.values }] : []; }) };
+  const has = [...new Set((of(level.is)?.blanks ?? []).filter((b) => b.place === "placed").flatMap((b) => ids(level.values[b.key])))];
+  const effects = [...new Set(kinds.flatMap((k) => (k.effects ? k.blanks.find((b) => b.key === k.effects)!.of : [])))].flatMap((is): Kind[] => { const c = of(is); return c?.does ? [{ layer: "Lighting", field: "", is, name: c.name, line: "", does: c.does, blanks: c.blanks, full: false, copies: copies(is) }] : []; });
+  return { kinds: kinds.sort((a, b) => rank(a) - rank(b)), effects, pieces: has.flatMap((id): Piece[] => {
+    const t = all.get(id), k = t && kinds.find((x) => x.is === t.is);
+    return t && k ? [{ key: t.id, is: t.is, thing: t, values: t.values }, ...(k.effects ? ids(t.values[k.effects]) : []).flatMap((e) => { const x = all.get(e); return x && effects.some((y) => y.is === x.is) ? [{ key: x.id, is: x.is, in: t.id, thing: x, values: x.values }] : []; })] : [];
+  }) };
 }
 
 const tenth = (n: number) => Math.round(n * 10) / 10, apart = (a: Spot, b: Spot) => Math.hypot(b.x - a.x, b.y - a.y);

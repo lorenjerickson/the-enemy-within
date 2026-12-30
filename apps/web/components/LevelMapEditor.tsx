@@ -2,19 +2,24 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import type { HeldBlank, HeldThing, MediaAsset, ScopeRef } from "@wanderlust/contracts";
+import type { HeldBlank, HeldThing, HeldValue, MediaAsset, ScopeRef } from "@wanderlust/contracts";
 import { asWords, nice } from "@wanderlust/engine/system/phrases";
 import { Button, Field, Input, Select } from "@wanderlust/ui";
-import { addHeld, saveHeld, takeOff } from "../app/holds-actions";
-import { typedFrom, valuesFrom, type Choice } from "../lib/held";
+import { addHeld, addPart, saveField, saveHeld, takeOff } from "../app/holds-actions";
+import { valuesFrom, type Choice } from "../lib/held";
 import { homeOf } from "../lib/held-at";
+import { isShape, type Shape } from "@wanderlust/engine/system/area";
+import { cornersOf, dragged, drawnIn, gripsOf, kept, pulled, SHAPE_NAMES, type Drawn, type Grip } from "../lib/level-areas";
 import { within, type Spot } from "../lib/level-board";
+import { areaOf, effectIn, lightAt, lightIn, lightWords, partsOf } from "../lib/level-lights";
 import { bent, shifted, snapped } from "../lib/level-lines";
 import { downOf, far, roundLength } from "../lib/level-scale";
 import type { Coming, Way } from "../lib/level-ways";
-import { broken, calledIn, canOpen, drawnOf, flipped, goesIn, gripsOn, kindName, LAYERS, lengthOf, lineOf, nameKey, slid, startsAs, stateOf, straight, wallAt, type Kind, type Layer, type NewLevel, type Piece } from "../lib/map-editor";
+import { broken, calledIn as structureIn, canOpen, drawnOf, flipped, goesIn, gripsOn, kindName, LAYERS, lengthOf, lineOf, nameKey, slid, startsAs, stateOf, stopsOf, straight, wallAt, type Kind, type Layer, type NewLevel, type Piece } from "../lib/map-editor";
 import { putBack } from "../lib/way-back";
-import { Control, type Media } from "./HeldEditor";
+import type { Media } from "./HeldEditor";
+import { HeldSetting, plainly } from "./HeldSetting";
+import { Illumination, LightMark, LightSettings, LightSwitch, ShapeIcon } from "./LightLayer";
 import { LevelLight } from "./LevelLight";
 import { cutOff, Lands, Outline, type Mark } from "./LevelPicture";
 import { MediaField } from "./MediaField";
@@ -26,24 +31,32 @@ import { useMapView, ZoomControls } from "./W2Location";
 type Drag = { x: number; y: number; from: Spot; moved: boolean } & ({ kind: "pan" } | { kind: "press"; on: string | null } | { kind: "move"; key: string } | { kind: "grip"; key: string; grip: string } | { kind: "draw"; start: Spot; on: string | null });
 /** Which layer something on the level is in, when it isn't a structure. The area a campaign's party starts in is in none, so it's always there. */
 const layerOf = (m: Mark): Layer | null => (m.light ? "Lighting" : m.ground ? "Terrain" : m.area ? (m.own ? null : "Hazards") : "Tokens");
+/** Where one is: its line or its area. */
+type Place = { line: Spot[] } | { area: Drawn };
+/** The layers whose tools are here, and what each calls what's in it. */
+const HERE: Partial<Record<Layer, { one: string; all: string; none: string }>> = { Structure: { one: "structure", all: "structures", none: "Nothing drawn yet." }, Lighting: { one: "light", all: "lights", none: "No lights yet." } };
+/** What it's called in its layer's list: a light by its name, and anything else by what it is first. */
+const calledIn = (k: Kind, p: Piece) => (k.area && nameKey(k) && String(p.values[nameKey(k)!] ?? "").trim()) || structureIn(k, p);
+const ORDER: Shape[] = ["circle", "cone", "rectangle", "line"];
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const SHAPES = SHAPE_NAMES.map(([id, name]) => [id, name] as const).sort(([a], [b]) => ORDER.indexOf(a) - ORDER.indexOf(b));
 const CHECK = "h-4 w-4 accent-amber";
 
 /**
  * A level's map, edited where it's seen (Loren, 2026-12-30: "I want the original Layers approach back"). The layers are on the left;
  * the chosen one's tools and what's in it are on the right. A tool stays on until it's put away, everything is saved as it's
- * done, and nothing leaves the map. Structure is the first layer that's here; the others say where theirs are until they are too.
+ * done, and nothing leaves the map. Structure and Lighting are here; the other layers say where theirs are until they are too.
  */
-export function LevelMapEditor({ scope, level, back, url, across, without, kinds, pieces: given, others, lands, ways, leadsTo, newLevel, media, chosen, live }: {
-  scope: ScopeRef; /** Where changes made somewhere else are heard. */ live: string; level: { id: string; name: string }; back: { href: string; name: string }; url: string; across: number; without: number | null;
-  kinds: Kind[]; pieces: Piece[]; /** What else is on it, which its own layers don't change here yet. */ others: Mark[]; lands: Coming[]; ways: Way[];
+export function LevelMapEditor({ scope, level, back, url, across, without: givenDark, kinds, effects, pieces: given, others, lands, ways, leadsTo, newLevel, media, chosen, live }: {
+  scope: ScopeRef; /** Where changes made somewhere else are heard. */ live: string; level: { id: string; name: string }; back: { href: string; name: string }; url: string; across: number; /** The level's field for how light it is with no lights on, and what that is now. */ without: { key: string; label: string; value: number | null } | null;
+  kinds: Kind[]; /** What can be done to a light. */ effects: Kind[]; pieces: Piece[]; /** What else is on it, which its own layers don't change here yet. */ others: Mark[]; lands: Coming[]; ways: Way[];
   /** The levels a way can lead to, and where a new one goes. */ leadsTo: Choice[]; newLevel: NewLevel | null; media: MediaAsset[]; chosen: string | null;
 }) {
-  const router = useRouter(), { unit } = useTokenSpace(), levelPage = `${homeOf(scope)}/things/${level.id}`;
-  const kind = useMemo(() => new Map(kinds.map((k) => [k.is, k])), [kinds]), of = (p: Piece) => kind.get(p.is)!;
+  const router = useRouter(), { unit, space } = useTokenSpace(), levelPage = `${homeOf(scope)}/things/${level.id}`;
+  const kind = useMemo(() => new Map([...effects, ...kinds].map((k) => [k.is, k])), [kinds, effects]), of = (p: Piece) => kind.get(p.is)!;
   const [pieces, setPieces] = useState(given), now = useRef(given), [note, setNote] = useState<string | null>(null);
-  const [layer, setLayer] = useState<Layer | null>(chosen ? "Structure" : null), [hidden, setHidden] = useState<ReadonlySet<Layer>>(new Set()), [tool, setTool] = useState<string | null>(null), [copy, setCopy] = useState(""), [sel, setSel] = useState<string | null>(chosen), [clearing, setClearing] = useState(false), [query, setQuery] = useState("");
-  const [drag, setDrag] = useState<Drag | null>(null), [line, setLine] = useState<Spot[] | null>(null);
+  const [layer, setLayer] = useState<Layer | null>(() => { const p = chosen && given.find((x) => x.key === chosen); return p ? of(p).layer : null; }), [hidden, setHidden] = useState<ReadonlySet<Layer>>(new Set()), [tool, setTool] = useState<string | null>(null), [copy, setCopy] = useState(""), [sel, setSel] = useState<string | null>(chosen), [clearing, setClearing] = useState(false), [query, setQuery] = useState("");
+  const [drag, setDrag] = useState<Drag | null>(null), [place, setPlace] = useState<Place | null>(null), [lightIs, setLightIs] = useState(kinds.find((k) => k.area)?.is ?? null), [dark, setDark] = useState(givenDark?.value ?? 1), last = useRef<string | null>(null);
 
   // What's here is what's true; it's saved behind, one thing after another, in the order it was done.
   const tail = useRef(Promise.resolve()), waiting = useRef(0), rest = useRef<ReturnType<typeof setTimeout>>(undefined), timers = useRef(new Map<string, ReturnType<typeof setTimeout>>()), seen = useRef(new Set(given.map((p) => p.key))), removed = useRef(new Set<string>());
@@ -58,15 +71,41 @@ export function LevelMapEditor({ scope, level, back, url, across, without, kinds
     tail.current = tail.current.then(does).catch(() => setNote("That wasn’t saved. Check your connection, then try again.")).finally(() => { waiting.current--; fresh(); });
   };
   const off = (things: Piece[]) => {
-    const ids = things.flatMap((p) => (p.thing ? [p.thing.id] : []));
-    ids.forEach((id) => removed.current.add(id));
+    const all = things.flatMap((p) => (p.thing ? [p.thing.id] : [])), ids = things.flatMap((p) => (p.thing && !p.in ? [p.thing.id] : []));
+    all.forEach((id) => removed.current.add(id));
     if (ids.length) queue(async () => {
       const r = await takeOff(scope, level.id, ids).catch(() => ({ ok: false as const, message: "That wasn’t removed. Check your connection, then try again." }));
       if (r.ok) return;
-      ids.forEach((id) => removed.current.delete(id));
-      update((all) => [...all, ...things.filter((p) => p.thing && !all.some((x) => x.key === p.key))]);
+      all.forEach((id) => removed.current.delete(id));
+      update((now) => [...now, ...things.filter((p) => p.thing && !now.some((x) => x.key === p.key))]);
       setNote(r.message);
     });
+  };
+  /** The light an effect is in. */
+  const lightOf = (p: Piece) => now.current.find((x) => !x.in && (x.key === p.in || x.thing?.id === p.in));
+  const dropEffect = (p: Piece) => {
+    const l = lightOf(p), id = p.thing?.id, field = l && of(l).effects;
+    update((all) => all.filter((x) => x.key !== p.key));
+    if (!l || !id || !field) return;
+    removed.current.add(id);
+    change(l.key, { ...l.values, [field]: ([l.values[field] ?? []].flat() as string[]).filter((x) => x !== id) });
+  };
+  /** Gives a light one more effect, after those it has. */
+  const addEffect = (light: string, k: Kind, values: Piece["values"], copying?: HeldThing): string => {
+    const key = crypto.randomUUID();
+    update((all) => [...all, { key, is: k.is, in: light, thing: null, values }]);
+    setNote(null);
+    queue(async () => {
+      const sent = find(key)?.values, l = find(light), field = l && of(l).effects;
+      if (!sent) return;
+      const r = l?.thing && field ? await addPart(scope, l.thing.id, field, { is: k.is, ...(copying ? { from: copying.id, values: {} } : { values: sent }) }).catch(() => null) : null;
+      if (!r?.ok) { update((all) => all.filter((p) => p.key !== key)); return setNote(r?.message ?? "That wasn’t saved. Check your connection, then try again."); }
+      const { made, owner } = r.value;
+      put(light, (p) => ({ ...p, thing: owner, values: { ...p.values, [field!]: [...([p.values[field!] ?? []].flat() as string[]), made.id] } }));
+      if (!find(key)) return dropEffect({ key, is: k.is, in: light, thing: made, values: made.values });
+      put(key, (p) => ({ ...p, thing: made, values: p.values === sent ? made.values : p.values }));
+    });
+    return key;
   };
   /** `copying`: which of the world's own it's a copy of. */
   const add = (k: Kind, values: Piece["values"], copying?: HeldThing): string => {
@@ -92,6 +131,8 @@ export function LevelMapEditor({ scope, level, back, url, across, without, kinds
       const sent = p.values, r = await saveHeld(scope, p.thing, sent, true).catch(() => ({ ok: false as const, message: "That wasn’t saved. Check your connection, then try again." }));
       if (r.ok) return put(key, (x) => ({ ...x, thing: r.value, values: x.values === sent ? r.value.values : x.values }));
       put(key, (x) => ({ ...x, values: x.thing!.values }));
+      // An effect that couldn't be taken out is still there.
+      [p.thing.values[of(p).effects ?? ""] ?? []].flat().forEach((id) => removed.current.delete(String(id)));
       setNote(r.message);
     });
   };
@@ -103,8 +144,19 @@ export function LevelMapEditor({ scope, level, back, url, across, without, kinds
     clearTimeout(timers.current.get(key));
     timers.current.set(key, setTimeout(() => save(key), 500));
   };
-  const remove = (key: string) => { const p = find(key); if (!p) return; clearTimeout(timers.current.get(key)); timers.current.delete(key); update((all) => all.filter((x) => x.key !== key)); setSel(null); setNote(null); off([p]); };
-  const clear = () => { const all = now.current; update(() => []); setSel(null); setClearing(false); setNote(null); off(all); };
+  const remove = (key: string) => { const p = find(key); if (!p) return; clearTimeout(timers.current.get(key)); timers.current.delete(key); if (p.in) return dropEffect(p); const gone = [p, ...partsOf(p, now.current, of(p).effects)]; update((all) => all.filter((x) => !gone.includes(x))); setSel(null); setNote(null); off(gone); };
+  const clear = () => { const all = now.current.filter((p) => of(p).layer === layer); update((is) => is.filter((p) => !all.includes(p))); setSel(null); setClearing(false); setNote(null); off(all); };
+  /** How light it is with no lights on: seen at once, and saved when it's been let be. */
+  const darken = (to: number) => {
+    setDark(to);
+    setNote(null);
+    clearTimeout(timers.current.get("dark"));
+    timers.current.set("dark", setTimeout(() => {
+      timers.current.delete("dark");
+      queue(async () => { const r = await saveField(scope, level.id, givenDark!.key, to); if (!r.ok) { setDark(givenDark!.value ?? 1); setNote(r.message); } });
+    }, 400));
+  };
+  useEffect(() => { if (!waiting.current && !timers.current.has("dark")) setDark(givenDark?.value ?? 1); }, [givenDark?.value]);
   // What's on the level by now, changed here or somewhere else: all but what's still on its way from here.
   useEffect(() => {
     if (waiting.current) return;
@@ -135,9 +187,10 @@ export function LevelMapEditor({ scope, level, back, url, across, without, kinds
   }, [W, H]);
   const perUnit = wide * view.zoom, px = perUnit ? 1 / perUnit : 0, bar = perUnit ? roundLength(140 / perUnit) : null;
 
-  const structures = layer === "Structure" && !hidden.has("Structure"), drawing = tool && structures ? kind.get(tool) ?? null : null, picked = pieces.find((p) => p.key === sel) ?? null;
+  const here = layer && HERE[layer] && !hidden.has(layer) ? layer : null, structures = here === "Structure", lighting = here === "Lighting", picked = pieces.find((p) => p.key === sel) ?? null;
+  const shape = lighting && isShape(tool) ? tool : null, drawing = shape ? (lightIs && kind.get(lightIs)) || null : tool && structures ? kind.get(tool) ?? null : null;
   const spot = (e: { clientX: number; clientY: number }): Spot => { const m = svg.current?.getScreenCTM(), p = m ? new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()) : { x: 0, y: 0 }; return { x: p.x, y: p.y }; };
-  const inside = (p: Spot) => within(p, W, H);
+  const inside = (p: Spot) => within(p, W, H), shownArea = (p: Piece): Drawn | null => { const v = p.values[of(p).line]; return of(p).area ? drawnIn(v) : null; };
   const lines = (but?: string, only: (k: Kind) => boolean = () => true) => now.current.flatMap((p) => { const l = p.key !== but && only(of(p)) && lineOf(of(p), p); return l ? [l] : []; });
   const walls = (but?: string) => lines(but, (k) => !goesIn(k) && k.built !== "levelTransition");
   /** Where an end goes: a door's or a window's onto the wall it's in, any other's to meet what's near. `from`: its other end. */
@@ -149,84 +202,103 @@ export function LevelMapEditor({ scope, level, back, url, across, without, kinds
     const q = shift && from ? straight(from, p) : p;
     return inside(snapped(inside(q), lines(but), 10 * px));
   };
-  /** The line that's being drawn or changed, with the pointer here. */
-  const reshaped = (d: Drag, e: PointerEvent): Spot[] | null => {
+  /** The light the next one starts like: the last that was added or chosen here, or the last there is. */
+  const like = () => { const all = now.current.filter((p) => of(p).area && p.is === drawing?.is); return all.find((p) => p.key === last.current) ?? all.at(-1); };
+  /** A light like the last one, there; or a copy of one of the world's own. */
+  const addLight = (k: Kind, at: Spot | Drawn): string => {
+    const from = k.copies.find((c) => c.id === copy), was = from ? undefined : like(), name = nameKey(k), on = k.blanks.find((b) => b.light === "on"), area = "shape" in at ? at : lightAt(shape!, at, space, from ? areaOf(k, from) : was && areaOf(k, was)), start = startsAs(k, level.id, area, from);
+    const key = add(k, was ? { ...start, ...was.values, ...(name ? { [name]: null } : {}), ...(on ? { [on.key]: start[on.key]! } : {}), ...(k.effects ? { [k.effects]: null } : {}), [k.line]: start[k.line]! } : start, from);
+    if (was) for (const e of partsOf(was, now.current, k.effects)) addEffect(key, of(e), e.values);
+    return (last.current = key);
+  };
+  /** What's being drawn or changed, as it is with the pointer here. */
+  const reshaped = (d: Drag, e: PointerEvent): Place | null => {
     const p = spot(e);
-    if (d.kind === "draw" && drawing) return [d.start, settle(p, drawing, d.start, e.shiftKey)];
+    if (d.kind === "draw" && shape) { const area = dragged(shape, d.start, inside(p)); return area && { area }; }
+    if (d.kind === "draw" && drawing) return { line: [d.start, settle(p, drawing, d.start, e.shiftKey)] };
     if (d.kind !== "grip" && d.kind !== "move") return null;
-    const piece = find(d.key), l = piece && lineOf(of(piece), piece);
+    const piece = find(d.key), l = piece && lineOf(of(piece), piece), a = piece && shownArea(piece);
+    if (a) return { area: d.kind === "grip" ? pulled(a, d.grip.split(" ")[0] as Grip, p) : { ...a, ...inside({ x: a.x + p.x - d.from.x, y: a.y + p.y - d.from.y }) } };
     if (!piece || !l) return null;
-    if (d.kind === "move") { const by = { x: p.x - d.from.x, y: p.y - d.from.y }; return goesIn(of(piece)) ? slid(l, by, walls(d.key), 22 * px, W, H) : shifted(l, by, W, H); }
+    if (d.kind === "move") { const by = { x: p.x - d.from.x, y: p.y - d.from.y }; return { line: goesIn(of(piece)) ? slid(l, by, walls(d.key), 22 * px, W, H) : shifted(l, by, W, H) }; }
     const n = Number(d.grip.split(" ")[1]);
-    return bent(l, d.grip, settle(p, of(piece), l[n ? n - 1 : 1]!, e.shiftKey, d.key));
+    return { line: bent(l, d.grip, settle(p, of(piece), l[n ? n - 1 : 1]!, e.shiftKey, d.key)) };
   };
   const down = (e: PointerEvent<SVGSVGElement>) => {
     svg.current?.setPointerCapture(e.pointerId);
     const at = { x: e.clientX, y: e.clientY, from: spot(e), moved: false }, on = (e.target as Element).closest("[data-piece]")?.getAttribute("data-piece") ?? null, grip = (e.target as Element).closest("[data-grip]")?.getAttribute("data-grip");
     if (e.button === 2 || e.button === 1) return setDrag({ ...at, kind: "pan" });
     if (e.button !== 0) return;
-    if (structures && grip && sel) return setDrag({ ...at, kind: "grip", key: sel, grip });
-    if (drawing && !drawing.full) return setDrag({ ...at, kind: "draw", start: settle(at.from, drawing, null, false), on });
-    setDrag(structures && on && on === sel ? { ...at, kind: "move", key: on } : { ...at, kind: "press", on: structures ? on : null });
+    if (here && grip && sel) return setDrag({ ...at, kind: "grip", key: sel, grip });
+    if (drawing && !drawing.full) return setDrag({ ...at, kind: "draw", start: shape ? inside(at.from) : settle(at.from, drawing, null, false), on });
+    setDrag(here && on && (on === sel || lighting) ? { ...at, kind: "move", key: on } : { ...at, kind: "press", on: here ? on : null });
   };
   const over = (e: PointerEvent<SVGSVGElement>) => {
     if (!drag || (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4)) return;
     if (drag.kind === "pan" || drag.kind === "press") { view.panBy(e.clientX - drag.x, e.clientY - drag.y); return setDrag({ ...drag, x: e.clientX, y: e.clientY, moved: true }); }
     if (!drag.moved) setDrag({ ...drag, moved: true });
-    setLine(reshaped(drag, e));
+    setPlace(reshaped(drag, e));
   };
   const up = (e: PointerEvent<SVGSVGElement>) => {
-    const d = drag, l = d?.moved ? reshaped(d, e) : null;
+    const d = drag, to = d?.moved ? reshaped(d, e) : null, l = to && "line" in to ? to.line : null, area = to && "area" in to ? to.area : null;
     setDrag(null);
-    setLine(null);
+    setPlace(null);
     if (!d || d.kind === "pan") return;
     if (l && d.kind === "draw" && drawing) { if (lengthOf(l) > 0.3) { const from = drawing.copies.find((c) => c.id === copy); add(drawing, startsAs(drawing, level.id, l, from), from); setSel(null); } return; }
+    if (d.kind === "draw" && drawing && shape && (area || !d.moved) && !d.on) { addLight(drawing, area ?? d.start); return setSel(null); }
+    if (area && d.kind === "draw" && drawing) { addLight(drawing, area); return setSel(null); }
+    if (area && (d.kind === "grip" || d.kind === "move")) { const p = find(d.key)!; setSel(p.key); return change(d.key, { ...p.values, [of(p).line]: kept(area) }); }
     if (l && (d.kind === "grip" || d.kind === "move")) { const p = find(d.key)!; return change(d.key, { ...p.values, [of(p).line]: { points: l } }); }
     if (d.moved || d.kind === "grip") return;
     const on = d.kind === "move" ? d.key : d.on, p = on ? find(on) : undefined;
-    if (p && e.shiftKey && of(p).built !== "levelTransition" && !of(p).full) {
+    if (p && e.shiftKey && structures && of(p).built !== "levelTransition" && !of(p).full) {
       const k = of(p), two = broken(lineOf(k, p)!, d.from), name = nameKey(k);
       if (two) { change(p.key, { ...p.values, [k.line]: { points: two[0] } }); add(k, { ...p.values, ...(name ? { [name]: null } : {}), [k.line]: { points: two[1] } }); }
     }
+    if (p && of(p).area) { last.current = p.key; setTool(null); }
     setSel(p?.key ?? null);
   };
   const key = (e: KeyboardEvent<SVGSVGElement>) => {
-    const step = e.shiftKey ? 200 : 60, by = e.shiftKey ? 5 : 1, piece = structures && picked && !drawing ? picked : null;
-    const nudge = (x: number, y: number) => { const k = of(piece!), l = lineOf(k, piece!); if (l) change(piece!.key, { ...piece!.values, [k.line]: { points: goesIn(k) ? slid(l, { x, y }, walls(piece!.key), 0.2, W, H) : shifted(l, { x, y }, W, H) } }); };
+    const step = e.shiftKey ? 200 : 60, by = e.shiftKey ? 5 : 1, piece = here && picked && !drawing ? picked : null;
+    const nudge = (x: number, y: number) => { const k = of(piece!), l = lineOf(k, piece!), a = shownArea(piece!); if (a) return change(piece!.key, { ...piece!.values, [k.line]: kept({ ...a, ...inside({ x: a.x + x, y: a.y + y }) }) }); if (l) change(piece!.key, { ...piece!.values, [k.line]: { points: goesIn(k) ? slid(l, { x, y }, walls(piece!.key), 0.2, W, H) : shifted(l, { x, y }, W, H) } }); };
     const go = (x: number, y: number) => () => (piece ? nudge(x * by, y * by) : view.panBy(-x * step, -y * step));
     const keys: Record<string, () => void> = {
       "+": () => view.zoomBy(1.25), "=": () => view.zoomBy(1.25), "-": () => view.zoomBy(1 / 1.25), "0": view.fit, ArrowLeft: go(-1, 0), ArrowRight: go(1, 0), ArrowUp: go(0, -1), ArrowDown: go(0, 1),
-      Escape: () => { if (drag) { setDrag(null); setLine(null); } else if (sel) setSel(null); else setTool(null); },
+      Escape: () => { if (drag) { setDrag(null); setPlace(null); } else if (sel) setSel(null); else setTool(null); },
       ...(piece ? { Delete: () => remove(piece.key), Backspace: () => remove(piece.key) } : {}),
       // In the middle of what's shown; it's chosen, so the arrows move it from there.
-      ...(drawing && !drawing.full ? { Enter: () => { const [x, y, w, h] = view.viewBox.split(" ").map(Number) as [number, number, number, number], a = settle({ x: x + w / 2, y: y + h / 2 }, drawing, null, false), k = add(drawing, startsAs(drawing, level.id, [a, settle({ x: a.x + w / 10, y: a.y }, drawing, a, false)])); setTool(null); setSel(k); } } : {}),
+      ...(drawing && !drawing.full ? { Enter: () => { const [x, y, w, h] = view.viewBox.split(" ").map(Number) as [number, number, number, number], mid = { x: x + w / 2, y: y + h / 2 }; if (shape) { setSel(addLight(drawing, inside(mid))); return setTool(null); } const a = settle(mid, drawing, null, false), k = add(drawing, startsAs(drawing, level.id, [a, settle({ x: a.x + w / 10, y: a.y }, drawing, a, false)])); setTool(null); setSel(k); } } : {}),
     }, does = keys[e.key];
     if (does) { e.preventDefault(); does(); }
   };
 
   // As they are right now, with the one in hand where it is: the walls open around it, and light goes through it, while it's dragged.
-  const shown = pieces.map((p) => { const l = lineOf(of(p), p); return { p, k: of(p), line: drag?.moved && line && (drag.kind === "grip" || drag.kind === "move") && drag.key === p.key ? line : l, ...stateOf(of(p), p) }; }).flatMap((x) => (x.line ? [{ ...x, line: x.line }] : []));
-  const ghost = drag?.kind === "draw" && line && drawing ? line : null, inWalls = [...shown.filter((x) => goesIn(x.k)).map((x) => x.line), ...(ghost && goesIn(drawing!) ? [ghost] : [])];
-  const marks = useMemo((): Mark[] => [...others, ...shown.map((x) => ({ id: x.p.key, name: "", at: x.line[0]!, line: x.line, blocks: x.blocks }))], [others, pieces, line]); // eslint-disable-line react-hooks/exhaustive-deps
+  const inHand = drag?.moved && place && (drag.kind === "grip" || drag.kind === "move") ? { key: drag.key, place } : null;
+  const shown = pieces.map((p) => { const l = lineOf(of(p), p); return { p, k: of(p), line: inHand && "line" in inHand.place && inHand.key === p.key ? inHand.place.line : l, ...stateOf(of(p), p) }; }).flatMap((x) => (x.line ? [{ ...x, line: x.line }] : []));
+  const ghost = drag?.kind === "draw" && place && "line" in place && drawing ? place.line : null, inWalls = [...shown.filter((x) => goesIn(x.k)).map((x) => x.line), ...(ghost && goesIn(drawing!) ? [ghost] : [])];
+  const marks = useMemo((): Mark[] => [...others, ...shown.map((x) => ({ id: x.p.key, name: "", at: x.line[0]!, line: x.line, blocks: x.blocks }))], [others, pieces, place]); // eslint-disable-line react-hooks/exhaustive-deps
   const cuts = useMemo(() => new Map(others.flatMap((m) => { const cut = m.area && cutOff(m.area, m.stoppedBy, marks); return cut ? [[m.id, cut] as const] : []; })), [others, marks]);
-  const lights = useMemo(() => others.flatMap((m) => (m.area && m.light ? [{ ...m.light, id: m.id, area: m.area, cut: cuts.get(m.id) ?? null }] : [])), [others, cuts]);
-  const count = (l: Layer) => (l === "Structure" ? pieces.length : others.filter((m) => layerOf(m) === l).length);
+  const drawn = drag?.kind === "draw" && place && "area" in place && drawing ? place.area : null, as = drawn && like();
+  const lamps = [...pieces.filter((p) => of(p).area).map((p) => { const k = of(p), at = inHand?.key === p.key && "area" in inHand.place ? inHand.place.area : shownArea(p), parts = partsOf(p, pieces, k.effects); return { key: p.key, p, k, area: at, light: lightIn(k.blanks, p.values, parts.flatMap((e) => effectIn(of(e).does, of(e).blanks, e.values) ?? [])), stops: stopsOf(k, p) }; }),
+    ...(drawn ? [{ key: "drawn", p: null, k: drawing!, area: drawn, light: lightIn(drawing!.blanks, as?.values ?? {}, as ? partsOf(as, pieces, drawing!.effects).flatMap((e) => effectIn(of(e).does, of(e).blanks, e.values) ?? []) : []), stops: stopsOf(drawing!, as ?? { values: {} }) }] : [])];
+  // Worked out again only when how something's lit has changed, and not as a name is typed.
+  const litNow = JSON.stringify(lamps.flatMap((l) => (l.area && l.light && !l.light.off ? [{ ...l.light, off: undefined, id: l.key, area: l.area, cut: cutOff(l.area, l.stops, marks) }] : []))), lights = useMemo(() => JSON.parse(litNow) as Parameters<typeof LevelLight>[0]["lights"], [litNow]);
+  const count = (l: Layer) => (HERE[l] ? pieces.filter((p) => !p.in && of(p).layer === l).length : others.filter((m) => layerOf(m) === l).length), says = layer ? HERE[layer] : undefined, mine = pieces.filter((p) => !p.in && of(p).layer === layer), tools = kinds.filter((k) => k.layer === layer);
   const middle = ghost && { x: (ghost[0]!.x + ghost[1]!.x) / 2, y: (ghost[0]!.y + ghost[1]!.y) / 2 };
 
   return (
     <div className="relative h-full min-h-[560px] overflow-hidden bg-map-ground">
-      <svg ref={svg} viewBox={view.viewBox} preserveAspectRatio="xMidYMid meet" role="application" tabIndex={0} onKeyDown={key} onPointerDown={down} onPointerMove={over} onPointerUp={up} onPointerCancel={() => { setDrag(null); setLine(null); }} onContextMenu={(e) => e.preventDefault()}
-        aria-label={`The map of ${level.name}. Scroll or press plus and minus to zoom, drag with the right button or use the arrows to pan, 0 for the whole map.${drawing ? ` Drag to draw a ${kindName(drawing).toLowerCase()}, or press Enter for one in the middle.` : ""}`}
+      <svg ref={svg} viewBox={view.viewBox} preserveAspectRatio="xMidYMid meet" role="application" tabIndex={0} onKeyDown={key} onPointerDown={down} onPointerMove={over} onPointerUp={up} onPointerCancel={() => { setDrag(null); setPlace(null); }} onContextMenu={(e) => e.preventDefault()}
+        aria-label={`The map of ${level.name}. Scroll or press plus and minus to zoom, drag with the right button or use the arrows to pan, 0 for the whole map.${drawing ? ` ${shape ? "Click or drag to add" : "Drag to draw"} a ${kindName(drawing).toLowerCase()}, or press Enter for one in the middle.` : ""}`}
         className={`absolute inset-y-0 left-[250px] h-full touch-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber ${layer ? "w-[calc(100%-610px)]" : "w-[calc(100%-250px)]"} ${drawing ? "cursor-crosshair" : "cursor-grab active:cursor-grabbing"}`}>
         {image && !hidden.has("Map") && <image href={url} width={W} height={H} preserveAspectRatio="none" />}
-        {image && !hidden.has("Lighting") && <LevelLight lights={lights} without={without ?? 1} width={W} height={H} />}
+        {image && !hidden.has("Lighting") && <LevelLight lights={lights} without={dark} width={W} height={H} />}
         {image && !!px && others.map((m) => {
           const its = layerOf(m), mine = its === layer;
-          // A light is seen by what it lights, but for when it's the one that's looked at.
-          if ((its && hidden.has(its)) || (m.light && !mine)) return null;
+          if (its && hidden.has(its)) return null;
           return (
             <g key={m.id} className="pointer-events-none">
-              {m.area ? <Outline area={m.area} cut={cuts.get(m.id)} px={px} className={m.light ? "fill-transparent stroke-amber/60" : m.ground ? "fill-fg/15 stroke-fg/60" : "fill-amber/20 stroke-amber"} /> : <circle cx={m.at.x} cy={m.at.y} r={13 * px} strokeWidth={3 * px} className="fill-surface-1 stroke-amber" />}
+              {m.area ? <Outline area={m.area} cut={cuts.get(m.id)} px={px} className={m.ground ? "fill-fg/15 stroke-fg/60" : "fill-amber/20 stroke-amber"} /> : <circle cx={m.at.x} cy={m.at.y} r={13 * px} strokeWidth={3 * px} className="fill-surface-1 stroke-amber" />}
               {(mine || !m.area || m.own) && <text transform={`translate(${m.at.x} ${m.at.y}) scale(${px})`} y={m.area ? 4 : 28} textAnchor="middle" fontSize={12} fontWeight={600} strokeWidth={4} strokeLinejoin="round" style={{ paintOrder: "stroke" }} className="fill-fg stroke-surface-1">{m.name}</text>}
             </g>
           );
@@ -240,11 +312,19 @@ export function LevelMapEditor({ scope, level, back, url, across, without, kinds
           ))}
           {ghost && <g className="pointer-events-none"><StructureMark line={ghost} drawn={drawing!.built === "wall" ? drawnOf(ghost, inWalls) : [ghost]} built={drawing!.built} px={px} faint /></g>}
           {/* Where lines end, so that the next can meet them. */}
-          {drawing && shown.flatMap((x) => gripsOn(x.line).map((g) => <circle key={x.p.key + g.grip} cx={g.at.x} cy={g.at.y} r={4 * px} fill="#fff" stroke="#1b1307" strokeWidth={1.5 * px} className="pointer-events-none" />))}
+          {drawing && structures && shown.flatMap((x) => gripsOn(x.line).map((g) => <circle key={x.p.key + g.grip} cx={g.at.x} cy={g.at.y} r={4 * px} fill="#fff" stroke="#1b1307" strokeWidth={1.5 * px} className="pointer-events-none" />))}
           {structures && !drawing && shown.filter((x) => x.p.key === sel).flatMap((x) => gripsOn(x.line).map((g) => <g key={g.grip} data-piece={x.p.key} data-grip={g.grip} className="cursor-crosshair"><circle cx={g.at.x} cy={g.at.y} r={12 * px} fill="transparent" /><circle cx={g.at.x} cy={g.at.y} r={7 * px} fill="#ffc400" stroke="#1b1307" strokeWidth={2 * px} /></g>))}
           <Lands lands={lands} W={W} H={H} px={px} unit={unit} />
           {middle && <g transform={`translate(${middle.x} ${middle.y}) scale(${px})`} className="pointer-events-none"><rect x={-34} y={-42} width={68} height={24} rx={6} className="fill-canvas" /><text y={-25} textAnchor="middle" fontSize={13} fontWeight={600} className="fill-fg">{far(lengthOf(ghost!), unit)}</text></g>}
         </>}
+        {image && !!px && lighting && lamps.map((l) => { const on = l.key === sel || !l.p; return l.area && (
+          <g key={l.key}>
+            {on && <g className="pointer-events-none" strokeDasharray={`${8 * px} ${6 * px}`}><Outline area={l.area} px={px * 0.7} color="#ffc400" className="fill-none" /></g>}
+            <g data-piece={l.p ? l.key : undefined} className={drawing ? undefined : "cursor-pointer"}>{l.p && <title>{calledIn(l.k, l.p)}</title>}<LightMark at={l.area} color={l.light?.color} px={px} on={on} off={!!l.light?.off} /></g>
+          </g>); })}
+        {/* Over every light, so that none is in the way of the chosen one's. */}
+        {image && !!px && lighting && !drawing && lamps.filter((l) => l.key === sel && l.area).flatMap((l) => [...gripsOf(l.area!, 26 * px).map((g) => ({ ...g, id: g.grip as string })), ...(l.area!.shape === "cone" ? [{ grip: "side", id: "side other", at: cornersOf(l.area!)[1]!, does: "Widen or narrow" }] : [])].map((g) => <g key={g.id} data-piece={l.key} data-grip={g.id} className={g.grip === "turn" ? "cursor-grab" : "cursor-crosshair"}><title>{g.does}</title><circle cx={g.at.x} cy={g.at.y} r={12 * px} fill="transparent" /><circle cx={g.at.x} cy={g.at.y} r={7 * px} fill="#ffc400" stroke="#1b1307" strokeWidth={2 * px} /></g>))}
+        {drawn && <g transform={`translate(${drawn.x} ${drawn.y}) scale(${px})`} className="pointer-events-none"><rect x={-34} y={-50} width={68} height={24} rx={6} className="fill-canvas" /><text y={-33} textAnchor="middle" fontSize={13} fontWeight={600} className="fill-fg">{far(drawn.radius ?? drawn.length!, unit)}</text></g>}
       </svg>
       {bar && image && <div className="pointer-events-none absolute bottom-5 left-[270px] rounded-[6px] bg-surface-1/95 px-2 py-1.5 text-small text-fg"><div aria-hidden="true" className="mb-1 h-1.5 border-x border-b border-fg" style={{ width: bar * perUnit }} />{far(bar, unit)}</div>}
 
@@ -260,7 +340,7 @@ export function LevelMapEditor({ scope, level, back, url, across, without, kinds
               <button type="button" aria-pressed={eye} aria-label={`Show ${l}`} title={eye ? `Hide ${l}` : `Show ${l}`} onClick={() => setHidden((h) => { const n = new Set(h); if (!n.delete(l)) n.add(l); return n; })} className={`grid h-8 w-9 shrink-0 cursor-pointer place-items-center border-0 bg-transparent p-0 ${eye ? "text-fg-secondary" : "text-fg-muted"}`}>
                 <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" opacity={eye ? 1 : 0.5} />{eye ? <circle cx="12" cy="12" r="3" /> : <path d="M4 20 20 4" />}</svg>
               </button>
-              <button type="button" aria-pressed={on} onClick={() => { setLayer(on ? null : l); setTool(null); setSel(null); setClearing(false); }} className={`flex h-8 min-w-0 flex-1 cursor-pointer items-center justify-between rounded-[6px] border-0 px-2 text-left text-small ${on ? "bg-amber-tint font-semibold text-fg" : "bg-transparent text-fg hover:bg-surface-2"}`}><span>{l}</span>{" "}{!!count(l) && <span className="font-normal text-fg-secondary">{count(l)}</span>}</button>
+              <button type="button" aria-pressed={on} onClick={() => { setLayer(on ? null : l); setTool(null); setSel(null); setClearing(false); setQuery(""); setCopy(""); }} className={`flex h-8 min-w-0 flex-1 cursor-pointer items-center justify-between rounded-[6px] border-0 px-2 text-left text-small ${on ? "bg-amber-tint font-semibold text-fg" : "bg-transparent text-fg hover:bg-surface-2"}`}><span>{l}</span>{" "}{!!count(l) && <span className="font-normal text-fg-secondary">{count(l)}</span>}</button>
             </li>); })}</ul>
         </nav>
       </aside>
@@ -268,23 +348,28 @@ export function LevelMapEditor({ scope, level, back, url, across, without, kinds
       {layer && (
         <aside aria-label={layer} className="absolute bottom-5 right-5 top-5 flex w-[330px] flex-col overflow-hidden rounded-[8px] border border-line bg-surface-1">
           <h2 className="m-0 px-4 pb-3 pt-3 text-heading text-fg">{layer}</h2>
-          {layer !== "Structure" ? <Elsewhere layer={layer} names={others.filter((m) => layerOf(m) === layer).map((m) => m.name)} levelPage={levelPage} /> : <>
+          {!says ? <Elsewhere layer={layer} names={others.filter((m) => layerOf(m) === layer).map((m) => m.name)} levelPage={levelPage} /> : <>
             <div className="flex flex-col gap-2.5 border-b border-line-subtle px-4 pb-3.5">
+              {layer === "Lighting" && givenDark && <Illumination label={givenDark.label} value={dark} set={darken} />}
+              {layer === "Lighting" && !!tools.length && <h3 className="m-0 mt-1 text-small font-semibold text-fg-secondary">Add a light</h3>}
+              {layer === "Lighting" && tools.length > 1 && <Select aria-label="What it is" value={lightIs ?? ""} onChange={(e) => { setLightIs(e.target.value); setCopy(""); }}>{tools.map((k) => <option key={k.is} value={k.is}>{kindName(k)}</option>)}</Select>}
               <div className="grid grid-cols-2 gap-2">
-                {kinds.map((k) => <button key={k.is} type="button" aria-pressed={tool === k.is} disabled={k.full} onClick={() => { setTool(tool === k.is ? null : k.is); setCopy(""); setSel(null); setHidden((h) => { const n = new Set(h); n.delete("Structure"); return n; }); }} className={`flex h-10 min-w-0 cursor-pointer items-center gap-2 rounded-[6px] border px-2.5 text-left text-small font-semibold text-fg disabled:cursor-default disabled:opacity-45 ${tool === k.is ? "border-amber bg-amber-tint" : "border-line bg-surface-2"}`}><span aria-hidden="true" className="h-[5px] w-4 shrink-0 rounded-full" style={{ background: toneOf(k.built) }} /><span className="truncate">{kindName(k)}</span></button>)}
+                {(layer === "Lighting" ? (tools.length ? SHAPES.map(([id, name]) => ({ id: id as string, name, full: !!kind.get(lightIs ?? "")?.full, icon: <ShapeIcon shape={id} /> })) : []) : tools.map((k) => ({ id: k.is, name: kindName(k), full: k.full, icon: <span aria-hidden="true" className="h-[5px] w-4 shrink-0 rounded-full" style={{ background: toneOf(k.built) }} /> }))).map((t) => <button key={t.id} type="button" aria-pressed={tool === t.id} disabled={t.full} onClick={() => { setTool(tool === t.id ? null : t.id); if (layer !== "Lighting") setCopy(""); setSel(null); setHidden((h) => { const n = new Set(h); n.delete(layer); return n; }); }} className={`flex h-10 min-w-0 cursor-pointer items-center gap-2 rounded-[6px] border px-2.5 text-left text-small font-semibold text-fg disabled:cursor-default disabled:opacity-45 ${tool === t.id ? "border-amber bg-amber-tint" : "border-line bg-surface-2"}`}>{t.icon}<span className="truncate">{t.name}</span></button>)}
               </div>
-              <p className="m-0 min-h-[54px] text-small text-fg-secondary">{!kinds.length ? "This system has nothing to draw on a level." : drawing ? goesIn(drawing) ? `Drag along a wall to put a ${kindName(drawing).toLowerCase()} in it. The wall opens around it.` : `Drag to draw a ${kindName(drawing).toLowerCase()}, then another. Ends that meet are joined. Hold Shift for a straight line.` : "Choose what to draw, or click something on the map to change it. Shift-click a line to break it in two."}</p>
+              <p className="m-0 min-h-[54px] text-small text-fg-secondary">{!tools.length ? `This system has nothing to ${layer === "Lighting" ? "light a level with" : "draw on a level"}.` : shape ? `${shape === "rectangle" ? "Click to put a light there, or drag from corner to corner to say how much it lights." : `Click to put a light there, or drag from ${shape === "circle" ? "its middle" : "where it is"} to say how far it reaches.`}${copy ? "" : " Then add another: each starts like the last one."}` : drawing ? goesIn(drawing) ? `Drag along a wall to put a ${kindName(drawing).toLowerCase()} in it. The wall opens around it.` : `Drag to draw a ${kindName(drawing).toLowerCase()}, then another. Ends that meet are joined. Hold Shift for a straight line.` : layer === "Lighting" ? "Choose a shape of light to add, or click a light on the map to change it." : "Choose what to draw, or click something on the map to change it. Shift-click a line to break it in two."}</p>
               {!!drawing?.copies.length && <Select aria-label="Copy of" value={copy} onChange={(e) => setCopy(e.target.value)}><option value="">A new {kindName(drawing).toLowerCase()}</option>{drawing.copies.map((c) => <option key={c.id} value={c.id}>A copy of {c.name}</option>)}</Select>}
-              {!!pieces.length && (clearing ? (
-                <div role="alertdialog" aria-label="Clear structures" className="flex flex-col gap-2.5 rounded-[6px] bg-danger-tint p-3">
-                  <p className="m-0 text-small text-fg">Clear {pieces.length === 1 ? "the 1 structure" : `all ${pieces.length} structures`} on this level? This can’t be undone.</p>
-                  <div className="flex gap-2"><Button kind="danger" onClick={clear}>Clear {pieces.length === 1 ? "it" : "them all"}</Button><Button autoFocus onClick={() => setClearing(false)}>Keep {pieces.length === 1 ? "it" : "them"}</Button></div>
+              {!!mine.length && (clearing ? (
+                <div role="alertdialog" aria-label={`Clear ${says.all}`} className="flex flex-col gap-2.5 rounded-[6px] bg-danger-tint p-3">
+                  <p className="m-0 text-small text-fg">Clear {mine.length === 1 ? `the 1 ${says.one}` : `all ${mine.length} ${says.all}`} on this level? This can’t be undone.</p>
+                  <div className="flex gap-2"><Button kind="danger" onClick={clear}>Clear {mine.length === 1 ? "it" : "them all"}</Button><Button autoFocus onClick={() => setClearing(false)}>Keep {mine.length === 1 ? "it" : "them"}</Button></div>
                 </div>
-              ) : <Button kind="danger" className="w-full" onClick={() => { setClearing(true); setSel(null); setTool(null); }}>Clear structures</Button>)}
+              ) : <Button kind="danger" className="w-full" onClick={() => { setClearing(true); setSel(null); setTool(null); }}>Clear {says.all}</Button>)}
               {note && <p role="alert" className="m-0 text-small text-danger">{note}</p>}
             </div>
-            <Rows pieces={pieces} of={of} sel={sel} query={query} setQuery={setQuery} unit={unit} pick={(k) => { setSel(k === sel ? null : k); setTool(null); }}>
-              {(p) => <Settings key={p.key} p={p} k={of(p)} unit={unit} home={homeOf(scope)} change={(v, soon) => change(p.key, v, soon)} remove={() => remove(p.key)} leadsTo={leadsTo} way={ways.find((w) => w.id === p.thing?.id)} newLevel={newLevel}
+            <Rows key={layer} says={says} pieces={mine} of={of} sel={sel} query={query} setQuery={setQuery} pick={(k) => { setSel(k === sel ? null : k); if (layer === "Lighting") last.current = k; setTool(null); }}
+              icon={(p) => { const l = lamps.find((x) => x.p === p); return l ? <LightSwitch color={l.light?.color} on={!l.light?.off} name={calledIn(l.k, p)} flip={(() => { const b = l.k.blanks.find((x) => x.light === "on"); return b && ((on: boolean) => change(p.key, { ...p.values, [b.key]: on })); })()} /> : null; }}
+              size={(p) => { const l = lamps.find((x) => x.p === p), line = lineOf(of(p), p); return l ? lightWords(l.area, l.light, (n) => far(n, unit)) : line ? far(lengthOf(line), unit) : "not drawn"; }}>
+              {(p) => of(p).area ? <LightSettings key={p.key} p={p} k={of(p)} area={areaOf(of(p), p)} parts={partsOf(p, pieces, of(p).effects)} of={of} effects={effects} unit={unit} home={homeOf(scope)} media={media} worldId={scope.worldId} change={change} add={(k, from) => addEffect(p.key, k, { ...Object.fromEntries(k.blanks.map((b) => [b.key, b.starts])), ...from?.values }, from)} remove={remove} /> : <Settings key={p.key} p={p} k={of(p)} unit={unit} home={homeOf(scope)} change={(v, soon) => change(p.key, v, soon)} remove={() => remove(p.key)} leadsTo={leadsTo} way={ways.find((w) => w.id === p.thing?.id)} newLevel={newLevel}
                 media={media} worldId={scope.worldId} make={async (values) => { const r = await addHeld(scope, { in: newLevel!.in, is: newLevel!.is, values }); if (!r.ok) return r.message; const to = of(p).blanks.find((b) => b.leads === "to")!, is = find(p.key); if (is) change(p.key, { ...is.values, [to.key]: r.value.id }); return null; }}
                 back={async (b) => { await tail.current; const r = await putBack(scope, b); if (!r.ok) return setNote(r.message); router.push(`${homeOf(scope)}/things/${b.in.thing}/map?on=${r.value.id}`); }} />}
             </Rows>
@@ -292,24 +377,24 @@ export function LevelMapEditor({ scope, level, back, url, across, without, kinds
         </aside>
       )}
       <div className={`absolute bottom-5 ${layer ? "right-[370px]" : "right-5"}`}><ZoomControls view={view} /></div>
-      {note && layer !== "Structure" && <p role="alert" className="absolute left-1/2 top-5 m-0 -translate-x-1/2 rounded-[8px] border border-line bg-surface-1 px-4 py-2 text-small text-danger">{note}</p>}
+      {note && !says && <p role="alert" className="absolute left-1/2 top-5 m-0 -translate-x-1/2 rounded-[8px] border border-line bg-surface-1 px-4 py-2 text-small text-danger">{note}</p>}
     </div>
   );
 }
 
 /** A layer whose tools aren't here yet: what's in it, and where that's changed until they are. */
 function Elsewhere({ layer, names, levelPage }: { layer: Layer; names: string[]; levelPage: string }) {
-  const there = ["Lighting", "Hazards", "Terrain", "Map"].includes(layer);
+  const there = ["Hazards", "Terrain", "Map"].includes(layer);
   return (
     <div className="flex min-h-0 flex-col gap-3 overflow-auto px-4 pb-4 text-small text-fg-secondary">
       {!!names.length && <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-fg">{[...names].sort((a, b) => a.localeCompare(b)).map((n, i) => <li key={i}>{n}</li>)}</ul>}
-      <p className="m-0">{there ? <>{layer === "Map" ? "The picture and its scale are" : `${layer} ${layer === "Lighting" || layer === "Terrain" ? "is" : "are"}`} still changed on <Link href={levelPage} className="text-fg">the level’s page</Link>. The tools for it come here next.</> : "There are no tools for this layer yet."}</p>
+      <p className="m-0">{there ? <>{layer === "Map" ? "The picture and its scale are" : `${layer} ${layer === "Terrain" ? "is" : "are"}`} still changed on <Link href={levelPage} className="text-fg">the level’s page</Link>. The tools for it come here next.</> : "There are no tools for this layer yet."}</p>
     </div>
   );
 }
 
 /** What's on the level, by what it is and then its name, with the chosen one's settings open in its place. */
-function Rows({ pieces, of, sel, query, setQuery, unit, pick, children }: { pieces: Piece[]; of: (p: Piece) => Kind; sel: string | null; query: string; setQuery: (q: string) => void; unit: string; pick: (key: string) => void; children: (p: Piece) => ReactNode }) {
+function Rows({ says, pieces, of, sel, query, setQuery, pick, icon, size, children }: { says: { one: string; all: string; none: string }; pieces: Piece[]; of: (p: Piece) => Kind; sel: string | null; query: string; setQuery: (q: string) => void; pick: (key: string) => void; /** What a light has before its name. */ icon: (p: Piece) => ReactNode; size: (p: Piece) => string; children: (p: Piece) => ReactNode }) {
   const list = useRef<HTMLUListElement>(null), was = useRef<{ key: string | null; name: string }>({ key: null, name: "" });
   useEffect(() => { if (sel) list.current?.querySelector(`[data-row="${sel}"]`)?.scrollIntoView({ block: "nearest" }); }, [sel]);
   const chosen = pieces.find((p) => p.key === sel), called = (p: Piece) => calledIn(of(p), p);
@@ -318,20 +403,19 @@ function Rows({ pieces, of, sel, query, setQuery, unit, pick, children }: { piec
   const by = (p: Piece) => (p.key === sel ? was.current.name : called(p)), asked = query.trim().toLowerCase();
   const found = pieces.filter((p) => p.key === sel || called(p).toLowerCase().includes(asked)).map((p, i) => ({ p, i })).sort((a, b) => by(a.p).localeCompare(by(b.p)) || a.i - b.i).map((x) => x.p);
   return <>
-    <div className="px-4 pb-1.5 pt-3"><h3 className="m-0 mb-1.5 text-small font-semibold text-fg-secondary">On this level</h3><Input type="search" aria-label="Search structures" placeholder="Search structures" value={query} onChange={(e) => setQuery(e.target.value)} /></div>
+    <div className="px-4 pb-1.5 pt-3"><h3 className="m-0 mb-1.5 text-small font-semibold text-fg-secondary">On this level</h3><Input type="search" aria-label={`Search ${says.all}`} placeholder={`Search ${says.all}`} value={query} onChange={(e) => setQuery(e.target.value)} /></div>
     <ul ref={list} className="m-0 min-h-0 flex-1 list-none overflow-auto px-2 pb-3 pt-1">
-      {!pieces.length && <li className="px-2 text-small text-fg-secondary">Nothing drawn yet.</li>}
-      {!!pieces.length && !found.length && <li className="px-2 text-small text-fg-secondary">No structure matches that.</li>}
-      {found.map((p) => { const k = of(p), l = lineOf(k, p), on = p.key === sel; return (
+      {!pieces.length && <li className="px-2 text-small text-fg-secondary">{says.none}</li>}
+      {!!pieces.length && !found.length && <li className="px-2 text-small text-fg-secondary">No {says.one} matches that.</li>}
+      {found.map((p) => { const k = of(p), on = p.key === sel, before = icon(p); return (
         <li key={p.key} data-row={p.key} className={`rounded-[6px] ${on ? "outline outline-1 -outline-offset-1 outline-amber" : ""}`}>
-          <button type="button" aria-expanded={on} onClick={() => pick(p.key)} className="flex h-9 w-full cursor-pointer items-center gap-2.5 border-0 bg-transparent px-2 text-left text-small text-fg"><span aria-hidden="true" className="h-[5px] w-4 shrink-0 rounded-full" style={{ background: toneOf(k.built) }} /><span className="min-w-0 flex-1 truncate">{called(p)}</span><span className="shrink-0 text-fg-secondary">{l ? far(lengthOf(l), unit) : "not drawn"}</span></button>
+          <div className="flex items-center">{before}<button type="button" aria-expanded={on} onClick={() => pick(p.key)} className="flex h-9 min-w-0 flex-1 cursor-pointer items-center gap-2.5 border-0 bg-transparent px-2 text-left text-small text-fg">{!before && <span aria-hidden="true" className="h-[5px] w-4 shrink-0 rounded-full" style={{ background: toneOf(k.built) }} />}<span className="min-w-0 flex-1 truncate">{called(p)}</span><span className="shrink-0 text-fg-secondary">{size(p)}</span></button></div>
           {on && children(p)}
         </li>); })}
     </ul>
   </>;
 }
 
-const plainly = (b: HeldBlank) => !!b.type && !b.many && !b.keys && !b.leads && ["number", "text", "dice", "choice", "color", "media", "yes-no"].includes(b.type);
 /** The settings of one that's on the level: each is saved as it's changed. */
 function Settings({ p, k, home, change, remove, leadsTo, way, newLevel, media, worldId, make, back }: {
   p: Piece; k: Kind; unit: string; home: string; change: (values: HeldThing["values"], soon?: boolean) => void; remove: () => void; leadsTo: Choice[]; way: Way | undefined; newLevel: NewLevel | null; media: MediaAsset[]; worldId: string;
@@ -357,18 +441,11 @@ function Settings({ p, k, home, change, remove, leadsTo, way, newLevel, media, w
       {k.built !== "levelTransition" && k.blanks.filter((b) => b.keyed && b.keys && !b.stopsArea).map((b) => (
         <fieldset key={b.key} className="m-0 min-w-0 border-0 p-0"><legend className="mb-1.5 p-0 text-small text-fg-secondary">{b.label}</legend><div className="grid grid-cols-2 gap-2">{b.keys!.map((n) => { const has = (at(b) ?? {}) as Record<string, boolean | null>; return check(nice(asWords(n)), has[n] === true, (on) => change({ ...v, [b.key]: { ...Object.fromEntries(b.keys!.map((x) => [x, has[x] === true])), [n]: on } }), false, n); })}</div></fieldset>
       ))}
-      {rest.map((b) => <Other key={b.key} id={id(b)} b={b} library={library} value={v} set={(s) => change({ ...v, ...valuesFrom([b], { [b.key]: s }) })} />)}
+      {rest.map((b) => <HeldSetting key={b.key} id={id(b)} b={b} library={library} value={v} set={(s) => change({ ...v, ...valuesFrom([b], { [b.key]: s }) })} />)}
       {more && p.thing && <Link href={`${home}/things/${p.thing.id}`} className="text-small text-fg-secondary">Its other fields</Link>}
       <span><Button kind="danger" onClick={remove}>Remove</Button></span>
     </div>
   );
-}
-/** One of the fields the designer gave it: kept once it's left, or chosen. */
-function Other({ id, b, library, value, set }: { id: string; b: HeldBlank; library: Media; value: HeldThing["values"]; set: (s: string) => void }) {
-  const is = typedFrom([b], value)[b.key] as string, [text, setText] = useState(is), at = b.type === "choice" || b.type === "media";
-  useEffect(() => setText(is), [is]);
-  const control = <Control b={b} picks={[]} media={library} value={text} set={(s) => { setText(s); if (at) set(s); }} />;
-  return <div onBlur={() => { if (!at && text !== is) set(text); }}>{b.type === "media" ? <><span className="mb-1.5 block text-small text-fg-secondary">{b.label}</span>{control}</> : <Field id={id} label={b.label}>{control}</Field>}</div>;
 }
 /** A new level, filled in where it's needed. */
 function Fresh({ of, library, busy, add }: { of: NewLevel; library: Media; busy: boolean; add: (values: HeldThing["values"]) => Promise<string | null> }) {

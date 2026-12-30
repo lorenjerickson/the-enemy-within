@@ -19,7 +19,7 @@ import { useTokenSpace } from "./SystemLists";
 
 /** The world's media, and how something new joins it. */
 export type Media = { worldId: string; assets: MediaAsset[]; added: (a: MediaAsset) => void };
-const LIGHT_HINTS: Record<NonNullable<HeldBlank["light"]>, string | undefined> = { fades: "From 0, an even glow, to 24, a bright middle. 8 when it’s left open.", color: undefined, without: "With no lights on, from 0, dark, to 1, fully lit. 1 when it’s left open." };
+const LIGHT_HINTS: Record<NonNullable<HeldBlank["light"]>, string | undefined> = { fades: "From 0, an even glow, to 24, a bright middle. 8 when it’s left open.", color: undefined, on: "No puts it out. It’s on when it’s left open.", without: "With no lights on, from 0, dark, to 1, fully lit. 1 when it’s left open." };
 const EFFECT_HINTS: Partial<Record<NonNullable<HeldBlank["effect"]>, string>> = { rate: "How many times a second it changes, 0 to 20.", amount: "How much it changes, 0 to 1.", takes: "How many seconds each change takes.", steady: "Yes for a steady beat. Otherwise it’s at random." };
 const shown = (v: string) => nice(asWords(v));
 

@@ -30,7 +30,7 @@ export const HeldBlank = z.object({
   /** What stops this area besides what its thing says does, each an enum and one of its values. */
   stoppedBy: z.array(z.string()).optional(),
   /** What a light on a level, or the level, has it for. */
-  light: z.enum(["fades", "color", "without"]).optional(),
+  light: z.enum(["fades", "color", "on", "without"]).optional(),
   /** What an effect on a light has it for. */
   effect: z.enum(["rate", "amount", "takes", "colors", "steady"]).optional(),
   /** What a way to another level has it for: the level it's on, the one it leads to, and whether it goes both ways. */
