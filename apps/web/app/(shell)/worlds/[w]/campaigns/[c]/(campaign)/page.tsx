@@ -6,6 +6,7 @@ import { ListTiles, WorldNow } from "../../../../../../../components/WorldNow";
 import { api, must } from "../../../../../../../lib/api";
 import { place } from "../../../../../../../lib/scope";
 import { worldThings } from "../../../../../../../lib/things";
+import { shown } from "../../../../../../../lib/held";
 
 const ofCampaign = (l: { key: string }) => l.key.startsWith("campaign:");
 /** A campaign's home: what its system's Campaign has, then its own copy of the world, which it can change without changing the world (Loren, 2026-12-30). One on Turn of the Century opens on its items. */
@@ -25,9 +26,9 @@ export default async function Campaign({ params }: { params: Promise<{ w: string
         {latest === null ? <Link href={`/worlds/${w}/versions`} className={buttonClasses("primary")}>Go to {p.worldName}’s versions</Link> : <UpdatePanel level={{ worldId: w, campaignId: c }} pinned={has} latest={latest} />}
       </div>
       <WorldNow base={p.base} now={started.campaign} own={campaign} edit="own" />
-      <ListTiles base={p.base} label="What’s in this campaign" lists={lists.filter(ofCampaign)} />
+      <ListTiles base={p.base} label="What’s in this campaign" lists={shown(lists).filter(ofCampaign)} />
       {has !== null && <WorldNow base={p.base} now={started.world} problem={started.problem} own={own} />}
-      {has !== null && <ListTiles base={p.base} label="What’s in this campaign’s copy of the world" lists={lists.filter((l) => !ofCampaign(l))} />}
+      {has !== null && <ListTiles base={p.base} label="What’s in this campaign’s copy of the world" lists={shown(lists).filter((l) => !ofCampaign(l))} />}
     </section>
   );
 }

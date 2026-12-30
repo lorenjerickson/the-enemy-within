@@ -57,7 +57,7 @@ export type Blank = {
   leads?: LeadsField;
 };
 /** One of World's lists, and the entities that can go in it. */
-export type WorldList = { key: string; label: string; /** The field it is, of World or of Campaign. */ field: string; of: Own; can: { id: string; name: string; /** It can be put on a map. */ onMap: boolean; /** What it does to a light that has it. */ does?: Does; /** Only its kinds do anything, so one is made of those. */ general?: true }[] };
+export type WorldList = { key: string; label: string; /** The field it is, of World or of Campaign. */ field: string; of: Own; /** It's the characters every world and campaign has. */ characters?: true; can: { id: string; name: string; /** It can be put on a map. */ onMap: boolean; /** What it does to a light that has it. */ does?: Does; /** Only its kinds do anything, so one is made of those. */ general?: true }[] };
 /** One of the things in it, as it's kept. */
 export type Held = { id: string; in: string; is: string; values: Record<string, unknown> };
 
@@ -104,7 +104,7 @@ function listsOf(bundle: object, own: Own): WorldList[] {
     const each = eachOf(holdsIn(f)), of = each === undefined ? [] : (oneOf(each) ?? [each]).filter((id) => kinds[id] && !app.has(id));
     const can = [...new Set([...of, ...Object.keys(kinds).filter((k) => of.some((o) => isKindOf(b, k, o)))])];
     // World and Campaign can each have a list by the same name.
-    return can.length ? [{ key: own === WORLDS_OWN ? key : `${own}:${key}`, field: key, of: own, label: called(f, key), can: can.map((id) => canBe(bundle, id, kinds[id]!.name)) }] : [];
+    return can.length ? [{ key: own === WORLDS_OWN ? key : `${own}:${key}`, field: key, of: own, ...((f as { cast?: true }).cast ? { characters: true as const } : {}), label: called(f, key), can: can.map((id) => canBe(bundle, id, kinds[id]!.name)) }] : [];
   });
 }
 

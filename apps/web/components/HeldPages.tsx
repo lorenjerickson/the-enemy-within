@@ -3,7 +3,7 @@ import { Icon, buttonClasses } from "@wanderlust/ui";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { asking } from "../lib/asking";
-import { goesToo, nameIn, pickedBy, picksFor, wayTo } from "../lib/held";
+import { goesToo, nameIn, pickedBy, picksFor, shown, wayTo } from "../lib/held";
 import { boardOf, whatIn } from "../lib/level-board";
 import { liveUrl, place, worldMedia } from "../lib/scope";
 import { worldThings } from "../lib/things";
@@ -13,14 +13,16 @@ import { LiveRefresh } from "./LiveRefresh";
 import { TitleLibrary } from "./TitleLibrary";
 
 /** One of the lists the system's World entity has, or its Campaign: what there is in it, `new`, or one of them. */
-export async function HeldListPage({ params, searchParams }: { params: Promise<{ w: string; c?: string; list: string; id?: string[] }>; searchParams: Promise<{ q?: string; is?: string }> }) {
-  const { w, c, list: key, id } = await params, { q, is } = await searchParams, p = await place(w, c);
-  const { lists, all } = await worldThings({ worldId: w, campaignId: c ?? null }), list = lists.find((l) => l.key === decodeURIComponent(key));
+export async function HeldListPage({ params, searchParams }: { params: Promise<{ w: string; c?: string; list: string; id?: string[] }>; searchParams: Promise<{ q?: string; is?: string; from?: string }> }) {
+  const { w, c, list: key, id } = await params, { q, is, from } = await searchParams, p = await place(w, c);
+  const { lists, all } = await worldThings({ worldId: w, campaignId: c ?? null }), list = shown(lists).find((l) => l.key === decodeURIComponent(key));
   if (!list) notFound();
-  const here = `${p.base}/holds/${list.key}`, several = list.can.length > 1;
+  const here = `${p.base}/holds/${list.key}`, several = list.can.length > 1, both = !!c && !!list.characters, ours = (t: { in: string }) => t.in === list.key;
+  const pick = (label: string, of?: string) => ({ label, href: `${here}?${new URLSearchParams({ ...(q ? { q } : {}), ...(of ? { from: of } : {}) })}`, active: from === of });
   if (!id?.length) return (
     <>
-      <TitleLibrary entries={list.things.map((t) => ({ id: t.id, name: t.name, meta: several ? t.what : undefined }))} base={p.base} path={`holds/${list.key}`} noun={several ? `to ${list.label}` : list.can[0]!.name} plural={list.label} glyph="list" q={q} campaign={false}
+      <TitleLibrary entries={list.things.filter((t) => !both || !from || (from === "campaign") === ours(t)).map((t) => ({ id: t.id, name: t.name, meta: several ? t.what : undefined, ...(both ? { mark: ours(t) ? "Campaign" : "World" } : {}) }))}
+        filters={both ? [pick("Any"), pick("World", "world"), pick("Campaign", "campaign")] : undefined} filter={both ? from : undefined} base={p.base} path={`holds/${list.key}`} noun={several ? `to ${list.label}` : list.can[0]!.name} plural={list.label} glyph="list" q={q} campaign={false}
         empty={`The system's ${list.key.startsWith("campaign:") ? "Campaign" : "World"} has a list called ${list.label}. What you add here is in this ${c ? "campaign" : "world"}.`} />
       <LiveRefresh url={liveUrl()} scope={p.scope} />
     </>
@@ -46,7 +48,7 @@ export async function HeldThingPage({ params, searchParams }: { params: Promise<
   const page = (x: { id: string }) => (own && x.id === (own.thing.id || "world") ? `${p.base}/fields` : campaign && x.id === (campaign.thing.id || "campaign") ? `${p.base}/own` : `${p.base}/things/${x.id}`), itself = owner === "campaign" ? campaign : owner ? null : own;
   const thing = id === "new" ? null : things.find((t) => t.id === id);
   if (thing === undefined) notFound();
-  if (thing && thing.in !== "*") redirect([own, campaign].some((x) => x && x.thing.id === thing.id) ? page(thing) : `${p.base}/holds/${thing.in}/${thing.id}`);
+  if (thing && thing.in !== "*") redirect([own, campaign].some((x) => x && x.thing.id === thing.id) ? page(thing) : `${p.base}/holds/${shown(lists).find((l) => l.things.some((t) => t.id === thing.id))?.key ?? thing.in}/${thing.id}`);
   const holder = thing ? undefined : itself ? things.find((t) => t.id === (itself.thing.id || (owner ? "campaign" : "world"))) : things.find((t) => t.id === owner), b = holder && (itself ? itself.of.blanks : blanksFor(holder.is)).find((x) => x.key === field);
   if (!thing && b?.type !== "pick") notFound();
   const kinds = b ? can.filter((c) => b.of.includes(c.id) && !c.general).sort((x, y) => x.name.localeCompare(y.name)) : [], of = can.find((c) => c.id === (thing ? thing.is : kinds.length === 1 ? kinds[0]!.id : kinds.some((k) => k.id === is) ? is : undefined));

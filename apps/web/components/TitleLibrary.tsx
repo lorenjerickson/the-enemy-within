@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Origin } from "@wanderlust/contracts";
-import { Card, CardGrid, Chip, EmptyState, LibraryToolbar, buttonClasses, type IconName } from "@wanderlust/ui";
+import { Card, CardGrid, type Filter, Chip, EmptyState, LibraryToolbar, buttonClasses, type IconName } from "@wanderlust/ui";
 
 export type TitleEntry = {
   id: string; name: string; description?: string; origin?: Origin;
@@ -13,9 +13,9 @@ export type TitleEntry = {
  * A library of things without an image (U3, Q5; Loren for U3b: grids of cards with the name and a description): one
  * toolbar with search and Add, the cards, an empty state; a campaign's own and changed things are marked.
  */
-export function TitleLibrary({ entries, base, path, noun, plural, glyph, q, campaign, empty, add = true }: {
+export function TitleLibrary({ entries, base, path, noun, plural, glyph, q, campaign, empty, add = true, filters, filter }: {
   entries: TitleEntry[]; base: string; path: string; noun: string; plural: string; glyph: IconName;
-  q?: string; campaign: boolean; empty: ReactNode; add?: boolean;
+  q?: string; campaign: boolean; empty: ReactNode; add?: boolean; /** What the entries can be narrowed to, and which one they are, as its `from`. */ filters?: Filter[]; filter?: string;
 }) {
   const here = `${base}/${path}`;
   const term = q?.trim().toLowerCase() ?? "";
@@ -23,8 +23,8 @@ export function TitleLibrary({ entries, base, path, noun, plural, glyph, q, camp
   const addLink = add ? <Link className={buttonClasses("primary")} href={`${here}/new`}>Add {noun}</Link> : undefined;
   return (
     <section className="flex flex-col gap-4">
-      <LibraryToolbar link={Link} search={{ placeholder: `Search ${plural}`, value: q, action: here }}>{addLink}</LibraryToolbar>
-      {!entries.length ? (
+      <LibraryToolbar link={Link} filters={filters} search={{ placeholder: `Search ${plural}`, value: q, action: here, ...(filter ? { hidden: { from: filter } } : {}) }}>{addLink}</LibraryToolbar>
+      {!entries.length && !filter ? (
         <EmptyState title={`No ${plural} yet`} glyph={glyph} action={addLink}>{empty}</EmptyState>
       ) : !shown.length ? (
         <EmptyState title={`No ${plural} match`} glyph="search">Try another search.</EmptyState>

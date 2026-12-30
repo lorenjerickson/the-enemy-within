@@ -13,11 +13,11 @@ const holding = (name: string, card: Card, more = {}) => ({ ...row("Fields", nam
 
 test("a new system has them all, connected, and nothing else", () => {
   const doc = of();
-  assert.deepEqual(doc.cards.map((c) => c.name), ["User", "System", "World", "Campaign", "Run", "Location", "Level", "Light", "Light Effect", "Flicker", "Color Change", "Toggle", "Range Change", "Falloff Change", "Blocking Type", "Map Structure", "Door", "Window", "Wall", "Level Transition", "Hazard", "Terrain", "Platform"]);
-  assert.deepEqual([the(doc, "user"), the(doc, "system"), the(doc, "world"), the(doc, "campaign"), the(doc, "run"), the(doc, "location"), the(doc, "level")].map(says), [[], [], ["system: System"], ["world: World"], ["campaign: Campaign", "characterJoined: run:Run", "stateChanged: run:Run"], ["levels: List of Level"], ["picture: Media", "scale: Number", "illuminationLevel: Number", "lights: List of Light", "structures: List of Map Structure", "hazards: List of Hazard", "terrain: List of Terrain"]]);
+  assert.deepEqual(doc.cards.map((c) => c.name), ["User", "System", "World", "Campaign", "Run", "Location", "Level", "Light", "Light Effect", "Flicker", "Color Change", "Toggle", "Range Change", "Falloff Change", "Blocking Type", "Map Structure", "Door", "Window", "Wall", "Level Transition", "Hazard", "Terrain", "Creature", "Character", "Platform"]);
+  assert.deepEqual([the(doc, "user"), the(doc, "system"), the(doc, "world"), the(doc, "campaign"), the(doc, "run"), the(doc, "location"), the(doc, "level")].map(says), [[], [], ["system: System", "characters: List of Character"], ["world: World", "characters: List of Character"], ["campaign: Campaign", "characterJoined: run:Run, character:Character", "stateChanged: run:Run"], ["levels: List of Level"], ["picture: Media", "scale: Number", "illuminationLevel: Number", "lights: List of Light", "structures: List of Map Structure", "hazards: List of Hazard", "terrain: List of Terrain"]]);
   assert.deepEqual(["light", "lightEffect", "flicker", "colorChange", "toggle", "rangeChange", "falloffChange"].map((is) => says(the(doc, is))), [["area: Area", "color: Color", "fallOff: Number", "effects: List of Light Effect"], ["speed: Number", "steady: Boolean"], ["strength: Number"], ["colors: List of Color", "duration: Number"], ["duration: Number"], ["strength: Number"], ["strength: Number"]]);
   assert.deepEqual(["blockingType", "mapStructure", "door", "window", "wall", "levelTransition", "hazard", "terrain"].map((is) => says(the(doc, is))), [["movement: ", "vision: ", "hearing: ", "smell: ", "light: "], ["blocks: Map of Blocking Type to Boolean"], ["line: Line", "openable: Boolean", "open: Boolean", "locked: Boolean"], ["line: Line", "openable: Boolean", "open: Boolean", "locked: Boolean"], ["line: Line"], ["line: Line", "from: Level", "to: Level", "bidirectional: Boolean"], ["area: Area", "blockedBy: Map of Blocking Type to Boolean"], ["area: Area", "blocks: Map of Blocking Type to Boolean"]]);
-  assert.ok(doc.cards.filter((c) => c.kindOf).every((c) => c.kindOf === the(doc, ["door", "window", "wall", "levelTransition"].includes(c.app!) ? "mapStructure" : "lightEffect").id));
+  assert.ok(doc.cards.filter((c) => c.kindOf).every((c) => c.kindOf === the(doc, c.app === "character" ? "creature" : ["door", "window", "wall", "levelTransition"].includes(c.app!) ? "mapStructure" : "lightEffect").id));
   assert.deepEqual(says(the(doc, "platform")), ["users: List of User", "admin: User", "systems: List of System", "worlds: List of World", "worldReady: world:World, gmUser:User", "createWorld: system:System, gmUser:User", "startWorld: world:World"]);
   assert.equal(withOwn(doc), doc);
   for (const c of doc.cards) assert.match(removalProblem(doc, c)!, /is the app’s own, so it can’t be removed/);
@@ -28,7 +28,7 @@ test("one that was drawn already is that one, with all that's on it; an action c
   const user = entity("User", 0, 0), world = entity("World", 0, 0, [holding("owner", user)]), run = { ...entity("Run", 0, 0, [{ ...row("Publishes", "running"), comes: "second" } as never]) };
   const doc = of([user, world, run]);
   assert.deepEqual([the(doc, "user").id, the(doc, "world").id], [user.id, world.id]);
-  assert.deepEqual(says(the(doc, "world")), ["system: System", "owner: User"]);
+  assert.deepEqual(says(the(doc, "world")), ["system: System", "owner: User", "characters: List of Character"]);
   assert.deepEqual([doc.cards.find((c) => c.id === run.id)!.app, the(doc, "run").name], [undefined, "Run 2"]);
 });
 
@@ -98,7 +98,7 @@ test("what was chosen on Platform before is the app's own now, its joining event
 test("the four from before are these, and Player is User; a system with both keeps its own Player", () => {
   const old = () => { const player = { ...entity("Player", 0, 0), app: "player" as const }; return [{ ...entity("World", 0, 0, [holding("owner", player, { app: true })]), app: "world" as const }, { ...entity("Campaign Instance", 0, 0, [holding("gm", player, { app: true }), row("Commands", "Start")]), app: "instance" as const }, player]; };
   const doc = of(old());
-  assert.deepEqual([says(the(doc, "world")), says(the(doc, "run")), doc.cards.some((c) => c.name === "Player")], [["system: System", "owner: User"], ["campaign: Campaign", "gm: User", "Start: ", "characterJoined: run:Run", "stateChanged: run:Run"], false]);
+  assert.deepEqual([says(the(doc, "world")), says(the(doc, "run")), doc.cards.some((c) => c.name === "Player")], [["system: System", "owner: User", "characters: List of Character"], ["campaign: Campaign", "gm: User", "Start: ", "characterJoined: run:Run, character:Character", "stateChanged: run:Run"], false]);
   const both = of([...old(), entity("User", 0, 0)]);
   assert.deepEqual([the(both, "user").name, the(both, "player").name, says(the(both, "run"))[1], removalProblem(both, the(both, "player"))], ["User", "Player", "gm: Player", undefined]);
 });
@@ -112,7 +112,7 @@ test("who gives a command is a User, and joining carries whatever a player's cha
 
 test("a field of the designer's own with the same name stays theirs when it holds something else", () => {
   const doc = of([entity("World", 0, 0, [{ ...row("Fields", "system", "Text"), fieldType: { kind: "primitive", name: "Text" } } as never])]);
-  assert.deepEqual(says(the(doc, "world")), ["system: Text"]);
+  assert.deepEqual(says(the(doc, "world")), ["system: Text", "characters: List of Character"]);
 });
 
 test("a run says when something in it changes; one the designer drew for that, by any spelling, is that one", () => {
@@ -120,4 +120,22 @@ test("a run says when something in it changes; one the designer drew for that, b
   run.rows = run.rows.map((r) => (r.name === "stateChanged" ? { id: "mine", group: "Publishes", name: "state.changed", type: "" } : r)) as typeof run.rows;
   const again = the(withOwn(drawn), "run").rows.filter((r) => /state/i.test(r.name));
   assert.deepEqual(again.map((r) => [r.id, r.name, r.type, (r as { app?: boolean }).app]), [["mine", "stateChanged", "run:Run", true]]);
+});
+
+test("a Creature and a Character drawn already are those, as they are; the characters World and Campaign have are the ones by that name, and another list of them stays the designer's", () => {
+  const creature = { ...entity("Creature", 0, 0, [row("Fields", "health", "Number")]), template: true, onMap: true } as Card, hero = { ...entity("Character", 0, 0, [row("Fields", "name", "Text")]), kindOf: creature.id, template: false } as Card;
+  const many = (name: string) => ({ ...row("Relationships", name, "Character[]"), ref: hero.id }) as never, doc = of([creature, hero, entity("World", 0, 0, [many("villains")]), entity("Campaign", 0, 0, [many("characters")])]);
+  assert.deepEqual([the(doc, "creature").id, the(doc, "character").id, the(doc, "character").template, says(the(doc, "character"))], [creature.id, hero.id, false, ["name: Text"]]);
+  assert.deepEqual(["world", "campaign"].map((is) => the(doc, is).rows.map((r) => `${r.name}${isAppRow(the(doc, is), r) ? " *" : ""}`)), [["system *", "villains", "characters *"], ["world *", "characters *"]]);
+  assert.equal(withOwn(doc), doc);
+  // A lone Character becomes a kind of the new Creature, and isn't copied. Two that say they're separate stay so.
+  const alone = of([entity("Character", 0, 0)]);
+  assert.deepEqual([the(alone, "character").kindOf, the(alone, "character").template, the(alone, "creature").template], [the(alone, "creature").id, false, true]);
+  assert.equal(the(of([entity("Creature", 0, 0), entity("Character", 0, 0)]), "character").kindOf, undefined);
+});
+
+test("the one entity a system had for all of its tokens still is that, by the name it had", () => {
+  const pawn = { ...entity("Pawn", 0, 0), onMap: true } as Card, doc = of([pawn]), it = doc.cards.find((c) => c.id === pawn.id)!;
+  assert.deepEqual([it.name, it.app, it.stands, the(doc, "character").name], ["Pawn", undefined, "all", "Character"]);
+  assert.equal(withOwn(doc), doc);
 });

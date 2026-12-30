@@ -34,10 +34,10 @@ type Action = { kind: string; name: string; /** Where in whoever does it what gr
 const is = (b: System, entity: string | undefined, of: string) => !!entity && lineage((k) => b.kinds?.[k]?.kindOf, entity).includes(of);
 const comes = (b: System, how: Event["comes"]) => Object.entries(b.events ?? {}).filter(([, e]) => e.comes === how);
 
-/** The entity a token is: one said to be exactly these, else one said to be every token, else the only one that can be on a map (what's a kind of it aside). */
+/** The entity a token is: one said to be exactly these, else one said to be every token, else Character or Creature, else the only one that can be on a map (what's a kind of it aside). */
 export function entityOf(b: object, token: "character" | "creature"): string | undefined {
   const kinds = Object.entries((b as System).kinds ?? {});
-  return (kinds.find(([, k]) => k.stands === `${token}s`) ?? kinds.find(([, k]) => k.stands === "all"))?.[0] ?? onlyOnMap((b as System).kinds ?? {});
+  return (kinds.find(([, k]) => k.stands === `${token}s`) ?? kinds.find(([, k]) => k.stands === "all"))?.[0] ?? (b as { diagram?: { cards: { id: string; app?: string }[] } }).diagram?.cards.find((c) => c.app === token)?.id ?? onlyOnMap((b as System).kinds ?? {});
 }
 
 /** Whether something of this entity can be put on a map: it's said it can, or what it's a kind of is. */

@@ -5,13 +5,14 @@
  * it it's ready, and a run is told of each character that joins it, and that something in it has changed. What anything in the game is stays the designer's.
  * Location and Level are too, because the engine draws levels and measures on them. The world has as many as the GM makes: the
  * engine only relies on a location's levels, and a level's picture and how far across that is. So are lights and what moves
- * them, what's built on a level and its hazards (lights-built-in.ts, structures-built-in.ts).
+ * them, what's built on a level and its hazards, and who's in the game (lights-built-in.ts, structures-built-in.ts, cast-built-in.ts).
  */
+import { CAST_NAMES, type Cast, putCast } from "./cast-built-in.ts";
 import { canBeOnMap, onlyOnMap } from "./kinds.ts";
 import { LIT_NAMES, type Lit, putLights } from "./lights-built-in.ts";
 import { type Built, putStructures, STRUCTURE_NAMES } from "./structures-built-in.ts";
 type Type = { kind: string; id?: string; name?: string; of?: { kind: string; id?: string } | string[] };
-type Row = { id: string; group: string; name: string; type: string; fieldType?: Type; event?: string; app?: true; ref?: string; comes?: string };
+type Row = { id: string; group: string; name: string; type: string; fieldType?: Type; event?: string; app?: true; ref?: string; comes?: string; cast?: true };
 type Card = { id: string; name: string; kind: string; app?: string; kindOf?: string; onMap?: boolean; stands?: string; position: { x: number; y: number }; rows: Row[]; publish?: { event: string }; mutation?: { field?: string } };
 type Drawing = { cards: object[] } | undefined;
 
@@ -28,25 +29,25 @@ const BUILT: { is: BuiltIn; name: string; mark?: string; was: string[]; knows?: 
   { is: "run", name: "Run", mark: "instance", was: ["run", "campaign instance"], knows: "campaign", held: "platform-campaignInstances" },
 ];
 /** What each is called. */
-export const BUILT_NAMES = { ...Object.fromEntries(BUILT.map((b) => [b.is, b.name])), location: "Location", level: "Level", ...LIT_NAMES, ...STRUCTURE_NAMES } as Record<BuiltIn | Place | Lit | Built, string>;
+export const BUILT_NAMES = { ...Object.fromEntries(BUILT.map((b) => [b.is, b.name])), location: "Location", level: "Level", ...CAST_NAMES, ...LIT_NAMES, ...STRUCTURE_NAMES } as Record<BuiltIn | Place | Cast | Lit | Built, string>;
 export const isPlace = (c: { app?: string }): boolean => c.app === "location" || c.app === "level";
 /** One of the app's own that the GM makes, and that a designer can have kinds of. */
-export const isMade = (c: { app?: string }): boolean => isPlace(c) || (!!c.app && (Object.hasOwn(LIT_NAMES, c.app) || Object.hasOwn(STRUCTURE_NAMES, c.app)));
+export const isMade = (c: { app?: string }): boolean => isPlace(c) || (!!c.app && (Object.hasOwn(CAST_NAMES, c.app) || Object.hasOwn(LIT_NAMES, c.app) || Object.hasOwn(STRUCTURE_NAMES, c.app)));
 export const isBuiltIn = (c: { app?: string }): boolean => c.app === PLATFORM || isMade(c) || BUILT.some((b) => b.is === c.app);
 /** What the engine reads a field of a location or a level for, if it does. */
 export const placeField = (c: { app?: string }, r: { app?: true; group: string; light?: string; fieldType?: { kind: string; name?: string } }): PlaceField | undefined =>
   !r.app || r.group !== "Fields" ? undefined : c.app === "location" ? "levels" : c.app !== "level" ? undefined : r.fieldType?.name === "Media" ? "picture" : r.fieldType?.name === "Number" && !r.light ? "scale" : undefined;
 const of = (is: string | undefined) => BUILT.find((b) => b.is === is);
 /** What the app put on one of them: it stays as it is. */
-export const isAppRow = (c: { app?: string }, r: { app?: true; name: string; group: string }): boolean => !!r.app && isBuiltIn(c) && (r.group === "Publishes" || of(c.app)?.knows === r.name || isMade(c));
+export const isAppRow = (c: { app?: string }, r: { app?: true; name: string; group: string; cast?: true }): boolean => !!r.app && isBuiltIn(c) && (!!r.cast || r.group === "Publishes" || of(c.app)?.knows === r.name || isMade(c));
 
 const JOINED = "characterJoined", CHANGED = "stateChanged", plain = (s: string) => s.trim().toLowerCase(), bare = (s: string) => plain(s).replace(/[^a-z]/g, "");
 /** The entity a system from before said it was, on its Platform. */
 const chosen = (cards: Card[], held: string | undefined) => { const t = held && cards.find((c) => c.app === PLATFORM)?.rows.find((r) => r.id === held)?.fieldType?.of; return t && !Array.isArray(t) ? cards.find((c) => c.id === t.id && c.kind === "entity") : undefined; };
 /** The entity a system has for one of them, and which of its fields the app fills in. One nobody has opened since it was made may have it the old way. */
-export function builtIn(diagram: Drawing, is: BuiltIn | Place | Lit | Built | "player"): { id: string; fills: string[] } | undefined {
+export function builtIn(diagram: Drawing, is: BuiltIn | Place | Cast | Lit | Built | "player"): { id: string; fills: string[] } | undefined {
   const cards = (diagram?.cards ?? []) as Card[], b = of(is), card = (b && chosen(cards, b.held)) ?? cards.find((c) => c.app === is) ?? (b?.mark ? cards.find((c) => c.app === b.mark) : undefined);
-  return card && { id: card.id, fills: card.rows.filter((r) => r.app && r.group !== "Publishes").map((r) => r.name) };
+  return card && { id: card.id, fills: card.rows.filter((r) => r.app && !r.cast && r.group !== "Publishes").map((r) => r.name) };
 }
 /** The run's event that says a character joined it. */
 export function joinedEvent(diagram: Drawing): string | undefined {
@@ -60,7 +61,7 @@ export function changedEvent(diagram: Drawing): string | undefined {
 }
 /** What the app's events carry, by what each entity is called now. */
 export function carried(diagram: Drawing): { id: string; parts: { name: string; type: string }[] }[] {
-  const cards = (diagram?.cards ?? []) as Card[], called = (is: BuiltIn) => cards.find((c) => c.app === is)?.name ?? BUILT_NAMES[is], who = cards.find((c) => c.stands === "characters") ?? cards.find((c) => c.stands === "all") ?? cards.find((c) => c.id === onlyOnMap(Object.fromEntries(cards.map((x) => [x.id, x])))), joined = joinedEvent(diagram), changed = changedEvent(diagram);
+  const cards = (diagram?.cards ?? []) as Card[], called = (is: BuiltIn) => cards.find((c) => c.app === is)?.name ?? BUILT_NAMES[is], who = cards.find((c) => c.stands === "characters") ?? cards.find((c) => c.stands === "all") ?? cards.find((c) => c.app === "character") ?? cards.find((c) => c.id === onlyOnMap(Object.fromEntries(cards.map((x) => [x.id, x])))), joined = joinedEvent(diagram), changed = changedEvent(diagram);
   return [{ id: WORLD_READY, parts: [{ name: "world", type: called("world") }, { name: "gmUser", type: called("user") }] },
     ...(changed ? [{ id: changed, parts: [{ name: "run", type: called("run") }] }] : []),
     ...(joined ? [{ id: joined, parts: [{ name: "run", type: called("run") }, ...(who ? [{ name: "character", type: who.name }] : [])] }] : [])];
@@ -120,8 +121,9 @@ export function withBuiltIns<D extends { cards: object[] }>(diagram: D): D {
   const level = cards.find((c) => c.app === "level")! as never, mine = (c: { id: string; rows: { comes?: string }[] }) => granted.has(c.id) || c.rows.some((r) => ["declared", "second", "completes"].includes(r.comes ?? ""));
   putLights(cards as never, level, { x: left + (BUILT.length + 2) * 390, y: top }, taken, mine);
   putStructures(cards as never, level, { x: left, y: top - 760 }, taken, mine);
+  putCast(cards as never, [the("world"), the("campaign")] as never, { x: left, y: top - 1520 }, taken, mine);
   // Before the engine had these, a designer said on their own fields what each was for. Its own say it now.
-  for (const c of cards) for (const r of c.rows as (Row & { light?: string; effect?: string; does?: unknown; opens?: true; stopsArea?: true; leads?: string; ground?: true })[]) { if (!r.app) { delete r.light; delete r.effect; delete r.opens; delete r.stopsArea; delete r.leads; delete r.ground; } delete r.does; }
+  for (const c of cards) for (const r of c.rows as (Row & { light?: string; effect?: string; does?: unknown; opens?: true; stopsArea?: true; leads?: string; ground?: true; cast?: true })[]) { if (!r.app) { delete r.cast; delete r.light; delete r.effect; delete r.opens; delete r.stopsArea; delete r.leads; delete r.ground; } delete r.does; }
   const run = the("run"), said = run.rows.find((r) => r.group === "Publishes" && (r.id === joined || plain(r.name) === plain(JOINED)));
   if (said) Object.assign(said, { name: JOINED, app: true }); else run.rows.push({ id: "app-run-" + JOINED, group: "Publishes", name: JOINED, type: "", app: true });
   // One the designer drew for this before the app had it is that one, by any spelling of its name.

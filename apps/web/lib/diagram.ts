@@ -884,6 +884,7 @@ export function readsFor(c: Card, r: Row): string {
     openable: "Whether it can be opened.", locked: "Whether it’s locked.", "hazard area": "How far it reaches.", "terrain area": "The ground it covers.",
   };
   if (r.ground) return "What it stops, at its edge.";
+  if (r.cast) return c.app === "campaign" ? "Its own characters, beside the world’s." : "The characters every campaign in it has too.";
   if (r.leads) return { from: "The level it’s on. It’s filled in by itself.", to: "The level it leads to.", both: "Both ways: it comes out at the nearest one there that leads back. One way: at the same position." }[r.leads];
   if (r.opens) return "While it’s yes, its line is drawn open and stops nothing.";
   if (r.stopsArea) return "What stops its area: a structure that stops any of the same.";

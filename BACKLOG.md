@@ -8,8 +8,9 @@
 
 **A campaign has what the system's Campaign says (2026-12-30).** Loren: "merge it, then on to campaigns". Each list on the Campaign entity has a page in a campaign, and its own fields are filled in from the campaign's home, the way World's are in a world. Something made for a campaign is only there. Built on `slice/campaign-fields`, not merged.
 
-- Known: runs don't have any of it yet. The app's own Characters area is called Player characters beside a Campaign list called Characters.
-- Next: runs start from a published version of their campaign.
+- **Creature and Character are built in.** Loren: "Characters are simply singleton instances of creatures, and they can be controlled by either players or the GM, it's all one list". A Creature is a template and a Character is a kind of it that isn't. World and Campaign each have characters, and a campaign shows both as one list, filtered by World or Campaign. Ones the designer drew by those names are those, with what's on them. A system whose only token was another entity keeps it for its tokens.
+- Known: runs don't have any of it yet. Characters that players made the app's old way are under Players until they're in the list too. World and Campaign have no built-in list of creatures.
+- Next: a starting level, with an area where the party's tokens are placed, instead of a starting location. Then runs start from a published version of their campaign, with players' characters in the same list, and who controls each.
 
 **A campaign has its own copy of the world (2026-12-30).** Loren: "campaigns should work from a copy of the world, so those kinds of changes should be possible without affecting the world used by other campaigns, or instances of the same campaign". A campaign starts from the world's latest published version. Its GM can change, add or remove what the world holds, and the world's own fields, and only that campaign sees it. The update rule is as it was: nothing comes in until the GM presses Update, and the campaign's version wins. Merged into local main 2026-12-30 on Loren's "merge it, then on to campaigns" (`85b3fee2`), not pushed.
 

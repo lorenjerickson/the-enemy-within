@@ -5,7 +5,7 @@ import { downOf, far, roundLength } from "../lib/level-scale";
 import { cornersOf, dragged, gripsOf, pulled } from "../lib/level-areas";
 import { bent, cornersAndMiddles, halfway, joined, shifted, snapped } from "../lib/level-lines";
 import { boardOf, within } from "../lib/level-board";
-import { savedAs, givesFor, goesToo, nameIn, wayTo, pickedBy, picksFor, typedFrom, valuesFrom } from "../lib/held.ts";
+import { savedAs, givesFor, goesToo, nameIn, wayTo, pickedBy, picksFor, shown, typedFrom, valuesFrom } from "../lib/held.ts";
 
 const blank = (key: string, type: HeldBlank["type"], more: Partial<HeldBlank> = {}): HeldBlank => ({ key, label: key, type, holds: "", choices: [], many: false, keys: null, starts: null, from: [], of: [], ...more });
 const blanks = [blank("name", "text"), blank("strength", "number", { starts: 10 }), blank("inspired", "yes-no"), blank("scores", "number", { keys: ["STR", "DEX"], starts: { STR: 10 } }), blank("tongues", "text", { many: true }), blank("skills", null)];
@@ -196,4 +196,11 @@ test("ground on a level says what it stops, by the field that's for that alone, 
   const can = [{ id: "level", name: "level", onMap: false, blanks: [blank("has", "pick", { of: ["Ground", "Gas"], many: true, place: "placed" })] }, { id: "Ground", name: "Ground", onMap: false, blanks: [blank("area", "area"), blank("blocks", "yes-no", { keys, keyed: "blocking", ground: true, starts: { light: false } }), blank("other", "yes-no", { keys, keyed: "blocking", starts: { movement: true } })] }, { id: "Gas", name: "Gas", onMap: false, blanks: [blank("area", "area"), blank("other", "yes-no", { keys, keyed: "blocking", starts: { light: true } })] }];
   const level = t("street", "level", { has: ["mud", "fog", "gas"] }), b = boardOf([{ key: "*", label: "", can, things: [level, t("mud", "Ground", { area }), t("fog", "Ground", { area, blocks: { light: true } }), t("gas", "Gas", { area })] }], can, level);
   assert.deepEqual(b.placed.map((x) => [x.ground, x.blocks]), [[true, []], [true, ["blocking/light"]], [undefined, undefined]]);
+});
+
+test("a campaign's characters and the world's it has are shown as one list, by name, that new ones go in as the campaign's; a world's are as they were", () => {
+  const list = (key: string, things: string[], characters?: true) => ({ key, label: key, ...(characters ? { characters } : {}), can: [], things: things.map((name) => ({ id: name, name, in: key })) }) as unknown as HeldList;
+  const ours = list("campaign:characters", ["Vex"], true), theirs = list("characters", ["Ada", "Winston"], true), dens = list("dens", ["Crypt"]);
+  assert.deepEqual(shown([ours, theirs, dens]).map((l) => [l.key, l.things.map((t) => `${t.name} ${t.in}`)]), [["campaign:characters", ["Ada characters", "Vex campaign:characters", "Winston characters"]], ["dens", ["Crypt dens"]]]);
+  assert.deepEqual(shown([theirs, dens]), [theirs, dens]);
 });

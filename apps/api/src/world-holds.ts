@@ -103,7 +103,7 @@ export class WorldHoldsController {
   async lists(@Req() req: unknown): Promise<HeldList[]> {
     const s = this.scope(req), [system, held, placed] = await Promise.all([systemIn(this.repos, s), heldIn(this.repos, s), this.placed(s)]);
     return inLists(system.bundle, held).map(({ list, things }) => ({
-      key: list.key, label: list.label, can: list.can.map((c) => ({ ...c, blanks: blanksOf(system.bundle, c.id) })),
+      key: list.key, label: list.label, ...(list.characters ? { characters: true as const } : {}), can: list.can.map((c) => ({ ...c, blanks: blanksOf(system.bundle, c.id) })),
       things: things.map((t) => view(system, t.held, held, [...new Set(placed.filter((p) => p.thing === t.held.id).map((p) => p.map))])).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
     }));
   }

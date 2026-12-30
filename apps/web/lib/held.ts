@@ -116,3 +116,8 @@ export const givesFor = (lists: HeldList[], asks: HeldAsks): Record<string, { id
 /** Everything that has this one picked, and in which field. */
 export const pickedBy = (lists: HeldList[], id: string): string[] =>
   lists.flatMap((l) => l.things.flatMap((t) => (l.can.find((c) => c.id === t.is)?.blanks ?? []).filter((b) => pickedIn(b, t).includes(id)).map((b) => `${t.name} (${b.label})`)));
+/** The lists as they're shown: a campaign's characters and the world's it has are one, that new ones go in as the campaign's. */
+export const shown = (lists: HeldList[]): HeldList[] => {
+  const [ours, theirs] = lists.filter((l) => l.characters);
+  return !theirs ? lists : lists.filter((l) => l !== theirs).map((l) => (l === ours ? { ...l, things: byName([...l.things, ...theirs.things]) } : l));
+};

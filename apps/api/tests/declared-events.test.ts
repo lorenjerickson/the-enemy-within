@@ -18,7 +18,7 @@ test("a system with events declared and handled, and no rule for them, is saved,
     ];
     await s.draw(diagram(cards, wired("on.triggered > up.when", "on.who > up.target", "two.value > up.value")));
     assert.deepEqual(s.problems(), [null], "one rule, which runs; nothing said of the events without one");
-    const again = (await s.t.call(`/systems/${s.sys.id}`, s.gm, {})).body, rows = (d: any) => d.cards.filter((c: any) => !c.app).map((c: any) => [c.id, c.rows.map((r: any) => [r.id, r.name, r.type, r.event, r.comes])]);
+    const again = (await s.t.call(`/systems/${s.sys.id}`, s.gm, {})).body, rows = (d: any) => d.cards.filter((c: any) => cards.some((x: any) => x.id === c.id)).map((c: any) => [c.id, c.rows.map((r: any) => [r.id, r.name, r.type, r.event, r.comes])]);
     assert.deepEqual(rows(again.diagram), rows(diagram(cards)));
     const t = await table(s, { players: { Ada: { x: 0, y: 0 } }, creatures: { Gil: { x: 9, y: 0 } } });
     const offered = ((await t.sight("Ada")) as any).sight.declares;

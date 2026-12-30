@@ -221,7 +221,7 @@ test("a thing is made where it lives: in the world's own field, then in that thi
     const put = async (thing: string | null, field: string, is: string, values: object, status = 201) => { const r = await call("", "POST", { in: { thing, field, under: null }, is, values }); assert.equal(r.status, status, JSON.stringify(r.body)); return r.body; };
     const root = await put(null, "location", "place", { name: "Sword Coast" }), town = await put(root.id, "locations", "place", { name: "Town" }), map = await put(root.id, "map", "plan", {}), street = await put(map.id, "levels", "level", { name: "Street" }), cellar = await put(map.id, "levels", "level", { name: "Cellar" });
     const loose = async () => (await call("/loose")).body, thing = async (id: string) => (await loose()).things.find((t: any) => t.id === id);
-    assert.deepEqual([(await call("")).body, (await call("/own")).body.own.thing.values.location, (await thing(root.id)).values, (await thing(map.id)).values.levels], [[], root.id, { name: "Sword Coast", locations: [town.id], map: map.id, levels: null }, [street.id, cellar.id]]);
+    assert.deepEqual([(await call("")).body.flatMap((l: any) => l.things), (await call("/own")).body.own.thing.values.location, (await thing(root.id)).values, (await thing(map.id)).values.levels], [[], root.id, { name: "Sword Coast", locations: [town.id], map: map.id, levels: null }, [street.id, cellar.id]]);
     assert.deepEqual([root.in, root.what, map.name], ["*", "Location", "Map"]);
     assert.equal((await s.t.call(w + "/start", s.gm, { method: "POST", json: {} })).body.world.values.find((v: any) => v.name === "Location").words, "Sword Coast");
     for (const [at, field, is, why] of [[null, "location", "place", /already has one/], [root.id, "locations", "level", /can't have one of those/], [root.id, "name", "place", /no such field/]] as const) assert.match((await put(at, field, is, {}, 400)).message, why);
@@ -256,7 +256,7 @@ test("Location and Level are there without being drawn: a level is at one locati
       const r = await change(t, values);
       assert.deepEqual([r.status, r.body.message], [400, why]);
     }
-    const now = (await s.t.call(at, s.gm)).body[0].things.find((t: any) => t.id === town.id);
+    const now = (await s.t.call(at, s.gm)).body.flatMap((l: any) => l.things).find((t: any) => t.id === town.id);
     assert.equal((await change(now, { name: "Town", levels: [street.body.id, street.body.id] })).body.message, "Street is here twice.");
     // Taken out of one, it can go to another.
     assert.equal((await change(now, { name: "Town", levels: [] })).status, 200);
@@ -272,7 +272,7 @@ test("choosing a template makes a copy that says what it's from: neither changes
     await s.draw(drawn);
     const at = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id + "/holds";
     const make = async (json: object) => { const r = await s.t.call(at, s.gm, { method: "POST", json }); assert.equal(r.status, 201, JSON.stringify(r.body)); return r.body; }, change = async (t: any, values: object) => { const r = await s.t.call(`${at}/${t.id}`, s.gm, { method: "PATCH", ifMatch: t.revision, json: { values } }); assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body; };
-    const loose = async () => (await s.t.call(at + "/loose", s.gm)).body.things as any[], listed = async () => (await s.t.call(at, s.gm)).body.map((l: any) => l.things.length);
+    const loose = async () => (await s.t.call(at + "/loose", s.gm)).body.things as any[], listed = async () => (await s.t.call(at, s.gm)).body.filter((l: any) => !l.characters).map((l: any) => l.things.length);
     const sword = await make({ in: "items", is: "item", values: { name: "Sword", worth: 5 } });
     // What's written in a list with one in it has a copy too.
     const bones = await make({ in: "bestiary", is: "beast", values: { name: "Skeleton", gear: [sword.id] } });
@@ -502,19 +502,20 @@ test("a campaign has its own copy of what the world's version holds: what it cha
 test("a campaign's GM fills in what the system's Campaign has: its lists, its own fields, and what's made in one of them; the world and its other campaigns have none of it", async () => {
   const s = await start();
   try {
-    const d = withBuiltIns(diagram([])) as any, card = (app: string) => d.cards.find((c: any) => c.app === app), place = card("location").id;
-    d.cards.push({ id: "npc", name: "Character", kind: "entity", position: { x: 0, y: 0 }, rows: [text("n-name", "name")] }); card("location").rows.push(text("l-name", "name"));
+    const d = withBuiltIns(diagram([])) as any, card = (app: string) => d.cards.find((c: any) => c.app === app), place = card("location").id, npc = card("character").id;
+    card("location").rows.push(text("l-name", "name"));
     card("world").rows.push({ id: "w-l", group: "Relationships", name: "location", ref: place, type: "Location" });
-    card("campaign").rows.push({ id: "c-c", group: "Relationships", name: "characters", ref: "npc", type: "Character[]" }, { id: "c-s", group: "Relationships", name: "startingLocation", ref: place, type: "Location" }, text("c-t", "tagline"));
+    card("campaign").rows.push({ id: "c-s", group: "Relationships", name: "startingLocation", ref: place, type: "Location" }, text("c-t", "tagline"));
     await s.draw(d);
     const w = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id, send = (path: string, method = "GET", json?: object, ifMatch?: number) => s.t.call(w + path, s.gm, { method, ...(json ? { json } : {}), ...(ifMatch === undefined ? {} : { ifMatch }) });
     const ok = async (...a: Parameters<typeof send>) => { const r = await send(...a); assert.ok(r.status < 300, `${a[1] ?? "GET"} ${a[0]}: ${r.status} ${JSON.stringify(r.body)}`); return r.body; };
     const port = await ok("/holds", "POST", { in: { thing: null, field: "location", under: null }, is: place, values: { name: "Waterdeep" } });
     await ok("/versions", "POST", {});
     const [a, b] = [await ok("/campaigns", "POST", { name: "A" }), await ok("/campaigns", "POST", { name: "B" })].map((c) => "/campaigns/" + c.id) as [string, string];
-    assert.deepEqual([(await ok(a + "/holds")).map((l: any) => [l.key, l.label]), await ok("/holds")], [[["campaign:characters", "Characters"]], []]);
-    const vex = await ok(a + "/holds", "POST", { in: "campaign:characters", is: "npc", values: { name: "Vex" } });
-    assert.equal((await send("/holds", "POST", { in: "campaign:characters", is: "npc", values: {} })).status, 400, "the world itself has no such list");
+    const keys = async (at: string) => (await ok(at + "/holds")).map((l: any) => [l.key, l.label, l.characters]);
+    assert.deepEqual([await keys(a), await keys("")], [[["campaign:characters", "Characters", true], ["characters", "Characters", true]], [["characters", "Characters", true]]]);
+    const vex = await ok(a + "/holds", "POST", { in: "campaign:characters", is: npc, values: { name: "Vex" } });
+    assert.equal((await send("/holds", "POST", { in: "campaign:characters", is: npc, values: {} })).status, 400, "the world itself has no such list");
 
     // It starts where the world already is; then somewhere made for it, that only it has.
     const own = async (at: string) => (await ok(at + "/holds/own")).campaign;

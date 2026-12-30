@@ -188,7 +188,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
       )}
       {!rules && c.kind === "entity" && shows("Map") && ((editing && !isBuiltIn(c)) || canBeOnMap(c)) && (
         <div className="sg-kind">
-          {editing ? <label className="nodrag nopan"><input type="checkbox" checked={!!mapped || canBeOnMap(c)} disabled={!!mapped} onChange={(e) => { const can = e.target.checked; change(c.id, (x) => putOnMap(x, can)); }} /><span>Can be on a map{mapped && `, because ${mapped.name} can`}</span></label> : <span>Can be on a map</span>}
+          {editing ? <label className="nodrag nopan"><input type="checkbox" checked={!!mapped || canBeOnMap(c)} disabled={!!mapped || isBuiltIn(c)} onChange={(e) => { const can = e.target.checked; change(c.id, (x) => putOnMap(x, can)); }} /><span>Can be on a map{mapped && `, because ${mapped.name} can`}</span></label> : <span>Can be on a map</span>}
         </div>
       )}
       {!rules && c.kind === "entity" && ((editing && (!isBuiltIn(c) || (isMade(c) && !isPlace(c)))) || (c.template && !copied) || copied) && (

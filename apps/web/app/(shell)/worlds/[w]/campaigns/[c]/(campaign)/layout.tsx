@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { buttonClasses } from "@wanderlust/ui";
 import { api, must } from "../../../../../../../lib/api";
 import { holdsOf } from "../../../../../../../lib/things";
+import { shown } from "../../../../../../../lib/held";
 import { place } from "../../../../../../../lib/scope";
 import { campaignNav } from "../../../../../../../lib/nav";
 import { RenameButton } from "../../../../../../../components/F1Controls";
@@ -12,7 +13,7 @@ import { AreaBody, AreaHeader, AreaNav } from "../../../../../../../components/S
 export default async function CampaignArea({ children, params }: { children: ReactNode; params: Promise<{ w: string; c: string }> }) {
   const { w, c } = await params;
   const p = await place(w, c);
-  const holds = p.ownSystem ? await (await holdsOf(p.scope)).lists().then(must) : [], items = campaignNav(w, c, holds);
+  const holds = p.ownSystem ? shown(await (await holdsOf(p.scope)).lists().then(must)) : [], items = campaignNav(w, c, holds);
   const counts = await (await api()).world(w).campaign(c).counts();
   const name = p.campaignName ?? "";
   return (
