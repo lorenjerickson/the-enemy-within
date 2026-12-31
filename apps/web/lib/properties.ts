@@ -7,7 +7,7 @@ import { typeWords } from "./field-types";
 import { PLACE } from "@wanderlust/engine/system/kinds";
 import { isMany } from "./relationships";
 import type { Diagram } from "@wanderlust/contracts";
-import type { Card, Row } from "./diagram";
+import type { Card, Row } from "./diagram-types";
 
 type Path = NonNullable<Row["property"]>;
 export type Choice = { path: Path; label: string; name: string; type: string };

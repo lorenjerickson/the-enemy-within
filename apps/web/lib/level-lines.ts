@@ -1,5 +1,5 @@
 import type { HeldLine, HeldValue } from "@wanderlust/contracts";
-import type { Spot } from "./level-board";
+import type { Spot } from "./level-spot";
 
 const tenth = (n: number) => Math.round(n * 10) / 10, same = (a: Spot, b: Spot) => a.x === b.x && a.y === b.y, apart = (a: Spot, b: Spot) => Math.hypot(b.x - a.x, b.y - a.y);
 

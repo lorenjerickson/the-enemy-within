@@ -1,5 +1,5 @@
 import { isEntityField } from "@wanderlust/contracts/diagram";
-import type { Card, Row } from "./diagram";
+import type { Card, Row } from "./diagram-types";
 
 // Disambiguate for display only. Paths, mutations and stored names use the original rows.
 export function fieldLabel(owner: Card, field: Row) {

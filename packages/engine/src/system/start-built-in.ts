@@ -5,8 +5,7 @@
  */
 import { type Card, holdsOne, maker, plainType } from "./made-built-in.ts";
 
-/** What Campaign has a field for: the level the party starts on, or the area on it. */
-export type PartyField = "level" | "area";
+export type { PartyField } from "./made-built-in.ts";
 export function putStart(cards: Card[], campaign: Card, level: Card, ...how: [at: { x: number; y: number }, taken: (name: string) => boolean, mine: (c: Card) => boolean]) {
   const { read } = maker(cards, ...how);
   read(campaign, { id: "startingLevel", name: "starting level", is: holdsOne(level), marks: { party: "level" } });

@@ -2,7 +2,7 @@ import type { HeldBlank, HeldList, HeldThing, HeldValue } from "@wanderlust/cont
 import { comesOut, type LeadsField, type Out, type Transition } from "@wanderlust/engine/system/transitions";
 import { nameIn } from "./held";
 import { areaIn, drawnIn, kept, middleOf } from "./level-areas";
-import { type Spot, within } from "./level-board";
+import { type Spot, within } from "./level-spot";
 import { halfway, lineIn, shifted } from "./level-lines";
 
 type Can = HeldList["can"][number];

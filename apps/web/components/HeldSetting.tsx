@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import type { HeldBlank, HeldThing } from "@wanderlust/contracts";
 import { Field } from "@wanderlust/ui";
 import { typedFrom } from "../lib/held";
-import { Control, type Media } from "./HeldEditor";
+import { Control, type Media } from "./HeldControl";
 
 /** Whether a field is filled in right where it is, in the map editor. */
 export const plainly = (b: HeldBlank) => !!b.type && !b.many && !b.keys && !b.leads && ["number", "text", "dice", "choice", "color", "media", "yes-no"].includes(b.type);

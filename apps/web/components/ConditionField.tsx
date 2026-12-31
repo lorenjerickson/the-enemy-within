@@ -6,7 +6,7 @@ import type { ConditionDraft, HeldAsks, HeldBlank, SystemView } from "@wanderlus
 import { nice } from "@wanderlust/engine/system/phrases";
 import { Button, Field, Select } from "@wanderlust/ui";
 import { inputsOf, type TypedAsk } from "../lib/held";
-import { Control, type Media } from "./HeldEditor";
+import { Control, type Media } from "./HeldControl";
 
 const OwnCondition = dynamic(() => import("./OwnCondition").then((m) => m.OwnCondition), { ssr: false });
 type Choice = { id: string; name: string };

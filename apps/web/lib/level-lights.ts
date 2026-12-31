@@ -2,8 +2,11 @@ import type { HeldBlank, HeldList, HeldThing, HeldValue } from "@wanderlust/cont
 import { type Area, type Shape, sizesOf } from "@wanderlust/engine/system/area";
 import { type Does, type Effect, USUAL } from "@wanderlust/engine/system/light";
 import { areaIn, type Drawn } from "./level-areas";
-import type { Light, Spot } from "./level-board";
-import type { Kind, Piece } from "./map-editor";
+import type { Spot } from "./level-spot";
+import type { Kind, Piece } from "./map-types";
+
+/** How fast a light fades, its color and its effects, each when it says. */
+export type Light = { fades?: number; color?: string; effects?: Effect[]; /** It's been put out. */ off?: true };
 
 /** What a light on a level is, and its effects, from what its fields say; and how each is told in the map editor's Lighting layer. */
 type Values = HeldThing["values"];

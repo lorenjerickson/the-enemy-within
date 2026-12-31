@@ -1,6 +1,6 @@
 import { type Area, type Shape, type Size, SHAPES, sizesOf } from "@wanderlust/engine/system/area";
 import type { HeldValue } from "@wanderlust/contracts";
-import type { Spot } from "./level-board";
+import type { Spot } from "./level-spot";
 
 /** An area drawn on a level: it's somewhere, and as big as it says. */
 export type Drawn = Area & Spot;

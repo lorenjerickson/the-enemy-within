@@ -2,7 +2,7 @@ import { goesAs, isPiece, itemType } from "@wanderlust/contracts/diagram";
 import type { Diagram } from "@wanderlust/contracts";
 import { inArea, type AreaAt } from "@wanderlust/engine/aoe";
 import type { Point } from "@wanderlust/engine/visibility";
-import type { Card, Row } from "./diagram";
+import type { Card, Row } from "./diagram-types";
 
 export type Definition = NonNullable<Diagram["conditions"]>[number];
 

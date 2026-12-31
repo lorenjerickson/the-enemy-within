@@ -1,9 +1,9 @@
 import type { HeldBlank, HeldList, HeldThing, HeldValue } from "@wanderlust/contracts";
 import { leftOf } from "@wanderlust/engine/system/reach";
 import { asWords, nice } from "@wanderlust/engine/system/phrases";
-import type { Spot } from "./level-board";
+import type { Spot } from "./level-spot";
 import { cornersAndMiddles, joined, lineIn, shifted } from "./level-lines";
-import type { Does } from "@wanderlust/engine/system/light";
+import type { Kind, Piece } from "./map-types";
 import { type Drawn, kept as areaKept } from "./level-areas";
 import { triggersIn } from "./level-hazards";
 import { effectsIn, lights } from "./level-lights";
@@ -14,13 +14,7 @@ import { spotIn } from "./level-ways";
  * A level's map editor (Loren, 2026-12-30): the original app's layers, on the left, and the chosen layer's tools on the
  * right. This is what its Structure layer knows: what can be drawn, where it lands, and how it's told (its Lighting layer's is level-lights.ts, its Hazards layer's level-hazards.ts, and its Terrain layer's level-terrain.ts).
  */
-export const LAYERS = ["Controls", "Notes", "VFX", "Lighting", "Sounds", "Hazards", "Triggers", "Discoveries", "Tokens", "Structure", "Terrain", "Tiles", "Templates", "Map", "Background"] as const;
-export type Layer = (typeof LAYERS)[number];
-export type Built = NonNullable<HeldList["can"][number]["structure"]>;
-/** Something that can be drawn on the level: in which of its fields, and which field of its own is its line. `full`: there's no room for another. */
-export type Kind = { /** Which layer it's in. */ layer: Layer; field: string; is: string; name: string; built?: Built; line: string; /** That field is an area: it's a light, a hazard, a trigger or ground. */ area?: true; /** Its field for what it has of its own on the map: a light's effects, a hazard's triggers. */ parts?: string; /** What it does to the light it's in: it's an effect. */ does?: Does; blanks: HeldBlank[]; full: boolean; /** The world's own of it, that one can be a copy of. */ copies: HeldThing[] };
-/** Something drawn: `key` stays the same while it's being saved, `thing` is as it was last saved, and `values` as it is now. */
-export type Piece = { key: string; is: string; /** What it's a part of: an effect's light, a trigger's hazard. */ in?: string; thing: HeldThing | null; values: HeldThing["values"] };
+export { LAYERS, type Layer, type Built, type Kind, type Piece } from "./map-types";
 
 /** A door and a window go in a wall, which opens around them. */
 export const goesIn = (k: Pick<Kind, "built"> | undefined) => k?.built === "door" || k?.built === "window";

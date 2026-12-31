@@ -1,5 +1,5 @@
 "use client";
-import type { HeldValue, ScopeRef } from "@wanderlust/contracts";
+import type { HeldThing, HeldValue, ScopeRef } from "@wanderlust/contracts";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -9,11 +9,12 @@ import { addHeld, saveHeld, saveOwn } from "../app/holds-actions";
 import { isShape, type Shape } from "@wanderlust/engine/system/area";
 import { kept as areaKept, SHAPE_NAMES } from "../lib/level-areas";
 import { type Board, type Placed, type Spot, type Tool } from "../lib/level-board";
-import type { Keep } from "./HeldEditor";
 import type { Back } from "../lib/level-ways";
 import { putBack } from "../lib/way-back";
 import { LevelWays } from "./LevelWays";
 import { type Mark, LevelPicture } from "./LevelPicture";
+
+export type Keep = () => Promise<HeldThing | null>;
 
 const DRAW: Record<Shape, string> = { rectangle: "Now drag from one corner to the other.", circle: "Now drag from its middle to its edge.", cone: "Now drag from its point to its far end.", line: "Now drag from one end to the other." };
 /**

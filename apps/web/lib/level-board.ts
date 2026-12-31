@@ -2,23 +2,23 @@ import type { HeldBlank, HeldList, HeldThing, HeldValue, WorldsOwn } from "@wand
 import { type Drawn, areaIn, drawnIn } from "./level-areas";
 import { type Area, type Shape, sizesOf } from "@wanderlust/engine/system/area";
 import type { Effect } from "@wanderlust/engine/system/light";
-import { effectIn, lightIn, lights } from "./level-lights";
+import { effectIn, lightIn, lights, type Light } from "./level-lights";
 import { lineIn } from "./level-lines";
 import { isColor } from "./level-background";
 import { grounds } from "./level-terrain";
-import type { Built } from "./map-editor";
+import type { Built } from "./map-types";
 import { nameIn, picksFor, type Choice } from "./held";
 import { spotIn, waysOf, type Ways } from "./level-ways";
+import type { Spot } from "./level-spot";
 
-export type Spot = { x: number; y: number };
+export { within, type Spot } from "./level-spot";
+export type { Light } from "./level-lights";
 /** What can be put on a level: one of an entity that has a position, an area or a line, in a field of the level's. `key`: which field of its that is; `area`, the shape it starts as, or "" when that's still to be chosen, and nothing when it hasn't one; What's a line is drawn in the map editor instead (map-editor.ts). `what`: its one field that says what's there, and what that can be. */
 export type Tool = { field: string; is: string; name: string; key: string; area?: Shape | ""; /** What stops its area. */ stoppedBy?: string[]; /** The area it has already, all its sizes said: it only has to go somewhere. */ stamp?: Area; /** The world's templates of it, that one can be a copy of. */ copies: { id: string; name: string; area?: Shape; stamp?: Area; stoppedBy: string[] }[]; what: { key: string; label: string; choices: Choice[] } | null; /** What it says by itself: a way to another level is on this one. */ says?: HeldThing["values"]; /** It's a field of the campaign's own, not something on the level. */ own?: HeldThing };
 /** Something that's put on it: `at` is null when it has no position, so it isn't on the picture; `area` is all it takes up, when it has one, and `line` its points. */
 export type Placed = { thing: HeldThing; name: string; key: string; at: Spot | null; area?: Drawn; line?: Spot[]; /** Which of what's built on a level it is. */ built?: Built; /** Its line is open now, or it's locked. */ open?: true; locked?: true; /** The level it leads to, when it's a way to one: null while it isn't said. */ leads?: string | null; /** What stops its area, and what its line, or its area at its edge, stops now: a line nothing while it's open. */ stoppedBy?: string[]; blocks?: string[]; /** It's what the ground is here. */ ground?: true; /** It lights the level. */ light?: Light; /** It's a danger there, or what sets one off. */ danger?: "hazard" | "trigger"; /** It's the campaign's own field: `thing` is the campaign. */ own?: true };
 /** The campaign that starts on this level, and its field for the area its party starts in. */
 export type Start = { campaign: HeldThing; area: HeldBlank };
-/** How fast a light fades, its color and its effects, each when it says. */
-export type Light = { fades?: number; color?: string; effects?: Effect[]; /** It's been put out. */ off?: true };
 /** The campaign's area for this level, when it's the one its party starts on. */
 export const startOn = (campaign: WorldsOwn["campaign"], level: string): Start | null => { const its = (is: "level" | "area") => campaign?.of.blanks.find((b) => b.party === is), at = its("level"), area = its("area"); return campaign && at && area && campaign.thing.values[at.key] === level ? { campaign: campaign.thing, area } : null; };
 export type Board = { id: string; /** Which of the level's fields are only changed in the map editor, so its form is without them. */ drawn: string[]; tools: Tool[]; placed: Placed[]; /** How light the level is with no lights on, when it says. */ without: number | null; /** The color around its picture. */ background: string | null; /** Where its ways to other levels lead, and what comes here from another. */ ways: Ways };
@@ -64,5 +64,3 @@ export function boardOf(lists: HeldList[], can: Can[], level: HeldThing, url?: (
   const drawn = [...fields.filter((b) => b.of.some(there) && b.of.every((is) => !spot(of(is)) || there(is))).map((b) => b.key), ...(dark ? [dark.key] : []), ...(of(level.is)?.blanks ?? []).filter((b) => b.place === "picture" || b.place === "scale" || b.place === "background").map((b) => b.key)];
   return { id: level.id, drawn, tools, placed, without: typeof without === "number" ? without : null, background: isColor(around) ? around : null, ways };
 }
-/** A spot on a level this far across and down, to a tenth. */
-export const within = (p: Spot, across: number, down: number): Spot => { const to = (n: number, most: number) => Math.round(Math.min(Math.max(n, 0), most) * 10) / 10; return { x: to(p.x, across), y: to(p.y, down) }; };

@@ -2,7 +2,7 @@
  * The condition a thing's own field holds: one of the system's, or one drawn for that thing alone, and what each of its
  * inputs is given. A rule that reads the field gets its answer at that moment.
  */
-import type { Bundle } from "./interpreter.ts";
+import type { Asked, Bundle } from "./interpreter.ts";
 import { conditionsOf, find, gatherConditions, withCondition } from "./conditions.ts";
 
 export type Draft = Parameters<typeof withCondition>[1];
@@ -10,8 +10,7 @@ export type Input = { id: string; name: string; type: string };
 type Plain = string | number | boolean | null;
 /** As it's kept. `with`: what each input is given: a value, the id of one of World's things, or `self` for the one that has it. */
 export type HeldCondition = ({ condition: string } | { drawn: Draft }) & { with: Record<string, Plain> };
-/** As the rules have it: the condition's formula, or the words of one that's only here, and the very things it's given. `$app` is one of the app's own, by which, until it's there. */
-export type Asked = { $asks: string; $expr?: string; $name: string; with: Record<string, unknown> };
+export type { Asked } from "./interpreter.ts";
 /** What gives an input that thing itself. */
 export const SELF = "self";
 export const isCondition = (v: unknown): v is HeldCondition => !!v && typeof v === "object" && !Array.isArray(v) && ("condition" in v ? typeof v.condition === "string" : "drawn" in v && !!v.drawn && typeof v.drawn === "object") && "with" in v && !!v.with && typeof v.with === "object";

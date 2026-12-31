@@ -1,7 +1,7 @@
 import { fieldLabel } from "./field-labels";
 import type { Diagram } from "@wanderlust/contracts";
 import { lineage, writeTarget } from "@wanderlust/contracts/diagram";
-import type { Card } from "./diagram";
+import type { Card } from "./diagram-types";
 
 export type EffectDraft = NonNullable<Diagram["effects"]>[number];
 export function blankEffect(name = ""): EffectDraft {

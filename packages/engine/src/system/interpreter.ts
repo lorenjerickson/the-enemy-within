@@ -20,7 +20,8 @@ import { rounded, same, tidy } from "../numbers.ts";
 import { isPlain } from "./area.ts";
 import { feetBetween, pointAway, pointToward, positionOf } from "./position.ts";
 import { runningRules } from "./rule-graph.ts";
-import type { Asked } from "./held-conditions.ts";
+/** As the rules have it: the condition's formula, or the words of one that's only here, and the very things it's given. `$app` is one of the app's own, by which, until it's there. */
+export type Asked = { $asks: string; $expr?: string; $name: string; with: Record<string, unknown> };
 /** Something that can be asked of one of an entity: what it carries, and nothing of how it's done. */
 export type Command = { on: string; name: string; /** What it carries, in the order it was drawn. */ order: string[]; roles: Record<string, { kind: string; count: string }>; fields: Record<string, string> };
 

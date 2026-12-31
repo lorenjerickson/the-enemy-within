@@ -14,9 +14,8 @@ import { caseProblem, IF_ELSE, typeCases, typeEnums } from "./cases";
 import { editableDiagram, syncProperties } from "./properties";
 import { listWords, ONE_OF_POSITION, PRIMITIVES, setFieldType, syncFieldTypes, valueProblem } from "./field-types";
 import type { ConditionView, FilterView, FormulaView, Diagram, SystemView } from "@wanderlust/contracts";
-export type Card = Diagram["cards"][number];
-export type Row = Card["rows"][number];
-export type Wire = Diagram["wires"][number];
+import type { Card, Row, Wire } from "./diagram-types";
+export type { Card, Row, Wire } from "./diagram-types";
 export const uid = () => crypto.randomUUID();
 export const groups = ["Fields", "Relationships", "Grants", "Publishes", "Handles", "Commands"] as const;
 export function row(group: Row["group"], name: string, type = ""): Row {

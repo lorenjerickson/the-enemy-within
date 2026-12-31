@@ -1,9 +1,7 @@
 import { bounds, type Scope } from "./loop-scope";
-import type { Wire } from "./diagram";
+import type { Box, Link, Point } from "./layout-types";
 
-export type Point = { x: number; y: number };
-export type Box = Point & { id: string; width: number; height: number };
-export type Link = Pick<Wire, "id" | "source" | "target"> & { from: Point; to: Point };
+export type { Box, Link, Point } from "./layout-types";
 const right = (b: Box) => b.x + b.width;
 const bottom = (b: Box) => b.y + b.height;
 const gap = 64;

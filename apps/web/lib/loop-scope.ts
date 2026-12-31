@@ -1,5 +1,5 @@
-import type { Card, Wire } from "./diagram";
-import type { Box, Link, Point } from "./layout";
+import type { Card, Wire } from "./diagram-types";
+import type { Box, Link, Point } from "./layout-types";
 
 export type Scope = { id: string; label: string; members: Set<string> };
 

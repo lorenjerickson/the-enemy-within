@@ -4,7 +4,6 @@ import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import type { CreateHeld, HeldBlank, HeldList, HeldThing, MediaAsset, ScopeRef } from "@wanderlust/contracts";
 import { Button, Field, Input, Section, Select } from "@wanderlust/ui";
-import { asWords, nice } from "@wanderlust/engine/system/phrases";
 import { homeOf } from "../lib/held-at";
 import { addHeld, removeHeld, saveHeld, saveOwn } from "../app/holds-actions";
 import { savedAs, typedFrom, valuesFrom, type Choice, type Typed, type TypedAsk } from "../lib/held";
@@ -13,34 +12,15 @@ import { ConditionField, type Asking } from "./ConditionField";
 import type { Board } from "../lib/level-board";
 import { isShape, sizesOf } from "@wanderlust/engine/system/area";
 import { SHAPE_NAMES } from "../lib/level-areas";
-import { LevelBoard } from "./LevelBoard";
-import { MediaField } from "./MediaField";
+import { LevelBoard, type Keep } from "./LevelBoard";
+import { Control, shown, type Media } from "./HeldControl";
 import { useTokenSpace } from "./SystemLists";
 
-/** The world's media, and how something new joins it. */
-export type Media = { worldId: string; assets: MediaAsset[]; added: (a: MediaAsset) => void };
+export { Control, type Media } from "./HeldControl";
+export type { Keep } from "./LevelBoard";
+
 const LIGHT_HINTS: Record<NonNullable<HeldBlank["light"]>, string | undefined> = { fades: "From 0, an even glow, to 24, a bright middle. 8 when it’s left open.", color: undefined, on: "No puts it out. It’s on when it’s left open.", without: "With no lights on, from 0, dark, to 1, fully lit. 1 when it’s left open." };
 const EFFECT_HINTS: Partial<Record<NonNullable<HeldBlank["effect"]>, string>> = { rate: "How many times a second it changes, 0 to 20.", amount: "How much it changes, 0 to 1.", takes: "How many seconds each change takes.", steady: "Yes for a steady beat. Otherwise it’s at random." };
-const shown = (v: string) => nice(asWords(v));
-
-/** One value of a field, by its type; the empty one is nothing. */
-export function Control({ b, picks, media, value, set, ...rest }: { b: HeldBlank; picks: Choice[]; media: Media; value: string; set: (v: string) => void; id?: string; "aria-label"?: string }) {
-  if (b.type === "media") return <MediaField {...media} label={rest["aria-label"] ?? b.label} value={value} set={set} />;
-  if (b.type === "yes-no" || b.type === "choice" || b.type === "pick") return (
-    <Select {...rest} value={value} onChange={(e) => set(e.target.value)}>
-      <option value="">—</option>
-      {b.type === "yes-no" ? <><option value="yes">Yes</option><option value="no">No</option></> : b.type === "pick" ? picks.map((p) => <option key={p.id} value={p.id}>{p.name}</option>) : b.choices.map((c) => <option key={c} value={c}>{shown(c)}</option>)}
-    </Select>
-  );
-  if (b.type === "color") return (
-    <span className="flex items-center gap-2">
-      <input type="color" aria-label={`Pick ${rest["aria-label"] ?? b.label}`} className="h-9 w-12 shrink-0 cursor-pointer rounded-[6px] border border-line bg-surface-1 p-1" value={/^#[0-9a-f]{6}$/i.test(value) ? value : "#ffffff"} onChange={(e) => set(e.target.value)} />
-      <Input {...rest} type="text" placeholder="Nothing yet, or like #ffd27f" value={value} onChange={(e) => set(e.target.value)} />
-    </span>
-  );
-  return <Input {...rest} type={b.type === "number" ? "number" : "text"} step={b.type === "number" ? "any" : undefined} placeholder={b.type === "dice" ? "Like 2d6 + 1" : undefined} value={value} onChange={(e) => set(e.target.value)} />;
-}
-
 /** Going to one of the world's things, and making a new one where it lives. */
 type Ways = { /** `b`: the field it's in. A location's level opens as its map. */ open: (id: string, b?: HeldBlank) => void; make: (b: HeldBlank, under: string | null) => void };
 const newOne = (b: HeldBlank) => (b.of.length === 1 ? `New ${b.holds}` : "New…");
@@ -155,7 +135,6 @@ function about(b: HeldBlank): string | null {
   return null;
 }
 
-export type Keep = () => Promise<HeldThing | null>;
 /** One of the things a world holds, or a new one, or (with no `list`) the world itself: the fields its entity has, each by its type. Everything shown is saved. */
 export function HeldEditor({ scope, here, list, into = null, of, initial, picks, media, asking = null, pickedBy, goes = [], leaves = null, board = null, around, campaign = false }: { /** With no `list`, it's the campaign itself and not the world. */ campaign?: boolean; /** The world, or a campaign's copy of it. */ scope: ScopeRef; here: string; /** What's on a level, once it's one. */ board?: Board | null; /** What it's shown in, when it's beside something; `keep` saves it so that it can be left. */ around?: (form: ReactNode, keep: Keep) => ReactNode; list: string | null; /** Where a new one is made, when that's in a field and not in a list. */ into?: Exclude<CreateHeld["in"], string> | null; of: Pick<HeldList["can"][number], "id" | "name" | "blanks">; initial: HeldThing | null; picks: Record<string, Choice[]>; media: MediaAsset[]; /** What a condition can be, when a field holds one. */ asking?: Asking | null; /** What has this one picked. */ pickedBy: string[]; /** What else goes with it. */ goes?: string[]; /** The level it's on, when it's a way to another. */ leaves?: { id: string; name: string } | null }) {
   const router = useRouter(), confirm = useConfirm(), { unit } = useTokenSpace();

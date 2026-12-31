@@ -1,4 +1,4 @@
-import type { Card, Row } from "./diagram";
+import type { Card, Row } from "./diagram-types";
 
 // Version 1 stores the target ID in ref and collection cardinality in type.
 // Reconnecting or renaming a target must preserve the source row's cardinality.

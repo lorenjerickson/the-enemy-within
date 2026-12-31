@@ -4,8 +4,9 @@
  * the same name is that one, with all that's on it (lights-built-in.ts, structures-built-in.ts).
  */
 import type { EffectField, LightField } from "./light.ts";
-import type { PartyField } from "./start-built-in.ts";
 import type { LeadsField } from "./transitions.ts";
+/** What Campaign has a field for: the level the party starts on, or the area on it. */
+export type PartyField = "level" | "area";
 export type Type = { kind: string; id?: string; name?: string; key?: string; value?: unknown; of?: unknown };
 export type Row = { id: string; group: string; name: string; type: string; fieldType?: Type; app?: true; ref?: string; comes?: string; opens?: true; stopsArea?: true; light?: LightField; effect?: EffectField; leads?: LeadsField; ground?: true; cast?: true; party?: PartyField };
 export type Card = { id: string; name: string; kind: string; app?: string; kindOf?: string; template?: boolean; list?: string; values?: Record<string, unknown>; position: { x: number; y: number }; rows: Row[] };

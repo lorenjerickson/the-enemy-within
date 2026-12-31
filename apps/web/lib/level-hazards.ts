@@ -2,7 +2,7 @@ import type { HeldBlank, HeldList } from "@wanderlust/contracts";
 import type { Area } from "@wanderlust/engine/system/area";
 import { asWords, nice } from "@wanderlust/engine/system/phrases";
 import { type Drawn, middleOf } from "./level-areas";
-import type { Kind, Piece } from "./map-editor";
+import type { Kind, Piece } from "./map-types";
 
 /** What a hazard on a level is and what sets it off, for the map editor's Hazards layer. */
 /** Its field for what sets it off. */
