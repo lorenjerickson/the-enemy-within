@@ -1,7 +1,7 @@
 import type { HeldBlank, HeldList, HeldThing } from "@wanderlust/contracts";
 import type { Does } from "@wanderlust/engine/system/light";
 
-export const LAYERS = ["Lighting", "Hazards", "Tokens", "Structure", "Terrain", "Map", "Background"] as const;
+export const LAYERS = ["Lighting", "Hazards", "Discoveries", "Tokens", "Structure", "Terrain", "Map", "Background"] as const;
 export type Layer = (typeof LAYERS)[number];
 export type Built = NonNullable<HeldList["can"][number]["structure"]>;
 /** Something that can be drawn on the level: in which of its fields, and which field of its own is its line. `full`: there's no room for another. */

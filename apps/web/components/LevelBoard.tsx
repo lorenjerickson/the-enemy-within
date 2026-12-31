@@ -31,7 +31,7 @@ export function LevelBoard({ scope, board, chosen = null, beside, url, across, u
   const copy = tool?.copies.find((c) => c.id === from), stamp = from ? copy?.stamp : tool?.stamp;
   const [placed, setPlaced] = useState<Placed[]>(board?.placed ?? []);
   useEffect(() => { setPlaced(board?.placed ?? []); }, [board]);
-  const here = `${homeOf(scope)}/things/${board?.id}`, open = (id: string) => router.push(`${here}${placed.some((p) => p.thing.id === id && (p.line || p.light || p.token)) ? "/map" : ""}?on=${id}`);
+  const here = `${homeOf(scope)}/things/${board?.id}`, open = (id: string) => router.push(`${here}${placed.some((p) => p.thing.id === id && (p.line || p.light || p.token || p.found)) ? "/map" : ""}?on=${id}`);
   const stop = () => { setTool(null); setWhat(""); setShape(""); setFrom(""); setNote(null); };
   const place = (at: Spot | HeldValue) => tool && !busy && start(async () => {
     if (!(await keep())) return;

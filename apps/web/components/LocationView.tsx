@@ -12,13 +12,15 @@ import type { Crumb } from "../lib/locations";
 import { useConfirm } from "./Confirm";
 import { Crumbs } from "./Crumbs";
 import { HeldSetting } from "./HeldSetting";
-import { NewTitle, SavedArea, SavedTitle } from "./SavedText";
+import type { Part as Said } from "../lib/level-finds";
+import { Described } from "./Described";
+import { NewTitle, SavedTitle } from "./SavedText";
 import { useTokenSpace } from "./SystemLists";
 
 /** One of the pictures on the page: a level, or a location in this one. */
 export type Card = { id: string; name: string; url: string | null; /** How far across a level is. */ across?: number | null; /** How many levels a location has. */ levels?: number };
 /** Something written about it: the field, what that holds, and what's there. */
-export type Written = { field: string; label: string; is: string; id: string | null; parts: { key: string; label: string; value: string }[] };
+export type Written = { field: string; label: string; is: string; id: string | null; parts: (Said & { value: string })[] };
 
 /**
  * A location, and what it holds: what's written about it, its levels and the locations in it. Everything's saved as it's
@@ -63,7 +65,7 @@ export function LocationView({ scope, way, location, make, name, written, rest, 
         {first && <p className="m-0 text-small text-fg-secondary">Start with the place that holds everything else: a region, a city, or just one building.</p>}
         {note && <p role="alert" className="m-0 text-small text-danger">{note}</p>}
       </header>
-      {written.map((w) => <Part key={w.field} title={w.label}><div className="grid gap-3.5 md:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">{w.parts.map((p) => <SavedArea key={p.key} id={`${w.field}-${p.key}`} label={p.label} disabled={off} value={p.value} save={(s) => write(w, p.key, s)} />)}</div></Part>)}
+      {written.map((w) => <Part key={w.field} title={w.label}><Described id={w.field} parts={w.parts} values={Object.fromEntries(w.parts.map((p) => [p.key, p.value]))} disabled={off} save={(key, s) => write(w, key, s)} /></Part>)}
       {!!rest.length && location && <div className="grid items-start gap-3.5 md:grid-cols-3">{rest.map((b) => <HeldSetting key={b.key} id={`own-${b.key}`} b={b} library={{ worldId: scope.worldId, assets, added: (a) => setAssets((all) => [a, ...all]) }} value={location.values} set={(s) => keep(b.key, valuesFrom([b], { [b.key]: s })[b.key]!)} />)}</div>}
       {levels && <Part title="Levels"><Cards cards={levels} to={(c) => `${home}/things/${c.id}/map`} says={(c) => (c.across ? `${far(c.across, unit)} across` : c.url ? "" : "No picture yet")} more="New level" href={id ? `${home}/things/new/map?in=${id}` : null} /></Part>}
       {inner && <Part title={`Locations in ${location?.name ?? "it"}`}><Cards cards={inner} to={(c) => `${home}/locations/${c.id}`} says={(c) => (c.levels === 1 ? "1 level" : `${c.levels || "No"} levels`)} more="New location" href={id ? `${home}/locations/new?in=${id}` : null} /></Part>}

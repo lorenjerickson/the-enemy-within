@@ -9,11 +9,13 @@ import type { LeadsField } from "./transitions.ts";
 export type PartyField = "level" | "area";
 /** What a creature has its token in, and on a token where it is and its picture; and on a character, who controls it. On World, those that copies are made from. */
 export type TokenField = "token" | "position" | "art" | "control" | "from";
+/** On a placement what's there and where; on that, what's said about it, how much it is and of what; on what's said, who it's for. On World, the items that copies are made from. */
+export type FindField = "thing" | "position" | "description" | "public" | "private" | "revealed" | "value" | "type" | "from";
 export type Type = { kind: string; id?: string; name?: string; key?: string; value?: unknown; of?: unknown };
-export type Row = { id: string; group: string; name: string; type: string; fieldType?: Type; app?: true; ref?: string; comes?: string; opens?: true; stopsArea?: true; light?: LightField; effect?: EffectField; leads?: LeadsField; ground?: true; cast?: true; party?: PartyField; token?: TokenField };
+export type Row = { id: string; group: string; name: string; type: string; fieldType?: Type; app?: true; ref?: string; comes?: string; opens?: true; stopsArea?: true; light?: LightField; effect?: EffectField; leads?: LeadsField; ground?: true; cast?: true; party?: PartyField; token?: TokenField; find?: FindField };
 export type Card = { id: string; name: string; kind: string; app?: string; kindOf?: string; template?: boolean; list?: string; values?: Record<string, unknown>; position: { x: number; y: number }; rows: Row[] };
 /** A field the engine reads. `had`: what else one that was drawn for it could be called; `starts`: what it starts as when it wasn't drawn. */
-export type Reads = { id: string; name: string; is: { type: string; fieldType: Type }; had?: RegExp; marks?: Pick<Row, "light" | "effect" | "opens" | "stopsArea" | "leads" | "ground" | "cast" | "party" | "token">; starts?: Record<string, unknown> };
+export type Reads = { id: string; name: string; is: { type: string; fieldType: Type }; had?: RegExp; marks?: Pick<Row, "light" | "effect" | "opens" | "stopsArea" | "leads" | "ground" | "cast" | "party" | "token" | "find">; starts?: Record<string, unknown> };
 
 const plain = (s: string) => s.trim().toLowerCase(), bare = (s: string) => plain(s).replace(/[^a-z]/g, "");
 const isField = (r: Row) => ["Fields", "Attributes", "Relationships"].includes(r.group);

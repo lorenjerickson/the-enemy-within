@@ -13,6 +13,7 @@ import { cornersOf, dragged, drawnIn, gripsOf, kept, middleOf, pulled, SHAPE_NAM
 import { within, type Spot } from "../lib/level-board";
 import { areaWords, broughtTo, colorOf, hazardWords, sortOf, typeIn } from "../lib/level-hazards";
 import { areaOf, effectIn, lightAt, lightIn, lightWords, partsOf } from "../lib/level-lights";
+import type { Finds } from "../lib/level-finds";
 import { nameOf, type Cast } from "../lib/level-tokens";
 import { lookOf, terrainWords } from "../lib/level-terrain";
 import { bent, shifted, snapped } from "../lib/level-lines";
@@ -35,12 +36,13 @@ import { DropPicture, MapSettings, TokenGuide, useGetting } from "./MapLayer";
 import { MediaField } from "./MediaField";
 import { StructureMark, toneOf } from "./StructureMark";
 import { Ground, GroundHold } from "./TerrainLayer";
+import { FindMark, FindSettings, useFinds, type Adding } from "./FindLayer";
 import { TokenMark, TokenSettings, useTokens } from "./TokenLayer";
 import { useTokenSpace } from "./SystemLists";
 import { useLive } from "./useLive";
 import { useMapView, ZoomControls } from "./MapView";
 
-type Drag = { x: number; y: number; from: Spot; moved: boolean } & ({ kind: "pan" } | { kind: "press"; on: string | null } | { kind: "move"; key: string } | { kind: "grip"; key: string; grip: string } | { kind: "draw"; start: Spot; on: string | null } | { kind: "guide"; does: "move" | "size" } | { kind: "token"; key: string } | { kind: "put" } | { kind: "start"; start: Spot });
+type Drag = { x: number; y: number; from: Spot; moved: boolean } & ({ kind: "pan" } | { kind: "press"; on: string | null } | { kind: "move"; key: string } | { kind: "grip"; key: string; grip: string } | { kind: "draw"; start: Spot; on: string | null } | { kind: "guide"; does: "move" | "size" } | { kind: "token"; key: string } | { kind: "find"; key: string } | { kind: "put" } | { kind: "start"; start: Spot });
 /** Which layer something on the level is in, when it isn't a structure. What only has a spot there is something to find: whoever's there has a token. */
 const layerOf = (m: Mark): Layer | null => (m.light ? "Lighting" : m.ground ? "Terrain" : m.area && !m.trigger ? "Hazards" : null);
 /** Where one is: its line or its area. */
@@ -58,17 +60,17 @@ const CHECK = "h-4 w-4 accent-amber";
  * A level's map, edited where it's seen (Loren, 2026-12-30: "I want the original Layers approach back"). The layers are on the left,
  * docked like the rest of the app's side panels;
  * the chosen one's tools and what's in it are on the right. A tool stays on until it's put away, everything is saved as it's
- * done, and nothing leaves the map. Structure, Lighting, Hazards, Terrain, Tokens, Map and Background are here; the other layers say where theirs are until they are too.
+ * done, and nothing leaves the map. What a designer puts on a level in some other way is only shown.
  */
-export function LevelMapEditor({ scope, level, area, way, picture: givenPicture, across: givenAcross, background: givenBackdrop, without: givenDark, kinds, parts: partKinds, pieces: given, others: givenOthers, lands, ways, leadsTo, newLevel, media, chosen, cast, start: givenStart, live }: {
+export function LevelMapEditor({ scope, level, area, way, picture: givenPicture, across: givenAcross, background: givenBackdrop, without: givenDark, kinds, parts: partKinds, pieces: given, others: givenOthers, lands, ways, leadsTo, newLevel, media, chosen, cast, finds: givenFinds, start: givenStart, live }: {
   scope: ScopeRef; /** Where changes made somewhere else are heard. */ live: string; level: { id: string; name: string; named: string | null }; /** Whose it is, and the way to it. */ area: Area; way: Crumb[]; /** The level's field for its picture, and which that is now. */ picture: { key: string; id: string | null }; /** How far across that is; 0 before anyone's said. */ across: number; /** The level's field for the color around that, and what it is now; nothing in a system that nobody has opened since the app had it. */ background: { key: string; value: string | null } | null; /** The level's field for how light it is with no lights on, and what that is now. */ without: { key: string; label: string; value: number | null } | null;
   kinds: Kind[]; /** What can be done to a light, and what can set a hazard off. */ parts: Kind[]; pieces: Piece[]; /** What else is on it, which its own layers don't change here yet. */ others: Mark[]; lands: Coming[]; ways: Way[];
-  /** The levels a way can lead to, and where a new one goes. */ leadsTo: Choice[]; newLevel: NewLevel | null; media: MediaAsset[]; chosen: string | null; /** Who's on it, and who can be. */ cast: Cast; /** Where a campaign's party starts: the area when it's on this level, or else which level that is. */ start: { area: Drawn | null; elsewhere: string | null } | null;
+  /** The levels a way can lead to, and where a new one goes. */ leadsTo: Choice[]; newLevel: NewLevel | null; media: MediaAsset[]; chosen: string | null; /** Who's on it, and who can be. */ cast: Cast; /** What there is to find on it, and what can be. */ finds: Finds | null; /** Where a campaign's party starts: the area when it's on this level, or else which level that is. */ start: { area: Drawn | null; elsewhere: string | null } | null;
 }) {
   const router = useRouter(), { unit, space } = useTokenSpace();
   const kind = useMemo(() => new Map([...partKinds, ...kinds].map((k) => [k.is, k])), [kinds, partKinds]), of = (p: Piece) => kind.get(p.is)!;
   const [pieces, setPieces] = useState(given), now = useRef(given), [note, setNote] = useState<string | null>(null);
-  const [layer, setLayer] = useState<Layer | null>(() => { const p = chosen && given.find((x) => x.key === chosen); return p ? of(p).layer : chosen === "start" || cast.here.some((t) => t.key === chosen) ? "Tokens" : givenPicture.id ? null : "Map"; }), [hidden, setHidden] = useState<ReadonlySet<Layer>>(new Set()), [tool, setTool] = useState<string | null>(null), [copy, setCopy] = useState(""), [sel, choose] = useState<string | null>(() => given.find((x) => x.key === chosen)?.in ?? chosen), [clearing, setClearing] = useState(false), [query, setQuery] = useState("");
+  const [layer, setLayer] = useState<Layer | null>(() => { const p = chosen && given.find((x) => x.key === chosen); return p ? of(p).layer : chosen === "start" || cast.here.some((t) => t.key === chosen) ? "Tokens" : givenFinds?.here.some((f) => f.key === chosen) ? "Discoveries" : givenPicture.id ? null : "Map"; }), [hidden, setHidden] = useState<ReadonlySet<Layer>>(new Set()), [tool, setTool] = useState<string | null>(null), [copy, setCopy] = useState(""), [sel, choose] = useState<string | null>(() => given.find((x) => x.key === chosen)?.in ?? chosen), [clearing, setClearing] = useState(false), [query, setQuery] = useState("");
   const [drag, setDrag] = useState<Drag | null>(null), [place, setPlace] = useState<Place | null>(null), [areaIs, setAreaIs] = useState<string | null>(null), [ground, setGround] = useState<string | null>(null), [part, openPart] = useState<string | null>(() => (given.find((x) => x.key === chosen)?.in ? chosen : null)), [aim, setAim] = useState<Shape | null>(null), [dark, setDark] = useState(givenDark?.value ?? 1), last = useRef<string | null>(null);
 
   // The picture, and how far across it is: what was last saved, and what the token on it says while that's being changed.
@@ -79,12 +81,12 @@ export function LevelMapEditor({ scope, level, area, way, picture: givenPicture,
   /** Chooses one: a light, a hazard, a line; and of a hazard, which of its triggers is open, whose area `aim` is being drawn as. */
   const setSel = (key: string | null, its: string | null = null) => { choose(key); openPart(its); setAim(null); };
 
-  const [offer, setOffer] = useState<string | null>(null), [ghostAt, setGhostAt] = useState<Spot | null>(null), [begin, setBegin] = useState(givenStart), [starting, setStarting] = useState<Shape | null>(null);
+  const [offer, setOffer] = useState<string | null>(null), [ghostAt, setGhostAt] = useState<Spot | null>(null), [begin, setBegin] = useState(givenStart), [starting, setStarting] = useState<Shape | null>(null), [adding, setAdding] = useState<Adding | null>(null), [justPut, setJustPut] = useState<string | null>(null);
 
   // What's here is what's true; it's saved behind, one thing after another, in the order it was done.
   const tail = useRef(Promise.resolve()), waiting = useRef(0), rest = useRef<ReturnType<typeof setTimeout>>(undefined), timers = useRef(new Map<string, ReturnType<typeof setTimeout>>()), seen = useRef(new Set(given.map((p) => p.key))), removed = useRef(new Set<string>());
   /** Shows what else changed, once nothing is on its way: a refresh in between would hold up what's being saved. */
-  const fresh = () => { clearTimeout(rest.current); rest.current = setTimeout(() => { if (!waiting.current && !timers.current.size && !tokens.waiting()) router.refresh(); }, 1000); };
+  const fresh = () => { clearTimeout(rest.current); rest.current = setTimeout(() => { if (!waiting.current && !timers.current.size && !tokens.waiting() && !finds.waiting()) router.refresh(); }, 1000); };
   useLive(live, scope, fresh);
   useEffect(() => () => clearTimeout(rest.current), []);
   const update = (to: (all: Piece[]) => Piece[]) => setPieces((now.current = to(now.current)));
@@ -93,7 +95,7 @@ export function LevelMapEditor({ scope, level, area, way, picture: givenPicture,
     waiting.current++;
     tail.current = tail.current.then(does).catch(() => setNote("That wasn’t saved. Check your connection, then try again.")).finally(() => { waiting.current--; fresh(); });
   };
-  const tokens = useTokens({ scope, level: level.id, cast, idle: () => !waiting.current, queue, note: setNote });
+  const tokens = useTokens({ scope, level: level.id, cast, idle: () => !waiting.current, queue, note: setNote }), finds = useFinds({ scope, level: level.id, finds: givenFinds, idle: () => !waiting.current, queue, note: setNote });
   /** Where the campaign's party starts, or nowhere on it. */
   const startIn = (area: Drawn | null) => {
     const was = begin;
@@ -225,6 +227,7 @@ export function LevelMapEditor({ scope, level, area, way, picture: givenPicture,
     // What's still being typed for something on it is saved first, where it is now.
     for (const key of [...timers.current.keys()]) if (find(key)) save(key);
     tokens.flush();
+    finds.flush();
     queue(async () => {
       const r = await scaleLevel(scope, level.id, to).catch(() => ({ ok: false as const, message: "The scale wasn’t saved. Check your connection, then try again." }));
       setTrial((now) => (now === to ? null : now));
@@ -232,6 +235,7 @@ export function LevelMapEditor({ scope, level, area, way, picture: givenPicture,
       const is = new Map(r.value.map((t) => [t.id, t]));
       setMeasured(to);
       tokens.measured(is);
+      finds.measured(is);
       setBegin((b) => b && { ...b, area: b.area && broughtAlong({ id: "", name: "", at: b.area, area: b.area }, to / measured).area! });
       update((all) => all.map((p) => { const t = p.thing && is.get(p.thing.id); return t ? { ...p, thing: t, values: t.values } : p; }));
     });
@@ -252,7 +256,7 @@ export function LevelMapEditor({ scope, level, area, way, picture: givenPicture,
     }), ...here.filter((g) => !at.has(g.key))]);
   }, [given]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const leaving = (e: BeforeUnloadEvent) => { if (waiting.current || timers.current.size || tokens.waiting()) e.preventDefault(); };
+    const leaving = (e: BeforeUnloadEvent) => { if (waiting.current || timers.current.size || tokens.waiting() || finds.waiting()) e.preventDefault(); };
     window.addEventListener("beforeunload", leaving);
     return () => window.removeEventListener("beforeunload", leaving);
   }, []);
@@ -271,7 +275,7 @@ export function LevelMapEditor({ scope, level, area, way, picture: givenPicture,
   const perUnit = wide * view.zoom, px = perUnit ? 1 / perUnit : 0, /** How much farther across it is than it's drawn, while the token says so. */ more = (trial ?? W) / W, bar = perUnit ? roundLength((140 / perUnit) * more) : null;
   const token = { x: guide.x * W, y: guide.y * H }, mapping = layer === "Map" && !!url;
 
-  const here = layer && (HERE[layer] || layer === "Tokens") && !hidden.has(layer) ? layer : null, structures = here === "Structure", lighting = here === "Lighting", hazards = here === "Hazards", terrain = here === "Terrain", casting = here === "Tokens", putting = casting ? tokens.offers.find((o) => o.id === offer) : undefined, areas = lighting || hazards || terrain, picked = pieces.find((p) => p.key === (part ?? sel)) ?? null;
+  const here = layer && (HERE[layer] || layer === "Tokens" || layer === "Discoveries") && !hidden.has(layer) ? layer : null, structures = here === "Structure", lighting = here === "Lighting", hazards = here === "Hazards", terrain = here === "Terrain", casting = here === "Tokens", finding = here === "Discoveries", laying = finding ? adding?.what ?? null : null, putting = casting ? tokens.offers.find((o) => o.id === offer) : undefined, areas = lighting || hazards || terrain, picked = pieces.find((p) => p.key === (part ?? sel)) ?? null;
   const tools = kinds.filter((k) => k.layer === layer), areaKind = tools.find((k) => k.area && k.is === areaIs) ?? tools.find((k) => k.area) ?? null;
   const shape = areas && isShape(tool) ? tool : hazards && part ? aim : null, drawing = shape ? (tool ? areaKind : picked && of(picked)) : tool && structures ? kind.get(tool) ?? null : null;
   const spot = (e: { clientX: number; clientY: number }): Spot => { const m = svg.current?.getScreenCTM(), p = m ? new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()) : { x: 0, y: 0 }; return { x: p.x, y: p.y }; };
@@ -318,7 +322,7 @@ export function LevelMapEditor({ scope, level, area, way, picture: givenPicture,
   /** What's being drawn or changed, as it is with the pointer here. */
   const reshaped = (d: Drag, e: PointerEvent): Place | null => {
     const p = spot(e);
-    if (d.kind === "token") { const t = tokens.find(d.key); return t ? { at: inside({ x: t.at.x + p.x - d.from.x, y: t.at.y + p.y - d.from.y }) } : null; }
+    if (d.kind === "token" || d.kind === "find") { const t = (d.kind === "token" ? tokens : finds).find(d.key); return t ? { at: inside({ x: t.at.x + p.x - d.from.x, y: t.at.y + p.y - d.from.y }) } : null; }
     if (d.kind === "start") { const area = starting && dragged(starting, d.start, inside(p)); return area ? { area } : null; }
     if (d.kind === "draw" && shape) { const area = dragged(shape, d.start, inside(p)); return area && { area }; }
     if (d.kind === "draw" && drawing) return { line: [d.start, settle(p, drawing, d.start, e.shiftKey)] };
@@ -332,6 +336,15 @@ export function LevelMapEditor({ scope, level, area, way, picture: givenPicture,
   };
   /** Chooses what was clicked: a trigger is opened under its hazard. */
   const pick = (p: Piece) => { if (p.in) return setSel(ownerOf(p)?.key ?? null, p.key); if (of(p).area) last.current = p.key; setSel(p.key); };
+  /** Puts what's chosen there; it's what's open from then on, to say what it is. */
+  const lay = (at: Spot) => { const k = finds.place(laying!, at); setAdding(null); setGhostAt(null); setSel(k); setJustPut(k); };
+  // Wherever they are, Esc is the way out of putting something down.
+  useEffect(() => {
+    if (!adding) return;
+    const out = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape") { setAdding(null); setGhostAt(null); } };
+    window.addEventListener("keydown", out);
+    return () => window.removeEventListener("keydown", out);
+  }, [adding]);
   const down = (e: PointerEvent<SVGSVGElement>) => {
     svg.current?.setPointerCapture(e.pointerId);
     const at = { x: e.clientX, y: e.clientY, from: spot(e), moved: false }, on = (e.target as Element).closest("[data-piece]")?.getAttribute("data-piece") ?? null, grip = (e.target as Element).closest("[data-grip]")?.getAttribute("data-grip");
@@ -343,7 +356,9 @@ export function LevelMapEditor({ scope, level, area, way, picture: givenPicture,
     if (does === "move" || does === "size") return setDrag({ ...at, kind: "guide", does });
     const who = casting && !starting && (e.target as Element).closest("[data-token]")?.getAttribute("data-token");
     if (casting && starting) return setDrag({ ...at, kind: "start", start: inside(at.from) });
-    if (putting) return setDrag({ ...at, kind: "put" });
+    if (putting || laying) return setDrag({ ...at, kind: "put" });
+    const thing = finding && (e.target as Element).closest("[data-find]")?.getAttribute("data-find");
+    if (thing) return setDrag({ ...at, kind: "find", key: thing });
     if (who) return setDrag({ ...at, kind: "token", key: who });
     if (drawing && !drawing.full) return setDrag({ ...at, kind: "draw", start: shape ? inside(at.from) : settle(at.from, drawing, null, false), on });
     setDrag(here && on && (on === sel || (areas && !terrain)) ? { ...at, kind: "move", key: on } : { ...at, kind: "press", on: here ? on : null });
@@ -355,7 +370,7 @@ export function LevelMapEditor({ scope, level, area, way, picture: givenPicture,
     setDrag({ ...d, from: p, moved: true });
   };
   const over = (e: PointerEvent<SVGSVGElement>) => {
-    if (putting) setGhostAt(inside(spot(e)));
+    if (putting || laying) setGhostAt(inside(spot(e)));
     if (!drag || (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4)) return;
     if (drag.kind === "pan" || drag.kind === "press" || drag.kind === "put") { view.panBy(e.clientX - drag.x, e.clientY - drag.y); return setDrag({ ...drag, x: e.clientX, y: e.clientY, moved: true }); }
     if (!drag.moved) setDrag({ ...drag, moved: true });
@@ -367,7 +382,8 @@ export function LevelMapEditor({ scope, level, area, way, picture: givenPicture,
     setDrag(null);
     setPlace(null);
     if (!d || d.kind === "pan") return;
-    if (d.kind === "put") { if (!d.moved && putting) tokens.place(putting, inside(d.from)); return; }
+    if (d.kind === "put") { if (!d.moved && laying) lay(inside(d.from)); else if (!d.moved && putting) tokens.place(putting, inside(d.from)); return; }
+    if (d.kind === "find") { if (to && "at" in to) finds.move(d.key, to.at); setJustPut(null); return setSel(d.key); }
     if (d.kind === "token") { if (to && "at" in to) tokens.move(d.key, to.at); return setSel(d.key); }
     if (d.kind === "start") { if (starting && (area || !d.moved)) startIn(area ?? lightAt(starting, d.start, space, undefined)); return; }
     if (d.kind === "guide") { if (d.moved && d.does === "size" && trial) measure(trial); return; }
@@ -388,15 +404,16 @@ export function LevelMapEditor({ scope, level, area, way, picture: givenPicture,
     else setSel(null);
   };
   const key = (e: KeyboardEvent<SVGSVGElement>) => {
-    const step = e.shiftKey ? 200 : 60, by = e.shiftKey ? 5 : 1, piece = here && picked && !drawing ? picked : null, who = casting && sel && !putting && !starting ? tokens.find(sel) : undefined;
+    const step = e.shiftKey ? 200 : 60, by = e.shiftKey ? 5 : 1, piece = here && picked && !drawing ? picked : null, who = casting && sel && !putting && !starting ? tokens.find(sel) : undefined, thing = finding && sel && !laying ? finds.find(sel) : undefined;
     const nudge = (x: number, y: number) => { const k = of(piece!), l = lineOf(k, piece!), a = shownArea(piece!); if (a) return change(piece!.key, { ...piece!.values, [k.line]: kept({ ...a, ...inside({ x: a.x + x, y: a.y + y }) }) }); if (l) change(piece!.key, { ...piece!.values, [k.line]: { points: goesIn(k) ? slid(l, { x, y }, walls(piece!.key), 0.2, W, H) : shifted(l, { x, y }, W, H) } }); };
-    const go = (x: number, y: number) => () => (who ? tokens.move(who.key, inside({ x: who.at.x + x * by, y: who.at.y + y * by })) : piece ? nudge(x * by, y * by) : view.panBy(-x * step, -y * step));
+    const go = (x: number, y: number) => () => (who ? tokens.move(who.key, inside({ x: who.at.x + x * by, y: who.at.y + y * by })) : thing ? finds.move(thing.key, inside({ x: thing.at.x + x * by, y: thing.at.y + y * by })) : piece ? nudge(x * by, y * by) : view.panBy(-x * step, -y * step));
     const keys: Record<string, () => void> = {
       "+": () => view.zoomBy(1.25), "=": () => view.zoomBy(1.25), "-": () => view.zoomBy(1 / 1.25), "0": view.fit, ArrowLeft: go(-1, 0), ArrowRight: go(1, 0), ArrowUp: go(0, -1), ArrowDown: go(0, 1),
-      Escape: () => { if (picking) setPicking(false); else if (drag) { if (drag.kind === "guide") setTrial(null); setDrag(null); setPlace(null); } else if (starting) setStarting(null); else if (offer) setOffer(null); else if (aim) setAim(null); else if (part) openPart(null); else if (sel) setSel(null); else setTool(null); },
+      Escape: () => { if (picking) setPicking(false); else if (drag) { if (drag.kind === "guide") setTrial(null); setDrag(null); setPlace(null); } else if (starting) setStarting(null); else if (offer) setOffer(null); else if (adding) setAdding(null); else if (aim) setAim(null); else if (part) openPart(null); else if (sel) setSel(null); else setTool(null); },
       ...(piece ? { Delete: () => remove(piece.key), Backspace: () => remove(piece.key) } : {}),
       ...(who ? { Delete: () => { setSel(null); tokens.off([who.key]); }, Backspace: () => { setSel(null); tokens.off([who.key]); } } : {}),
-      ...(putting || (casting && starting) ? { Enter: () => { const [x, y, w, h] = view.viewBox.split(" ").map(Number) as [number, number, number, number], mid = inside({ x: x + w / 2, y: y + h / 2 }); if (starting) return startIn(lightAt(starting, mid, space, undefined)); tokens.place(putting!, mid); } } : {}),
+      ...(thing ? { Delete: () => { setSel(null); finds.off([thing.key]); }, Backspace: () => { setSel(null); finds.off([thing.key]); } } : {}),
+      ...(laying || putting || (casting && starting) ? { Enter: () => { const [x, y, w, h] = view.viewBox.split(" ").map(Number) as [number, number, number, number], mid = inside({ x: x + w / 2, y: y + h / 2 }); if (laying) return lay(mid); if (starting) return startIn(lightAt(starting, mid, space, undefined)); tokens.place(putting!, mid); } } : {}),
       // In the middle of what's shown; it's chosen, so the arrows move it from there.
       ...(drawing && !drawing.full ? { Enter: () => { const [x, y, w, h] = view.viewBox.split(" ").map(Number) as [number, number, number, number], mid = { x: x + w / 2, y: y + h / 2 }; if (aim && !tool) return aimed(inside(mid)); if (shape) { setSel(addArea(drawing, inside(mid))); return setTool(null); } const a = settle(mid, drawing, null, false), k = add(drawing, startsAs(drawing, level.id, [a, settle({ x: a.x + w / 10, y: a.y }, drawing, a, false)])); setTool(null); setSel(k); } } : {}),
     }, does = keys[e.key];
@@ -425,7 +442,7 @@ export function LevelMapEditor({ scope, level, area, way, picture: givenPicture,
   const held = areas && !drawing && picked && of(picked).area ? { key: picked.key, area: areaNow(picked) } : null;
   // Worked out again only when how something's lit has changed, and not as a name is typed.
   const litNow = JSON.stringify(lamps.flatMap((l) => (l.area && l.light && !l.light.off ? [{ ...l.light, off: undefined, id: l.key, area: l.area, cut: cutOff(l.area, l.stops, marks) }] : []))), lights = useMemo(() => JSON.parse(litNow) as Parameters<typeof LevelLight>[0]["lights"], [litNow]);
-  const count = (l: Layer) => (l === "Tokens" ? tokens.here.length : HERE[l] ? pieces.filter((p) => !p.in && of(p).layer === l).length : others.filter((m) => layerOf(m) === l).length), says = layer ? HERE[layer] : undefined, mine = pieces.filter((p) => !p.in && of(p).layer === layer);
+  const count = (l: Layer) => (l === "Tokens" ? tokens.here.length : l === "Discoveries" ? finds.here.length : HERE[l] ? pieces.filter((p) => !p.in && of(p).layer === l).length : others.filter((m) => layerOf(m) === l).length), says = layer ? HERE[layer] : undefined, mine = pieces.filter((p) => !p.in && of(p).layer === layer);
   const middle = ghost && { x: (ghost[0]!.x + ghost[1]!.x) / 2, y: (ghost[0]!.y + ghost[1]!.y) / 2 };
 
   /** The starting area, as it's drawn or as it is. */
@@ -435,7 +452,7 @@ export function LevelMapEditor({ scope, level, area, way, picture: givenPicture,
     <div className="relative h-full min-h-[560px] overflow-hidden bg-map-ground" style={backdrop && !hidden.has("Background") ? { background: inTheDark(backdrop, hidden.has("Lighting") ? 1 : dark) } : undefined}>
       <svg ref={svg} viewBox={view.viewBox} preserveAspectRatio="xMidYMid meet" role="application" tabIndex={0} onKeyDown={key} onPointerDown={down} onPointerMove={over} onPointerUp={up} onPointerLeave={() => setGhostAt(null)} onPointerCancel={() => { if (drag?.kind === "guide" && drag.does === "size") setTrial(null); setDrag(null); setPlace(null); }} onContextMenu={(e) => e.preventDefault()}
         aria-label={`The map of ${level.name}. Scroll or press plus and minus to zoom, drag with the right button or use the arrows to pan, 0 for the whole map.${drawing ? ` ${shape ? "Click or drag to add" : "Drag to draw"} a ${kindName(drawing).toLowerCase()}, or press Enter for one in the middle.` : ""}`}
-        style={url ? undefined : { visibility: "hidden" }} className={`absolute bottom-0 left-[224px] top-[98px] h-[calc(100%-98px)] touch-none select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber ${layer ? "w-[calc(100%-544px)]" : "w-[calc(100%-224px)]"} ${drawing || picking || starting || putting ? "cursor-crosshair" : "cursor-grab active:cursor-grabbing"}`}>
+        style={url ? undefined : { visibility: "hidden" }} className={`absolute bottom-0 left-[224px] top-[98px] h-[calc(100%-98px)] touch-none select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber ${layer ? "w-[calc(100%-544px)]" : "w-[calc(100%-224px)]"} ${drawing || picking || starting || putting || laying ? "cursor-crosshair" : "cursor-grab active:cursor-grabbing"}`}>
         {image && backdrop && !hidden.has("Background") && <rect width={W} height={H} fill={backdrop} />}
         {image && !hidden.has("Map") && <image href={url!} width={W} height={H} preserveAspectRatio="none" />}
         {image && !hidden.has("Lighting") && <LevelLight lights={lights} without={dark} width={W} height={H} />}
@@ -485,6 +502,11 @@ export function LevelMapEditor({ scope, level, area, way, picture: givenPicture,
             <title>{calledIn(k, p)}</title><GroundHold area={area} name={own || asGround(p)} px={px} />
             {p.key === sel && <g className="pointer-events-none" strokeDasharray={`${8 * px} ${6 * px}`}><Outline area={area} px={px * 0.7} color="#ffc400" className="fill-none" /></g>}
           </g>); })}
+        {image && !!px && !hidden.has("Discoveries") && <>
+          {[...finds.here.filter((f) => f.key !== sel), ...finds.here.filter((f) => f.key === sel)].map((f) => (
+            <g key={f.key} data-find={f.key} className={!finding || laying ? "pointer-events-none" : "cursor-pointer"}><title>{finds.called(f)}</title><FindMark at={drag?.kind === "find" && drag.key === f.key && place && "at" in place ? place.at : f.at} sort={finds.kind(f.is)!.sort} name={finds.called(f)} px={px} on={finding && f.key === sel} /></g>))}
+          {laying && ghostAt && <g className="pointer-events-none"><FindMark at={ghostAt} sort={adding!.sort} name={"thing" in laying ? laying.name : nice(asWords(laying.name))} px={px} faint /></g>}
+        </>}
         {image && !!px && !hidden.has("Tokens") && <>
           {begun && <g data-start="" className="pointer-events-none"><Outline area={begun} px={px} color="#6fbf8f" className="fill-none" /><text transform={`translate(${middleOf(begun).x} ${middleOf(begun).y}) scale(${px})`} textAnchor="middle" fontSize={12} fontWeight={600} strokeWidth={4} strokeLinejoin="round" style={{ paintOrder: "stroke" }} className="fill-fg stroke-surface-1">Starting area</text></g>}
           {[...tokens.here.filter((t) => t.key !== sel), ...tokens.here.filter((t) => t.key === sel)].map((t) => { const name = nameOf(tokens.kin(t.is), t.values); return (
@@ -500,14 +522,15 @@ export function LevelMapEditor({ scope, level, area, way, picture: givenPicture,
       {bar && image && <div className="pointer-events-none absolute bottom-5 left-[244px] rounded-[6px] bg-surface-1/95 px-2 py-1.5 text-small text-fg"><div aria-hidden="true" className="mb-1 h-1.5 border-x border-b border-fg" style={{ width: (bar * perUnit) / more }} />{far(bar, unit)}</div>}
 
       <LevelSide area={area} layer={layer} hidden={hidden} count={count} toggle={(l) => setHidden((h) => { const n = new Set(h); if (!n.delete(l)) n.add(l); return n; })}
-        open={(l) => { setLayer(layer === l ? null : l); setTool(null); setPicking(false); setNote(null); setSel(null); setClearing(false); setQuery(""); setCopy(""); setAreaIs(null); setOffer(null); setGhostAt(null); setStarting(null); }} />
+        open={(l) => { setLayer(layer === l ? null : l); setTool(null); setPicking(false); setNote(null); setSel(null); setClearing(false); setQuery(""); setCopy(""); setAreaIs(null); setOffer(null); setGhostAt(null); setStarting(null); setAdding(null); setJustPut(null); }} />
       <LevelHead way={way} wide={!layer}><LevelName scope={scope} level={level} way={way} settled={() => tail.current} problem={setNote} save={(name) => queue(async () => { const r = await saveField(scope, level.id, level.named!, name); if (!r.ok) setNote(r.message); })} /></LevelHead>
 
       {layer && (
         <aside aria-label={layer} className="absolute inset-y-0 right-0 flex w-80 flex-col overflow-hidden border-l border-line-subtle bg-surface-1">
-          <h2 className="m-0 px-4 pb-3 pt-3 text-heading text-fg">{layer}</h2>
-          {layer === "Map" ? <MapSettings getting={getting} pictures={assets.filter((a) => a.kind === "image")} picture={picture} choose={(a) => show(a.id)} clear={() => show(null)} across={trial ?? W} image={image} space={space} unit={unit} measure={measure} note={note} /> : layer === "Background" ? givenBackdrop ? <BackgroundSettings color={backdrop} set={tint} picking={picking} pick={url ? (on) => { setPicking(on); setNote(null); } : undefined} note={note} /> : <p className="m-0 px-4 text-small text-fg-secondary">This world’s system has no background color for a level yet. Open the system once, and it does.</p> : layer === "Tokens" && url ? <TokenSettings tokens={tokens} sel={sel} pick={(k) => { setSel(k); setOffer(null); setStarting(null); }} offer={offer} choose={(id) => { setOffer(id); setSel(null); setStarting(null); setHidden((h) => { const n = new Set(h); n.delete("Tokens"); return n; }); }} campaign={!!scope.campaignId} level={level.id} assets={assets} added={(a) => setAssets((all) => [a, ...all])} worldId={scope.worldId} home={homeOf(scope)} note={note}
-            start={begin && { drawn: !!begin.area, elsewhere: begin.elsewhere, tool: starting, draw: (s) => { setStarting(starting === s ? null : s); setOffer(null); setSel(null); setHidden((h) => { const n = new Set(h); n.delete("Tokens"); return n; }); }, remove: () => startIn(null) }} /> : !url && (says || layer === "Tokens") ? <p className="m-0 px-4 text-small text-fg-secondary">This level has no picture to work on yet. Drop one here, or choose one in the Map layer.</p> : !says ? null : <>
+          {(layer !== "Discoveries" || !url) && <h2 className="m-0 px-4 pb-3 pt-3 text-heading text-fg">{layer}</h2>}
+          {layer === "Discoveries" && url ? <FindSettings finds={finds} sel={sel} pick={(k) => { setSel(k); setAdding(null); setJustPut(null); setNote(null); }} adding={adding} add={(w) => { setAdding(w); setGhostAt(null); setSel(null); setNote(null); setHidden((h) => { const n = new Set(h); n.delete("Discoveries"); return n; }); }} campaign={!!scope.campaignId} level={level.id} library={{ worldId: scope.worldId, assets, added: (a) => setAssets((all) => [a, ...all]) }} home={homeOf(scope)} fresh={justPut} note={note} />
+            : layer === "Map" ? <MapSettings getting={getting} pictures={assets.filter((a) => a.kind === "image")} picture={picture} choose={(a) => show(a.id)} clear={() => show(null)} across={trial ?? W} image={image} space={space} unit={unit} measure={measure} note={note} /> : layer === "Background" ? givenBackdrop ? <BackgroundSettings color={backdrop} set={tint} picking={picking} pick={url ? (on) => { setPicking(on); setNote(null); } : undefined} note={note} /> : <p className="m-0 px-4 text-small text-fg-secondary">This world’s system has no background color for a level yet. Open the system once, and it does.</p> : layer === "Tokens" && url ? <TokenSettings tokens={tokens} sel={sel} pick={(k) => { setSel(k); setOffer(null); setStarting(null); }} offer={offer} choose={(id) => { setOffer(id); setSel(null); setStarting(null); setHidden((h) => { const n = new Set(h); n.delete("Tokens"); return n; }); }} campaign={!!scope.campaignId} level={level.id} assets={assets} added={(a) => setAssets((all) => [a, ...all])} worldId={scope.worldId} home={homeOf(scope)} note={note}
+            start={begin && { drawn: !!begin.area, elsewhere: begin.elsewhere, tool: starting, draw: (s) => { setStarting(starting === s ? null : s); setOffer(null); setSel(null); setHidden((h) => { const n = new Set(h); n.delete("Tokens"); return n; }); }, remove: () => startIn(null) }} /> : !url && (says || layer === "Tokens" || layer === "Discoveries") ? <p className="m-0 px-4 text-small text-fg-secondary">This level has no picture to work on yet. Drop one here, or choose one in the Map layer.</p> : !says ? null : <>
             <div className="flex flex-col gap-2.5 border-b border-line-subtle px-4 pb-3.5">
               {layer === "Lighting" && givenDark && <Illumination label={givenDark.label} value={dark} set={darken} />}
               {says.shapes && !!tools.length && <h3 className={`m-0 text-small font-semibold text-fg-secondary ${layer === "Lighting" ? "mt-1" : ""}`}>{terrain ? "Add terrain" : `Add a ${says.one}`}</h3>}
@@ -543,7 +566,7 @@ export function LevelMapEditor({ scope, level, area, way, picture: givenPicture,
         </aside>
       )}
       {image && <div className={`absolute bottom-5 ${layer ? "right-[340px]" : "right-5"}`}><ZoomControls view={view} /></div>}
-      {note && ((!says && layer !== "Tokens") || !url) && layer !== "Map" && layer !== "Background" && <p role="alert" className="absolute left-1/2 top-[118px] m-0 -translate-x-1/2 rounded-[8px] border border-line bg-surface-1 px-4 py-2 text-small text-danger">{note}</p>}
+      {note && ((!says && layer !== "Tokens" && layer !== "Discoveries") || !url) && layer !== "Map" && layer !== "Background" && <p role="alert" className="absolute left-1/2 top-[118px] m-0 -translate-x-1/2 rounded-[8px] border border-line bg-surface-1 px-4 py-2 text-small text-danger">{note}</p>}
     </div>
   );
 }

@@ -49,12 +49,13 @@ export function NewTitle({ label, make }: { label: string; make: (name: string) 
   );
 }
 /** Some of what's written about something. */
-export function SavedArea({ id, label, value, save, disabled }: { id: string; label: string; value: string; save: (s: string) => void; disabled?: boolean }) {
+export function SavedArea({ id, label, hint, value, save, disabled }: { id: string; label: string; /** Said under its label. */ hint?: string; value: string; save: (s: string) => void; disabled?: boolean }) {
   const it = useSaved(value, save);
   return (
     <div className={cx("flex min-w-0 flex-col gap-1", disabled && "opacity-50")}>
       <label htmlFor={id} className="text-small text-fg-secondary">{label}</label>
-      <textarea id={id} disabled={disabled} rows={3} value={it.value} onChange={(e) => it.type(e.target.value)} onBlur={it.leave} className="min-h-[84px] w-full resize-y rounded-[6px] border border-line bg-surface-2 px-3 py-2 font-sans text-small text-fg outline-none focus:border-amber" />
+      {hint && <span id={`${id}-hint`} className="-mt-0.5 text-[12px] leading-4 text-fg-muted">{hint}</span>}
+      <textarea id={id} aria-describedby={hint ? `${id}-hint` : undefined} disabled={disabled} rows={3} value={it.value} onChange={(e) => it.type(e.target.value)} onBlur={it.leave} className="min-h-[84px] w-full resize-y rounded-[6px] border border-line bg-surface-2 px-3 py-2 font-sans text-small text-fg outline-none focus:border-amber" />
     </div>
   );
 }

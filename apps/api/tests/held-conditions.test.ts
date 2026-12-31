@@ -24,7 +24,7 @@ const model = (loop = false) => {
     "tell.triggered > say.when", "tell.self > say.run", "find.triggered > plus.when", "find.item > plus.target", "find.times > plus.value", ...(loop ? ["again.triggered > more.when", "again.self > more.target", "un.value > more.value"] : [])))) as { cards: Drawn[] };
   const the = (app: string) => drawn.cards.find((c) => c.app === app)!;
   assert.equal(the("run").id, RUN);
-  the("world").rows.push(listOf("w-items", "items", "item", "Item"), listOf("w-objectives", "objectives", "objective", "Objective"));
+  the("world").rows.push(listOf("w-objectives", "objectives", "objective", "Objective"));
   the("run").rows.push(plain("r-count", "count"), event("e-noted", "noted", "run:Run"), handles("h-tell", "Tell", RUN, CHANGED), command("k-find", "Find", "item:Item, times:Number"), ...(loop ? [handles("h-loop", "Loop", RUN, CHANGED)] : []));
   return drawn;
 };

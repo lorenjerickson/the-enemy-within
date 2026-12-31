@@ -2,6 +2,7 @@ import "server-only";
 import { notFound, redirect } from "next/navigation";
 import type { HeldThing } from "@wanderlust/contracts";
 import { goesToo, nameIn } from "../lib/held";
+import { wordsIn } from "../lib/level-finds";
 import { crumbsTo, goesWith, locationsOf, partsOf } from "../lib/locations";
 import { liveUrl, place, worldMedia } from "../lib/scope";
 import { worldThings } from "../lib/things";
@@ -28,7 +29,7 @@ export async function LocationPage({ params, searchParams }: { params: Promise<{
     <>
       <LocationView key={there?.id ?? `new-${into ?? ""}`} scope={p.scope} way={crumbsTo(l, all, p.base, p.campaignName ?? p.worldName, there?.id ?? into ?? null, fresh)} location={there ? { ...there, name: nameIn(all, there) } : null}
         make={fresh ? { in: { thing: holder?.id ?? null, field: field!.key, under: null }, is } : undefined} name={has.name} media={media} first={fresh && !holder} rest={has.rest.filter(plain)}
-        written={has.written.map(({ b, of }) => { const at = there ? there.values[b.key] : null, t = typeof at === "string" ? l.things.get(at) : undefined; return { field: b.key, label: b.label, is: of.id, id: t?.id ?? null, parts: of.blanks.map((x) => ({ key: x.key, label: x.label, value: String(t?.values[x.key] ?? "") })) }; })}
+        written={has.written.map(({ b, of }) => { const at = there ? there.values[b.key] : null, t = typeof at === "string" ? l.things.get(at) : undefined; return { field: b.key, label: b.label, is: of.id, id: t?.id ?? null, parts: wordsIn(of.blanks).map((x) => ({ ...x, value: String(t?.values[x.key] ?? "") })) }; })}
         levels={has.levels && (there ? levels(there) : [])} inner={has.inner && (there ? l.those(there, has.inner).map((x) => { const its = levels(x); return { id: x.id, name: x.name, url: its.find((y) => y.url)?.url ?? null, levels: its.length }; }) : [])}
         goes={there ? goesWith(l, goesToo(all, there.id)) : ""} />
       <LiveRefresh url={liveUrl()} scope={p.scope} />

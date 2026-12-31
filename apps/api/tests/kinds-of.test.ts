@@ -57,12 +57,12 @@ test("a Weapon and a Consumable are kinds of Item: stored, with Item's fields, a
     const b = await s.bundle();
     assert.deepEqual([b.kinds["e-weapon"].kindOf, Object.keys(b.kinds["e-weapon"].fields), b.kinds["e-consumable"].kindOf, b.kinds["e-item"].kindOf], ["e-item", ["damage"], "e-item", undefined]);
     assert.equal(s.sys.diagram.cards.find((c: any) => c.id === "e-weapon").kindOf, "e-item");
-    assert.deepEqual(["e-weapon", "e-consumable", "e-item"].map((k) => s.sys.vocabulary.paths[k].map((p: any) => p.label)), [["slot type", "damage"], ["slot type", "uses"], ["slot type"]]);
+    assert.deepEqual(["e-weapon", "e-consumable", "e-item"].map((k) => s.sys.vocabulary.paths[k].map((p: any) => p.label)), [["slot type", "name", "description", "damage"], ["slot type", "name", "description", "uses"], ["slot type", "name", "description"]]);
 
     // A kind of a kind has it all, and nothing goes round in a circle or says a name twice.
     const sword = entity("e-sword", "Sword", [int("x1", "length")], "e-weapon");
     await s.draw(model({ kinds: [weapon(), consumable, sword] }));
-    assert.deepEqual(s.sys.vocabulary.paths["e-sword"].map((p: any) => p.label), ["slot type", "damage", "length"]);
+    assert.deepEqual(s.sys.vocabulary.paths["e-sword"].map((p: any) => p.label), ["slot type", "name", "description", "damage", "length"]);
     assert.match(await s.refused(model({ kinds: [weapon(), consumable, sword], itemKind: "e-sword" })), /can't be a kind of itself/);
     assert.match(await s.refused(model({ itemKind: "e-item" })), /Item can't be a kind of itself/);
     assert.match(await s.refused(model({ kinds: [weapon([int("w1", "Slottype")]), consumable] })), /Weapon already has slotType, from Item/);

@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import type { ChangeHeld, CreateHeld, HeldThing, HeldValue, IsOn, PutOn, ScopeRef } from "@wanderlust/contracts";
+import type { ChangeHeld, CreateHeld, HeldThing, HeldValue, IsOn, PlacedFind, PlaceFind, PutOn, ScopeRef } from "@wanderlust/contracts";
 import { pickedBy } from "../lib/held";
 import { homeOf } from "../lib/held-at";
 import { holdsOf, worldThings } from "../lib/things";
@@ -69,6 +69,11 @@ export async function scaleLevel(at: ScopeRef, id: string, across: number): Prom
 /** Puts someone on a level by their token, moves them there, or takes them off the one they're on. Quietly too. */
 export async function putOn(at: ScopeRef, thing: string, on: PutOn): Promise<Answer<IsOn>> {
   const r = await (await holdsOf(at)).putOn(thing, on);
+  return r.ok ? r : { ok: false, message: said(r.error) };
+}
+/** Puts something to find on a level: a new one, or one the world has. Quietly too. */
+export async function placeFind(at: ScopeRef, level: string, find: PlaceFind): Promise<Answer<PlacedFind>> {
+  const r = await (await holdsOf(at)).place(level, find);
   return r.ok ? r : { ok: false, message: said(r.error) };
 }
 /** Takes all of these off the level they're on, one after another. Those that couldn't be are still there. */

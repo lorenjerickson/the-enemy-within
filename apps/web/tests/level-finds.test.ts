@@ -1,0 +1,33 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { HeldBlank, HeldList } from "@wanderlust/contracts";
+import { boardOf } from "../lib/level-board";
+import { calledFind, findsOf } from "../lib/level-finds";
+
+const blank = (key: string, type: HeldBlank["type"], more: Partial<HeldBlank> = {}): HeldBlank => ({ key, label: key, type, holds: "", from: [], of: [], choices: [], many: false, keys: null, starts: null, ...more });
+const name = blank("name", "text"), said = blank("description", "pick", { of: ["words"], find: "description" });
+const can: HeldList["can"] = [{ id: "level", name: "Level", onMap: false, blanks: [blank("picture", "media", { place: "picture" }), blank("placements", "pick", { of: ["spot"], many: true, place: "placed" })] },
+  { id: "spot", name: "Placement", onMap: false, blanks: [blank("thing", "pick", { of: ["item", "loot", "clue"], find: "thing" }), blank("position", "position", { find: "position" })] },
+  { id: "words", name: "Disclosed Description", onMap: false, blanks: [blank("public", "text", { find: "public" }), blank("private", "text", { find: "private" })] },
+  { id: "item", name: "Item", onMap: false, find: "item", blanks: [name, said, blank("weight", "number")] }, { id: "clue", name: "Discovery", onMap: false, find: "discovery", blanks: [name, said] },
+  { id: "loot", name: "Loot", onMap: false, find: "loot", blanks: [blank("value", "number", { find: "value" }), blank("type", "choice", { choices: ["copper", "gold"], find: "type" }), said] }];
+const t = (id: string, is: string, values = {}, more = {}) => ({ id, in: "*", is, what: is, name: id, revision: 1, values, onMaps: [], ...more }) as HeldList["things"][number];
+const inn = t("Inn", "level", { placements: ["p1", "p2", "p3", "gone"] }), attic = t("Attic", "level", { placements: ["p4"] });
+const things = [inn, attic, t("p1", "spot", { thing: "c1", position: { x: 1, y: 2 } }), t("c1", "clue", { name: " Scratches ", description: "w1" }), t("w1", "words", { public: "Marks." }), t("p2", "spot", { thing: "s2", position: { x: 3, y: 4 } }), t("s2", "item", { name: "Sword 2" }, { template: true, source: { id: "Sword", name: "Sword" } }),
+  t("p3", "spot", { thing: "g1", position: { x: 5, y: 6 } }), t("g1", "loot", { value: 40, type: "gold" }), t("p4", "spot", { thing: "Crown", position: { x: 0, y: 0 } })];
+const lists: HeldList[] = [{ key: "items", label: "Items", can: [can[3]!], things: [t("Sword", "item", { name: "Sword" }, { in: "items", template: true }), t("Crown", "item", { name: "Crown" }, { in: "items" })] }, { key: "*", label: "", can, things }];
+
+test("what there is to find is where its placement is, by its name or how much it is, with what's said about it", () => {
+  const f = findsOf(lists, can, inn)!, kind = (is: string) => f.kinds.find((k) => k.is === is);
+  assert.deepEqual(f.here.map((x) => [x.key, calledFind(kind(x.is), x.values), x.at, x.says]), [["p1", "Scratches", { x: 1, y: 2 }, { public: "Marks." }], ["p2", "Sword 2", { x: 3, y: 4 }, {}], ["p3", "40 gold", { x: 5, y: 6 }, {}]]);
+  assert.deepEqual([calledFind(kind("clue"), {}), calledFind(kind("loot"), {}), calledFind(kind("loot"), { value: 0 })], ["Discovery", "Loot", "0 loot"]);
+  assert.deepEqual(f.kinds.map((k) => [k.sort, k.words!.parts.map((p) => p.find), k.more]), [["discovery", ["public", "private"], false], ["item", ["public", "private"], true], ["loot", ["public", "private"], false]]);
+});
+test("only the world's own items can be put down, and one there's only one of says where it is", () => {
+  assert.deepEqual(findsOf(lists, can, inn)!.items.map((o) => [o.name, o.copies, o.on?.name ?? null]), [["Crown", false, "Attic"], ["Sword", true, null]]);
+  assert.equal(findsOf(lists, can.map((c) => ({ ...c, blanks: c.blanks.map(({ find: _, ...b }) => b) })), inn), null);
+});
+test("a level's page leaves them to the map", () => {
+  const b = boardOf(lists, can, inn);
+  assert.deepEqual([b.drawn, b.tools, b.placed.map((p) => [p.thing.id, p.found])], [["placements", "picture"], [], [["p1", true], ["p2", true], ["p3", true]]]);
+});

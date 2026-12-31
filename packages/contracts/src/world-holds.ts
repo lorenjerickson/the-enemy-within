@@ -39,6 +39,8 @@ export const HeldBlank = z.object({
   party: z.enum(["level", "area"]).optional(),
   /** What a creature is on a level by; on that, where it is and its picture; and on a character, who controls it. */
   token: z.enum(["token", "position", "art", "control"]).optional(),
+  /** What a placement on a level has for what's there and where; what that has for how much it is, of what, and what's said about it; and what that has for whom. */
+  find: z.enum(["thing", "position", "description", "public", "private", "revealed", "value", "type"]).optional(),
   /** What the engine reads it for: a location's levels, or a level's picture, how far across that is, and what's placed on it. */
   place: z.enum(["levels", "picture", "scale", "background", "placed"]).optional(),
   /** A `pick` is the id of one of the world's things that's one of these entities; `from`, which of World's lists have some. `media` is the id of something in the world's media library. */
@@ -48,7 +50,7 @@ export const HeldBlank = z.object({
 export type HeldBlank = z.infer<typeof HeldBlank>;
 export const HeldThing = z.object({ id: z.string(), /** Which of World's lists it's in; "*" when it was made in another thing's field. */ in: z.string(), is: z.string(), what: z.string(), name: z.string(), revision: z.number().int(), values: z.record(z.string(), HeldValue), /** It's of an entity that's copied when it's chosen. */ template: z.literal(true).optional(), /** What it's a copy of. */ source: z.object({ id: z.string(), name: z.string() }).optional(), /** The maps it's placed on. */ onMaps: z.array(z.string()) });
 export type HeldThing = z.infer<typeof HeldThing>;
-export const HeldList = z.object({ key: z.string(), label: z.string(), /** It's the characters every world and campaign has. */ characters: z.literal(true).optional(), can: z.array(z.object({ id: z.string(), name: z.string(), /** It can be put on a map. */ onMap: z.boolean(), /** Which of what's built on a level it is, or is a kind of. */ structure: z.enum(["door", "window", "wall", "levelTransition"]).optional(), /** It's a danger on a level, or what sets one off. */ danger: z.enum(["hazard", "trigger"]).optional(), /** What it does to a light that has it. */ does: z.enum(["dims", "color", "off", "reach", "fades"]).optional(), /** Only its kinds do anything, so one is made of those. */ general: z.literal(true).optional(), blanks: z.array(HeldBlank) })), things: z.array(HeldThing) });
+export const HeldList = z.object({ key: z.string(), label: z.string(), /** It's the characters every world and campaign has. */ characters: z.literal(true).optional(), can: z.array(z.object({ id: z.string(), name: z.string(), /** It can be put on a map. */ onMap: z.boolean(), /** Which of what's built on a level it is, or is a kind of. */ structure: z.enum(["door", "window", "wall", "levelTransition"]).optional(), /** It's a danger on a level, or what sets one off. */ danger: z.enum(["hazard", "trigger"]).optional(), /** What it is to find on a level. */ find: z.enum(["item", "loot", "discovery"]).optional(), /** What it does to a light that has it. */ does: z.enum(["dims", "color", "off", "reach", "fades"]).optional(), /** Only its kinds do anything, so one is made of those. */ general: z.literal(true).optional(), blanks: z.array(HeldBlank) })), things: z.array(HeldThing) });
 export type HeldList = z.infer<typeof HeldList>;
 
 /** World's own fields and what's in them; nothing in a world whose system has no World of its own. Its revision is 0 until it's first saved. */
@@ -72,6 +74,14 @@ export type PutOn = z.infer<typeof PutOn>;
 export const IsOn = z.object({ thing: HeldThing, token: HeldThing.nullable(), level: HeldThing.nullable(), left: HeldThing.nullable() });
 export type IsOn = z.infer<typeof IsOn>;
 
+/** Puts something to find on a level, all at once: a new one of these, or one the world has, which is copied when it's a template. */
+const Spot = z.object({ x: z.number(), y: z.number() }).strict();
+export const PlaceFind = z.union([z.object({ at: Spot, is: z.string() }).strict(), z.object({ at: Spot, from: z.string() }).strict()]);
+export type PlaceFind = z.infer<typeof PlaceFind>;
+/** Its placement, what's there, and what that has of its own. */
+export const PlacedFind = z.object({ placement: HeldThing, thing: HeldThing, parts: z.array(HeldThing) });
+export type PlacedFind = z.infer<typeof PlacedFind>;
+
 /** What conditions the world's system has, and how to fill in what an input of each type is given. */
 export const HeldAsks = z.object({ conditions: z.array(z.object({ id: z.string(), name: z.string(), inputs: z.array(z.object({ id: z.string(), name: z.string(), type: z.string() })) })), types: z.record(z.string(), HeldBlank) });
 export type HeldAsks = z.infer<typeof HeldAsks>;
@@ -88,5 +98,6 @@ export const WORLD_HOLDS_ROUTES = {
   /** A level measured anew: everything that changed with it, as it is now, the level last. */
   scale: { method: "PUT", path: "/worlds/:w/holds/:id/scale", body: ScaleLevel, answer: z.array(HeldThing) },
   putOn: { method: "PUT", path: "/worlds/:w/holds/:id/on", body: z.object({ on: PutOn }).strict(), answer: IsOn },
+  place: { method: "POST", path: "/worlds/:w/holds/:id/placements", body: PlaceFind, answer: PlacedFind },
   remove: { method: "DELETE", path: "/worlds/:w/holds/:id", body: null, answer: null },
 } as const;
