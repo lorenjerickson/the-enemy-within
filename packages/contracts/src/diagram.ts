@@ -66,6 +66,8 @@ const row = z.object({
   token: z.enum(["token", "position", "art", "control", "from"]).optional().catch(undefined),
   // Of Placement: what's there, and where. Of Item, Loot and Discovery: what's said about it, how much it is and of what. Of Disclosed Description: who each is for. Of World: the items there are.
   find: z.enum(["thing", "position", "description", "public", "private", "revealed", "value", "type", "from"]).optional().catch(undefined),
+  // The field it was drawn beside before the two were made one.
+  was: key.optional(),
   property: z.object({ root: key, via: key.optional(), owner: key, field: key, part: key.optional() }).optional(),
 });
 const definition = z.object({

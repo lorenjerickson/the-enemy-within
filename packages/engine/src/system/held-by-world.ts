@@ -154,6 +154,16 @@ export function blanksOf(bundle: object, entity: string): Blank[] {
     return { ...x, ...((f as { opens?: true }).opens && x.type === "yes-no" ? { opens: true as const } : {}), ...(f.row && shuts.has(f.row) && x.type === "yes-no" ? { shuts: shuts.get(f.row)! } : {}), ...((f as { light?: LightField }).light && !x.many && !x.keys && (f as { light?: LightField }).light === "on" ? (x.type === "yes-no" ? { light: "on" as const } : {}) : (f as { light?: LightField }).light && !x.many && !x.keys && ["number", "color"].includes(x.type!) ? { light: (f as { light?: LightField }).light } : {}), ...((f as { effect?: EffectField }).effect ? { effect: (f as { effect?: EffectField }).effect } : {}), ...((f as { leads?: LeadsField }).leads ? { leads: (f as { leads?: LeadsField }).leads } : {}), ...((f as { party?: PartyField }).party ? { party: (f as { party?: PartyField }).party } : {}), ...((f as { token?: Blank["token"] }).token ? { token: (f as { token?: Blank["token"] }).token } : {}), ...((f as { find?: Blank["find"] }).find ? { find: (f as { find?: Blank["find"] }).find } : {}), ...(x.type === "yes-no" && x.keys ? { keyed: mapOf(holdsIn(f))!.key, ...((f as { stopsArea?: true }).stopsArea ? { stopsArea: true as const } : {}), ...((f as { ground?: true }).ground ? { ground: true as const } : {}) } : {}), ...(x.type === "area" && stops.length ? { stoppedBy: stops } : {}), ...(place ? { place } : isLevel && x.type === "pick" && x.of.some(hasSpot) ? { place: "placed" as const } : {}) };
   });
 }
+/** What each field that was once two was read by before, by what it is now. */
+export const wasIn = (bundle: object, entity: string): [key: string, was: string][] => { const all = fieldsOf((bundle as System).kinds ?? {}, entity); return Object.entries(all).flatMap(([key, f]): [string, string][] => { const was = (f as { was?: string }).was; return was && !all[was] ? [[key, was]] : []; }); };
+/** One of the world's things, with what was kept under the other of two fields that are one now: that's the one the engine used, and it's gone once this is saved. */
+export function asNow<H extends Held>(bundle: object, h: H): H {
+  const were = wasIn(bundle, h.is).filter(([key, was]) => was in h.values || key in h.values);
+  if (!were.length) return h;
+  const values = { ...h.values };
+  for (const [key, was] of were) { if (values[was] != null) values[key] = values[was]; delete values[was]; }
+  return { ...h, values };
+}
 /** Where something is on a level by its token: the field it has that in, what that can be, and which of its fields says where. */
 export function tokenIn(bundle: object, entity: string): { key: string; is: string; position: string } | undefined {
   const b = blanksOf(bundle, entity).find((x) => x.token === "token"), is = b?.of[0], position = is && blanksOf(bundle, is).find((x) => x.token === "position")?.key;
