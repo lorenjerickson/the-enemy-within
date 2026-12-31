@@ -44,8 +44,8 @@ export function Lands({ lands, W, H, px, unit }: { lands: { id: string; name: st
  * While something is being placed a click says where, or a drag draws the shape it takes up. What's there is dragged to
  * move it and clicked to open it; an open area has grips to turn it and change its size.
  */
-export function LevelPicture({ url, across, unit, marks = [], chosen = null, placing = null, stoppedBy, without = null, lands = [], place, draw, change, open, children }: {
-  url: string | null; across: number | null; unit: string; marks?: Mark[]; chosen?: string | null; /** What the next one put here is: at a spot, or a shape to draw. */ placing?: "spot" | Shape | null; /** What stops the area of the next one. */ stoppedBy?: string[]; /** How light it is with no lights on, 0 to 1. */ without?: number | null; /** Where what comes here one way from another level lands. */ lands?: { id: string; name: string; at: Spot; from: { name: string } }[];
+export function LevelPicture({ none, url, across, unit, marks = [], chosen = null, placing = null, stoppedBy, without = null, lands = [], place, draw, change, open, children }: {
+  /** What's said in place of the picture there isn't. */ none?: string; url: string | null; across: number | null; unit: string; marks?: Mark[]; chosen?: string | null; /** What the next one put here is: at a spot, or a shape to draw. */ placing?: "spot" | Shape | null; /** What stops the area of the next one. */ stoppedBy?: string[]; /** How light it is with no lights on, 0 to 1. */ without?: number | null; /** Where what comes here one way from another level lands. */ lands?: { id: string; name: string; at: Spot; from: { name: string } }[];
   place?: (at: Spot) => void; draw?: (area: Drawn) => void; change?: (to: Mark) => void; open?: (id: string) => void;
   /** What to do with it, over the picture; `ready` once it can be measured. */ children?: (ready: boolean) => ReactNode;
 }) {
@@ -122,7 +122,7 @@ export function LevelPicture({ url, across, unit, marks = [], chosen = null, pla
     e.preventDefault();
     e.stopPropagation();
   };
-  const says = !url ? "Choose a picture to see the level here." : failed === url ? "The picture couldn’t be loaded. Reload the page to try again." : null;
+  const says = !url ? none ?? "Choose a picture to see the level here." : failed === url ? "The picture couldn’t be loaded. Reload the page to try again." : null;
   return (
     <div className="flex flex-col gap-2">
       {children?.(ready)}

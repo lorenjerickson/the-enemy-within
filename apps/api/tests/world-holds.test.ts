@@ -604,3 +604,34 @@ test("a campaign's party starts on one of the world's levels, in an area that's 
     assert.deepEqual([(await ok(a + "/holds/loose")).things, (await own(a)).thing.values[at], (await ok(b + "/holds/loose")).things.length], [[], null, 3]);
   } finally { await s.t.app.close(); }
 });
+
+test("a level measured anew keeps what's drawn on it where it is on the picture, in the world and in a campaign that starts there; a light reaches as far as it did", async () => {
+  const s = await start();
+  try {
+    const d = withBuiltIns(diagram([])) as any, card = (app: string) => d.cards.find((c: any) => c.app === app);
+    card("world").rows.push({ id: "w-l", group: "Relationships", name: "levels", ref: card("level").id, type: "Level[]" }); card("level").rows.push(text("v-name", "name"));
+    await s.draw(d);
+    const w = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id, ok = async (path: string, method = "GET", json?: object, ifMatch?: number) => { const r = await s.t.call(w + path, s.gm, { method, ...(json ? { json } : {}), ...(ifMatch === undefined ? {} : { ifMatch }) }); assert.ok(r.status < 300, `${method} ${path}: ${r.status} ${JSON.stringify(r.body)}`); return r.body; };
+    const can = (await ok("/holds/loose")).can as any[], named = (n: string) => can.find((c) => c.name === n), key = (n: string, is: (b: any) => boolean) => named(n).blanks.find(is).key, circle = (x: number) => ({ shape: "circle", radius: 5, x, y: 6, facing: 0 });
+    const scale = key("Level", (b) => b.place === "scale"), inn = await ok("/holds", "POST", { in: "levels", is: named("Level").id, values: { name: "Inn", [scale]: 60 } }), all = async (at = "") => new Map<string, any>([...(await ok(at + "/holds/loose")).things, ...(await ok(at + "/holds")).flatMap((l: any) => l.things)].map((t: any) => [t.id, t]));
+    const put = (kind: string, values: object, thing = inn.id) => { const field = [...named("Level").blanks, ...named("Hazard").blanks].find((b: any) => b.of.includes(named(kind).id) && !b.leads)!.key; return ok("/holds", "POST", { in: { thing, field, under: null }, is: named(kind).id, values }); };
+    const line = key("Wall", (b) => b.type === "line"), wall = await put("Wall", { [line]: { points: [{ x: 1, y: 2 }, { x: 10, y: 2 }] } }), light = await put("Light", { area: circle(10) }), ground = await put("Terrain", { area: circle(20) }), vent = await put("Hazard", { area: circle(30) }), wire = await put("Trigger", { area: circle(40) }, vent.id);
+    const other = await ok("/holds", "POST", { in: "levels", is: named("Level").id, values: { name: "Cellar", [scale]: 60 } }), far = await put("Wall", { [line]: { points: [{ x: 1, y: 2 }, { x: 10, y: 2 }] } }, other.id);
+    await ok("/versions", "POST", {});
+    const c = "/campaigns/" + (await ok("/campaigns", "POST", { name: "A" })).id, party = (await ok(c + "/holds/own")).campaign.of.blanks.filter((x: any) => x.party).map((x: any) => x.key) as [string, string];
+    await ok(c + "/holds/own/campaign", "PUT", { values: { [party[0]]: inn.id, [party[1]]: circle(50) } }, 0);
+    const now = (await all()).get(inn.id), r = await ok(`/holds/${inn.id}/scale`, "PUT", { across: 120 }, now.revision), is = await all(), area = (t: any) => { const { x, y, radius } = is.get(t.id).values.area; return [x, y, radius]; };
+    assert.deepEqual([is.get(wall.id).values[line].points, area(light), area(ground), area(vent), area(wire), is.get(inn.id).values[scale]], [[{ x: 2, y: 4 }, { x: 20, y: 4 }], [20, 12, 5], [40, 12, 10], [60, 12, 10], [80, 12, 10], 120]);
+    assert.deepEqual([r.at(-1).id, r.map((t: any) => t.id).sort(), r.every((t: any) => t.revision === is.get(t.id).revision)], [inn.id, [wall, light, ground, vent, wire, inn].map((t) => t.id).sort(), true]);
+    assert.deepEqual(is.get(far.id).values[line].points[1], { x: 10, y: 2 });
+    // The campaign's own copy is as it was until its GM measures that.
+    const theirs = await all(c), again = await ok(`${c}/holds/${inn.id}/scale`, "PUT", { across: 30 }, theirs.get(inn.id).revision);
+    assert.deepEqual([theirs.get(wall.id).values[line].points[1], (await all(c)).get(wall.id).values[line].points[1], (await all()).get(wall.id).values[line].points[1]], [{ x: 10, y: 2 }, { x: 5, y: 1 }, { x: 20, y: 4 }]);
+    const start = (await ok(c + "/holds/own")).campaign.thing.values[party[1]];
+    assert.deepEqual([start.x, start.y, start.radius, again.length], [25, 3, 2.5, 7]);
+    // Someone else changed the level meanwhile, or it's no distance: nothing is changed.
+    for (const [across, ifMatch, status] of [[90, now.revision, 409], [0, is.get(inn.id).revision, 400]] as const) assert.equal((await s.t.call(`${w}/holds/${inn.id}/scale`, s.gm, { method: "PUT", json: { across }, ifMatch })).status, status);
+    assert.equal((await s.t.call(`${w}/holds/${wall.id}/scale`, s.gm, { method: "PUT", json: { across: 5 }, ifMatch: 1 })).status, 404);
+    assert.deepEqual(await all(), is);
+  } finally { await s.t.app.close(); }
+});

@@ -1,8 +1,9 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Req } from "@nestjs/common";
-import { ChangeHeld, CreateHeld, IF_MATCH, type HeldAsks, type HeldList, type HeldThing, type WorldsOwn } from "@wanderlust/contracts";
+import { ChangeHeld, CreateHeld, IF_MATCH, ScaleLevel, type HeldAsks, type HeldList, type HeldThing, type WorldsOwn } from "@wanderlust/contracts";
 import type { ArtifactId } from "@wanderlust/domain";
 import { CAMPAIGNS_OWN, inCampaign, isOwn, LIBRARY, WORLDS_OWN, type Own, blanksOf, cantFill, cantPick, filledIn, inputBlank, inLibrary, inLists, isPicked, picksIn, worldLists, worldsOwn, calledIn, goesWith, inNone, startMoved, LIVES, ownEntities, type Held } from "@wanderlust/engine/system/held-by-world";
 import { gatherConditions, vocabularyOf } from "@wanderlust/engine/system/conditions";
+import { rescaled } from "@wanderlust/engine/system/level-scale";
 import { copiesFor, isTemplate, leftBy, renamed } from "@wanderlust/engine/system/templates";
 import { systemConditions } from "@wanderlust/engine/system/held-conditions";
 import { invalid, listMedia, notFound, type AuthoringScope, type FoldedArtifact, type LinkInput, type ReadScope, type Scope, type WorldScope } from "@wanderlust/services";
@@ -265,6 +266,23 @@ export class WorldHoldsController {
       await this.unmake(s, held.filter((x) => left.includes(x.id)));
       return view(system, keptOf(changed), held.filter((x) => !left.includes(x.id)));
     });
+  }
+
+  /** A level's picture is this far across: what's drawn on it stays where it is on the picture. All of it is changed, or none. */
+  @Put(":id/scale")
+  @Needs({ changes: true })
+  async scale(@Req() req: unknown, @Param("id") id: string, @Body() body: unknown): Promise<HeldThing[]> {
+    const { across } = ScaleLevel.parse(body), s = this.scope(req), base = ifMatch(req), [system, held] = await Promise.all([systemIn(this.repos, s), heldIn(this.repos, s)]), to = rescaled(system.bundle, held, id, across), at = new Map(held.map((h) => [h.id, h]));
+    if (!to) throw notFound();
+    const done: HeldThing[] = [];
+    try {
+      // The level first: when someone else changed it meanwhile, nothing else is.
+      for (const x of [to.at(-1)!, ...to.slice(0, -1)]) done.push(await this.saved(s, system, held, x.id, x.id === id ? base : at.get(x.id)!.revision, x.values));
+    } catch (e) {
+      for (const x of done) await this.saved(s, system, held, x.id, x.revision, filledIn(system.bundle, x.is, at.get(x.id)!.values, held));
+      throw e;
+    }
+    return [...done.slice(1), done[0]!];
   }
 
   @Delete(":id")

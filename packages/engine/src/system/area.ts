@@ -42,3 +42,14 @@ export function forRules(v: unknown): RulesArea {
   return { $is: "area", shape: a.shape, ...Object.fromEntries(sizesOf(a.shape).flatMap((k) => (number(a[k]) ? [[k, tidy(a[k])]] : []))), facing: number(a.facing) ? tidy(a.facing) : 0,
     ...(number(a.x) && number(a.y) ? { position: { $is: "position" as const, x: tidy(a.x), y: tidy(a.y) } } : {}) };
 }
+
+/** Kept finely, so that trying one scale after another moves nothing. */
+const near = (n: number) => Math.round(n * 1000) / 1000;
+/** The same place on the picture once it's this many times as far across; `whole`: how far the area goes is as drawn too, and not a distance of its own. */
+export function onPicture(v: unknown, times: number, whole: boolean): unknown {
+  if (!v || typeof v !== "object") return v;
+  const at = (n: unknown) => (typeof n === "number" ? near(n * times) : n), spot = (p: object) => ({ ...p, ...("x" in p ? { x: at(p.x) } : {}), ...("y" in p ? { y: at((p as { y: unknown }).y) } : {}) });
+  if (Array.isArray((v as { points?: unknown }).points)) return { ...v, points: (v as { points: object[] }).points.map(spot) };
+  const { length, width, radius } = v as Area;
+  return { ...spot(v), ...(whole && isShape((v as Area).shape) ? Object.fromEntries(Object.entries({ length, width, radius }).flatMap(([k, n]) => (typeof n === "number" ? [[k, at(n)]] : []))) : {}) };
+}

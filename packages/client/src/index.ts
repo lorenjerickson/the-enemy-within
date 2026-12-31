@@ -511,6 +511,8 @@ export function wanderlustClient(o: ClientOptions) {
     saveOwn: (revision: number, values: ChangeHeld["values"], /** Campaign's own fields, not World's. */ campaign = false) => call("PUT", `${at}/holds/own${campaign ? "/campaign" : ""}`, HeldThing, { values }, revision),
     add: (thing: CreateHeld) => call("POST", `${at}/holds`, HeldThing, thing),
     save: (loaded: { id: string; revision: number }, values: ChangeHeld["values"]) => call("PATCH", `${at}/holds/${id(loaded.id)}`, HeldThing, { values }, loaded.revision),
+    /** A level's picture is this far across: what's drawn on it stays where it is on the picture. */
+    scale: (loaded: { id: string; revision: number }, across: number) => call("PUT", `${at}/holds/${id(loaded.id)}/scale`, z.array(HeldThing), { across }, loaded.revision),
     remove: (loaded: { id: string; revision: number }) => call("DELETE", `${at}/holds/${id(loaded.id)}`, null, undefined, loaded.revision),
   });
   const world = (worldId: string) => ({

@@ -57,9 +57,9 @@ export function boardOf(lists: HeldList[], can: Can[], level: HeldThing, url?: (
     if (area) placed.push({ thing: campaign, name: label, key, area, at: { x: area.x, y: area.y }, own: true });
     else tools.unshift({ field: key, is: campaign.is, name: label.slice(0, 1).toLowerCase() + label.slice(1), key, area: "", copies: [], what: null, own: campaign });
   }
-  // What's built there, what lights it, what its ground is and what's a danger there is changed on the map.
+  // Its picture and how far across that is, what's built there, what lights it, what its ground is and what's a danger there is changed on the map.
   const there = (is: string) => { const c = of(is), at = spot(c)?.type; return at === "line" || (at === "area" && (lights(c!.blanks) || c!.danger === "hazard" || grounds(c))); };
-  const drawn = [...fields.filter((b) => b.of.some(there) && b.of.every((is) => !spot(of(is)) || there(is))).map((b) => b.key), ...(dark ? [dark.key] : [])];
+  const drawn = [...fields.filter((b) => b.of.some(there) && b.of.every((is) => !spot(of(is)) || there(is))).map((b) => b.key), ...(dark ? [dark.key] : []), ...(of(level.is)?.blanks ?? []).filter((b) => b.place === "picture" || b.place === "scale").map((b) => b.key)];
   return { id: level.id, drawn, tools, placed, without: typeof without === "number" ? without : null, ways };
 }
 /** A spot on a level this far across and down, to a tenth. */

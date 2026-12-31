@@ -59,6 +59,9 @@ export const CreateHeld = z.object({ in: z.union([z.string(), z.object({ thing: 
 export type CreateHeld = z.infer<typeof CreateHeld>;
 export const ChangeHeld = z.object({ values: z.record(z.string(), HeldValue) }).strict();
 export type ChangeHeld = z.infer<typeof ChangeHeld>;
+/** How far across a level's picture is, in the system's unit. */
+export const ScaleLevel = z.object({ across: z.number().positive().max(1_000_000) }).strict();
+export type ScaleLevel = z.infer<typeof ScaleLevel>;
 
 /** What conditions the world's system has, and how to fill in what an input of each type is given. */
 export const HeldAsks = z.object({ conditions: z.array(z.object({ id: z.string(), name: z.string(), inputs: z.array(z.object({ id: z.string(), name: z.string(), type: z.string() })) })), types: z.record(z.string(), HeldBlank) });
@@ -73,5 +76,7 @@ export const WORLD_HOLDS_ROUTES = {
   saveOwn: { method: "PUT", path: "/worlds/:w/holds/own", body: ChangeHeld, answer: HeldThing },
   saveCampaignsOwn: { method: "PUT", path: "/worlds/:w/campaigns/:c/holds/own/campaign", body: ChangeHeld, answer: HeldThing },
   change: { method: "PATCH", path: "/worlds/:w/holds/:id", body: ChangeHeld, answer: HeldThing },
+  /** A level measured anew: everything that changed with it, as it is now, the level last. */
+  scale: { method: "PUT", path: "/worlds/:w/holds/:id/scale", body: ScaleLevel, answer: z.array(HeldThing) },
   remove: { method: "DELETE", path: "/worlds/:w/holds/:id", body: null, answer: null },
 } as const;

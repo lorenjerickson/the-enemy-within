@@ -123,6 +123,9 @@ export function AddMap({ scope, base, location, level }: { scope: ScopeRef; base
 export function useMapView(svg: RefObject<SVGSVGElement | null>, W: number, H: number) {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
+  // The same picture measured anew is seen as it was.
+  const [size, setSize] = useState(W);
+  if (size !== W) { setSize(W); setPan({ x: (pan.x * W) / size, y: (pan.y * W) / size }); }
   const w = W / zoom, h = H / zoom, x = (W - w) / 2 + pan.x, y = (H - h) / 2 + pan.y;
   const now = useRef({ zoom, pan, W, H });
   now.current = { zoom, pan, W, H };

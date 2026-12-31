@@ -54,6 +54,13 @@ export async function saveField(at: ScopeRef, id: string, field: string, value: 
   if (!now) return { ok: false, message: "That's gone. Reload the page." };
   return saveHeld(at, now, { ...now.values, [field]: value }, true);
 }
+/** A level's picture is this far across, whatever else of it has changed since: how that is after, and all that's drawn on it, which stays where it is on the picture. Quietly too. */
+export async function scaleLevel(at: ScopeRef, id: string, across: number): Promise<Answer<HeldThing[]>> {
+  const now = (await worldThings(at)).all.flatMap((l) => l.things).find((t) => t.id === id);
+  if (!now) return { ok: false, message: "That's gone. Reload the page." };
+  const r = await (await holdsOf(at)).scale(now, across);
+  return r.ok ? r : { ok: false, message: said(r.error) };
+}
 /** Takes these off a level, all at once: what's only there is gone with that. Quietly, as the map editor asks. */
 export async function takeOff(at: ScopeRef, level: string, ids: string[]): Promise<Answer<null>> {
   const { all } = await worldThings(at), things = new Map(all.flatMap((l) => l.things.map((t) => [t.id, t] as const))), on = things.get(level), blanks = all.flatMap((l) => l.can).find((c) => c.id === on?.is)?.blanks ?? [], off = new Set(ids);
