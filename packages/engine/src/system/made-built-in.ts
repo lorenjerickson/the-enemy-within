@@ -9,7 +9,7 @@ import type { LeadsField } from "./transitions.ts";
 export type PartyField = "level" | "area";
 /** What a creature has its token in, and on a token where it is and its picture; and on a character, who controls it. On World, those that copies are made from. */
 export type TokenField = "token" | "position" | "art" | "control" | "from";
-/** On a placement what's there and where; on that, what's said about it, how much it is and of what; on what's said, who it's for. On a discovery what it grants, on a grant what that is, and on a discovery's who it goes to; on what's granted, its title and how true it is. On World, the items that copies are made from. */
+/** On a placement what's there and where; on that, what's said about it, how much it is and of what; on what's said, who it's for. On a discovery what it grants, on a grant what that is and who it goes to; on what's granted, its title and how true it is. On World, the items that copies are made from. */
 export type FindField = "thing" | "position" | "description" | "public" | "private" | "revealed" | "value" | "type" | "from" | "grants" | "granted" | "recipient" | "title" | "veracity";
 export type Type = { kind: string; id?: string; name?: string; key?: string; value?: unknown; of?: unknown };
 export type Row = { id: string; group: string; name: string; type: string; fieldType?: Type; app?: true; ref?: string; comes?: string; opens?: true; stopsArea?: true; light?: LightField; effect?: EffectField; leads?: LeadsField; ground?: true; cast?: true; party?: PartyField; token?: TokenField; find?: FindField };

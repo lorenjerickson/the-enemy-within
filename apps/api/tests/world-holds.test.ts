@@ -743,8 +743,8 @@ test("a discovery grants things, and says who each goes to: knowledge, loot and 
   const s = await start();
   try {
     const d = withBuiltIns(diagram([])) as any, card = (app: string) => d.cards.find((c: any) => c.app === app), id = (app: string) => card(app).id;
-    // Who receives it is the discovery's to say, not Grant's.
-    assert.deepEqual([card("grant").rows.map((r: any) => r.type), card("discoveryGrant").kindOf, card("discoveryGrant").rows.map((r: any) => r.name), card("recipient").rows.map((r: any) => [r.name, r.app])], [["One of Knowledge, Item, Modifier, Objective, Loot"], id("grant"), ["recipient"], [["discoverer", true], ["everyone revealed to", true], ["party", true]]]);
+    // Who receives it is on Grant, and starts as the default, for where that's implied.
+    assert.deepEqual([card("grant").rows.map((r: any) => r.type), Object.values(card("grant").values), card("recipient").rows.map((r: any) => [r.name, r.app])], [["One of Knowledge, Item, Modifier, Objective, Loot", "Recipient"], [card("recipient").rows[0].id], [["default", true], ["discoverer", true], ["everyone revealed to", true], ["party", true]]]);
     card("world").rows.push({ id: "w-l", group: "Relationships", name: "levels", ref: id("level"), type: "Level[]" }); card("level").rows.push(text("v-name", "name"));
     await s.draw(d);
     const w = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id + "/holds", send = (path: string, method = "GET", json?: object, ifMatch?: number) => s.t.call(w + path, s.gm, { method, ...(json ? { json } : {}), ...(ifMatch === undefined ? {} : { ifMatch }) });
@@ -779,7 +779,7 @@ test("what the designer drew for grants is that: Discovery's list of Grant, an O
   try {
     const d = withBuiltIns(diagram([entity("relic", "Item", [text("r-name", "name")]), entity("goal", "Objective", [text("o-name", "name")]), entity("gift", "Grant", [{ id: "g-what", group: "Fields", name: "granted", type: "One of Item, Lore", fieldType: { kind: "oneOf", of: ["relic", "lore"] } } as never]), entity("lore", "Lore", [text("l-name", "name")]),
       entity("clue", "Discovery", [text("c-name", "name"), { id: "c-grant", group: "Relationships", name: "grant", ref: "gift", type: "Grant[]" } as never])])) as any, card = (app: string) => d.cards.find((c: any) => c.app === app);
-    assert.deepEqual([card("discovery").rows.filter((r: any) => /grant/.test(r.name)).map((r: any) => [r.id, r.name, r.type, r.find]), card("objective").rows.map((r: any) => [r.id, r.name, r.find]), card("grant").rows.map((r: any) => r.type)], [[["c-grant", "grant", "List of Discovery Grant", "grants"]], [["o-name", "name", "title"], ["app-objective-description", "description", "description"]], ["One of Item, Lore, Knowledge, Modifier, Objective, Loot"]]);
+    assert.deepEqual([card("discovery").rows.filter((r: any) => /grant/.test(r.name)).map((r: any) => [r.id, r.name, r.type, r.find]), card("objective").rows.map((r: any) => [r.id, r.name, r.find]), card("grant").rows.map((r: any) => r.type)], [[["c-grant", "grant", "List of Grant", "grants"]], [["o-name", "name", "title"], ["app-objective-description", "description", "description"]], ["One of Item, Lore, Knowledge, Modifier, Objective, Loot", "Recipient"]]);
     assert.equal(JSON.stringify(withBuiltIns(d)), JSON.stringify(d), "and it's the same the next time");
     card("world").rows.push({ id: "w-l", group: "Relationships", name: "levels", ref: card("level").id, type: "Level[]" }); card("level").rows.push(text("v-name", "name"));
     await s.draw(d);

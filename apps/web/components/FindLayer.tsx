@@ -327,22 +327,27 @@ const intoView = (el: HTMLElement | null) => { el?.scrollIntoView({ block: "near
 
 /** What one of them is and what's said about it, each saved as it's changed; and who it goes to, when a discovery grants it. */
 function One({ f, k, finds, library, home, from, back, fresh, note, children }: Its & { k: FindKind; from?: string; fresh: boolean; children?: ReactNode }) {
-  const id = useId(), { named, value, type, veracity, words } = k, set = (b: HeldBlank, s: string) => finds.change(f.key, { ...f.values, ...valuesFrom([b], { [b.key]: s }) }), hint = `${id}-hint`, found = k.sort === "discovery";
-  const choice = (b: HeldBlank) => <Field id={`${id}-${b.key}`} label={nice(asWords(b.label))} className="[&>label]:text-small"><Select value={String(f.values[b.key] ?? "")} onChange={(e) => set(b, e.target.value)}><option value="">—</option>{b.choices.map((c) => <option key={c} value={c}>{nice(asWords(c))}</option>)}</Select></Field>;
+  const id = useId(), { named, value, type, veracity, words } = k, set = (b: HeldBlank, s: string) => finds.change(f.key, { ...f.values, ...valuesFrom([b], { [b.key]: s }) }), hint = `${id}-hint`, found = k.sort === "discovery", to = f.to && f.to in GOES_TO ? f.to : "";
+  const pick = (b: HeldBlank, at: string, hint?: string) => <Select id={at} aria-describedby={hint} value={String(f.values[b.key] ?? "")} onChange={(e) => set(b, e.target.value)}><option value="">—</option>{b.choices.map((c) => <option key={c} value={c}>{nice(asWords(c))}</option>)}</Select>;
+  const choice = (b: HeldBlank) => <Field id={`${id}-${b.key}`} label={nice(asWords(b.label))}>{pick(b, `${id}-${b.key}`)}</Field>;
   return (
     <Step title={nice(asWords(k.name))} from={from} back={back} action={<button type="button" onClick={() => { back(); if (f.in) finds.take(f.key); else finds.off([f.key]); }} className="shrink-0 cursor-pointer border-0 bg-transparent p-0 text-small text-danger">{k.sort === "item" && !f.in ? "Take off the map" : "Remove"}</button>}>
       {note}
       {f.in && <div className="flex flex-col gap-1 border-b border-line-subtle pb-3.5">
         <label htmlFor={`${id}-to`} className="text-small text-fg-secondary">Goes to</label>
         <span id={`${id}-to-hint`} className="-mt-0.5 text-[12px] leading-4 text-fg-muted">Who gets it from this discovery</span>
-        <Select id={`${id}-to`} aria-describedby={`${id}-to-hint`} value={f.to ?? ""} onChange={(e) => finds.goesTo(f.key, e.target.value)}>{!f.to && <option value="">—</option>}{Object.entries(GOES_TO).map(([v, says]) => <option key={v} value={v}>{says}</option>)}</Select>
+        <Select id={`${id}-to`} aria-describedby={`${id}-to-hint`} value={to} onChange={(e) => finds.goesTo(f.key, e.target.value)}>{!to && <option value="">—</option>}{Object.entries(GOES_TO).map(([v, says]) => <option key={v} value={v}>{says}</option>)}</Select>
       </div>}
       {named && <div className="flex flex-col gap-1">
         <label htmlFor={id} className="text-small text-fg-secondary">{nice(asWords(k.blanks.find((b) => b.key === named)!.label))}</label>
         {found && <span id={hint} className="-mt-0.5 text-[12px] leading-4 text-fg-muted">Players see it once it’s revealed.</span>}
         <Input id={id} autoFocus={fresh && k.sort !== "item"} aria-describedby={found ? hint : undefined} maxLength={120} value={String(f.values[named] ?? "")} onChange={(e) => finds.change(f.key, { ...f.values, [named]: e.target.value || null }, true)} />
       </div>}
-      {veracity && choice(veracity)}
+      {veracity && <div className="flex flex-col gap-1">
+        <label htmlFor={`${id}-true`} className="text-small text-fg-secondary">{nice(asWords(veracity.label))}</label>
+        <span id={`${id}-true-hint`} className="-mt-0.5 text-[12px] leading-4 text-fg-muted">Known only by the GM</span>
+        {pick(veracity, `${id}-true`, `${id}-true-hint`)}
+      </div>}
       {(value || type) && <div className="grid grid-cols-2 gap-2 [&_label]:text-small">{value && <HeldSetting id={`${id}-value`} b={{ ...value, label: nice(asWords(value.label)) }} library={library} value={f.values} set={(s) => set(value, s)} />}{type && choice(type)}</div>}
       {words && <section aria-label={nice(asWords(words.label))} className="flex flex-col gap-3 border-t border-line-subtle pt-3.5"><h3 className="m-0 text-body-strong text-fg">{nice(asWords(words.label))}</h3><Described id={`${id}-says`} parts={words.parts} values={f.says} save={(part, s) => finds.say(f.key, part, s)} /></section>}
       {children}

@@ -20,7 +20,7 @@ export const GRANT_NAMES: Record<Granted, string> = { knowledge: "Knowledge", it
 const [FINDER, EVERYONE, PARTY] = RECIPIENTS;
 /** Who a grant can go to, and who each goes to until the GM says otherwise. */
 export const GOES_TO: Record<string, string> = { [FINDER]: "The discoverer", [EVERYONE]: "Everyone it’s revealed to", [PARTY]: "The party" };
-export const FIRST_TO: Record<Granted, string> = { knowledge: EVERYONE, item: FINDER, modifier: EVERYONE, objective: PARTY, loot: FINDER };
+export const FIRST_TO: Record<Granted, string> = { knowledge: EVERYONE, item: FINDER, modifier: FINDER, objective: PARTY, loot: FINDER };
 /** What's said about something, and for whom each of it is. */
 export type Words = { /** Its field for that. */ key: string; label: string; is: string; parts: Part[] };
 export type Part = { key: string; label: string; find?: HeldBlank["find"] };
