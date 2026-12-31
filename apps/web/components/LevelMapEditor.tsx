@@ -13,7 +13,7 @@ import { cornersOf, dragged, drawnIn, gripsOf, kept, middleOf, pulled, SHAPE_NAM
 import { within, type Spot } from "../lib/level-board";
 import { areaWords, broughtTo, colorOf, hazardWords, sortOf, typeIn } from "../lib/level-hazards";
 import { areaOf, effectIn, lightAt, lightIn, lightWords, partsOf } from "../lib/level-lights";
-import type { Finds } from "../lib/level-finds";
+import type { Finds, Sort } from "../lib/level-finds";
 import { nameOf, type Cast } from "../lib/level-tokens";
 import { lookOf, terrainWords } from "../lib/level-terrain";
 import { bent, shifted, snapped } from "../lib/level-lines";
@@ -504,7 +504,7 @@ export function LevelMapEditor({ scope, level, area, way, picture: givenPicture,
           </g>); })}
         {image && !!px && !hidden.has("Discoveries") && <>
           {[...finds.here.filter((f) => f.key !== sel), ...finds.here.filter((f) => f.key === sel)].map((f) => (
-            <g key={f.key} data-find={f.key} className={!finding || laying ? "pointer-events-none" : "cursor-pointer"}><title>{finds.called(f)}</title><FindMark at={drag?.kind === "find" && drag.key === f.key && place && "at" in place ? place.at : f.at} sort={finds.kind(f.is)!.sort} name={finds.called(f)} px={px} on={finding && f.key === sel} /></g>))}
+            <g key={f.key} data-find={f.key} className={!finding || laying ? "pointer-events-none" : "cursor-pointer"}><title>{finds.called(f)}</title><FindMark at={drag?.kind === "find" && drag.key === f.key && place && "at" in place ? place.at : f.at} sort={finds.kind(f.is)!.sort as Sort} name={finds.called(f)} px={px} on={finding && f.key === sel} /></g>))}
           {laying && ghostAt && <g className="pointer-events-none"><FindMark at={ghostAt} sort={adding!.sort} name={"thing" in laying ? laying.name : nice(asWords(laying.name))} px={px} faint /></g>}
         </>}
         {image && !!px && !hidden.has("Tokens") && <>

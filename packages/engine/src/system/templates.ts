@@ -58,9 +58,9 @@ export function copiesFor(bundle: object, held: Held[], h: Held): { values: Reco
     return make(root);
   }
 }
-/** What goes once a thing is kept as it is now: the copies it had, or what was placed on it, that it hasn't any more, and all that's only in them. */
+/** What goes once a thing is kept as it is now: the copies it had, or what was placed on it or it granted, that it hasn't any more, and all that's only in them. */
 export function leftBy(bundle: object, held: Held[], was: Held, now: Held): string[] {
   const after = [...held.filter((x) => x.id !== now.id), now], loose = new Set(inNone(bundle, after).map((x) => x.id)), has = new Set(after.flatMap((x) => hasIn(bundle, x.is, x.values).filter((p) => !p.asks).map((p) => p.id))), by = new Map(after.map((x) => [x.id, x]));
-  const placed = new Set(blanksOf(bundle, was.is).filter((b) => b.place === "placed").map((b) => b.key));
+  const placed = new Set(blanksOf(bundle, was.is).filter((b) => b.place === "placed" || b.find === "grants").map((b) => b.key));
   return [...new Set(hasIn(bundle, was.is, was.values).filter((p) => !p.asks && !has.has(p.id) && loose.has(p.id) && (placed.has(p.key) || isTemplate(bundle, by.get(p.id)!.is))).flatMap((p) => goesWith(bundle, after, p.id)))];
 }

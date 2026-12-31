@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Req } from "@nestjs/common";
-import { ChangeHeld, CreateHeld, IF_MATCH, ScaleLevel, PlaceFind, PutOn, type IsOn, type PlacedFind, type HeldAsks, type HeldList, type HeldThing, type WorldsOwn } from "@wanderlust/contracts";
+import { ChangeHeld, CreateHeld, IF_MATCH, ScaleLevel, PlaceFind, PutOn, AddGrant, type AddedGrant, type IsOn, type PlacedFind, type HeldAsks, type HeldList, type HeldThing, type WorldsOwn } from "@wanderlust/contracts";
 import type { ArtifactId } from "@wanderlust/domain";
-import { CAMPAIGNS_OWN, inCampaign, isOwn, LIBRARY, WORLDS_OWN, type Own, blanksOf, cantFill, cantPick, filledIn, inputBlank, inLibrary, inLists, isPicked, picksIn, worldLists, worldsOwn, calledIn, goesWith, inNone, startMoved, placementIn, tokenIn, hasIn, LIVES, ownEntities, type Held } from "@wanderlust/engine/system/held-by-world";
+import { CAMPAIGNS_OWN, inCampaign, isOwn, LIBRARY, WORLDS_OWN, type Own, blanksOf, cantFill, cantPick, filledIn, inputBlank, inLibrary, inLists, isPicked, picksIn, worldLists, worldsOwn, calledIn, goesWith, inNone, startMoved, placementIn, grantsIn, tokenIn, hasIn, LIVES, ownEntities, type Held } from "@wanderlust/engine/system/held-by-world";
 import { gatherConditions, vocabularyOf } from "@wanderlust/engine/system/conditions";
 import { rescaled } from "@wanderlust/engine/system/level-scale";
 import { numberedIn } from "@wanderlust/engine/system/numbered";
@@ -325,39 +325,51 @@ export class WorldHoldsController {
   @Post(":id/placements")
   @Needs({ changes: true })
   async place(@Req() req: unknown, @Param("id") id: string, @Body() body: unknown): Promise<PlacedFind> {
-    const { at, ...what } = PlaceFind.parse(body), s = this.scope(req), system = await systemIn(this.repos, s), { bundle } = system, all = await heldIn(this.repos, s), there = (x: string) => all.find((h) => h.id === x && !isOwn(h) && h.in !== LIBRARY), level = there(id), from = "from" in what ? there(what.from) : undefined;
-    if (!level || ("from" in what && !from)) throw notFound();
-    const p = placementIn(bundle, level.is), is = from?.is ?? (what as { is: string }).is, filled = (h: Held, held = all) => filledIn(bundle, h.is, h.values, held);
+    const { at, ...what } = PlaceFind.parse(body), { of: _, by: placement, ...is } = await this.putIn(this.scope(req), id, what, (bundle, level) => { const p = placementIn(bundle, level); return p && { ...p, with: { [p.position]: at } }; }, true);
+    return { placement, ...is };
+  }
+  /** Has a discovery grant something, and says who it goes to: a new one, or one the world has. All of it, or none. */
+  @Post(":id/grants")
+  @Needs({ changes: true })
+  async grant(@Req() req: unknown, @Param("id") id: string, @Body() body: unknown): Promise<AddedGrant> {
+    const { to, ...what } = AddGrant.parse(body), { of: discovery, by: grant, ...is } = await this.putIn(this.scope(req), id, what, (bundle, discovery) => { const g = grantsIn(bundle, discovery); return g && { ...g, with: { [g.recipient]: to } }; });
+    return { discovery, grant, ...is };
+  }
+  /** Something in one of these, a level or a discovery, by a thing that says what it is: a placement or a grant. `by` is that, `with` what else it says, and `of` what has it. */
+  private async putIn(s: AuthoringScope, id: string, what: { is: string } | { from: string }, how: (bundle: object, is: string) => { key: string; is: string; thing: string; of: string[]; with: Record<string, unknown> } | undefined, numbered = false): Promise<{ of: HeldThing; by: HeldThing; thing: HeldThing; parts: HeldThing[] }> {
+    const system = await systemIn(this.repos, s), { bundle } = system, all = await heldIn(this.repos, s), there = (x: string) => all.find((h) => h.id === x && !isOwn(h) && h.in !== LIBRARY), into = there(id), from = "from" in what ? there(what.from) : undefined;
+    if (!into || ("from" in what && !from)) throw notFound();
+    const p = how(bundle, into.is), is = from?.is ?? (what as { is: string }).is, filled = (h: Held, held = all) => filledIn(bundle, h.is, h.values, held), ids = (h: Held, key: string, held = all) => (filled(h, held)[key] as string[] | null) ?? [];
     if (!p?.of.includes(is)) throw invalid("That can't be put there.");
-    const answer = async (placement: string): Promise<PlacedFind> => {
-      const held = await heldIn(this.repos, s), by = (x: unknown) => held.find((h) => h.id === x)!, spot = by(placement), thing = by(filled(spot, held)[p.thing]);
-      return { placement: view(system, spot, held), thing: view(system, thing, held), parts: [...new Set(hasIn(bundle, thing.is, filled(thing, held)).map((x) => x.id))].flatMap((x) => { const h = by(x); return h && h.in !== LIBRARY ? [view(system, h, held)] : []; }) };
+    const answer = async (by: string) => {
+      const held = await heldIn(this.repos, s), the = (x: unknown) => held.find((h) => h.id === x)!, thing = the(filled(the(by), held)[p.thing]);
+      return { of: view(system, the(id), held), by: view(system, the(by), held), thing: view(system, thing, held), parts: [...new Set(hasIn(bundle, thing.is, filled(thing, held)).map((x) => x.id))].flatMap((x) => { const h = the(x); return h && h.in !== LIBRARY ? [view(system, h, held)] : []; }) };
     };
-    // There's only one of what isn't a template, so it's moved.
-    const was = from && !isTemplate(bundle, from.is) ? all.find((h) => h.is === p.is && filled(h)[p.thing] === from.id) : undefined, on = was && all.find((h) => { const k = placementIn(bundle, h.is)?.key; return !!k && (filled(h)[k] as string[] | null)?.includes(was.id); });
-    if (was && on?.id === id) return answer((await this.saved(s, system, all, was.id, was.revision, { ...filled(was), [p.position]: at })).id);
+    // There's only one of what isn't a template, so it's moved from the level it's on or the discovery that grants it.
+    const was = from && !isTemplate(bundle, from.is) ? all.flatMap((h) => (isOwn(h) || h.in === LIBRARY ? [] : [placementIn(bundle, h.is), grantsIn(bundle, h.is)]).flatMap((k) => (k ? ids(h, k.key).flatMap((x) => { const by = there(x); return by && filled(by)[k.thing] === from.id ? [{ of: h, key: k.key, by }] : []; }) : [])))[0] : undefined;
+    if (was?.of.id === id && was.key === p.key) return answer((await this.saved(s, system, all, was.by.id, was.by.revision, { ...filled(was.by), ...p.with })).id);
     const made = from ? null : await this.made(s, system, all, { in: LIVES, is, values: {} }), held = made ? await heldIn(this.repos, s) : all;
-    let placement: HeldThing;
+    let by: HeldThing;
     try {
-      placement = await this.madeIn(s, system, held, { thing: id, field: p.key, under: null }, { is: p.is, values: { [p.thing]: from?.id ?? made!.id, [p.position]: at } });
+      by = await this.madeIn(s, system, held, { thing: id, field: p.key, under: null }, { is: p.is, values: { ...p.with, [p.thing]: from?.id ?? made!.id } as Held["values"] });
     } catch (e) {
       if (made) await this.unmake(s, [made]);
       throw e;
     }
     try {
-      if (was && on) { const k = placementIn(bundle, on.is)!.key; await this.saved(s, system, await heldIn(this.repos, s), on.id, on.revision, { ...filled(on), [k]: (filled(on)[k] as string[]).filter((x) => x !== was.id) }); }
-      // A second of the same is told apart by a number.
-      const now = await heldIn(this.repos, s), it = now.find((h) => h.id === placement.values[p.thing])!, name = blanksOf(bundle, is).find((b) => b.key === "name" && b.type === "text" && !b.many && !b.keys);
-      if (from && it.id !== from.id && name) {
-        const others = (filled(now.find((h) => h.id === id)!, now)[p.key] as string[]).flatMap((x) => { const h = x === placement.id ? undefined : now.find((y) => y.id === filled(now.find((z) => z.id === x)!, now)[p.thing]); return h ? [nameOf(system, h)] : []; }), called = numberedIn(nameOf(system, from), others);
+      if (was) await this.saved(s, system, await heldIn(this.repos, s), was.of.id, was.of.revision, { ...filled(was.of), [was.key]: ids(was.of, was.key).filter((x) => x !== was.by.id) });
+      // A second of the same on a level is told apart by a number.
+      const now = await heldIn(this.repos, s), it = now.find((h) => h.id === by.values[p.thing])!, name = blanksOf(bundle, is).find((b) => b.key === "name" && b.type === "text" && !b.many && !b.keys);
+      if (numbered && from && it.id !== from.id && name) {
+        const others = ids(now.find((h) => h.id === id)!, p.key, now).flatMap((x) => { const h = x === by.id ? undefined : now.find((y) => y.id === filled(now.find((z) => z.id === x)!, now)[p.thing]); return h ? [nameOf(system, h)] : []; }), called = numberedIn(nameOf(system, from), others);
         if (called !== nameOf(system, it)) await this.saved(s, system, now, it.id, it.revision, { ...filled(it, now), [name.key]: called });
       }
     } catch (e) {
       const now = await heldIn(this.repos, s), l = now.find((h) => h.id === id)!;
-      await this.saved(s, system, now, id, l.revision, { ...filled(l, now), [p.key]: ((filled(l, now)[p.key] as string[] | null) ?? []).filter((x) => x !== placement.id) });
+      await this.saved(s, system, now, id, l.revision, { ...filled(l, now), [p.key]: ids(l, p.key, now).filter((x) => x !== by.id) });
       throw e;
     }
-    return answer(placement.id);
+    return answer(by.id);
   }
 
   @Delete(":id")

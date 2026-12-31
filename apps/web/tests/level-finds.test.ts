@@ -31,3 +31,13 @@ test("a level's page leaves them to the map", () => {
   const b = boardOf(lists, can, inn);
   assert.deepEqual([b.drawn, b.tools, b.placed.map((p) => [p.thing.id, p.found])], [["placements", "picture"], [], [["p1", true], ["p2", true], ["p3", true]]]);
 });
+test("a discovery has what it grants, each with who it goes to, and none of it is on the map", () => {
+  const more: HeldList["can"] = [{ ...can.find((c) => c.id === "clue")!, blanks: [name, said, blank("gifts", "pick", { of: ["gift"], many: true, find: "grants" })] }, { id: "gift", name: "Discovery Grant", onMap: false, blanks: [blank("granted", "pick", { of: ["item", "lore", "bonus"], find: "granted" }), blank("recipient", "choice", { choices: ["party"], find: "recipient" })] },
+    { id: "lore", name: "Knowledge", onMap: false, find: "knowledge", blanks: [blank("title", "text", { find: "title" }), blank("veracity", "choice", { choices: ["truth"], find: "veracity" }), said] }, { id: "bonus", name: "Modifier", onMap: false, find: "modifier", blanks: [blank("value", "number", { find: "value" }), blank("type", "choice", { choices: ["strength"], find: "type" }), blank("source", "pick")] }], now = [...can.filter((c) => c.id !== "clue"), ...more];
+  const its = [t("g2", "gift", { granted: "k1", recipient: "party" }), t("k1", "lore", { title: "The tunnel", description: "w2" }), t("w2", "words", { private: "Watched." }), t("g3", "gift", { granted: "Crown", recipient: null }), t("c1", "clue", { name: "Scratches", gifts: ["g2", "g3", "gone"] })];
+  const f = findsOf([lists[0]!, { ...lists[1]!, things: [...things.filter((x) => x.id !== "c1" && x.id !== "p4"), ...its] }], now, inn)!, kind = (is: string) => f.kinds.find((k) => k.is === is);
+  assert.deepEqual(f.here.map((x) => [x.key, x.in, x.to, calledFind(kind(x.is), x.values), x.says]).slice(0, 3), [["p1", undefined, undefined, "Scratches", {}], ["g2", "p1", "party", "The tunnel", { private: "Watched." }], ["g3", "p1", null, "Crown", {}]]);
+  assert.deepEqual([kind("clue")!.grants, f.kinds.map((k) => [k.is, k.placed, k.more]), f.items.map((o) => [o.name, o.on?.name ?? null])], [{ key: "gifts", to: "recipient", of: ["item", "lore", "bonus"] }, [["clue", true, false], ["item", true, true], ["loot", true, false], ["lore", false, false], ["bonus", false, true]], [["Crown", "c1"], ["Sword", null]]]);
+  const called = (v: Record<string, string | number | null>) => calledFind(kind("bonus"), v);
+  assert.deepEqual([called({ value: 2, type: "strength" }), called({ value: -1, type: null }), called({})], ["+2 Strength", "−1", "Modifier"]);
+});

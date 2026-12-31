@@ -163,6 +163,11 @@ export function tokenIn(bundle: object, entity: string): { key: string; is: stri
 export function placementIn(bundle: object, level: string): { key: string; is: string; thing: string; position: string; of: string[] } | undefined {
   return blanksOf(bundle, level).filter((b) => b.place === "placed" && b.many).flatMap((b) => b.of.flatMap((is) => { const its = blanksOf(bundle, is), thing = its.find((x) => x.find === "thing"), position = its.find((x) => x.find === "position"); return thing && position ? [{ key: b.key, is, thing: thing.key, position: position.key, of: thing.of }] : []; }))[0];
 }
+/** What a discovery of this entity grants: in which of its fields, what that's one of, which of that one's fields say what and to whom, and what it can be. */
+export function grantsIn(bundle: object, discovery: string): { key: string; is: string; thing: string; recipient: string; of: string[] } | undefined {
+  const b = blanksOf(bundle, discovery).find((x) => x.find === "grants"), is = b?.of[0], its = is ? blanksOf(bundle, is) : [], thing = its.find((x) => x.find === "granted"), recipient = its.find((x) => x.find === "recipient");
+  return b && is && thing && recipient ? { key: b.key, is, thing: thing.key, recipient: recipient.key, of: thing.of } : undefined;
+}
 /** What an input of a condition is given, by its type: a value, one of World's things, or one of the app's own that the app gives it. */
 export function inputBlank(bundle: object, i: { id: string; name: string; type: string }): Blank {
   const b = bundle as System, app = (["user", "system", "world", "campaign", "run"] as const).find((is) => builtIn(b.diagram as never, is)?.id === i.type), blank = blanksIn(bundle)(i.id, nice(i.name), i.type, undefined);

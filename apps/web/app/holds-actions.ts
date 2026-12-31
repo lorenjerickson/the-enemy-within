@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import type { ChangeHeld, CreateHeld, HeldThing, HeldValue, IsOn, PlacedFind, PlaceFind, PutOn, ScopeRef } from "@wanderlust/contracts";
+import type { AddedGrant, AddGrant, ChangeHeld, CreateHeld, HeldThing, HeldValue, IsOn, PlacedFind, PlaceFind, PutOn, ScopeRef } from "@wanderlust/contracts";
 import { pickedBy } from "../lib/held";
 import { homeOf } from "../lib/held-at";
 import { holdsOf, worldThings } from "../lib/things";
@@ -74,6 +74,11 @@ export async function putOn(at: ScopeRef, thing: string, on: PutOn): Promise<Ans
 /** Puts something to find on a level: a new one, or one the world has. Quietly too. */
 export async function placeFind(at: ScopeRef, level: string, find: PlaceFind): Promise<Answer<PlacedFind>> {
   const r = await (await holdsOf(at)).place(level, find);
+  return r.ok ? r : { ok: false, message: said(r.error) };
+}
+/** Has a discovery grant something, and says who it goes to: a new one, or one the world has. Quietly too. */
+export async function addGrant(at: ScopeRef, discovery: string, grant: AddGrant): Promise<Answer<AddedGrant>> {
+  const r = await (await holdsOf(at)).grant(discovery, grant);
   return r.ok ? r : { ok: false, message: said(r.error) };
 }
 /** Takes all of these off the level they're on, one after another. Those that couldn't be are still there. */

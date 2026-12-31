@@ -698,7 +698,7 @@ test("something to find is put on a level all at once: an item as a copy with a 
     assert.deepEqual([a, b].map((r) => [r.thing.name, r.thing.source.id, r.placement.values.thing === r.thing.id, r.placement.values.position, r.parts.map((p: any) => [p.id === words.id, p.id === r.thing.values.description, p.values.public])]), [["Shortsword", sword.id, true, { x: 1, y: 5 }, [[false, true, "A plain blade."]]], ["Shortsword 2", sword.id, true, { x: 2, y: 5 }, [[false, true, "A plain blade."]]]]);
     // The others are made there.
     const c = await put({ is: id("discovery") }, 3), l = await put({ is: id("loot") }, 4);
-    assert.deepEqual([c, l].map((r) => [r.thing.in, r.thing.values, r.parts]), [["*", { name: null, description: null }, []], ["*", { value: null, type: null, description: null }, []]]);
+    assert.deepEqual([c, l].map((r) => [r.thing.in, r.thing.values, r.parts]), [["*", { name: null, description: null, grants: null }, []], ["*", { value: null, type: null, description: null }, []]]);
     const kinds = (await ok("/holds/loose")).can, blank = (is: string) => kinds.find((k: any) => k.id === id(is));
     assert.deepEqual([blank("loot").blanks.map((x: any) => [x.key, x.find, x.choices]), ["item", "loot", "discovery", "placement"].map((is) => blank(is).find)], [[["value", "value", []], ["type", "type", ["copper", "silver", "gold"]], ["description", "description", []]], ["item", "loot", "discovery", undefined]]);
     assert.deepEqual((await all()).get(inn.id).values.placements, [a, b, c, l].map((r) => r.placement.id));
@@ -736,5 +736,60 @@ test("an item the designer says isn't a template is the only one there is: put d
     assert.deepEqual([a.thing.id, b.thing.id, b.placement.id, b.placement.values.position.x, await on()], [crown.id, crown.id, a.placement.id, 2, [1, 0]]);
     const c = await put(attic, 3);
     assert.deepEqual([c.thing.id, c.placement.values.position.x, await on(), (await s.t.call(at + "/loose", s.gm)).body.things.map((t: any) => t.id)], [crown.id, 3, [0, 1], [c.placement.id]]);
+  } finally { await s.t.app.close(); }
+});
+
+test("a discovery grants things, and says who each goes to: knowledge, loot and an objective made there, an item as a copy, each gone with its grant", async () => {
+  const s = await start();
+  try {
+    const d = withBuiltIns(diagram([])) as any, card = (app: string) => d.cards.find((c: any) => c.app === app), id = (app: string) => card(app).id;
+    // Who receives it is the discovery's to say, not Grant's.
+    assert.deepEqual([card("grant").rows.map((r: any) => r.type), card("discoveryGrant").kindOf, card("discoveryGrant").rows.map((r: any) => r.name), card("recipient").rows.map((r: any) => [r.name, r.app])], [["One of Knowledge, Item, Modifier, Objective, Loot"], id("grant"), ["recipient"], [["discoverer", true], ["everyone revealed to", true], ["party", true]]]);
+    card("world").rows.push({ id: "w-l", group: "Relationships", name: "levels", ref: id("level"), type: "Level[]" }); card("level").rows.push(text("v-name", "name"));
+    await s.draw(d);
+    const w = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id + "/holds", send = (path: string, method = "GET", json?: object, ifMatch?: number) => s.t.call(w + path, s.gm, { method, ...(json ? { json } : {}), ...(ifMatch === undefined ? {} : { ifMatch }) });
+    const ok = async (...a: Parameters<typeof send>) => { const r = await send(...a); assert.ok(r.status < 300, `${a[1] ?? "GET"} ${a[0]}: ${r.status} ${JSON.stringify(r.body)}`); return r.body; };
+    const all = async () => new Map<string, any>([...(await ok("/loose")).things, ...(await ok("")).flatMap((l: any) => l.things)].map((t: any) => [t.id, t]));
+    const inn = await ok("", "POST", { in: "levels", is: id("level"), values: { name: "Inn", scale: 60 } }), sword = await ok("", "POST", { in: "items", is: id("item"), values: { name: "Shortsword" } });
+    await ok("", "POST", { in: { thing: sword.id, field: "description", under: null }, is: id("disclosedDescription"), values: { public: "A plain blade." } });
+    const found = (await ok(`/${inn.id}/placements`, "POST", { is: id("discovery"), at: { x: 1, y: 2 } })).thing, before = await all();
+    const grant = (what: object, to: string) => ok(`/${found.id}/grants`, "POST", { ...what, to });
+    const known = await grant({ is: id("knowledge") }, "everyone revealed to"), item = await grant({ from: sword.id }, "discoverer"), goal = await grant({ is: id("objective") }, "party"), loot = await grant({ is: id("loot") }, "discoverer"), mod = await grant({ is: id("modifier") }, "discoverer"), four = [known, item, goal, loot, mod];
+    assert.deepEqual(four.map((g) => [g.grant.values.recipient, g.grant.values.granted === g.thing.id, g.thing.values, g.parts.length]), [["everyone revealed to", true, { title: null, veracity: null, description: null }, 0], ["discoverer", true, { name: "Shortsword", description: item.parts[0].id }, 1], ["party", true, { title: null, description: null }, 0], ["discoverer", true, { value: null, type: null, description: null }, 0], ["discoverer", true, { value: null, type: null }, 0]]);
+    assert.deepEqual([mod.discovery.values.grants, mod.discovery.revision, item.thing.source.id], [four.map((g) => g.grant.id), (await all()).get(found.id).revision, sword.id]);
+    // What it is, and what a new one's true or not, is as the system says.
+    const kinds = (await ok("/loose")).can, blank = (is: string) => kinds.find((k: any) => k.id === id(is));
+    assert.deepEqual([blank("knowledge").blanks.map((b: any) => [b.key, b.find, b.choices]), ["knowledge", "objective", "modifier"].map((is) => blank(is).find)], [[["title", "title", []], ["veracity", "veracity", ["truth", "belief", "rumor", "falsehood"]], ["description", "description", []]], ["knowledge", "objective", "modifier"]]);
+    // Without its grant, what was granted is gone, and only that.
+    await ok(`/${found.id}`, "PATCH", { values: { ...mod.discovery.values, grants: [goal.grant.id] } }, mod.discovery.revision);
+    assert.deepEqual([...(await all()).keys()].filter((x) => !before.has(x)).sort(), [goal.grant.id, goal.thing.id].sort());
+    // What can't be leaves nothing behind.
+    const was = await all();
+    for (const [at, what, to, status] of [[found.id, { is: id("creature") }, "party", 400], [inn.id, { is: id("loot") }, "party", 400], [found.id, { is: id("loot") }, "nobody", 400], [found.id, { from: "01a00000-0000-7000-8000-000000000000" }, "party", 404]] as const) assert.equal((await send(`/${at}/grants`, "POST", { ...what, to })).status, status);
+    assert.deepEqual(await all(), was);
+    // Off the level, a discovery goes with all it grants.
+    const now = was.get(inn.id);
+    await ok(`/${inn.id}`, "PATCH", { values: { ...now.values, placements: [] } }, now.revision);
+    assert.deepEqual([...(await all()).keys()].sort(), [...before.keys()].filter((x) => x !== found.id && before.get(x).values.thing !== found.id).sort());
+  } finally { await s.t.app.close(); }
+});
+
+test("what the designer drew for grants is that: Discovery's list of Grant, an Objective with a name, their own Modifier Type; and an item there's only one of moves from the map to a discovery and back", async () => {
+  const s = await start();
+  try {
+    const d = withBuiltIns(diagram([entity("relic", "Item", [text("r-name", "name")]), entity("goal", "Objective", [text("o-name", "name")]), entity("gift", "Grant", [{ id: "g-what", group: "Fields", name: "granted", type: "One of Item, Lore", fieldType: { kind: "oneOf", of: ["relic", "lore"] } } as never]), entity("lore", "Lore", [text("l-name", "name")]),
+      entity("clue", "Discovery", [text("c-name", "name"), { id: "c-grant", group: "Relationships", name: "grant", ref: "gift", type: "Grant[]" } as never])])) as any, card = (app: string) => d.cards.find((c: any) => c.app === app);
+    assert.deepEqual([card("discovery").rows.filter((r: any) => /grant/.test(r.name)).map((r: any) => [r.id, r.name, r.type, r.find]), card("objective").rows.map((r: any) => [r.id, r.name, r.find]), card("grant").rows.map((r: any) => r.type)], [[["c-grant", "grant", "List of Discovery Grant", "grants"]], [["o-name", "name", "title"], ["app-objective-description", "description", "description"]], ["One of Item, Lore, Knowledge, Modifier, Objective, Loot"]]);
+    assert.equal(JSON.stringify(withBuiltIns(d)), JSON.stringify(d), "and it's the same the next time");
+    card("world").rows.push({ id: "w-l", group: "Relationships", name: "levels", ref: card("level").id, type: "Level[]" }); card("level").rows.push(text("v-name", "name"));
+    await s.draw(d);
+    const at = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id + "/holds", post = async (path: string, json: object) => { const r = await s.t.call(at + path, s.gm, { method: "POST", json }); assert.equal(r.status, 201, JSON.stringify(r.body)); return r.body; };
+    const inn = await post("", { in: "levels", is: card("level").id, values: { name: "Inn" } }), crown = await post("", { in: "items", is: "relic", values: { name: "Crown" } }), put = (what: object) => post(`/${inn.id}/placements`, { ...what, at: { x: 1, y: 1 } });
+    const loose = async () => (await s.t.call(at + "/loose", s.gm)).body.things, clue = await put({ is: "clue" });
+    await put({ from: crown.id });
+    const g = await post(`/${clue.thing.id}/grants`, { from: crown.id, to: "party" });
+    assert.deepEqual([g.thing.id, g.discovery.values.grant, (await loose()).map((t: any) => t.id).sort()], [crown.id, [g.grant.id], [clue.placement.id, clue.thing.id, g.grant.id].sort()], "off the map");
+    const back = await put({ from: crown.id });
+    assert.deepEqual([(await loose()).find((t: any) => t.id === clue.thing.id).values.grant, (await loose()).map((t: any) => t.id).sort()], [null, [clue.placement.id, clue.thing.id, back.placement.id].sort()], "and back on it");
   } finally { await s.t.app.close(); }
 });
