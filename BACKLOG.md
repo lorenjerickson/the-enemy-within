@@ -6,7 +6,7 @@
 
 ## System diagrams · 2026-12-24
 
-**A level has a background color, set on the map.** Loren, 2026-12-30: "build it". Built on `slice/map-editor-background`, not merged. The Background layer has one color, picked, typed or taken from a spot on the picture, and it's around the picture and behind any of it that's see-through, as dark as the level is with no lights on. Every system's Level has the field; a designer's own backgroundColor, as text or as a color, is that one. A system has to be opened once before its worlds have it.
+**A level has a background color, set on the map.** Loren, 2026-12-30: "build it". Merged into local main 2026-12-30 on Loren's "merge it" (`9c0823e0`), not pushed. The Background layer has one color, picked, typed or taken from a spot on the picture, and it's around the picture and behind any of it that's see-through, as dark as the level is with no lights on. Every system's Level has the field; a designer's own backgroundColor, as text or as a color, is that one. A system has to be opened once before its worlds have it.
 
 - Not here: the original's texture (filled or tiled) and the padding around the picture, because Level has only a color. Play doesn't draw it yet.
 
