@@ -8,7 +8,7 @@
 
 ### The Terrain layer of the map editor
 
-Built on `slice/map-editor-terrain`, not merged.
+Merged into local main 2026-12-30 on Loren's "merge it" (`8d8b4ac2`), not pushed.
 
 - A level's ground is drawn, changed, searched and cleared on its map, in the Terrain layer (Loren, 2026-12-30: "build it"). The type and the shape stay on, and more of a type is set as the last of it was, but for its name.
 - Each type has a color and small marks of its own, from what its word brings to mind. Pieces of one type that overlap look like one.
