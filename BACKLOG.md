@@ -12,6 +12,8 @@
 
 ## System diagrams · 2026-12-24
 
+**The map editor's panels are docked.** Loren, 2026-12-30: the layers go on the left and their tools on the right "to be consistent with the rest of the app", and both looked more like floating panels. Built on `slice/map-editor-docked`, not merged. They run the full height at the window's edges, as wide and with the same line as the app's own side panels, and the map has what's between them.
+
 **Creatures and characters are put on a level on its map.** Loren, 2026-12-30: "let's deal with creature size later, add a wrinkle, build it". Merged into local main 2026-12-30 on Loren's "ok merge it" (`c51a7052`), not pushed. The Tokens layer has the creatures and characters there are, to be put down by their tokens at the size a token is. Each creature put down is a copy with a number; there's only one of a character, so putting them down again moves them, from another level too. Name, picture, who controls a character, and what the system gives them (health, attributes, equipment) are changed there. In a campaign it has the starting area too, and a filter by who controls them. Every system has Token with its position and art, a creature's name, who controls a character (Controller: game master or player), World's creatures and who's on a level. A system has to be opened once before its worlds have it.
 
 - Not here: a creature that takes up more than one space (wrinkle 12), and choosing a creature's own picture on its page without going to its token. Things that only have a position are listed under Discoveries, which has no tools yet.

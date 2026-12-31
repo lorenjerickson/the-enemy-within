@@ -53,7 +53,8 @@ const SHAPES = SHAPE_NAMES.map(([id, name]) => [id, name] as const).sort(([a], [
 const CHECK = "h-4 w-4 accent-amber";
 
 /**
- * A level's map, edited where it's seen (Loren, 2026-12-30: "I want the original Layers approach back"). The layers are on the left;
+ * A level's map, edited where it's seen (Loren, 2026-12-30: "I want the original Layers approach back"). The layers are on the left,
+ * docked like the rest of the app's side panels;
  * the chosen one's tools and what's in it are on the right. A tool stays on until it's put away, everything is saved as it's
  * done, and nothing leaves the map. Structure, Lighting, Hazards, Terrain, Tokens, Map and Background are here; the other layers say where theirs are until they are too.
  */
@@ -432,7 +433,7 @@ export function LevelMapEditor({ scope, level, back, picture: givenPicture, acro
     <div className="relative h-full min-h-[560px] overflow-hidden bg-map-ground" style={backdrop && !hidden.has("Background") ? { background: inTheDark(backdrop, hidden.has("Lighting") ? 1 : dark) } : undefined}>
       <svg ref={svg} viewBox={view.viewBox} preserveAspectRatio="xMidYMid meet" role="application" tabIndex={0} onKeyDown={key} onPointerDown={down} onPointerMove={over} onPointerUp={up} onPointerLeave={() => setGhostAt(null)} onPointerCancel={() => { if (drag?.kind === "guide" && drag.does === "size") setTrial(null); setDrag(null); setPlace(null); }} onContextMenu={(e) => e.preventDefault()}
         aria-label={`The map of ${level.name}. Scroll or press plus and minus to zoom, drag with the right button or use the arrows to pan, 0 for the whole map.${drawing ? ` ${shape ? "Click or drag to add" : "Drag to draw"} a ${kindName(drawing).toLowerCase()}, or press Enter for one in the middle.` : ""}`}
-        style={url ? undefined : { visibility: "hidden" }} className={`absolute inset-y-0 left-[250px] h-full touch-none select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber ${layer ? "w-[calc(100%-610px)]" : "w-[calc(100%-250px)]"} ${drawing || picking || starting || putting ? "cursor-crosshair" : "cursor-grab active:cursor-grabbing"}`}>
+        style={url ? undefined : { visibility: "hidden" }} className={`absolute inset-y-0 left-[224px] h-full touch-none select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber ${layer ? "w-[calc(100%-544px)]" : "w-[calc(100%-224px)]"} ${drawing || picking || starting || putting ? "cursor-crosshair" : "cursor-grab active:cursor-grabbing"}`}>
         {image && backdrop && !hidden.has("Background") && <rect width={W} height={H} fill={backdrop} />}
         {image && !hidden.has("Map") && <image href={url!} width={W} height={H} preserveAspectRatio="none" />}
         {image && !hidden.has("Lighting") && <LevelLight lights={lights} without={dark} width={W} height={H} />}
@@ -493,10 +494,10 @@ export function LevelMapEditor({ scope, level, back, picture: givenPicture, acro
         {image && !!px && mapping && <TokenGuide at={token} r={space / more / 2} px={px} words={far(space, unit)} nudge={(x, y) => setGuide((g) => { const to = inside({ x: (g.x * W) + x, y: (g.y * H) + y }); return { x: to.x / W, y: to.y / H }; })} />}
         {drawn && <g transform={`translate(${drawn.x} ${drawn.y}) scale(${px})`} className="pointer-events-none"><rect x={-34} y={-50} width={68} height={24} rx={6} className="fill-canvas" /><text y={-33} textAnchor="middle" fontSize={13} fontWeight={600} className="fill-fg">{far(drawn.radius ?? drawn.length!, unit)}</text></g>}
       </svg>
-      {!url && <DropPicture getting={getting} className={`bottom-[14%] left-[270px] top-[14%] ${layer ? "right-[370px]" : "right-5"}`} />}
-      {bar && image && <div className="pointer-events-none absolute bottom-5 left-[270px] rounded-[6px] bg-surface-1/95 px-2 py-1.5 text-small text-fg"><div aria-hidden="true" className="mb-1 h-1.5 border-x border-b border-fg" style={{ width: (bar * perUnit) / more }} />{far(bar, unit)}</div>}
+      {!url && <DropPicture getting={getting} className={`bottom-[14%] left-[244px] top-[14%] ${layer ? "right-[340px]" : "right-5"}`} />}
+      {bar && image && <div className="pointer-events-none absolute bottom-5 left-[244px] rounded-[6px] bg-surface-1/95 px-2 py-1.5 text-small text-fg"><div aria-hidden="true" className="mb-1 h-1.5 border-x border-b border-fg" style={{ width: (bar * perUnit) / more }} />{far(bar, unit)}</div>}
 
-      <aside className="absolute left-5 top-5 flex max-h-[calc(100%-40px)] w-[220px] flex-col rounded-[8px] border border-line bg-surface-1">
+      <aside className="absolute inset-y-0 left-0 flex w-[224px] flex-col border-r border-line-subtle bg-surface-1">
         <header className="border-b border-line-subtle px-4 py-3">
           <Link href={back.href} className="inline-flex max-w-full items-center gap-1.5 text-small text-fg-secondary no-underline hover:text-fg"><span aria-hidden="true">←</span><span className="truncate">Back to {back.name}</span></Link>
           <h1 className="m-0 mt-3 break-words text-body font-semibold text-fg">{level.name}</h1>
@@ -514,7 +515,7 @@ export function LevelMapEditor({ scope, level, back, picture: givenPicture, acro
       </aside>
 
       {layer && (
-        <aside aria-label={layer} className="absolute bottom-5 right-5 top-5 flex w-[330px] flex-col overflow-hidden rounded-[8px] border border-line bg-surface-1">
+        <aside aria-label={layer} className="absolute inset-y-0 right-0 flex w-80 flex-col overflow-hidden border-l border-line-subtle bg-surface-1">
           <h2 className="m-0 px-4 pb-3 pt-3 text-heading text-fg">{layer}</h2>
           {layer === "Map" ? <MapSettings getting={getting} pictures={assets.filter((a) => a.kind === "image")} picture={picture} choose={(a) => show(a.id)} clear={() => show(null)} across={trial ?? W} image={image} space={space} unit={unit} measure={measure} note={note} /> : layer === "Background" ? givenBackdrop ? <BackgroundSettings color={backdrop} set={tint} picking={picking} pick={url ? (on) => { setPicking(on); setNote(null); } : undefined} note={note} /> : <p className="m-0 px-4 text-small text-fg-secondary">This world’s system has no background color for a level yet. Open the system once, and it does.</p> : layer === "Tokens" && url ? <TokenSettings tokens={tokens} sel={sel} pick={(k) => { setSel(k); setOffer(null); setStarting(null); }} offer={offer} choose={(id) => { setOffer(id); setSel(null); setStarting(null); setHidden((h) => { const n = new Set(h); n.delete("Tokens"); return n; }); }} campaign={!!scope.campaignId} level={level.id} assets={assets} added={(a) => setAssets((all) => [a, ...all])} worldId={scope.worldId} home={homeOf(scope)} note={note}
             start={begin && { drawn: !!begin.area, elsewhere: begin.elsewhere, tool: starting, draw: (s) => { setStarting(starting === s ? null : s); setOffer(null); setSel(null); setHidden((h) => { const n = new Set(h); n.delete("Tokens"); return n; }); }, remove: () => startIn(null) }} /> : !url && (says || layer === "Tokens") ? <p className="m-0 px-4 text-small text-fg-secondary">This level has no picture to work on yet. Drop one here, or choose one in the Map layer.</p> : !says ? <Elsewhere layer={layer} names={others.filter((m) => layerOf(m) === layer).map((m) => m.name)} levelPage={levelPage} /> : <>
@@ -552,7 +553,7 @@ export function LevelMapEditor({ scope, level, back, picture: givenPicture, acro
           </>}
         </aside>
       )}
-      {image && <div className={`absolute bottom-5 ${layer ? "right-[370px]" : "right-5"}`}><ZoomControls view={view} /></div>}
+      {image && <div className={`absolute bottom-5 ${layer ? "right-[340px]" : "right-5"}`}><ZoomControls view={view} /></div>}
       {note && ((!says && layer !== "Tokens") || !url) && layer !== "Map" && layer !== "Background" && <p role="alert" className="absolute left-1/2 top-5 m-0 -translate-x-1/2 rounded-[8px] border border-line bg-surface-1 px-4 py-2 text-small text-danger">{note}</p>}
     </div>
   );
