@@ -7,17 +7,18 @@ import type { Does } from "@wanderlust/engine/system/light";
 import { type Drawn, kept as areaKept } from "./level-areas";
 import { triggersIn } from "./level-hazards";
 import { effectsIn, lights } from "./level-lights";
+import { grounds } from "./level-terrain";
 import { spotIn } from "./level-ways";
 
 /**
  * A level's map editor (Loren, 2026-12-30): the original app's layers, on the left, and the chosen layer's tools on the
- * right. This is what its Structure layer knows: what can be drawn, where it lands, and how it's told (its Lighting layer's is level-lights.ts, and its Hazards layer's level-hazards.ts).
+ * right. This is what its Structure layer knows: what can be drawn, where it lands, and how it's told (its Lighting layer's is level-lights.ts, its Hazards layer's level-hazards.ts, and its Terrain layer's level-terrain.ts).
  */
 export const LAYERS = ["Controls", "Notes", "VFX", "Lighting", "Sounds", "Hazards", "Triggers", "Discoveries", "Tokens", "Structure", "Terrain", "Tiles", "Templates", "Map", "Background"] as const;
 export type Layer = (typeof LAYERS)[number];
 export type Built = NonNullable<HeldList["can"][number]["structure"]>;
 /** Something that can be drawn on the level: in which of its fields, and which field of its own is its line. `full`: there's no room for another. */
-export type Kind = { /** Which layer it's in. */ layer: Layer; field: string; is: string; name: string; built?: Built; line: string; /** That field is an area: it's a light, a hazard or a trigger. */ area?: true; /** Its field for what it has of its own on the map: a light's effects, a hazard's triggers. */ parts?: string; /** What it does to the light it's in: it's an effect. */ does?: Does; blanks: HeldBlank[]; full: boolean; /** The world's own of it, that one can be a copy of. */ copies: HeldThing[] };
+export type Kind = { /** Which layer it's in. */ layer: Layer; field: string; is: string; name: string; built?: Built; line: string; /** That field is an area: it's a light, a hazard, a trigger or ground. */ area?: true; /** Its field for what it has of its own on the map: a light's effects, a hazard's triggers. */ parts?: string; /** What it does to the light it's in: it's an effect. */ does?: Does; blanks: HeldBlank[]; full: boolean; /** The world's own of it, that one can be a copy of. */ copies: HeldThing[] };
 /** Something drawn: `key` stays the same while it's being saved, `thing` is as it was last saved, and `values` as it is now. */
 export type Piece = { key: string; is: string; /** What it's a part of: an effect's light, a trigger's hazard. */ in?: string; thing: HeldThing | null; values: HeldThing["values"] };
 
@@ -62,8 +63,8 @@ export function piecesOf(lists: HeldList[], can: HeldList["can"], level: HeldThi
   const all = new Map(lists.flatMap((l) => l.things.map((t) => [t.id, t] as const))), of = (is: string) => can.find((c) => c.id === is);
   const copies = (is: string) => [...all.values()].filter((t) => t.is === is && t.template && t.in !== "*").sort((x, y) => x.name.localeCompare(y.name)), ids = (v: HeldValue | undefined) => (v && typeof v === "object" ? Object.values(v) : [v]).filter((x): x is string => typeof x === "string");
   const kinds = (of(level.is)?.blanks ?? []).filter((b) => b.place === "placed" && !b.keys).flatMap((b) => b.of.flatMap((is): Kind[] => {
-    const c = of(is), at = c && spotIn(c.blanks), area = at?.type === "area", light = !!c && area && lights(c.blanks), hazard = !!c && area && c.danger === "hazard";
-    return c && at && (at.type === "line" || light || hazard) ? [{ layer: hazard ? "Hazards" : light ? "Lighting" : "Structure", field: b.key, is, name: c.name, built: c.structure, line: at.key, ...(hazard || light ? { area: true as const, parts: (hazard ? triggersIn : effectsIn)(c.blanks, can)?.key } : {}), blanks: c.blanks, full: !b.many && !!level.values[b.key], copies: b.many ? copies(is) : [] }] : [];
+    const c = of(is), at = c && spotIn(c.blanks), area = at?.type === "area", light = !!c && area && lights(c.blanks), hazard = !!c && area && c.danger === "hazard", ground = area && grounds(c);
+    return c && at && (at.type === "line" || light || hazard || ground) ? [{ layer: ground ? "Terrain" : hazard ? "Hazards" : light ? "Lighting" : "Structure", field: b.key, is, name: c.name, built: c.structure, line: at.key, ...(area ? { area: true as const, parts: ground ? undefined : (hazard ? triggersIn : effectsIn)(c.blanks, can)?.key } : {}), blanks: c.blanks, full: !b.many && !!level.values[b.key], copies: b.many ? copies(is) : [] }] : [];
   })).filter((k, i, them) => them.findIndex((x) => x.is === k.is) === i);
   const order = ["wall", "door", "window", "levelTransition"], rank = (k: Kind) => (k.built ? order.indexOf(k.built) : order.length);
   const has = [...new Set((of(level.is)?.blanks ?? []).filter((b) => b.place === "placed").flatMap((b) => ids(level.values[b.key])))];

@@ -6,6 +6,15 @@
 
 ## System diagrams · 2026-12-24
 
+### The Terrain layer of the map editor
+
+Built on `slice/map-editor-terrain`, not merged.
+
+- A level's ground is drawn, changed, searched and cleared on its map, in the Terrain layer (Loren, 2026-12-30: "build it"). The type and the shape stay on, and more of a type is set as the last of it was, but for its name.
+- Each type has a color and small marks of its own, from what its word brings to mind. Pieces of one type that overlap look like one.
+- Terrain has a name in every system. A designer's own is used where there is one.
+- The four shapes an Area has are all there is; a freehand outline is for if piecing ground together gets tedious.
+
 ### The Hazards layer of the map editor
 
 Merged into local main 2026-12-30 on Loren's "merge it" (`39e49e12`), not pushed.

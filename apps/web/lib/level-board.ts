@@ -4,6 +4,7 @@ import { type Area, type Shape, sizesOf } from "@wanderlust/engine/system/area";
 import type { Effect } from "@wanderlust/engine/system/light";
 import { effectIn, lightIn, lights } from "./level-lights";
 import { lineIn } from "./level-lines";
+import { grounds } from "./level-terrain";
 import type { Built } from "./map-editor";
 import { nameIn, picksFor, type Choice } from "./held";
 import { spotIn, waysOf, type Ways } from "./level-ways";
@@ -41,7 +42,7 @@ export function boardOf(lists: HeldList[], can: Can[], level: HeldThing, url?: (
   const templates = (is: string, key: string) => (all.size ? [...all.values()] : []).filter((t) => t.is === is && t.template && t.in !== "*").map((t) => ({ id: t.id, name: t.name, ...before(t.values[key]), stoppedBy: stops(of(is)?.blanks ?? [], t.values) })).sort((a, b) => a.name.localeCompare(b.name));
   const tools = fields.flatMap((b) => b.of.flatMap((is): Tool[] => {
     const c = of(is), position = spot(c), from = c?.blanks.find((x) => x.leads === "from"), what = c && whatIn(c.blanks), full = !b.many && !b.keys && !!level.values[b.key];
-    return !c || !position || position.type === "line" || (position.type === "area" && (lights(c.blanks) || c.danger === "hazard")) || b.keys || full ? [] : [{ field: b.key, is, name: c.name, key: position.key, ...(position.type === "area" ? { area: "" as const, ...before(position.starts), stoppedBy: stops(c.blanks, {}) } : {}), copies: b.many ? templates(is, position.key) : [], what: what ? { key: what.key, label: what.label, choices: picksFor(lists, [what])[what.key]! } : null, ...(from ? { says: { [from.key]: level.id } } : {}) }];
+    return !c || !position || position.type === "line" || (position.type === "area" && (lights(c.blanks) || c.danger === "hazard" || grounds(c))) || b.keys || full ? [] : [{ field: b.key, is, name: c.name, key: position.key, ...(position.type === "area" ? { area: "" as const, ...before(position.starts), stoppedBy: stops(c.blanks, {}) } : {}), copies: b.many ? templates(is, position.key) : [], what: what ? { key: what.key, label: what.label, choices: picksFor(lists, [what])[what.key]! } : null, ...(from ? { says: { [from.key]: level.id } } : {}) }];
   }));
   const placed = fields.flatMap((b) => { const v = level.values[b.key]; return v && typeof v === "object" ? Object.values(v) : [v]; }).flatMap((id): Placed[] => {
     const thing = all.get(String(id)), position = spot(thing && of(thing.is));
@@ -56,8 +57,8 @@ export function boardOf(lists: HeldList[], can: Can[], level: HeldThing, url?: (
     if (area) placed.push({ thing: campaign, name: label, key, area, at: { x: area.x, y: area.y }, own: true });
     else tools.unshift({ field: key, is: campaign.is, name: label.slice(0, 1).toLowerCase() + label.slice(1), key, area: "", copies: [], what: null, own: campaign });
   }
-  // What's built there, what lights it and what's a danger there is changed on the map.
-  const there = (is: string) => { const c = of(is), at = spot(c)?.type; return at === "line" || (at === "area" && (lights(c!.blanks) || c!.danger === "hazard")); };
+  // What's built there, what lights it, what its ground is and what's a danger there is changed on the map.
+  const there = (is: string) => { const c = of(is), at = spot(c)?.type; return at === "line" || (at === "area" && (lights(c!.blanks) || c!.danger === "hazard" || grounds(c))); };
   const drawn = [...fields.filter((b) => b.of.some(there) && b.of.every((is) => !spot(of(is)) || there(is))).map((b) => b.key), ...(dark ? [dark.key] : [])];
   return { id: level.id, drawn, tools, placed, without: typeof without === "number" ? without : null, ways };
 }

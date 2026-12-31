@@ -37,6 +37,7 @@ export function putStructures(cards: Card[], level: Card, ...how: [at: { x: numb
   list(hazard, "triggers", trigger);
   read(trigger, { id: "area", name: "area", is: plainType("Area"), had: /./ });
   // Ground stops nothing until it says so.
+  read(terrain, { id: "name", name: "name", is: plainType("Text") });
   read(terrain, { id: "area", name: "area", is: plainType("Area"), had: /./ });
   read(terrain, { id: "blocks", name: "blocks", is: by, had: /^blocking$/, marks: { ground: true }, starts: each(() => false) });
   list(level, "structures", made); list(level, "hazards", hazard); list(level, "terrain", terrain);

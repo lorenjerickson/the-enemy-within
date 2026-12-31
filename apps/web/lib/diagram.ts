@@ -888,7 +888,7 @@ export function readsFor(c: Card, r: Row): string {
   if (r.party) return { level: "The level the party starts on.", area: "Where the party’s tokens go when a run starts. The GM draws it on that level." }[r.party];
   if (r.leads) return { from: "The level it’s on. It’s filled in by itself.", to: "The level it leads to.", both: "Both ways: it comes out at the nearest one there that leads back. One way: at the same position." }[r.leads];
   if (r.opens) return "While it’s yes, its line is drawn open and stops nothing.";
-  if (["hazard", "trigger"].includes(c.app ?? "") && isPlainType(r, "Text")) return "What it’s called on the map.";
+  if (["hazard", "trigger", "terrain"].includes(c.app ?? "") && isPlainType(r, "Text")) return "What it’s called on the map.";
   if (c.app === "hazard" && held) return "What sets it off. The map joins each to it with a line.";
   if (r.stopsArea) return "What stops its area: a structure that stops any of the same.";
   const said = reads[c.app + (r.fieldType?.kind === "entity" ? " level" : isPlainType(r, "Line") ? " line" : isPlainType(r, "Area") ? " area" : "")] ?? (["door", "window"].includes(c.app ?? "") ? reads[r.name.trim().toLowerCase()] : undefined);

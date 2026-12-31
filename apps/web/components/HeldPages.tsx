@@ -60,7 +60,7 @@ export async function HeldThingPage({ params, searchParams }: { params: Promise<
   // A level's page has what's on it; with one of those open, its fields are beside the picture in place of the level's.
   const board = thing && of?.blanks.some((x) => x.place === "picture") ? boardOf(all, can, thing, (picture) => media.find((m) => m.id === picture)?.url ?? null, startOn(campaign, thing.id)) : null, spot = board && on ? board.placed.find((x) => x.thing.id === on) : undefined;
   if (board && on && !spot) redirect(page(thing!));
-  if (spot?.line || ((spot?.light || spot?.danger === "hazard") && spot.area)) redirect(`${page(thing!)}/map?on=${spot.thing.id}`);
+  if (spot?.line || ((spot?.light || spot?.danger === "hazard" || spot?.ground) && spot.area)) redirect(`${page(thing!)}/map?on=${spot.thing.id}`);
   const beside = spot && await (async () => {
     // The area a campaign's party starts in is a field of the campaign: it's the only one of those that's here.
     if (spot.own) return { shows: { ...spot.thing, name: spot.name }, kind: { ...campaign!.of, name: spot.name, blanks: campaign!.of.blanks.filter((b) => b.key === spot.key) }, more: false, ask: null, media: [] };

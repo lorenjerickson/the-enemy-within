@@ -350,7 +350,7 @@ test("terrain is on a level where its area is, and starts in the shape and size 
     assert.deepEqual([blank(level, "terrain").place, blank("ground", "area").type, blank("ground", "area").starts, blank("bog", "area").starts], ["placed", "area", null, { shape: "circle", radius: 20, x: null, y: null, facing: 0 }]);
     const street = (await make({ in: "levels", is: level, values: { name: "Street" } })).body, into = { thing: street.id, field: "terrain", under: null }, area = { shape: "cone", length: 40, width: 10, x: 5, y: 6, facing: 90 };
     const put = await make({ in: into, is: "ground", values: { area } });
-    assert.deepEqual([put.status, put.body.values], [201, { area, cost: null, blocks: { movement: false, vision: false, hearing: false, smell: false, light: false } }]);
+    assert.deepEqual([put.status, put.body.values], [201, { area, cost: null, name: null, blocks: { movement: false, vision: false, hearing: false, smell: false, light: false } }]);
     const wrong = await make({ in: into, is: "ground", values: { area: { ...area, length: -1 } } });
     assert.deepEqual([wrong.status, wrong.body.message], [400, "Area has to have a length of more than 0."]);
     const moved = await s.t.call(`${at}/${put.body.id}`, s.gm, { method: "PATCH", ifMatch: 1, json: { values: { area: { ...area, x: 50, facing: 45 } } } });

@@ -54,9 +54,9 @@ function Rest({ p, k, id, blanks, library, change }: { p: Piece; k: Kind; id: st
 }
 const Name = ({ p, k, id, change }: { p: Piece; k: Kind; id: string; change: Change }) => { const name = nameKey(k); return name ? <Field id={`${id}-name`} label="Name"><Input value={String(p.values[name] ?? "")} maxLength={120} onChange={(e) => change(p.key, { ...p.values, [name]: e.target.value || null }, true)} /></Field> : null; };
 
-/** One hazard's settings, each saved as it's changed, with what sets it off under them. */
-export function HazardSettings({ p, k, triggers, of, kinds, open, toggle, tool, draw, unit, home, media, worldId, change, add, remove, shapes }: {
-  p: Piece; k: Kind; triggers: Piece[]; of: (p: Piece) => Kind; /** What can set one off. */ kinds: Kind[]; /** Which trigger's settings are open. */ open: string | null; toggle: (key: string) => void; /** The shape its area is being drawn as. */ tool: Shape | null; draw: (shape: Shape) => void;
+/** The settings of one hazard, or of one piece of terrain, each saved as it's changed, with what sets it off under them. */
+export function HazardSettings({ called = "hazard", p, k, triggers, of, kinds, open, toggle, tool, draw, unit, home, media, worldId, change, add, remove, shapes }: {
+  /** What it says it removes. */ called?: string; p: Piece; k: Kind; triggers: Piece[]; of: (p: Piece) => Kind; /** What can set one off. */ kinds: Kind[]; /** Which trigger's settings are open. */ open: string | null; toggle: (key: string) => void; /** The shape its area is being drawn as. */ tool: Shape | null; draw: (shape: Shape) => void;
   unit: string; home: string; media: MediaAsset[]; worldId: string; change: Change; add: (k: Kind) => void; remove: (key: string) => void; shapes: readonly (readonly [Shape, string])[];
 }) {
   const v = p.values, name = nameKey(k), area = areaOf(k, p), type = typeIn(k.blanks), can = kinds.filter((x) => k.blanks.find((b) => b.key === k.parts)?.of.includes(x.is));
@@ -77,7 +77,7 @@ export function HazardSettings({ p, k, triggers, of, kinds, open, toggle, tool, 
         </div>
       )}
       {more && p.thing && <Link href={`${home}/things/${p.thing.id}`} className="text-small text-fg-secondary">Its other fields</Link>}
-      <span><Button kind="danger" onClick={() => remove(p.key)}>Remove this hazard</Button></span>
+      <span><Button kind="danger" onClick={() => remove(p.key)}>Remove this {called}</Button></span>
     </div>
   );
 }
