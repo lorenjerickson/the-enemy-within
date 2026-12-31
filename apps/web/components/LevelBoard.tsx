@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { homeOf } from "../lib/held-at";
 import { Button, buttonClasses, Select } from "@wanderlust/ui";
-import { addHeld, saveHeld, saveOwn } from "../app/holds-actions";
+import { addHeld, putOn, saveHeld, saveOwn } from "../app/holds-actions";
 import { isShape, type Shape } from "@wanderlust/engine/system/area";
 import { kept as areaKept, SHAPE_NAMES } from "../lib/level-areas";
 import { type Board, type Placed, type Spot, type Tool } from "../lib/level-board";
@@ -31,7 +31,7 @@ export function LevelBoard({ scope, board, chosen = null, beside, url, across, u
   const copy = tool?.copies.find((c) => c.id === from), stamp = from ? copy?.stamp : tool?.stamp;
   const [placed, setPlaced] = useState<Placed[]>(board?.placed ?? []);
   useEffect(() => { setPlaced(board?.placed ?? []); }, [board]);
-  const here = `${homeOf(scope)}/things/${board?.id}`, open = (id: string) => router.push(`${here}${placed.some((p) => p.thing.id === id && (p.line || p.light)) ? "/map" : ""}?on=${id}`);
+  const here = `${homeOf(scope)}/things/${board?.id}`, open = (id: string) => router.push(`${here}${placed.some((p) => p.thing.id === id && (p.line || p.light || p.token)) ? "/map" : ""}?on=${id}`);
   const stop = () => { setTool(null); setWhat(""); setShape(""); setFrom(""); setNote(null); };
   const place = (at: Spot | HeldValue) => tool && !busy && start(async () => {
     if (!(await keep())) return;
@@ -46,6 +46,12 @@ export function LevelBoard({ scope, board, chosen = null, beside, url, across, u
     setNote(null);
     show(p.thing, to);
     start(async () => {
+      if (p.token) {
+        const r = await putOn(scope, id, { level: { id: board!.id, field: p.token }, at: to.at });
+        if (r.ok) return show(r.value.thing, to);
+        show(p.thing, p);
+        return setNote(r.message);
+      }
       // When it's what's open beside the picture, what's been filled in there is kept too.
       const kept = id === beside ? await keep() : p.thing;
       if (!kept) return show(p.thing, p);

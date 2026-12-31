@@ -1,9 +1,10 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Req } from "@nestjs/common";
-import { ChangeHeld, CreateHeld, IF_MATCH, ScaleLevel, type HeldAsks, type HeldList, type HeldThing, type WorldsOwn } from "@wanderlust/contracts";
+import { ChangeHeld, CreateHeld, IF_MATCH, ScaleLevel, PutOn, type IsOn, type HeldAsks, type HeldList, type HeldThing, type WorldsOwn } from "@wanderlust/contracts";
 import type { ArtifactId } from "@wanderlust/domain";
-import { CAMPAIGNS_OWN, inCampaign, isOwn, LIBRARY, WORLDS_OWN, type Own, blanksOf, cantFill, cantPick, filledIn, inputBlank, inLibrary, inLists, isPicked, picksIn, worldLists, worldsOwn, calledIn, goesWith, inNone, startMoved, LIVES, ownEntities, type Held } from "@wanderlust/engine/system/held-by-world";
+import { CAMPAIGNS_OWN, inCampaign, isOwn, LIBRARY, WORLDS_OWN, type Own, blanksOf, cantFill, cantPick, filledIn, inputBlank, inLibrary, inLists, isPicked, picksIn, worldLists, worldsOwn, calledIn, goesWith, inNone, startMoved, tokenIn, LIVES, ownEntities, type Held } from "@wanderlust/engine/system/held-by-world";
 import { gatherConditions, vocabularyOf } from "@wanderlust/engine/system/conditions";
 import { rescaled } from "@wanderlust/engine/system/level-scale";
+import { numberedIn } from "@wanderlust/engine/system/numbered";
 import { copiesFor, isTemplate, leftBy, renamed } from "@wanderlust/engine/system/templates";
 import { systemConditions } from "@wanderlust/engine/system/held-conditions";
 import { invalid, listMedia, notFound, type AuthoringScope, type FoldedArtifact, type LinkInput, type ReadScope, type Scope, type WorldScope } from "@wanderlust/services";
@@ -184,7 +185,8 @@ export class WorldHoldsController {
     const mine = Object.keys(now).filter((k) => !own || own.blanks.some((x) => x.key === k)), values = (id: string) => Object.fromEntries(Object.entries(having(id)).filter(([k]) => mine.includes(k)));
     // It has to go there before it's made.
     // A template made here is this one's own, not one for others to be copied from.
-    const list = (isTemplate(system.bundle, h.is) ? undefined : worldLists(system.bundle).find((l) => l.can.some((c) => c.id === h.is)))?.key ?? LIVES, bad = cantFill(system.bundle, h.is, h.values) ?? cantPick(system.bundle, { ...owner, values: values("new") }, [...all, { id: "new", in: list, ...h, revision: 0 }]);
+    // A character goes with the characters, even when there's a list of creatures that could have it.
+    const could = isTemplate(system.bundle, h.is) ? [] : worldLists(system.bundle).filter((l) => l.can.some((c) => c.id === h.is)), list = (could.find((l) => l.characters) ?? could[0])?.key ?? LIVES, bad = cantFill(system.bundle, h.is, h.values) ?? cantPick(system.bundle, { ...owner, values: values("new") }, [...all, { id: "new", in: list, ...h, revision: 0 }]);
     if (bad) throw invalid(bad);
     const made = await this.made(s, system, all, { in: list, ...h }), held = [...all, { id: made.id, in: list, ...h, revision: made.revision }];
     try {
@@ -283,6 +285,40 @@ export class WorldHoldsController {
       throw e;
     }
     return [...done.slice(1), done[0]!];
+  }
+
+  /** Puts something on a level by its token, moves it there, or takes it off the one it's on: its token's position is filled in, and the level has it. */
+  @Put(":id/on")
+  @Needs({ changes: true })
+  async putOn(@Req() req: unknown, @Param("id") id: string, @Body() body: unknown): Promise<IsOn> {
+    const on = PutOn.parse((body as { on?: unknown } | null)?.on), s = this.scope(req), system = await systemIn(this.repos, s), { bundle } = system, all = await heldIn(this.repos, s), thing = all.find((x) => x.id === id && !isOwn(x) && x.in !== LIBRARY);
+    if (!thing) throw notFound();
+    const token = tokenIn(bundle, thing.is), places = (x: Held) => blanksOf(bundle, x.is).filter((b) => b.place === "placed" && b.many), of = (x: Held, key: string, held = all) => ((filledIn(bundle, x.is, x.values, held)[key] as string[] | null) ?? []);
+    if (!token) throw invalid("That has no token, so it can't be put on a level.");
+    const was = all.flatMap((x) => (isOwn(x) || x.in === LIBRARY ? [] : places(x).filter((b) => of(x, b.key).includes(id)).map((b) => ({ x, key: b.key }))))[0], to = on && all.find((x) => x.id === on.level.id), key = on?.level.field;
+    if (on && (!to || !places(to).some((b) => b.key === key && b.of.includes(thing.is)))) throw invalid("That can't be put there.");
+    const stays = !!was && !!on && was.x.id === to!.id && was.key === key, seen = (held: Kept[], x: string | undefined) => { const h = held.find((y) => y.id === x); return h ? view(system, h, held) : null; };
+    // A copy is only for the level it was made on, so it'd be gone when that lets go of it.
+    if (was && on && !stays && inNone(bundle, [thing]).length) throw invalid(`${nameOf(system, thing)} is only on ${nameOf(system, was.x)}.`);
+    if (was && !stays) await this.saved(s, system, all, was.x.id, was.x.revision, { ...filledIn(bundle, was.x.is, was.x.values, all), [was.key]: of(was.x, was.key).filter((x) => x !== id) });
+    let held = await heldIn(this.repos, s);
+    if (on && !stays) { const l = held.find((x) => x.id === to!.id)!; await this.saved(s, system, held, l.id, l.revision, { ...filledIn(bundle, l.is, l.values, held), [key!]: [...of(l, key!, held), id] }); held = await heldIn(this.repos, s); }
+    const there = on ? of(held.find((x) => x.id === to!.id)!, key!, held) : [], it = on && !stays ? held.find((x) => x.id === there.at(-1)) : held.find((x) => x.id === id);
+    // A second of the same is told apart by a number.
+    const name = blanksOf(bundle, thing.is).find((b) => b.key === "name" && b.type === "text" && !b.many && !b.keys);
+    if (it && it.id !== id && name) {
+      const others = there.filter((x) => x !== it.id).map((x) => nameOf(system, held.find((h) => h.id === x)!)), called = numberedIn(nameOf(system, thing), others);
+      if (called !== nameOf(system, it)) await this.saved(s, system, held, it.id, it.revision, { ...filledIn(bundle, it.is, it.values, held), [name.key]: called });
+      held = await heldIn(this.repos, s);
+    }
+    if (it) {
+      const now = held.find((x) => x.id === it.id)!, had = held.find((x) => x.id === filledIn(bundle, now.is, now.values, held)[token.key]), at = { [token.position]: on?.at ?? null };
+      if (had && (on || filledIn(bundle, had.is, had.values, held)[token.position])) await this.saved(s, system, held, had.id, had.revision, { ...filledIn(bundle, had.is, had.values, held), ...at });
+      else if (!had && on) await this.madeIn(s, system, held, { thing: now.id, field: token.key, under: null }, { is: token.is, values: at });
+      held = await heldIn(this.repos, s);
+    }
+    const now = it && held.find((x) => x.id === it.id);
+    return { thing: now ? view(system, now, held) : view(system, thing, held), token: now ? seen(held, String(filledIn(bundle, now.is, now.values, held)[token.key])) : null, level: seen(held, to?.id ?? was?.x.id), left: on && was && !stays ? seen(held, was.x.id) : null };
   }
 
   @Delete(":id")

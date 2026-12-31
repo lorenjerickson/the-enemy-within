@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import type { ChangeHeld, CreateHeld, HeldThing, HeldValue, ScopeRef } from "@wanderlust/contracts";
+import type { ChangeHeld, CreateHeld, HeldThing, HeldValue, IsOn, PutOn, ScopeRef } from "@wanderlust/contracts";
 import { pickedBy } from "../lib/held";
 import { homeOf } from "../lib/held-at";
 import { holdsOf, worldThings } from "../lib/things";
@@ -37,8 +37,8 @@ export async function removeHeld(at: ScopeRef, loaded: { id: string; revision: n
   return { ok: true, value: null };
 }
 /** Gives something one more in a field of its own, and says how both are after: a light an effect. Quietly, as the map editor asks. */
-export async function addPart(at: ScopeRef, owner: string, field: string, part: Pick<CreateHeld, "is" | "values" | "from">): Promise<Answer<{ made: HeldThing; owner: HeldThing }>> {
-  const r = await (await holdsOf(at)).add({ in: { thing: owner, field, under: null }, ...part });
+export async function addPart(at: ScopeRef, owner: string, field: string, part: Pick<CreateHeld, "is" | "values" | "from">, under: string | null = null): Promise<Answer<{ made: HeldThing; owner: HeldThing }>> {
+  const r = await (await holdsOf(at)).add({ in: { thing: owner, field, under }, ...part });
   if (!r.ok) return { ok: false, message: said(r.error) };
   const has = (await worldThings(at)).all.flatMap((l) => l.things).find((t) => t.id === owner);
   return has ? { ok: true, value: { made: r.value, owner: has } } : { ok: false, message: "What that was for is gone. Reload the page." };
@@ -59,6 +59,27 @@ export async function scaleLevel(at: ScopeRef, id: string, across: number): Prom
   const now = (await worldThings(at)).all.flatMap((l) => l.things).find((t) => t.id === id);
   if (!now) return { ok: false, message: "That's gone. Reload the page." };
   const r = await (await holdsOf(at)).scale(now, across);
+  return r.ok ? r : { ok: false, message: said(r.error) };
+}
+/** Puts someone on a level by their token, moves them there, or takes them off the one they're on. Quietly too. */
+export async function putOn(at: ScopeRef, thing: string, on: PutOn): Promise<Answer<IsOn>> {
+  const r = await (await holdsOf(at)).putOn(thing, on);
+  return r.ok ? r : { ok: false, message: said(r.error) };
+}
+/** Takes all of these off the level they're on, one after another. Those that couldn't be are still there. */
+export async function offTheMap(at: ScopeRef, things: string[]): Promise<{ left: string[]; message: string }> {
+  const holds = await holdsOf(at), left: string[] = [];
+  let message = "";
+  for (const id of things) { const r = await holds.putOn(id, null); if (!r.ok) { left.push(id); message = said(r.error); } }
+  return { left, message };
+}
+/** What one has of its own, as it is now: what its fields hold. */
+export async function whatsIn(at: ScopeRef, ids: string[]): Promise<HeldThing[]> { return (await worldThings(at)).all.flatMap((l) => l.things).filter((t) => ids.includes(t.id)); }
+/** Where a campaign's party starts: this area on this level, or on that level but nowhere yet. Whatever else of the campaign has changed since stays. Quietly too. */
+export async function startAt(at: ScopeRef, level: string, area: HeldValue): Promise<Answer<HeldThing>> {
+  const { campaign } = await worldThings(at), key = (is: "level" | "area") => campaign?.of.blanks.find((b) => b.party === is)?.key, [on, its] = [key("level"), key("area")];
+  if (!campaign || !on || !its) return { ok: false, message: "This campaign’s system has nowhere to keep that." };
+  const r = await (await holdsOf(at)).saveOwn(campaign.thing.revision, { ...campaign.thing.values, [on]: level, [its]: area }, true);
   return r.ok ? r : { ok: false, message: said(r.error) };
 }
 /** Takes these off a level, all at once: what's only there is gone with that. Quietly, as the map editor asks. */

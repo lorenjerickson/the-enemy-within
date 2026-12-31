@@ -24,6 +24,7 @@ import { KIND_DOES } from "./lights-built-in.ts";
 import { type Line, lineForRules, lineProblem } from "./line.ts";
 import { placeable, startsAs, type Thing } from "./on-the-map.ts";
 import { asWords, nice } from "./phrases.ts";
+import type { TokenField } from "./made-built-in.ts";
 import type { PartyField } from "./start-built-in.ts";
 import type { LeadsField } from "./transitions.ts";
 import { isCondition, known, SELF, type Asked, type HeldCondition } from "./held-conditions.ts";
@@ -61,6 +62,8 @@ export type Blank = {
   leads?: LeadsField;
   /** On Campaign: the level its party starts on, or the area on it. */
   party?: PartyField;
+  /** What a creature is on a level by; on that, where it is and its picture; and on a character, who controls it. */
+  token?: Exclude<TokenField, "from">;
 };
 /** One of World's lists, and the entities that can go in it. */
 export type WorldList = { key: string; label: string; /** The field it is, of World or of Campaign. */ field: string; of: Own; /** It's the characters every world and campaign has. */ characters?: true; can: { id: string; name: string; /** It can be put on a map. */ onMap: boolean; /** Which of what's built on a level it is, or is a kind of. */ structure?: Structure; /** It's a danger on a level, or what sets one off. */ danger?: "hazard" | "trigger"; /** What it does to a light that has it. */ does?: Does; /** Only its kinds do anything, so one is made of those. */ general?: true }[] };
@@ -142,11 +145,16 @@ function lightIs(b: System): string[] {
 /** What there is to fill in for one of these, each with what it starts as. */
 export function blanksOf(bundle: object, entity: string): Blank[] {
   const b = bundle as System, kinds = b.kinds ?? {}, starts = startsAs(bundle, entity), blank = blanksIn(bundle), places = placeRows(b), shuts = shutRows(b), level = builtIn(b.diagram as never, "level")?.id, isLevel = !!level && isKindOf(b, entity, level), light = builtIn(b.diagram as never, "light")?.id, stops = light && isKindOf(b, entity, light) ? lightIs(b) : [];
-  const hasSpot = (id: string) => Object.values(fieldsOf(kinds, id)).some((f) => ["position", "area", "line"].includes(f.type));
+  const hasSpot = (id: string) => Object.values(fieldsOf(kinds, id)).some((f) => ["position", "area", "line"].includes(f.type) || (f as { token?: TokenField }).token === "token");
   return Object.entries(fieldsOf(kinds, entity)).map(([key, f]) => {
     const x = blank(key, called(f, key), holdsIn(f), starts[key]), place = f.row ? places.get(f.row) : undefined;
-    return { ...x, ...((f as { opens?: true }).opens && x.type === "yes-no" ? { opens: true as const } : {}), ...(f.row && shuts.has(f.row) && x.type === "yes-no" ? { shuts: shuts.get(f.row)! } : {}), ...((f as { light?: LightField }).light && !x.many && !x.keys && (f as { light?: LightField }).light === "on" ? (x.type === "yes-no" ? { light: "on" as const } : {}) : (f as { light?: LightField }).light && !x.many && !x.keys && ["number", "color"].includes(x.type!) ? { light: (f as { light?: LightField }).light } : {}), ...((f as { effect?: EffectField }).effect ? { effect: (f as { effect?: EffectField }).effect } : {}), ...((f as { leads?: LeadsField }).leads ? { leads: (f as { leads?: LeadsField }).leads } : {}), ...((f as { party?: PartyField }).party ? { party: (f as { party?: PartyField }).party } : {}), ...(x.type === "yes-no" && x.keys ? { keyed: mapOf(holdsIn(f))!.key, ...((f as { stopsArea?: true }).stopsArea ? { stopsArea: true as const } : {}), ...((f as { ground?: true }).ground ? { ground: true as const } : {}) } : {}), ...(x.type === "area" && stops.length ? { stoppedBy: stops } : {}), ...(place ? { place } : isLevel && x.type === "pick" && x.of.some(hasSpot) ? { place: "placed" as const } : {}) };
+    return { ...x, ...((f as { opens?: true }).opens && x.type === "yes-no" ? { opens: true as const } : {}), ...(f.row && shuts.has(f.row) && x.type === "yes-no" ? { shuts: shuts.get(f.row)! } : {}), ...((f as { light?: LightField }).light && !x.many && !x.keys && (f as { light?: LightField }).light === "on" ? (x.type === "yes-no" ? { light: "on" as const } : {}) : (f as { light?: LightField }).light && !x.many && !x.keys && ["number", "color"].includes(x.type!) ? { light: (f as { light?: LightField }).light } : {}), ...((f as { effect?: EffectField }).effect ? { effect: (f as { effect?: EffectField }).effect } : {}), ...((f as { leads?: LeadsField }).leads ? { leads: (f as { leads?: LeadsField }).leads } : {}), ...((f as { party?: PartyField }).party ? { party: (f as { party?: PartyField }).party } : {}), ...((f as { token?: Blank["token"] }).token ? { token: (f as { token?: Blank["token"] }).token } : {}), ...(x.type === "yes-no" && x.keys ? { keyed: mapOf(holdsIn(f))!.key, ...((f as { stopsArea?: true }).stopsArea ? { stopsArea: true as const } : {}), ...((f as { ground?: true }).ground ? { ground: true as const } : {}) } : {}), ...(x.type === "area" && stops.length ? { stoppedBy: stops } : {}), ...(place ? { place } : isLevel && x.type === "pick" && x.of.some(hasSpot) ? { place: "placed" as const } : {}) };
   });
+}
+/** Where something is on a level by its token: the field it has that in, what that can be, and which of its fields says where. */
+export function tokenIn(bundle: object, entity: string): { key: string; is: string; position: string } | undefined {
+  const b = blanksOf(bundle, entity).find((x) => x.token === "token"), is = b?.of[0], position = is && blanksOf(bundle, is).find((x) => x.token === "position")?.key;
+  return b && is && position ? { key: b.key, is, position } : undefined;
 }
 /** What an input of a condition is given, by its type: a value, one of World's things, or one of the app's own that the app gives it. */
 export function inputBlank(bundle: object, i: { id: string; name: string; type: string }): Blank {

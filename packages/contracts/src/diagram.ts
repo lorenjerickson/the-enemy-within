@@ -62,6 +62,8 @@ const row = z.object({
   cast: z.literal(true).optional().catch(undefined),
   // Of Campaign: where its party starts.
   party: z.enum(["level", "area"]).optional().catch(undefined),
+  // Of Creature: its token. Of Token: where it is, and its picture. Of Character: who controls it.
+  token: z.enum(["token", "position", "art", "control", "from"]).optional().catch(undefined),
   property: z.object({ root: key, via: key.optional(), owner: key, field: key, part: key.optional() }).optional(),
 });
 const definition = z.object({
@@ -105,7 +107,7 @@ const card = z.object({
   kindOf: key.optional(),
   // Platform is in every system: where the app and the system meet. The others are which of the app's own things an entity
   // is, in systems from before Platform.
-  app: z.enum(["platform", "user", "system", "world", "campaign", "run", "location", "level", "light", "lightEffect", "flicker", "colorChange", "toggle", "rangeChange", "falloffChange", "blockingType", "mapStructure", "door", "window", "wall", "levelTransition", "hazard", "trigger", "terrain", "creature", "character", "instance", "player"]).optional(),
+  app: z.enum(["platform", "user", "system", "world", "campaign", "run", "location", "level", "light", "lightEffect", "flicker", "colorChange", "toggle", "rangeChange", "falloffChange", "blockingType", "mapStructure", "door", "window", "wall", "levelTransition", "hazard", "trigger", "terrain", "creature", "character", "token", "controller", "instance", "player"]).optional(),
   // Whether something of this entity, or of a kind of it, can be on a map. In a drawing from before this, one that `stands`
   // for something there can, until it's said not to.
   onMap: z.boolean().optional(),

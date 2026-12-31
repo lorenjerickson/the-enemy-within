@@ -3,6 +3,7 @@
  * system, and the drawing only says where they sit. A drawn entity is known by its card and a drawn event by its row, so
  * a new name changes nothing that uses them.
  */
+import type { TokenField } from "./made-built-in.ts";
 import type { Bundle, Command } from "./interpreter.ts";
 import { isShape } from "./area.ts";
 import { isColor, type EffectField, type LightField } from "./light.ts";
@@ -14,9 +15,9 @@ import { aThing, keyOf } from "./phrases.ts";
 import { PLATFORM } from "./platform.ts";
 
 type FieldType = { kind: string; id?: string; name?: string; /** A map's. */ key?: string; value?: FieldType; match?: string; /** The entities it can be one of, or what a list is of. */ of?: string[] | FieldType };
-type Row = { id: string; name: string; type: string; group: string; ref?: string; event?: string; comes?: Comes; lasts?: string; inUse?: true; grantor?: true; opens?: true; stopsArea?: true; light?: LightField; effect?: EffectField; leads?: LeadsField; ground?: true; cast?: true; party?: PartyField; fieldType?: FieldType };
+type Row = { id: string; name: string; type: string; group: string; ref?: string; event?: string; comes?: Comes; lasts?: string; inUse?: true; grantor?: true; opens?: true; stopsArea?: true; light?: LightField; effect?: EffectField; leads?: LeadsField; ground?: true; cast?: true; party?: PartyField; token?: TokenField; fieldType?: FieldType };
 type Card = { id: string; name: string; kind: string; app?: string; kindOf?: string; onMap?: boolean; template?: boolean; stands?: Stands; values?: Record<string, unknown>; list?: string; publish?: { entity: string; event: string }; rows: Row[] };
-type Field = { type: string; name?: string; row?: string; link?: true; many?: true; /** What it holds is in use: its actions are for whoever has it. */ inUse?: true; /** On an action: it's what granted it. */ grantor?: true; /** While it's yes, the line it's on a map as is open. */ opens?: true; /** What it says yes to stops the area of what has it, where a line on the map says yes to it too. */ stopsArea?: true; /** What a light on a level, or the level, has it for. */ light?: LightField; /** What an effect on a light has it for. */ effect?: EffectField; /** What a way to another level has it for. */ leads?: LeadsField; /** What it says yes to, the area it's on stops at its edge. */ ground?: true; /** The characters a world or a campaign has. */ cast?: true; /** Where a campaign's party starts: the level, or the area on it. */ party?: PartyField; /** In a map of things: the thing's field that has to be the key it's under. */ match?: string };
+type Field = { type: string; name?: string; row?: string; link?: true; many?: true; /** What it holds is in use: its actions are for whoever has it. */ inUse?: true; /** On an action: it's what granted it. */ grantor?: true; /** While it's yes, the line it's on a map as is open. */ opens?: true; /** What it says yes to stops the area of what has it, where a line on the map says yes to it too. */ stopsArea?: true; /** What a light on a level, or the level, has it for. */ light?: LightField; /** What an effect on a light has it for. */ effect?: EffectField; /** What a way to another level has it for. */ leads?: LeadsField; /** What it says yes to, the area it's on stops at its edge. */ ground?: true; /** The characters a world or a campaign has. */ cast?: true; /** Where a campaign's party starts: the level, or the area on it. */ party?: PartyField; /** What a creature is on a level by, and what that has: where it is and its picture; or who controls it. */ token?: TokenField; /** In a map of things: the thing's field that has to be the key it's under. */ match?: string };
 /** Which tokens on a map an entity is. */
 type Stands = "characters" | "creatures" | "all" | "hazards" | "triggers";
 type Comes = "declared" | "moved" | "second" | "completes" | "enters" | "leaves" | "inside" | "used" | "unused" | "encounter";
@@ -58,6 +59,7 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
     if (users.length) problems.push(`${k.name} is used by ${and(users)}, so it can't be removed.`);
     delete kinds[id];
   }
+  const had = (b as unknown as Domain).kinds ?? {}, elsewhere = (row: string, of: string) => Object.keys(had).filter((k) => k !== of && lineage((x) => had[x]?.kindOf, k).includes(of)).flatMap((k) => Object.entries(had[k]!.fields ?? {})).find(([, f]) => f.row === row)?.[0];
   const names = new Set<string>();
   for (const c of entities) {
     const name = c.name.trim();
@@ -73,13 +75,13 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
     }
     const before = kinds[c.id]?.fields ?? {}, fields: Record<string, Field> = {};
     for (const r of c.rows.filter((x) => ["Fields", "Attributes", "Relationships"].includes(x.group))) {
-      // A field keeps the key it's read by when its name changes.
-      const key = Object.keys(before).find((k) => before[k]!.row === r.id) ?? keyOf(r.name);
+      // A field keeps the key it's read by when its name changes, or when what it was in is a kind of what it's in now.
+      const key = Object.keys(before).find((k) => before[k]!.row === r.id) ?? elsewhere(r.id, c.id) ?? keyOf(r.name);
       if (!key) { problems.push(`${name}: a field's name needs letters.`); continue; }
       if (fields[key]) { problems.push(`${name} already has ${r.name}.`); continue; }
       const t = r.fieldType, link = r.group === "Relationships";
       const type = link ? r.ref : typed(t, r.type);
-      fields[key] = { type: type ?? "any", name: r.name, row: r.id, ...(r.inUse ? { inUse: true } : {}), ...(r.grantor ? { grantor: true } : {}), ...(r.opens ? { opens: true } : {}), ...(r.stopsArea ? { stopsArea: true } : {}), ...(r.light ? { light: r.light } : {}), ...(r.effect ? { effect: r.effect } : {}), ...(r.leads ? { leads: r.leads } : {}), ...(r.ground ? { ground: true } : {}), ...(r.cast ? { cast: true } : {}), ...(r.party ? { party: r.party } : {}), ...(link && type ? { link: true } : {}), ...(link && r.type.endsWith("[]") ? { many: true } : {}) };
+      fields[key] = { type: type ?? "any", name: r.name, row: r.id, ...(r.inUse ? { inUse: true } : {}), ...(r.grantor ? { grantor: true } : {}), ...(r.opens ? { opens: true } : {}), ...(r.stopsArea ? { stopsArea: true } : {}), ...(r.light ? { light: r.light } : {}), ...(r.effect ? { effect: r.effect } : {}), ...(r.leads ? { leads: r.leads } : {}), ...(r.ground ? { ground: true } : {}), ...(r.cast ? { cast: true } : {}), ...(r.party ? { party: r.party } : {}), ...(r.token ? { token: r.token } : {}), ...(link && type ? { link: true } : {}), ...(link && r.type.endsWith("[]") ? { many: true } : {}) };
     }
     const grants = c.rows.flatMap((r) => (r.group === "Grants" && r.ref ? [r.ref] : []));
     kinds[c.id] = { name, mine: true, drawn: true, ...(grants.length ? { grants } : {}), ...(c.kindOf ? { kindOf: c.kindOf } : {}), ...map(c), fields };

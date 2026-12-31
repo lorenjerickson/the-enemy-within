@@ -28,13 +28,13 @@ test("a character is added to a world by its system's own fields, changed and re
     const w = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id, at = w + "/holds";
     const lists = async () => (await s.t.call(at, s.gm)).body as any[], home = async () => { const r = (await s.t.call(w + "/start", s.gm, { method: "POST", json: {} })).body; assert.equal(r.problem, null); return Object.fromEntries(r.world.values.map((v: any) => [v.name, v.words])); };
     const [list] = await lists();
-    assert.deepEqual([(await lists()).length, list.key, list.label, list.things, list.can.map((c: any) => c.name)], [1, "characters", "Characters", [], ["Character"]]);
-    assert.deepEqual(list.can[0].blanks.map((b: any) => [b.label, b.type, b.keys, b.starts, b.holds]), [["Name", "text", null, null, ""], ["Strength", "number", null, 10, ""], ["Scores", "number", ["constitution", "wisdom"], { wisdom: 9 }, ""], ["Skills", "pick", null, null, "Skill"]]);
+    assert.deepEqual([(await lists()).length, list.key, list.label, list.things, list.can.map((c: any) => c.name)], [2, "characters", "Characters", [], ["Character"]]);
+    assert.deepEqual(list.can[0].blanks.map((b: any) => [b.label, b.type, b.keys, b.starts, b.holds]), [["Name", "text", null, null, ""], ["Token", "pick", null, null, "Token"], ["Strength", "number", null, 10, ""], ["Scores", "number", ["constitution", "wisdom"], { wisdom: 9 }, ""], ["Skills", "pick", null, null, "Skill"], ["ControlledBy", "choice", null, "game master", ""]]);
 
     const add = (json: object) => s.t.call(at, s.gm, { method: "POST", json });
     const made = await add({ in: "characters", is: "pc", values: { name: "Annika", Strength: 15, scores: { constitution: 12, wisdom: null } } });
     assert.equal(made.status, 201, JSON.stringify(made.body));
-    assert.deepEqual([made.body.name, made.body.what, made.body.values], ["Annika", "Character", { name: "Annika", Strength: 15, scores: { constitution: 12, wisdom: null }, skills: null }]);
+    assert.deepEqual([made.body.name, made.body.what, made.body.values], ["Annika", "Character", { name: "Annika", Strength: 15, scores: { constitution: 12, wisdom: null }, skills: null, token: null, controlledBy: "game master" }]);
     assert.equal((await add({ in: "characters", is: "pc", values: { name: "Bram" } })).body.values.Strength, 10, "what isn't said is as it starts");
     assert.deepEqual([await home(), await home()].map((h) => [h.Characters, h["Strength in all"]]), [["Annika, Bram", "25"], ["Annika, Bram", "25"]], "the same each time it's opened");
 
@@ -54,11 +54,11 @@ test("a character is added to a world by its system's own fields, changed and re
     next.cards.find((c: any) => c.id === "pc").rows.find((r: any) => r.id === "p-str").name = "Might";
     await s.draw(next);
     const now = await lists();
-    assert.deepEqual([now.map((l) => [l.label, l.can.map((c: any) => c.name)]), now[0].things[0].values.Strength, now[0].can[0].blanks[1].label], [[["Characters", ["Character"]], ["Foes", ["Beast", "Wolf"]]], 8, "Might"]);
+    assert.deepEqual([now.map((l) => [l.label, l.can.map((c: any) => c.name)]), now[0].things[0].values.Strength, now[0].can[0].blanks[2].label], [[["Characters", ["Character"]], ["Foes", ["Beast", "Wolf"]], ["Creatures", ["Creature", "Character"]]], 8, "Might"]);
     assert.equal((await add({ in: "foes", is: "wolf", values: { name: "Grey" } })).body.what, "Wolf");
 
     assert.equal((await s.t.call(`${at}/${made.body.id}`, s.gm, { method: "DELETE", ifMatch: changed.body.revision })).status, 204);
-    assert.deepEqual((await lists()).map((l) => l.things.map((t: any) => t.name)), [["Bram"], ["Grey"]]);
+    assert.deepEqual((await lists()).map((l) => l.things.map((t: any) => t.name)), [["Bram"], ["Grey"], []]);
 
     const other = await s.t.token("email|someone", "someone@example.test");
     assert.ok([403, 404].includes((await s.t.call(at, other)).status), "it's the GM's own");
@@ -161,7 +161,7 @@ test("World's own fields are filled in for the world, and its rules and its page
       const r = await call("/holds/own", "PUT", { values: v }, saved.body.revision);
       assert.equal(r.status, 400, JSON.stringify(r.body)); assert.match(r.body.message, why);
     }
-    assert.deepEqual((await call("/holds")).body.map((l: any) => l.things.length), [1, 0], "World's own aren't in any of its lists");
+    assert.deepEqual((await call("/holds")).body.map((l: any) => l.things.length), [1, 0, 0], "World's own aren't in any of its lists");
     const again = await call("/holds/own", "PUT", { values: { ...values, [tale]: null, [cover]: null } }, saved.body.revision);
     assert.equal(again.status, 200);
     assert.equal((await call(`/holds/${annika.id}`, "DELETE", undefined, annika.revision)).status, 204);
@@ -176,7 +176,7 @@ test("what's in World's lists is placed on a map when it's a token, and comes of
   const { s, call, add } = await furnished();
   try {
     const annika = await add("characters", "pc", "Annika"), arcana = await add("skills", "skill", "Arcana");
-    assert.deepEqual((await call("/holds")).body.map((l: any) => l.can.map((c: any) => c.onMap)), [[true], [false]]);
+    assert.deepEqual((await call("/holds")).body.map((l: any) => l.can.map((c: any) => c.onMap)), [[true], [false], [true, true]]);
     const inn = (await call("/locations", "POST", { fields: { name: "The inn", description: "", parent: null } })).body, level = (await call("/levels", "POST", { fields: { name: "Ground floor", location: inn.id }, place: null })).body.id;
     const place = (fields: object) => call("/placements", "POST", { fields: { level, at: { x: 10, y: 10 }, ...fields } });
     const put = await place({ thing: annika.id });
@@ -251,7 +251,7 @@ test("Location and Level are there without being drawn: a level is at one locati
     const street = await make({ in: { thing: town.id, field: "levels", under: null }, is: level, values: { name: "Street", scale: 120 } });
     assert.equal(street.status, 201, JSON.stringify(street.body));
     const loose = (await s.t.call(at + "/loose", s.gm)).body;
-    assert.deepEqual([loose.can.find((c: any) => c.id === level).blanks.map((b: any) => [b.label, b.type, b.place]), loose.can.find((c: any) => c.id === place).blanks.map((b: any) => [b.label, b.place])], [[["Picture", "media", "picture"], ["Scale", "number", "scale"], ["BackgroundColor", "color", "background"], ["IlluminationLevel", "number", undefined], ["Lights", "pick", "placed"], ["Structures", "pick", "placed"], ["Hazards", "pick", "placed"], ["Terrain", "pick", "placed"], ["Name", "text", undefined]], [["Levels", "levels"], ["Name", undefined]]]);
+    assert.deepEqual([loose.can.find((c: any) => c.id === level).blanks.map((b: any) => [b.label, b.type, b.place]), loose.can.find((c: any) => c.id === place).blanks.map((b: any) => [b.label, b.place])], [[["Picture", "media", "picture"], ["Scale", "number", "scale"], ["BackgroundColor", "color", "background"], ["IlluminationLevel", "number", undefined], ["Lights", "pick", "placed"], ["Structures", "pick", "placed"], ["Hazards", "pick", "placed"], ["Terrain", "pick", "placed"], ["Creatures", "pick", "placed"], ["Name", "text", undefined]], [["Levels", "levels"], ["Name", undefined]]]);
     for (const [t, values, why] of [[fort, { name: "Fort", levels: [street.body.id] }, "Street is already a level of Town."], [street.body, { name: "Street", scale: 0 }, "Scale has to be more than 0."]] as const) {
       const r = await change(t, values);
       assert.deepEqual([r.status, r.body.message], [400, why]);
@@ -279,7 +279,7 @@ test("choosing a template makes a copy that says what it's from: neither changes
     const [its] = await loose();
     assert.deepEqual([its.source, its.values, bones.values.gear, its.template, sword.source], [{ id: sword.id, name: "Sword" }, { name: "Sword", worth: 5 }, [its.id], true, undefined]);
     const den = await make({ in: "dens", is: "den", values: { name: "Crypt", beasts: [bones.id, bones.id] } });
-    assert.deepEqual([new Set([...den.values.beasts, bones.id]).size, (await loose()).length, await listed()], [3, 5, [1, 1, 1]]);
+    assert.deepEqual([new Set([...den.values.beasts, bones.id]).size, (await loose()).length, await listed()], [3, 5, [0, 1, 1, 1]]);
     const all = await loose(), first = all.find((t) => t.id === den.values.beasts[0]);
     assert.deepEqual([first.source.name, all.find((t) => t.id === first.values.gear[0]).source.name], ["Skeleton", "Sword"]);
     await change(sword, { name: "Sword", worth: 9 });
@@ -292,7 +292,7 @@ test("choosing a template makes a copy that says what it's from: neither changes
     assert.deepEqual((await loose()).map((t) => t.name).sort(), ["Skeleton", "Sword", "Sword"]);
     // A new one made there is that one's own, and isn't in the world's list. The template can go: its copies stay.
     const own = await make({ in: { thing: den.id, field: "beasts", under: null }, is: "beast", values: { name: "Ghoul" } });
-    assert.deepEqual([own.in, own.source, await listed()], ["*", undefined, [1, 1, 1]]);
+    assert.deepEqual([own.in, own.source, await listed()], ["*", undefined, [0, 1, 1, 1]]);
     assert.equal((await s.t.call(`${at}/${bones.id}`, s.gm, { method: "DELETE", ifMatch: bones.revision })).status, 204);
     assert.deepEqual((await loose()).filter((t) => t.is === "beast").map((t) => [t.name, t.source]), [["Ghoul", undefined], ["Skeleton", undefined]]);
     // A character is a kind of beast that says it isn't a template: chosen, it's the one, and it's still there when it's taken out.
@@ -557,7 +557,7 @@ test("a campaign's GM fills in what the system's Campaign has: its lists, its ow
     await ok("/versions", "POST", {});
     const [a, b] = [await ok("/campaigns", "POST", { name: "A" }), await ok("/campaigns", "POST", { name: "B" })].map((c) => "/campaigns/" + c.id) as [string, string];
     const keys = async (at: string) => (await ok(at + "/holds")).map((l: any) => [l.key, l.label, l.characters]);
-    assert.deepEqual([await keys(a), await keys("")], [[["campaign:characters", "Characters", true], ["characters", "Characters", true]], [["characters", "Characters", true]]]);
+    assert.deepEqual([await keys(a), await keys("")], [[["campaign:characters", "Characters", true], ["characters", "Characters", true], ["creatures", "Creatures", undefined]], [["characters", "Characters", true], ["creatures", "Creatures", undefined]]]);
     const vex = await ok(a + "/holds", "POST", { in: "campaign:characters", is: npc, values: { name: "Vex" } });
     assert.equal((await send("/holds", "POST", { in: "campaign:characters", is: npc, values: {} })).status, 400, "the world itself has no such list");
 
@@ -633,5 +633,50 @@ test("a level measured anew keeps what's drawn on it where it is on the picture,
     for (const [across, ifMatch, status] of [[90, now.revision, 409], [0, is.get(inn.id).revision, 400]] as const) assert.equal((await s.t.call(`${w}/holds/${inn.id}/scale`, s.gm, { method: "PUT", json: { across }, ifMatch })).status, status);
     assert.equal((await s.t.call(`${w}/holds/${wall.id}/scale`, s.gm, { method: "PUT", json: { across: 5 }, ifMatch: 1 })).status, 404);
     assert.deepEqual(await all(), is);
+  } finally { await s.t.app.close(); }
+});
+
+test("a creature is put on a level by its token, as a copy with a number; a character is only ever in one place, and is still in its list when it's taken off", async () => {
+  const s = await start();
+  try {
+    const d = withBuiltIns(diagram([])) as any, card = (app: string) => d.cards.find((c: any) => c.app === app);
+    card("world").rows.push({ id: "w-l", group: "Relationships", name: "levels", ref: card("level").id, type: "Level[]" }); card("level").rows.push(text("v-name", "name"));
+    await s.draw(d);
+    const w = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id, send = (path: string, method = "GET", json?: object, ifMatch?: number) => s.t.call(w + path, s.gm, { method, ...(json ? { json } : {}), ...(ifMatch === undefined ? {} : { ifMatch }) });
+    const ok = async (...a: Parameters<typeof send>) => { const r = await send(...a); assert.ok(r.status < 300, `${a[1] ?? "GET"} ${a[0]}: ${r.status} ${JSON.stringify(r.body)}`); return r.body; };
+    const all = async (at = "") => new Map<string, any>([...(await ok(at + "/holds/loose")).things, ...(await ok(at + "/holds")).flatMap((l: any) => l.things)].map((t: any) => [t.id, t])), id = (app: string) => card(app).id;
+    const inn = await ok("/holds", "POST", { in: "levels", is: id("level"), values: { name: "Inn", scale: 60 } }), attic = await ok("/holds", "POST", { in: "levels", is: id("level"), values: { name: "Attic", scale: 30 } });
+    const bandit = await ok("/holds", "POST", { in: "creatures", is: id("creature"), values: { name: "Bandit" } }), mara = await ok("/holds", "POST", { in: "characters", is: id("character"), values: { name: "Mara" } });
+    assert.equal(mara.values.controlledBy, "game master");
+    const on = (thing: string, level: any, x: number, at = "") => ok(`${at}/holds/${thing}/on`, "PUT", { on: level && { level: { id: level.id, field: "creatures" }, at: { x, y: 5 } } });
+    // Each time it's put down there's another, with a token of its own.
+    const [a, b, c] = [await on(bandit.id, inn, 1), await on(bandit.id, inn, 2), await on(bandit.id, attic, 3)];
+    assert.deepEqual([a, b, c].map((r) => [r.thing.name, r.thing.source.id, r.token.values.position.x, r.level.values.creatures.at(-1) === r.thing.id, r.left]), [["Bandit", bandit.id, 1, true, null], ["Bandit 2", bandit.id, 2, true, null], ["Bandit", bandit.id, 3, true, null]]);
+    assert.equal(new Set([a, b, c].flatMap((r) => [r.thing.id, r.token.id])).size, 6);
+    // One that's there moves; the one it was copied from is nowhere.
+    const moved = await on(a.thing.id, inn, 9);
+    assert.deepEqual([moved.thing.id, moved.token.id, moved.token.values.position, moved.level.values.creatures], [a.thing.id, a.token.id, { x: 9, y: 5 }, [a.thing.id, b.thing.id]]);
+    assert.equal((await all()).get(bandit.id).values.token, null);
+    // A character goes where it's put, off the level it was on.
+    await on(mara.id, inn, 4);
+    const up = await on(mara.id, attic, 6);
+    assert.deepEqual([up.thing.id, up.thing.in, up.token.values.position.x, up.level.id, up.level.values.creatures, up.left.id, up.left.values.creatures], [mara.id, "characters", 6, attic.id, [c.thing.id, mara.id], inn.id, [a.thing.id, b.thing.id]]);
+    // Measured anew, they stay where they are on the picture.
+    await ok(`/holds/${attic.id}/scale`, "PUT", { across: 60 }, up.level.revision);
+    assert.deepEqual((await all()).get(up.token.id).values.position, { x: 12, y: 10 });
+    // In a campaign it's the campaign's alone, with a character of its own.
+    await ok("/versions", "POST", {});
+    const camp = "/campaigns/" + (await ok("/campaigns", "POST", { name: "A" })).id, ilse = await ok(camp + "/holds", "POST", { in: "campaign:characters", is: id("character"), values: { name: "Ilse", controlledBy: "player" } });
+    await on(ilse.id, inn, 7, camp); await on(mara.id, inn, 8, camp);
+    const [theirs, ours] = [await all(camp), await all()], there = (m: Map<string, any>, l: any) => m.get(l.id).values.creatures.map((x: string) => m.get(x).name).sort();
+    assert.deepEqual([there(theirs, inn), there(theirs, attic), there(ours, inn), there(ours, attic)], [["Bandit", "Bandit 2", "Ilse", "Mara"], ["Bandit"], ["Bandit", "Bandit 2"], ["Bandit", "Mara"]]);
+    assert.deepEqual([theirs.get(up.token.id).values.position.x, ours.get(up.token.id).values.position.x], [8, 12]);
+    // Taken off: the copy is gone with its token, and the character isn't.
+    const before = await all();
+    await on(b.thing.id, null, 0); const gone = await on(mara.id, null, 0), after = await all();
+    assert.deepEqual([[...before.keys()].filter((x) => !after.has(x)).sort(), gone.token.values.position, after.get(attic.id).values.creatures, (await on(mara.id, null, 0)).level], [[b.thing.id, b.token.id].sort(), null, [c.thing.id], null]);
+    // What can't be: a copy from another level, somewhere that isn't a level, and something without a token. Nothing changes.
+    for (const [thing, level, field] of [[a.thing.id, attic.id, "creatures"], [mara.id, inn.id, "lights"], [mara.id, bandit.id, "creatures"], [inn.id, attic.id, "creatures"]] as const) assert.equal((await send(`/holds/${thing}/on`, "PUT", { on: { level: { id: level, field }, at: { x: 1, y: 1 } } })).status, 400);
+    assert.deepEqual(await all(), after);
   } finally { await s.t.app.close(); }
 });

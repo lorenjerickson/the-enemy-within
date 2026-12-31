@@ -15,8 +15,8 @@ export function rescaled(bundle: object, held: Held[], id: string, across: numbe
     if (changed.has(h.id)) return;
     const has = values(h), its = blanksOf(bundle, h.is), light = its.some((b) => b.light && b.light !== "without"), drawn = its.filter((b) => (b.type === "position" || b.type === "area" || b.type === "line") && has[b.key]);
     changed.set(h.id, { ...has, ...Object.fromEntries(drawn.map((b) => [b.key, onPicture(has[b.key], times, !light)])) });
-    // What sets a hazard off is on the map in its own place.
-    for (const b of its) if (b.type === "pick") for (const t of ids(has[b.key])) if (sets.has(t.is)) move(t);
+    // What sets a hazard off is on the map in its own place, and a creature is by its token.
+    for (const b of its) if (b.type === "pick") for (const t of ids(has[b.key])) if (sets.has(t.is) || b.token === "token") move(t);
   };
   if (times !== 1) {
     for (const b of blanks) if (b.place === "placed") for (const h of ids(now[b.key])) move(h);

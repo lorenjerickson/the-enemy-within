@@ -37,6 +37,8 @@ export const HeldBlank = z.object({
   leads: z.enum(["from", "to", "both"]).optional(),
   /** On Campaign: the level its party starts on, or the area on it. */
   party: z.enum(["level", "area"]).optional(),
+  /** What a creature is on a level by; on that, where it is and its picture; and on a character, who controls it. */
+  token: z.enum(["token", "position", "art", "control"]).optional(),
   /** What the engine reads it for: a location's levels, or a level's picture, how far across that is, and what's placed on it. */
   place: z.enum(["levels", "picture", "scale", "background", "placed"]).optional(),
   /** A `pick` is the id of one of the world's things that's one of these entities; `from`, which of World's lists have some. `media` is the id of something in the world's media library. */
@@ -63,6 +65,13 @@ export type ChangeHeld = z.infer<typeof ChangeHeld>;
 export const ScaleLevel = z.object({ across: z.number().positive().max(1_000_000) }).strict();
 export type ScaleLevel = z.infer<typeof ScaleLevel>;
 
+/** Puts something on a level by its token, at a spot, or with nowhere to be takes it off the one it's on. A creature that isn't on one yet is copied; one that was only there is gone when it's taken off, and a character is still in its list. */
+export const PutOn = z.object({ level: z.object({ id: z.string(), field: z.string() }).strict(), at: z.object({ x: z.number(), y: z.number() }).strict() }).strict().nullable();
+export type PutOn = z.infer<typeof PutOn>;
+/** Who that was, as it is now, with its token and its level's; and the level it was on before, when that's another. */
+export const IsOn = z.object({ thing: HeldThing, token: HeldThing.nullable(), level: HeldThing.nullable(), left: HeldThing.nullable() });
+export type IsOn = z.infer<typeof IsOn>;
+
 /** What conditions the world's system has, and how to fill in what an input of each type is given. */
 export const HeldAsks = z.object({ conditions: z.array(z.object({ id: z.string(), name: z.string(), inputs: z.array(z.object({ id: z.string(), name: z.string(), type: z.string() })) })), types: z.record(z.string(), HeldBlank) });
 export type HeldAsks = z.infer<typeof HeldAsks>;
@@ -78,5 +87,6 @@ export const WORLD_HOLDS_ROUTES = {
   change: { method: "PATCH", path: "/worlds/:w/holds/:id", body: ChangeHeld, answer: HeldThing },
   /** A level measured anew: everything that changed with it, as it is now, the level last. */
   scale: { method: "PUT", path: "/worlds/:w/holds/:id/scale", body: ScaleLevel, answer: z.array(HeldThing) },
+  putOn: { method: "PUT", path: "/worlds/:w/holds/:id/on", body: z.object({ on: PutOn }).strict(), answer: IsOn },
   remove: { method: "DELETE", path: "/worlds/:w/holds/:id", body: null, answer: null },
 } as const;

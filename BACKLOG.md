@@ -12,6 +12,10 @@
 
 ## System diagrams · 2026-12-24
 
+**Creatures and characters are put on a level on its map.** Loren, 2026-12-30: "let's deal with creature size later, add a wrinkle, build it". Built on `slice/tokens-layer`, not merged. The Tokens layer has the creatures and characters there are, to be put down by their tokens at the size a token is. Each creature put down is a copy with a number; there's only one of a character, so putting them down again moves them, from another level too. Name, picture, who controls a character, and what the system gives them (health, attributes, equipment) are changed there. In a campaign it has the starting area too, and a filter by who controls them. Every system has Token with its position and art, a creature's name, who controls a character (Controller: game master or player), World's creatures and who's on a level. A system has to be opened once before its worlds have it.
+
+- Not here: a creature that takes up more than one space (wrinkle 12), and choosing a creature's own picture on its page without going to its token. Things that only have a position are listed under Discoveries, which has no tools yet.
+
 **A level has a background color, set on the map.** Loren, 2026-12-30: "build it". Merged into local main 2026-12-30 on Loren's "merge it" (`9c0823e0`), not pushed. The Background layer has one color, picked, typed or taken from a spot on the picture, and it's around the picture and behind any of it that's see-through, as dark as the level is with no lights on. Every system's Level has the field; a designer's own backgroundColor, as text or as a color, is that one. A system has to be opened once before its worlds have it.
 
 - Not here: the original's texture (filled or tiled) and the padding around the picture, because Level has only a color. Play doesn't draw it yet.
