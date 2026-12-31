@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Req } from "@nestjs/common";
 import { ChangeHeld, CreateHeld, IF_MATCH, ScaleLevel, PlaceFind, PutOn, AddGrant, type AddedGrant, type IsOn, type PlacedFind, type HeldAsks, type HeldList, type HeldThing, type WorldsOwn } from "@wanderlust/contracts";
 import type { ArtifactId } from "@wanderlust/domain";
-import { CAMPAIGNS_OWN, inCampaign, isOwn, LIBRARY, WORLDS_OWN, type Own, blanksOf, cantFill, cantPick, filledIn, inputBlank, inLibrary, inLists, isPicked, picksIn, worldLists, worldsOwn, calledIn, goesWith, inNone, startMoved, placementIn, grantsIn, tokenIn, hasIn, LIVES, ownEntities, type Held } from "@wanderlust/engine/system/held-by-world";
+import { asNow, wasIn, CAMPAIGNS_OWN, inCampaign, isOwn, LIBRARY, WORLDS_OWN, type Own, blanksOf, cantFill, cantPick, filledIn, inputBlank, inLibrary, inLists, isPicked, picksIn, worldLists, worldsOwn, calledIn, goesWith, inNone, startMoved, placementIn, grantsIn, tokenIn, hasIn, LIVES, ownEntities, type Held } from "@wanderlust/engine/system/held-by-world";
 import { gatherConditions, vocabularyOf } from "@wanderlust/engine/system/conditions";
 import { rescaled } from "@wanderlust/engine/system/level-scale";
 import { numberedIn } from "@wanderlust/engine/system/numbered";
@@ -57,8 +57,8 @@ const linksOf = (system: PlayedSystem, is: string, values: Record<string, unknow
 /** What a world holds, or a campaign's own copy of it, or that copy as it was published for a run, as it's kept, and what's in the world's media library, which its campaigns share: all of it, whether or not its system still has a place for it. */
 export const heldIn = async (repos: Repos, s: ReadScope): Promise<Kept[]> => {
   const world = s.level === "world" ? s : ((await repos.scopes.prove((await repos.scopes.world(s)).gmUserId, { worldId: s.worldId }, "gm")) as WorldScope);
-  const [things, media] = await Promise.all([repos.authoring.list(s, "thing"), listMedia(repos.authoring, repos.media, world)]);
-  return [...things.map(keptOf), ...media.map((m) => ({ ...inLibrary(m.id, m.name), revision: 0 }))];
+  const [things, media, { bundle }] = await Promise.all([repos.authoring.list(s, "thing"), listMedia(repos.authoring, repos.media, world), systemIn(repos, s)]);
+  return [...things.map((t) => asNow(bundle, keptOf(t))), ...media.map((m) => ({ ...inLibrary(m.id, m.name), revision: 0 }))];
 };
 
 const nameOf = (system: PlayedSystem, h: Held) => (isOwn(h) ? worldsOwn(system.bundle, h.in as Own)?.name : undefined) ?? calledIn(system.bundle, h);
@@ -256,12 +256,12 @@ export class WorldHoldsController {
   private async saved(s: AuthoringScope, system: PlayedSystem, held: Kept[], id: string, base: number, values: Held["values"]): Promise<HeldThing> {
     const now = await this.repos.authoring.get(s, "thing", id as ArtifactId);
     if (!now) throw notFound();
-    const was = keptOf(now);
+    const was = asNow(system.bundle, keptOf(now)), gone = new Set(wasIn(system.bundle, was.is).map(([, key]) => key));
     return this.withCopies(s, system, held, { ...was, values }, async (own, held) => {
       const next = this.kept(system, { ...was, values: own }, held);
       // What isn't on its form, because the system has no field for it any more, stays as it was; what's gone from the world doesn't.
-      const others = now.links.filter((l) => !next.picks.has(fieldOf(l.kind) ?? "") && held.some((h) => h.id === l.to)).map(({ kind, to, attrs }) => ({ kind, to, attrs }) as LinkInput);
-      const changed = await this.repos.authoring.revise(s, "thing", id as ArtifactId, base, { fields: { name: next.name, values: { ...now.fields.values, ...next.values } }, links: [...others, ...next.links] });
+      const others = now.links.filter((l) => !next.picks.has(fieldOf(l.kind) ?? "") && !gone.has(fieldOf(l.kind) ?? "") && held.some((h) => h.id === l.to)).map(({ kind, to, attrs }) => ({ kind, to, attrs }) as LinkInput);
+      const changed = await this.repos.authoring.revise(s, "thing", id as ArtifactId, base, { fields: { name: next.name, values: { ...Object.fromEntries(Object.entries(now.fields.values).filter(([k]) => !gone.has(k))), ...next.values } }, links: [...others, ...next.links] });
       this.announce(s, changed.id, changed.base);
       // A copy is only for what it was made for, so one that's taken out is gone.
       const left = leftBy(system.bundle, held, was, keptOf(changed));

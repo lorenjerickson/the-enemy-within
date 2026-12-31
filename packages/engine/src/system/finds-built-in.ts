@@ -18,6 +18,12 @@ export type FindKind = (typeof FIND_KINDS)[number];
 /** Who a discovery's grant can go to, as it's kept; and what one is when who gets it is implied. How true some knowledge is, is only ever the GM's to see: players find that out in play. */
 export const RECIPIENTS = ["discoverer", "everyone revealed to", "party"] as const, IMPLIED = "default";
 
+/** What can be modified: every entity that has modifiers, which are attached to what they modify, by what Modifier Type calls it (Loren, 2026-12-31). */
+export function modifiable(cards: { id: string; name: string; kind: string; rows?: { group: string; type?: string; ref?: string; fieldType?: { kind: string; of?: unknown } }[] }[], modifier: string): { id: string; called: string }[] {
+  const holds = (r: { group: string; type?: string; ref?: string; fieldType?: { kind: string; of?: unknown } }) => ["Fields", "Attributes", "Relationships"].includes(r.group) && (r.fieldType ? r.fieldType.kind === "list" && (r.fieldType.of as { id?: string } | undefined)?.id === modifier : r.ref === modifier && !!r.type?.endsWith("[]"));
+  return cards.filter((c) => c.kind === "entity" && c.rows?.some(holds)).map((c) => ({ id: c.id, called: c.name.toLowerCase().replace(/[^a-z ]+/g, " ").replace(/ +/g, " ").trim().slice(0, 30).trim() })).filter((x, i, all) => x.called && all.findIndex((y) => y.called === x.called) === i);
+}
+
 /** `had`, what a field that was drawn for it is: one of several entities, or of one of these. */
 const thingRow = (c: Card, name: string, these: Card[]) => { const rows = c.rows.filter((r) => ["Fields", "Attributes", "Relationships"].includes(r.group)); return rows.find((r) => r.app && r.find === name) ?? rows.find((r) => r.name.trim().toLowerCase() === name && (r.fieldType?.kind === "oneOf" || these.some((x) => x.id === (r.fieldType?.id ?? r.ref)))); };
 
@@ -35,6 +41,7 @@ export function putFinds(cards: Card[], world: Card, level: Card, ...how: [at: {
       return card;
     })();
     read(c, { id: name, name, is: { type: kinds.name, fieldType: { kind: "enum", id: kinds.id } }, marks: { find: name } });
+    return kinds;
   };
   choice(loot, "type", "lootType", ["copper", "silver", "gold"]);
   for (const c of three) read(c, { id: "description", name: "description", is: holdsOne(words), marks: { find: "description" } });
@@ -55,12 +62,15 @@ export function putFinds(cards: Card[], world: Card, level: Card, ...how: [at: {
   for (const c of [knowledge, objective]) read(c, { id: "title", name: "title", is: plainType("Text"), had: /^name$/, marks: { find: "title" } });
   choice(knowledge, "veracity", "veracityType", ["truth", "belief", "rumor", "falsehood"]);
   read(modifier, { id: "value", name: "value", is: plainType("Number"), had: /^(amount|modifier)$/, marks: { find: "value" } });
-  // What a modifier changes is only the designer's to say.
-  choice(modifier, "type", "modifierType", []);
+  // What kinds of things a modifier can change isn't typed in: the engine couldn't know what a word means.
+  const types = choice(modifier, "type", "modifierType", []), can = modifiable(cards, modifier.id), says = (r: Row) => can.some((x) => x.called === r.name.trim().toLowerCase());
+  types.rows = types.rows.filter((r) => r.group !== "Values" || !r.app || says(r));
+  for (const x of can) { const had = types.rows.find((r) => r.group === "Values" && r.name.trim().toLowerCase() === x.called); if (had) had.app = true; else types.rows.push({ id: `${types.id}-${x.id}`, group: "Values", name: x.called, type: "", app: true }); }
   for (const c of [knowledge, objective]) read(c, { id: "description", name: "description", is: holdsOne(words), marks: { find: "description" } });
   either(grant, "granted", [knowledge, item, modifier, objective, loot]);
   for (const name of [IMPLIED, ...RECIPIENTS]) { const had = who.rows.find((r) => r.name.trim().toLowerCase() === name); if (had) had.app = true; else who.rows.push({ id: `${who.id}-${name.split(" ")[0]}`, group: "Values", name, type: "", app: true }); }
   read(grant, { id: "recipient", name: "recipient", is: { type: who.name, fieldType: { kind: "enum", id: who.id } }, marks: { find: "recipient" }, starts: { "": who.rows.find((r) => r.name.trim().toLowerCase() === IMPLIED)!.id } });
+  read(grant, { id: "target", name: "target", is: plainType("Text"), marks: { find: "target" } });
   // A list of grants the designer drew on Discovery is the one it has.
   const ofGrant = (r: Row) => ["Fields", "Attributes", "Relationships"].includes(r.group) && (r.fieldType ? r.fieldType.kind === "list" && (r.fieldType.of as { id?: string } | undefined)?.id === grant.id : r.ref === grant.id && r.type.endsWith("[]")), drawn = discovery.rows.some((r) => r.app && r.find === "grants") ? undefined : discovery.rows.find(ofGrant);
   if (drawn) Object.assign(drawn, { type: "List of " + grant.name, fieldType: { kind: "list", of: { kind: "entity", id: grant.id } }, find: "grants", app: true });

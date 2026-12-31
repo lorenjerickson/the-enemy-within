@@ -26,7 +26,7 @@ import { placeable, startsAs, type Thing } from "./on-the-map.ts";
 import { asWords, nice } from "./phrases.ts";
 import type { FindField, TokenField } from "./made-built-in.ts";
 import type { PartyField } from "./start-built-in.ts";
-import { FIND_KINDS, type FindKind } from "./finds-built-in.ts";
+import { FIND_KINDS, type FindKind, modifiable } from "./finds-built-in.ts";
 import type { LeadsField } from "./transitions.ts";
 import { isCondition, known, SELF, type Asked, type HeldCondition } from "./held-conditions.ts";
 import { type Structure, STRUCTURE_KINDS } from "./structures-built-in.ts";
@@ -67,7 +67,11 @@ export type Blank = {
   token?: Exclude<TokenField, "from">;
   /** What a placement has for what's there and where; what that has for how much it is, of what, and what's said about it; and what that has for whom. */
   find?: Exclude<FindField, "from">;
+  /** On a grant's target: what a modifier can change of a character's. */
+  targets?: Target[];
 };
+/** A kind of thing a modifier can change, as Modifier Type has it. `which`: those every character has, each by the field it's in and its key there. `later`: a character can have others, that nobody knows until then. */
+export type Target = { type: string; which: { value: string; label: string }[]; later: boolean };
 /** One of World's lists, and the entities that can go in it. */
 export type WorldList = { key: string; label: string; /** The field it is, of World or of Campaign. */ field: string; of: Own; /** It's the characters every world and campaign has. */ characters?: true; can: { id: string; name: string; /** It can be put on a map. */ onMap: boolean; /** Which of what's built on a level it is, or is a kind of. */ structure?: Structure; /** It's a danger on a level, or what sets one off. */ danger?: "hazard" | "trigger"; /** What it is to find on a level. */ find?: FindKind; /** What it does to a light that has it. */ does?: Does; /** Only its kinds do anything, so one is made of those. */ general?: true }[] };
 /** One of the things in it, as it's kept. */
@@ -151,7 +155,34 @@ export function blanksOf(bundle: object, entity: string): Blank[] {
   const hasSpot = (id: string) => Object.values(fieldsOf(kinds, id)).some((f) => ["position", "area", "line"].includes(f.type) || (f as { token?: TokenField }).token === "token");
   return Object.entries(fieldsOf(kinds, entity)).map(([key, f]) => {
     const x = blank(key, called(f, key), holdsIn(f), starts[key]), place = f.row ? places.get(f.row) : undefined;
-    return { ...x, ...((f as { opens?: true }).opens && x.type === "yes-no" ? { opens: true as const } : {}), ...(f.row && shuts.has(f.row) && x.type === "yes-no" ? { shuts: shuts.get(f.row)! } : {}), ...((f as { light?: LightField }).light && !x.many && !x.keys && (f as { light?: LightField }).light === "on" ? (x.type === "yes-no" ? { light: "on" as const } : {}) : (f as { light?: LightField }).light && !x.many && !x.keys && ["number", "color"].includes(x.type!) ? { light: (f as { light?: LightField }).light } : {}), ...((f as { effect?: EffectField }).effect ? { effect: (f as { effect?: EffectField }).effect } : {}), ...((f as { leads?: LeadsField }).leads ? { leads: (f as { leads?: LeadsField }).leads } : {}), ...((f as { party?: PartyField }).party ? { party: (f as { party?: PartyField }).party } : {}), ...((f as { token?: Blank["token"] }).token ? { token: (f as { token?: Blank["token"] }).token } : {}), ...((f as { find?: Blank["find"] }).find ? { find: (f as { find?: Blank["find"] }).find } : {}), ...(x.type === "yes-no" && x.keys ? { keyed: mapOf(holdsIn(f))!.key, ...((f as { stopsArea?: true }).stopsArea ? { stopsArea: true as const } : {}), ...((f as { ground?: true }).ground ? { ground: true as const } : {}) } : {}), ...(x.type === "area" && stops.length ? { stoppedBy: stops } : {}), ...(place ? { place } : isLevel && x.type === "pick" && x.of.some(hasSpot) ? { place: "placed" as const } : {}) };
+    return { ...x, ...((f as { opens?: true }).opens && x.type === "yes-no" ? { opens: true as const } : {}), ...(f.row && shuts.has(f.row) && x.type === "yes-no" ? { shuts: shuts.get(f.row)! } : {}), ...((f as { light?: LightField }).light && !x.many && !x.keys && (f as { light?: LightField }).light === "on" ? (x.type === "yes-no" ? { light: "on" as const } : {}) : (f as { light?: LightField }).light && !x.many && !x.keys && ["number", "color"].includes(x.type!) ? { light: (f as { light?: LightField }).light } : {}), ...((f as { effect?: EffectField }).effect ? { effect: (f as { effect?: EffectField }).effect } : {}), ...((f as { leads?: LeadsField }).leads ? { leads: (f as { leads?: LeadsField }).leads } : {}), ...((f as { party?: PartyField }).party ? { party: (f as { party?: PartyField }).party } : {}), ...((f as { token?: Blank["token"] }).token ? { token: (f as { token?: Blank["token"] }).token } : {}), ...((f as { find?: Blank["find"] }).find ? { find: (f as { find?: Blank["find"] }).find } : {}), ...(x.type === "yes-no" && x.keys ? { keyed: mapOf(holdsIn(f))!.key, ...((f as { stopsArea?: true }).stopsArea ? { stopsArea: true as const } : {}), ...((f as { ground?: true }).ground ? { ground: true as const } : {}) } : {}), ...(x.type === "area" && stops.length ? { stoppedBy: stops } : {}), ...(place ? { place } : isLevel && x.type === "pick" && x.of.some(hasSpot) ? { place: "placed" as const } : {}), ...((f as { find?: FindField }).find === "target" ? { targets: targetsIn(bundle) } : {}) };
+  });
+}
+/** What each field that was once two was read by before, by what it is now. */
+export const wasIn = (bundle: object, entity: string): [key: string, was: string][] => { const all = fieldsOf((bundle as System).kinds ?? {}, entity); return Object.entries(all).flatMap(([key, f]): [string, string][] => { const was = (f as { was?: string }).was; return was && !all[was] ? [[key, was]] : []; }); };
+/** One of the world's things, with what was kept under the other of two fields that are one now: that's the one the engine used, and it's gone once this is saved. */
+export function asNow<H extends Held>(bundle: object, h: H): H {
+  const were = wasIn(bundle, h.is).filter(([key, was]) => was in h.values || key in h.values);
+  if (!were.length) return h;
+  const values = { ...h.values };
+  for (const [key, was] of were) { if (values[was] != null) values[key] = values[was]; delete values[was]; }
+  return { ...h, values };
+}
+/** What a modifier can change of whoever's granted it: of what can have modifiers, what a character has. */
+export function targetsIn(bundle: object): Target[] {
+  const b = bundle as System, kinds = b.kinds ?? {}, cards = (b.diagram?.cards ?? []) as unknown as (Parameters<typeof modifiable>[0][number] & { app?: string })[], modifier = cards.find((c) => c.app === "modifier")?.id, character = cards.find((c) => c.app === "character")?.id;
+  if (!modifier || !character) return [];
+  const listed = new Set(worldLists(bundle).flatMap((l) => l.can.map((c) => c.id))), fields = Object.entries(fieldsOf(kinds, character));
+  return modifiable(cards, modifier).flatMap(({ id, called: type }): Target[] => {
+    let later = false;
+    const which = fields.flatMap(([key, f]) => {
+      const is = holdsIn(f), map = mapOf(is), one = map?.value ?? eachOf(is) ?? is, keys = map && b.lists?.[map.key]?.values, of = (oneOf(one) ?? [one]).filter((x) => kinds[x] && (isKindOf(b, x, id) || isKindOf(b, id, x)));
+      if (!of.length) return [];
+      // One that's made in the field is always there. One that's chosen from what the world has could be any, or none.
+      if (one !== id || listed.has(id) || eachOf(is) !== undefined || (map && !Array.isArray(keys))) { later = true; return []; }
+      return map ? (keys as unknown[]).map((k) => ({ value: `${key}/${String(k)}`, label: nice(asWords(String(k))), in: called(f, key) })) : [{ value: key, label: called(f, key), in: "" }];
+    }), twice = (label: string) => which.filter((w) => w.label === label).length > 1;
+    return which.length || later ? [{ type, which: which.map((w) => ({ value: w.value, label: w.in && twice(w.label) ? `${w.label} (${w.in})` : w.label })), later }] : [];
   });
 }
 /** Where something is on a level by its token: the field it has that in, what that can be, and which of its fields says where. */
@@ -208,6 +239,7 @@ function problemOf(b: Blank, v: unknown): string | undefined {
   if (b.type === "line") { const bad = lineProblem(v); return bad && `${b.label} ${bad}.`; }
   if (b.type === "area") { const bad = areaProblem(v); return bad && `${b.label} ${bad}.`; }
   if (b.type === "condition") return isCondition(v) ? undefined : `${b.label} has to be a condition.`;
+  if (b.targets) return b.targets.some((t) => t.which.some((w) => w.value === v)) ? undefined : `${b.label} has to be something every character has that can be modified.`;
   const fits = (x: unknown) => (b.type === "number" ? Number.isFinite(x) : b.type === "yes-no" ? typeof x === "boolean" : b.type === "dice" ? isDice(x) : b.type === "color" ? isColor(x) : typeof x === "string" && (b.type === "text" || isPicked(b) || b.choices.includes(x)));
   const bad = (where: string) => `${where} has to be ${says[b.type!]}.`;
   if (b.keys) {

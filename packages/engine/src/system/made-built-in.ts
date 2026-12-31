@@ -9,10 +9,10 @@ import type { LeadsField } from "./transitions.ts";
 export type PartyField = "level" | "area";
 /** What a creature has its token in, and on a token where it is and its picture; and on a character, who controls it. On World, those that copies are made from. */
 export type TokenField = "token" | "position" | "art" | "control" | "from";
-/** On a placement what's there and where; on that, what's said about it, how much it is and of what; on what's said, who it's for. On a discovery what it grants, on a grant what that is and who it goes to; on what's granted, its title and how true it is. On World, the items that copies are made from. */
-export type FindField = "thing" | "position" | "description" | "public" | "private" | "revealed" | "value" | "type" | "from" | "grants" | "granted" | "recipient" | "title" | "veracity";
+/** On a placement what's there and where; on that, what's said about it, how much it is and of what; on what's said, who it's for. On a discovery what it grants, on a grant what that is, who it goes to and, for a modifier, which of theirs it's attached to; on what's granted, its title and how true it is. On World, the items that copies are made from. */
+export type FindField = "thing" | "position" | "description" | "public" | "private" | "revealed" | "value" | "type" | "from" | "grants" | "granted" | "recipient" | "target" | "title" | "veracity";
 export type Type = { kind: string; id?: string; name?: string; key?: string; value?: unknown; of?: unknown };
-export type Row = { id: string; group: string; name: string; type: string; fieldType?: Type; app?: true; ref?: string; comes?: string; opens?: true; stopsArea?: true; light?: LightField; effect?: EffectField; leads?: LeadsField; ground?: true; cast?: true; party?: PartyField; token?: TokenField; find?: FindField };
+export type Row = { id: string; group: string; name: string; type: string; fieldType?: Type; app?: true; ref?: string; comes?: string; opens?: true; stopsArea?: true; light?: LightField; effect?: EffectField; leads?: LeadsField; ground?: true; cast?: true; party?: PartyField; token?: TokenField; find?: FindField; /** Another field it was once drawn beside, that's this one now. */ was?: string };
 export type Card = { id: string; name: string; kind: string; app?: string; kindOf?: string; template?: boolean; list?: string; values?: Record<string, unknown>; position: { x: number; y: number }; rows: Row[] };
 /** A field the engine reads. `had`: what else one that was drawn for it could be called; `starts`: what it starts as when it wasn't drawn. */
 export type Reads = { id: string; name: string; is: { type: string; fieldType: Type }; had?: RegExp; marks?: Pick<Row, "light" | "effect" | "opens" | "stopsArea" | "leads" | "ground" | "cast" | "party" | "token" | "find">; starts?: Record<string, unknown> };
@@ -20,6 +20,8 @@ export type Reads = { id: string; name: string; is: { type: string; fieldType: T
 const plain = (s: string) => s.trim().toLowerCase(), bare = (s: string) => plain(s).replace(/[^a-z]/g, "");
 const isField = (r: Row) => ["Fields", "Attributes", "Relationships"].includes(r.group);
 const same = (a: Type | undefined, b: Type) => !!a && JSON.stringify([a.kind, a.name, a.id, a.key, a.value, a.of]) === JSON.stringify([b.kind, b.name, b.id, b.key, b.value, b.of]);
+/** What a field holds: a relationship says it by what it's to, and one that's never had its type changed by the word for it. */
+const holdsOf = (r: Row): Type => r.fieldType ?? (r.group === "Relationships" && r.ref ? (r.type.endsWith("[]") ? { kind: "list", of: { kind: "entity", id: r.ref } } : { kind: "entity", id: r.ref }) : { kind: "primitive", name: r.type });
 export const plainType = (name: string): Reads["is"] => ({ type: name, fieldType: { kind: "primitive", name } });
 export const holdsOne = (c: Card): Reads["is"] => ({ type: c.name, fieldType: { kind: "entity", id: c.id } });
 
@@ -49,8 +51,15 @@ export function maker(cards: Card[], at: { x: number; y: number }, taken: (name:
     if (f.starts) c.values = { ...Object.fromEntries(Object.entries(f.starts).map(([k, v]) => [id + k, v])), ...c.values };
   };
   const read = (c: Card, f: Reads) => {
-    // A field that's never had its type changed has only the word for it.
-    const fits = c.rows.filter((r) => isField(r) && same(r.fieldType ?? { kind: "primitive", name: r.type }, f.is.fieldType)), says = (r: Row) => !!f.marks && Object.entries(f.marks).every(([k, v]) => r[k as "light"] === v);
+    let fits = c.rows.filter((r) => isField(r) && same(holdsOf(r), f.is.fieldType));
+    // One that was put beside the designer's own, with a number because the name was taken, is theirs: what they've drawn reads that.
+    const beside = fits.find((r) => r.app && r.id === `app-${c.app}-${f.id}` && r.name.startsWith(f.name + " ") && /^\d+$/.test(r.name.slice(f.name.length + 1))), theirs = beside && fits.find((r) => !r.app && plain(r.name) === plain(f.name));
+    if (beside && theirs) {
+      theirs.was = beside.id;
+      c.rows.splice(c.rows.indexOf(beside), 1);
+      fits = fits.filter((r) => r !== beside);
+    }
+    const says = (r: Row) => !!f.marks && Object.entries(f.marks).every(([k, v]) => r[k as "light"] === v);
     put(c, f, fits.find((r) => r.app && r.id === `app-${c.app}-${f.id}`) ?? fits.find((r) => r.app && says(r)) ?? fits.find(says) ?? fits.find((r) => bare(r.name) === bare(f.name)) ?? fits.find((r) => f.had?.test(bare(r.name))));
   };
   /** A list of one of the others, from a relationship to many of it too. With `marks`, there can be more of them, and it's the one that has those or its name. */

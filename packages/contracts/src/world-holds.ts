@@ -40,7 +40,9 @@ export const HeldBlank = z.object({
   /** What a creature is on a level by; on that, where it is and its picture; and on a character, who controls it. */
   token: z.enum(["token", "position", "art", "control"]).optional(),
   /** What a placement on a level has for what's there and where; what that has for how much it is, of what, and what's said about it; and what that has for whom. */
-  find: z.enum(["thing", "position", "description", "public", "private", "revealed", "value", "type", "grants", "granted", "recipient", "title", "veracity"]).optional(),
+  find: z.enum(["thing", "position", "description", "public", "private", "revealed", "value", "type", "grants", "granted", "recipient", "target", "title", "veracity"]).optional(),
+  /** On a grant's target: each kind of thing a modifier can change, as Modifier Type has it, that a character has. `which`, those every character has; `later`, it's one they'll have by then. */
+  targets: z.array(z.object({ type: z.string(), which: z.array(z.object({ value: z.string(), label: z.string() })), later: z.boolean() })).optional(),
   /** What the engine reads it for: a location's levels, or a level's picture, how far across that is, and what's placed on it. */
   place: z.enum(["levels", "picture", "scale", "background", "placed"]).optional(),
   /** A `pick` is the id of one of the world's things that's one of these entities; `from`, which of World's lists have some. `media` is the id of something in the world's media library. */

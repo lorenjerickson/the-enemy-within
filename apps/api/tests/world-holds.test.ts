@@ -744,7 +744,7 @@ test("a discovery grants things, and says who each goes to: knowledge, loot and 
   try {
     const d = withBuiltIns(diagram([])) as any, card = (app: string) => d.cards.find((c: any) => c.app === app), id = (app: string) => card(app).id;
     // Who receives it is on Grant, and starts as the default, for where that's implied.
-    assert.deepEqual([card("grant").rows.map((r: any) => r.type), Object.values(card("grant").values), card("recipient").rows.map((r: any) => [r.name, r.app])], [["One of Knowledge, Item, Modifier, Objective, Loot", "Recipient"], [card("recipient").rows[0].id], [["default", true], ["discoverer", true], ["everyone revealed to", true], ["party", true]]]);
+    assert.deepEqual([card("grant").rows.map((r: any) => r.type), Object.values(card("grant").values), card("recipient").rows.map((r: any) => [r.name, r.app])], [["One of Knowledge, Item, Modifier, Objective, Loot", "Recipient", "Text"], [card("recipient").rows[0].id], [["default", true], ["discoverer", true], ["everyone revealed to", true], ["party", true]]]);
     card("world").rows.push({ id: "w-l", group: "Relationships", name: "levels", ref: id("level"), type: "Level[]" }); card("level").rows.push(text("v-name", "name"));
     await s.draw(d);
     const w = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id + "/holds", send = (path: string, method = "GET", json?: object, ifMatch?: number) => s.t.call(w + path, s.gm, { method, ...(json ? { json } : {}), ...(ifMatch === undefined ? {} : { ifMatch }) });
@@ -779,7 +779,7 @@ test("what the designer drew for grants is that: Discovery's list of Grant, an O
   try {
     const d = withBuiltIns(diagram([entity("relic", "Item", [text("r-name", "name")]), entity("goal", "Objective", [text("o-name", "name")]), entity("gift", "Grant", [{ id: "g-what", group: "Fields", name: "granted", type: "One of Item, Lore", fieldType: { kind: "oneOf", of: ["relic", "lore"] } } as never]), entity("lore", "Lore", [text("l-name", "name")]),
       entity("clue", "Discovery", [text("c-name", "name"), { id: "c-grant", group: "Relationships", name: "grant", ref: "gift", type: "Grant[]" } as never])])) as any, card = (app: string) => d.cards.find((c: any) => c.app === app);
-    assert.deepEqual([card("discovery").rows.filter((r: any) => /grant/.test(r.name)).map((r: any) => [r.id, r.name, r.type, r.find]), card("objective").rows.map((r: any) => [r.id, r.name, r.find]), card("grant").rows.map((r: any) => r.type)], [[["c-grant", "grant", "List of Grant", "grants"]], [["o-name", "name", "title"], ["app-objective-description", "description", "description"]], ["One of Item, Lore, Knowledge, Modifier, Objective, Loot", "Recipient"]]);
+    assert.deepEqual([card("discovery").rows.filter((r: any) => /grant/.test(r.name)).map((r: any) => [r.id, r.name, r.type, r.find]), card("objective").rows.map((r: any) => [r.id, r.name, r.find]), card("grant").rows.map((r: any) => r.type)], [[["c-grant", "grant", "List of Grant", "grants"]], [["o-name", "name", "title"], ["app-objective-description", "description", "description"]], ["One of Item, Lore, Knowledge, Modifier, Objective, Loot", "Recipient", "Text"]]);
     assert.equal(JSON.stringify(withBuiltIns(d)), JSON.stringify(d), "and it's the same the next time");
     card("world").rows.push({ id: "w-l", group: "Relationships", name: "levels", ref: card("level").id, type: "Level[]" }); card("level").rows.push(text("v-name", "name"));
     await s.draw(d);
@@ -791,5 +791,28 @@ test("what the designer drew for grants is that: Discovery's list of Grant, an O
     assert.deepEqual([g.thing.id, g.discovery.values.grant, (await loose()).map((t: any) => t.id).sort()], [crown.id, [g.grant.id], [clue.placement.id, clue.thing.id, g.grant.id].sort()], "off the map");
     const back = await put({ from: crown.id });
     assert.deepEqual([(await loose()).find((t: any) => t.id === clue.thing.id).values.grant, (await loose()).map((t: any) => t.id).sort()], [null, [clue.placement.id, clue.thing.id, back.placement.id].sort()], "and back on it");
+  } finally { await s.t.app.close(); }
+});
+
+test("a modifier is for something a character has: Modifier Type is every entity that has modifiers, and a grant says which of theirs", async () => {
+  const s = await start();
+  try {
+    const many = (id: string, name: string, of: string) => ({ id, group: "Relationships", name, ref: of, type: "Modifier[]" }) as never, map = (id: string, name: string, key: string, value: string) => ({ id, group: "Fields", name, type: "Map", fieldType: { kind: "map", key, value: { kind: "entity", id: value } } }) as never;
+    const kinds = (id: string, name: string, ...all: string[]) => ({ ...entity(id, name, all.map((v) => ({ id: `${id}-${v}`, group: "Values", name: v, type: "" }) as never)), kind: "enum" }) as never;
+    const d = withBuiltIns(diagram([entity("mod", "Modifier", [text("m-note", "note")]), kinds("which", "Attribute Type", "strength", "dexterity"), kinds("slot", "Equipment Slot", "hand"), entity("attr", "Attribute", [many("a-m", "modifier", "mod")]), entity("relic", "Item", [text("r-name", "name")]), { ...(entity("weapon", "Weapon", [many("w-m", "modifiers", "mod")]) as object), kindOf: "relic" } as never, entity("trap", "Trap", [many("t-m", "modifiers", "mod")]),
+      entity("hero", "Character", [text("h-name", "name"), map("h-a", "attributes", "which", "attr"), map("h-e", "equipment", "slot", "relic")])])) as any, card = (app: string) => d.cards.find((c: any) => c.app === app), called = (x: any) => x.cards.find((c: any) => c.app === "modifierType").rows.map((r: any) => [r.name, r.app]);
+    assert.deepEqual(called(d), [["attribute", true], ["weapon", true], ["trap", true]]);
+    assert.equal(JSON.stringify(withBuiltIns(d)), JSON.stringify(d), "and it's the same the next time");
+    // One that's called something else, or has none any more, is as it is now.
+    const later = structuredClone(d); later.cards.find((c: any) => c.id === "attr").name = "Ability"; later.cards.find((c: any) => c.id === "trap").rows = [];
+    assert.deepEqual(called(withBuiltIns(later)).map(([n]: any) => n).sort(), ["ability", "weapon"]);
+    card("world").rows.push({ id: "w-l", group: "Relationships", name: "levels", ref: card("level").id, type: "Level[]" }); card("level").rows.push(text("v-name", "name"));
+    await s.draw(d);
+    const at = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id + "/holds", post = async (path: string, json: object) => { const r = await s.t.call(at + path, s.gm, { method: "POST", json }); assert.equal(r.status, 201, JSON.stringify(r.body)); return r.body; };
+    const inn = await post("", { in: "levels", is: card("level").id, values: { name: "Inn" } }), found = (await post(`/${inn.id}/placements`, { is: card("discovery").id, at: { x: 1, y: 1 } })).thing, g = await post(`/${found.id}/grants`, { is: "mod", to: "discoverer" });
+    // A trap has modifiers too, but no character has a trap. A weapon is one they'll have by then.
+    assert.deepEqual((await s.t.call(at + "/loose", s.gm)).body.can.find((k: any) => k.id === card("grant").id).blanks.find((b: any) => b.find === "target").targets, [{ type: "attribute", which: [{ value: "attributes/strength", label: "Strength" }, { value: "attributes/dexterity", label: "Dexterity" }], later: false }, { type: "weapon", which: [], later: true }]);
+    const put = (target: string) => s.t.call(`${at}/${g.grant.id}`, s.gm, { method: "PATCH", json: { values: { ...g.grant.values, target } }, ifMatch: g.grant.revision });
+    assert.deepEqual([(await put("attributes/luck")).status, (await put("attributes/strength")).body.values?.target], [400, "attributes/strength"]);
   } finally { await s.t.app.close(); }
 });
