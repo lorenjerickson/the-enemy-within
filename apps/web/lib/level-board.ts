@@ -4,6 +4,7 @@ import { type Area, type Shape, sizesOf } from "@wanderlust/engine/system/area";
 import type { Effect } from "@wanderlust/engine/system/light";
 import { effectIn, lightIn, lights } from "./level-lights";
 import { lineIn } from "./level-lines";
+import { isColor } from "./level-background";
 import { grounds } from "./level-terrain";
 import type { Built } from "./map-editor";
 import { nameIn, picksFor, type Choice } from "./held";
@@ -20,7 +21,7 @@ export type Start = { campaign: HeldThing; area: HeldBlank };
 export type Light = { fades?: number; color?: string; effects?: Effect[]; /** It's been put out. */ off?: true };
 /** The campaign's area for this level, when it's the one its party starts on. */
 export const startOn = (campaign: WorldsOwn["campaign"], level: string): Start | null => { const its = (is: "level" | "area") => campaign?.of.blanks.find((b) => b.party === is), at = its("level"), area = its("area"); return campaign && at && area && campaign.thing.values[at.key] === level ? { campaign: campaign.thing, area } : null; };
-export type Board = { id: string; /** Which of the level's fields are only changed in the map editor, so its form is without them. */ drawn: string[]; tools: Tool[]; placed: Placed[]; /** How light the level is with no lights on, when it says. */ without: number | null; /** Where its ways to other levels lead, and what comes here from another. */ ways: Ways };
+export type Board = { id: string; /** Which of the level's fields are only changed in the map editor, so its form is without them. */ drawn: string[]; tools: Tool[]; placed: Placed[]; /** How light the level is with no lights on, when it says. */ without: number | null; /** The color around its picture. */ background: string | null; /** Where its ways to other levels lead, and what comes here from another. */ ways: Ways };
 
 type Can = HeldList["can"][number];
 const spotOf = (v: HeldValue | undefined): Spot | null => { const { x, y } = (v ?? {}) as Partial<Spot>; return typeof v === "object" && typeof x === "number" && typeof y === "number" ? { x, y } : null; };
@@ -52,15 +53,16 @@ export function boardOf(lists: HeldList[], can: Can[], level: HeldThing, url?: (
     return [{ thing, name: name === `${thing.name} (${level.name})` ? thing.name : name, key: position.key, ...(leads.has(thing.id) ? { leads: leads.get(thing.id)! } : {}), ...(line ? { line, at: line[0]!, ...(of(thing.is)!.structure ? { built: of(thing.is)!.structure } : {}), ...(of(thing.is)!.blanks.some((b) => b.opens && (thing.values[b.key] ?? b.starts) === true) ? { open: true as const } : { ...(of(thing.is)!.blanks.some((b) => b.shuts === "locked" && (thing.values[b.key] ?? b.starts) === true) ? { locked: true as const } : {}), blocks: saysYes(of(thing.is)!.blanks, thing.values) }) } : area ? { area, stoppedBy: stops(of(thing.is)!.blanks, thing.values), ...(of(thing.is)!.blanks.some((b) => b.ground) ? { ...(of(thing.is)!.danger ? {} : { ground: true as const }), blocks: saysYes(of(thing.is)!.blanks.filter((b) => b.ground), thing.values) } : {}), light: lightOf(of(thing.is)!.blanks, thing.values), ...(of(thing.is)!.danger ? { danger: of(thing.is)!.danger } : {}), at: { x: area.x, y: area.y } } : { at: position.type !== "position" ? null : spotOf(thing.values[position.key]) }) }];
   });
   const dark = of(level.is)?.blanks.find((b) => b.light === "without"), without = dark && (level.values[dark.key] ?? dark.starts);
+  const tint = of(level.is)?.blanks.find((b) => b.place === "background"), around = tint && (level.values[tint.key] ?? tint.starts);
   if (start) {
     const { campaign, area: { key, label } } = start, area = drawnIn(campaign.values[key]);
     if (area) placed.push({ thing: campaign, name: label, key, area, at: { x: area.x, y: area.y }, own: true });
     else tools.unshift({ field: key, is: campaign.is, name: label.slice(0, 1).toLowerCase() + label.slice(1), key, area: "", copies: [], what: null, own: campaign });
   }
-  // Its picture and how far across that is, what's built there, what lights it, what its ground is and what's a danger there is changed on the map.
+  // Its picture, how far across that is and the color around it, what's built there, what lights it, what its ground is and what's a danger there is changed on the map.
   const there = (is: string) => { const c = of(is), at = spot(c)?.type; return at === "line" || (at === "area" && (lights(c!.blanks) || c!.danger === "hazard" || grounds(c))); };
-  const drawn = [...fields.filter((b) => b.of.some(there) && b.of.every((is) => !spot(of(is)) || there(is))).map((b) => b.key), ...(dark ? [dark.key] : []), ...(of(level.is)?.blanks ?? []).filter((b) => b.place === "picture" || b.place === "scale").map((b) => b.key)];
-  return { id: level.id, drawn, tools, placed, without: typeof without === "number" ? without : null, ways };
+  const drawn = [...fields.filter((b) => b.of.some(there) && b.of.every((is) => !spot(of(is)) || there(is))).map((b) => b.key), ...(dark ? [dark.key] : []), ...(of(level.is)?.blanks ?? []).filter((b) => b.place === "picture" || b.place === "scale" || b.place === "background").map((b) => b.key)];
+  return { id: level.id, drawn, tools, placed, without: typeof without === "number" ? without : null, background: isColor(around) ? around : null, ways };
 }
 /** A spot on a level this far across and down, to a tenth. */
 export const within = (p: Spot, across: number, down: number): Spot => { const to = (n: number, most: number) => Math.round(Math.min(Math.max(n, 0), most) * 10) / 10; return { x: to(p.x, across), y: to(p.y, down) }; };

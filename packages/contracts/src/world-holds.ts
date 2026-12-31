@@ -38,7 +38,7 @@ export const HeldBlank = z.object({
   /** On Campaign: the level its party starts on, or the area on it. */
   party: z.enum(["level", "area"]).optional(),
   /** What the engine reads it for: a location's levels, or a level's picture, how far across that is, and what's placed on it. */
-  place: z.enum(["levels", "picture", "scale", "placed"]).optional(),
+  place: z.enum(["levels", "picture", "scale", "background", "placed"]).optional(),
   /** A `pick` is the id of one of the world's things that's one of these entities; `from`, which of World's lists have some. `media` is the id of something in the world's media library. */
   from: z.array(z.object({ key: z.string(), label: z.string() })), of: z.array(z.string()),
   choices: z.array(z.string()), many: z.boolean(), keys: z.array(z.string()).nullable(), starts: HeldValue,

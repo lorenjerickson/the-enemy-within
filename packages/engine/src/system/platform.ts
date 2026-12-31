@@ -4,7 +4,7 @@
  * run its campaign. The designer adds what they like to them, and can't rename them or take them off. Opening a world tells
  * it it's ready, and a run is told of each character that joins it, and that something in it has changed. What anything in the game is stays the designer's.
  * Location and Level are too, because the engine draws levels and measures on them. The world has as many as the GM makes: the
- * engine only relies on a location's levels, and a level's picture and how far across that is. So are lights and what moves
+ * engine only relies on a location's levels, and a level's picture, how far across that is and what color is around it. So are lights and what moves
  * them, what's built on a level and its hazards, who's in the game, and where a campaign starts (lights-built-in.ts, structures-built-in.ts, cast-built-in.ts, start-built-in.ts).
  */
 import { CAST_NAMES, type Cast, putCast } from "./cast-built-in.ts";
@@ -22,7 +22,7 @@ export type BuiltIn = "user" | "system" | "world" | "campaign" | "run";
 /** Where the game happens. The GM makes these, as they make anything else the world has. */
 export type Place = "location" | "level";
 /** What the engine reads of them. */
-export type PlaceField = "levels" | "picture" | "scale";
+export type PlaceField = "levels" | "picture" | "scale" | "background";
 /** `was`: what a system from before had for it, by its mark then or by its name. `knows`: what it's connected to. `held`: Platform's list of them. */
 const BUILT: { is: BuiltIn; name: string; mark?: string; was: string[]; knows?: BuiltIn; held?: string }[] = [
   { is: "user", name: "User", mark: "player", was: ["user"], held: "platform-users" }, { is: "system", name: "System", was: ["system"], held: "platform-systems" },
@@ -37,7 +37,7 @@ export const isMade = (c: { app?: string }): boolean => isPlace(c) || (!!c.app &
 export const isBuiltIn = (c: { app?: string }): boolean => c.app === PLATFORM || isMade(c) || BUILT.some((b) => b.is === c.app);
 /** What the engine reads a field of a location or a level for, if it does. */
 export const placeField = (c: { app?: string }, r: { app?: true; group: string; light?: string; fieldType?: { kind: string; name?: string } }): PlaceField | undefined =>
-  !r.app || r.group !== "Fields" ? undefined : c.app === "location" ? "levels" : c.app !== "level" ? undefined : r.fieldType?.name === "Media" ? "picture" : r.fieldType?.name === "Number" && !r.light ? "scale" : undefined;
+  !r.app || r.group !== "Fields" ? undefined : c.app === "location" ? "levels" : c.app !== "level" ? undefined : r.fieldType?.name === "Media" ? "picture" : r.fieldType?.name === "Number" && !r.light ? "scale" : r.fieldType?.name === "Color" ? "background" : undefined;
 const of = (is: string | undefined) => BUILT.find((b) => b.is === is);
 /** What the app put on one of them: it stays as it is. */
 export const isAppRow = (c: { app?: string }, r: { app?: true; name: string; group: string; cast?: true; party?: PartyField }): boolean => !!r.app && isBuiltIn(c) && (!!r.cast || !!r.party || r.group === "Publishes" || of(c.app)?.knows === r.name || isMade(c));
@@ -83,7 +83,7 @@ function putPlaces(cards: Card[], at: { x: number; y: number }, inPlay: (c: Card
     if (!had) c.rows.push({ id: `app-${c.app}-${is}`, group: "Fields", name: free(c, names), ...type, app: true });
     else {
       // One the app called "map scale", because the name was taken, gets its name when that's free again.
-      const { ref: _, ...rest } = had, back = had.id === `app-${c.app}-${is}` && names.indexOf(had.name) > 0 && !c.rows.some((r) => plain(r.name) === names[0]);
+      const { ref: _, ...rest } = had, back = had.id === `app-${c.app}-${is}` && names.indexOf(had.name) > 0 && !c.rows.some((r) => plain(r.name) === plain(names[0]!));
       c.rows[c.rows.indexOf(had)] = { ...rest, ...(back ? { name: names[0]! } : {}), group: "Fields", ...type, app: true };
     }
   };
@@ -91,6 +91,8 @@ function putPlaces(cards: Card[], at: { x: number; y: number }, inPlay: (c: Card
   keep(location, "levels", (r) => many(r, level), ["levels", "map levels", "levels of it"], { type: "List of " + level.name, fieldType: { kind: "list", of: { kind: "entity", id: level.id } } });
   keep(level, "picture", media, ["picture", "map picture", "picture of it"], { type: "Media", fieldType: { kind: "primitive", name: "Media" } });
   keep(level, "scale", (r) => scale(r) || (!!r.app && !(r as { light?: string }).light && r.fieldType?.name === "Number"), ["scale", "map scale", "scale of it"], { type: "Number", fieldType: { kind: "primitive", name: "Number" } });
+  // One the designer had as text is that one: a color is kept as text.
+  keep(level, "background", (r) => placeField(level, r) === "background" || (["Color", "Text"].includes(r.fieldType?.name ?? r.type) && /^(map)?backgroundcolou?r$/.test(bare(r.name))), ["backgroundColor", "mapBackgroundColor", "background color of it"], { type: "Color", fieldType: { kind: "primitive", name: "Color" } });
 }
 const words = (parts: { name: string; type: string }[]) => parts.map((p) => p.name + ":" + p.type).join(", ");
 

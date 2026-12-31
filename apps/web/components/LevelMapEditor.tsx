@@ -17,6 +17,7 @@ import { lookOf, terrainWords } from "../lib/level-terrain";
 import { bent, shifted, snapped } from "../lib/level-lines";
 import { downOf, far, roundLength } from "../lib/level-scale";
 import { acrossAt, AT_FIRST, broughtAlong } from "../lib/level-token";
+import { inTheDark } from "../lib/level-background";
 import type { Coming, Way } from "../lib/level-ways";
 import { broken, calledIn as structureIn, canOpen, drawnOf, flipped, goesIn, gripsOn, kindName, LAYERS, lengthOf, lineOf, nameKey, slid, startsAs, stateOf, stopsOf, straight, wallAt, type Kind, type Layer, type NewLevel, type Piece } from "../lib/map-editor";
 import { putBack } from "../lib/way-back";
@@ -26,6 +27,7 @@ import { HazardArea, HazardMark, HazardSettings, Tie, TriggerMark } from "./Haza
 import { Illumination, LightMark, LightSettings, LightSwitch, ShapeIcon } from "./LightLayer";
 import { LevelLight } from "./LevelLight";
 import { cutOff, Lands, Outline, type Mark } from "./LevelPicture";
+import { BackgroundSettings, colorAt } from "./BackgroundLayer";
 import { DropPicture, MapSettings, TokenGuide, useGetting } from "./MapLayer";
 import { MediaField } from "./MediaField";
 import { StructureMark, toneOf } from "./StructureMark";
@@ -51,10 +53,10 @@ const CHECK = "h-4 w-4 accent-amber";
 /**
  * A level's map, edited where it's seen (Loren, 2026-12-30: "I want the original Layers approach back"). The layers are on the left;
  * the chosen one's tools and what's in it are on the right. A tool stays on until it's put away, everything is saved as it's
- * done, and nothing leaves the map. Structure, Lighting, Hazards, Terrain and Map are here; the other layers say where theirs are until they are too.
+ * done, and nothing leaves the map. Structure, Lighting, Hazards, Terrain, Map and Background are here; the other layers say where theirs are until they are too.
  */
-export function LevelMapEditor({ scope, level, back, picture: givenPicture, across: givenAcross, without: givenDark, kinds, parts: partKinds, pieces: given, others: givenOthers, lands, ways, leadsTo, newLevel, media, chosen, live }: {
-  scope: ScopeRef; /** Where changes made somewhere else are heard. */ live: string; level: { id: string; name: string }; back: { href: string; name: string }; /** The level's field for its picture, and which that is now. */ picture: { key: string; id: string | null }; /** How far across that is; 0 before anyone's said. */ across: number; /** The level's field for how light it is with no lights on, and what that is now. */ without: { key: string; label: string; value: number | null } | null;
+export function LevelMapEditor({ scope, level, back, picture: givenPicture, across: givenAcross, background: givenBackdrop, without: givenDark, kinds, parts: partKinds, pieces: given, others: givenOthers, lands, ways, leadsTo, newLevel, media, chosen, live }: {
+  scope: ScopeRef; /** Where changes made somewhere else are heard. */ live: string; level: { id: string; name: string }; back: { href: string; name: string }; /** The level's field for its picture, and which that is now. */ picture: { key: string; id: string | null }; /** How far across that is; 0 before anyone's said. */ across: number; /** The level's field for the color around that, and what it is now; nothing in a system that nobody has opened since the app had it. */ background: { key: string; value: string | null } | null; /** The level's field for how light it is with no lights on, and what that is now. */ without: { key: string; label: string; value: number | null } | null;
   kinds: Kind[]; /** What can be done to a light, and what can set a hazard off. */ parts: Kind[]; pieces: Piece[]; /** What else is on it, which its own layers don't change here yet. */ others: Mark[]; lands: Coming[]; ways: Way[];
   /** The levels a way can lead to, and where a new one goes. */ leadsTo: Choice[]; newLevel: NewLevel | null; media: MediaAsset[]; chosen: string | null;
 }) {
@@ -68,6 +70,7 @@ export function LevelMapEditor({ scope, level, back, picture: givenPicture, acro
   const [assets, setAssets] = useState(media), [shows, setShows] = useState(givenPicture.id), [measured, setMeasured] = useState(givenAcross), [trial, setTrial] = useState<number | null>(null), [guide, setGuide] = useState<Spot>({ x: 0.5, y: 0.5 });
   const picture = assets.find((a) => a.id === shows) ?? null, url = picture?.url ?? null, others = useMemo(() => givenOthers.map((m) => broughtAlong(m, measured && givenAcross ? measured / givenAcross : 1)), [givenOthers, measured, givenAcross]);
 
+  const [backdrop, setBackdrop] = useState(givenBackdrop?.value ?? null), [picking, setPicking] = useState(false);
   /** Chooses one: a light, a hazard, a line; and of a hazard, which of its triggers is open, whose area `aim` is being drawn as. */
   const setSel = (key: string | null, its: string | null = null) => { choose(key); openPart(its); setAim(null); };
 
@@ -171,6 +174,22 @@ export function LevelMapEditor({ scope, level, back, picture: givenPicture, acro
       queue(async () => { const r = await saveField(scope, level.id, givenDark!.key, to); if (!r.ok) { setDark(givenDark!.value ?? 1); setNote(r.message); } });
     }, 400));
   };
+  /** What's around the picture: seen at once, and saved when it's been let be. */
+  const tint = (to: string | null, soon = false) => {
+    setBackdrop(to);
+    setNote(null);
+    clearTimeout(timers.current.get("backdrop"));
+    if (soon) return void timers.current.set("backdrop", setTimeout(() => tint(to), 400));
+    timers.current.delete("backdrop");
+    queue(async () => { const r = await saveField(scope, level.id, givenBackdrop!.key, to); if (!r.ok) { setBackdrop(givenBackdrop!.value); setNote(r.message); } });
+  };
+  /** Its color is what the picture's is there. */
+  const pickColor = async (x: number, y: number) => {
+    setPicking(false);
+    const c = await colorAt(url!, x, y).catch(() => undefined);
+    if (c) tint(c); else setNote(c === null ? "The picture is see-through there. Pick another spot." : "The picture’s color couldn’t be read. Try again.");
+  };
+  useEffect(() => { if (!waiting.current && !timers.current.has("backdrop")) setBackdrop(givenBackdrop?.value ?? null); }, [givenBackdrop?.value]);
   const show = (id: string | null) => {
     const was = shows;
     setShows(id);
@@ -296,6 +315,7 @@ export function LevelMapEditor({ scope, level, back, picture: givenPicture, acro
     const at = { x: e.clientX, y: e.clientY, from: spot(e), moved: false }, on = (e.target as Element).closest("[data-piece]")?.getAttribute("data-piece") ?? null, grip = (e.target as Element).closest("[data-grip]")?.getAttribute("data-grip");
     if (e.button === 2 || e.button === 1) return setDrag({ ...at, kind: "pan" });
     if (e.button !== 0) return;
+    if (picking && url) { const { x, y } = at.from; if (x >= 0 && x <= W && y >= 0 && y <= H) void pickColor(x / W, y / H); return; }
     if (here && grip && on) return setDrag({ ...at, kind: "grip", key: on, grip });
     const does = mapping && (e.target as Element).closest("[data-guide]")?.getAttribute("data-guide");
     if (does === "move" || does === "size") return setDrag({ ...at, kind: "guide", does });
@@ -343,7 +363,7 @@ export function LevelMapEditor({ scope, level, back, picture: givenPicture, acro
     const go = (x: number, y: number) => () => (piece ? nudge(x * by, y * by) : view.panBy(-x * step, -y * step));
     const keys: Record<string, () => void> = {
       "+": () => view.zoomBy(1.25), "=": () => view.zoomBy(1.25), "-": () => view.zoomBy(1 / 1.25), "0": view.fit, ArrowLeft: go(-1, 0), ArrowRight: go(1, 0), ArrowUp: go(0, -1), ArrowDown: go(0, 1),
-      Escape: () => { if (drag) { if (drag.kind === "guide") setTrial(null); setDrag(null); setPlace(null); } else if (aim) setAim(null); else if (part) openPart(null); else if (sel) setSel(null); else setTool(null); },
+      Escape: () => { if (picking) setPicking(false); else if (drag) { if (drag.kind === "guide") setTrial(null); setDrag(null); setPlace(null); } else if (aim) setAim(null); else if (part) openPart(null); else if (sel) setSel(null); else setTool(null); },
       ...(piece ? { Delete: () => remove(piece.key), Backspace: () => remove(piece.key) } : {}),
       // In the middle of what's shown; it's chosen, so the arrows move it from there.
       ...(drawing && !drawing.full ? { Enter: () => { const [x, y, w, h] = view.viewBox.split(" ").map(Number) as [number, number, number, number], mid = { x: x + w / 2, y: y + h / 2 }; if (aim && !tool) return aimed(inside(mid)); if (shape) { setSel(addArea(drawing, inside(mid))); return setTool(null); } const a = settle(mid, drawing, null, false), k = add(drawing, startsAs(drawing, level.id, [a, settle({ x: a.x + w / 10, y: a.y }, drawing, a, false)])); setTool(null); setSel(k); } } : {}),
@@ -377,10 +397,11 @@ export function LevelMapEditor({ scope, level, back, picture: givenPicture, acro
   const middle = ghost && { x: (ghost[0]!.x + ghost[1]!.x) / 2, y: (ghost[0]!.y + ghost[1]!.y) / 2 };
 
   return (
-    <div className="relative h-full min-h-[560px] overflow-hidden bg-map-ground">
+    <div className="relative h-full min-h-[560px] overflow-hidden bg-map-ground" style={backdrop && !hidden.has("Background") ? { background: inTheDark(backdrop, hidden.has("Lighting") ? 1 : dark) } : undefined}>
       <svg ref={svg} viewBox={view.viewBox} preserveAspectRatio="xMidYMid meet" role="application" tabIndex={0} onKeyDown={key} onPointerDown={down} onPointerMove={over} onPointerUp={up} onPointerCancel={() => { if (drag?.kind === "guide" && drag.does === "size") setTrial(null); setDrag(null); setPlace(null); }} onContextMenu={(e) => e.preventDefault()}
         aria-label={`The map of ${level.name}. Scroll or press plus and minus to zoom, drag with the right button or use the arrows to pan, 0 for the whole map.${drawing ? ` ${shape ? "Click or drag to add" : "Drag to draw"} a ${kindName(drawing).toLowerCase()}, or press Enter for one in the middle.` : ""}`}
-        style={url ? undefined : { visibility: "hidden" }} className={`absolute inset-y-0 left-[250px] h-full touch-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber ${layer ? "w-[calc(100%-610px)]" : "w-[calc(100%-250px)]"} ${drawing ? "cursor-crosshair" : "cursor-grab active:cursor-grabbing"}`}>
+        style={url ? undefined : { visibility: "hidden" }} className={`absolute inset-y-0 left-[250px] h-full touch-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber ${layer ? "w-[calc(100%-610px)]" : "w-[calc(100%-250px)]"} ${drawing || picking ? "cursor-crosshair" : "cursor-grab active:cursor-grabbing"}`}>
+        {image && backdrop && !hidden.has("Background") && <rect width={W} height={H} fill={backdrop} />}
         {image && !hidden.has("Map") && <image href={url!} width={W} height={H} preserveAspectRatio="none" />}
         {image && !hidden.has("Lighting") && <LevelLight lights={lights} without={dark} width={W} height={H} />}
         {image && !!px && others.map((m) => {
@@ -449,7 +470,7 @@ export function LevelMapEditor({ scope, level, back, picture: givenPicture, acro
               <button type="button" aria-pressed={eye} aria-label={`Show ${l}`} title={eye ? `Hide ${l}` : `Show ${l}`} onClick={() => setHidden((h) => { const n = new Set(h); if (!n.delete(l)) n.add(l); return n; })} className={`grid h-8 w-9 shrink-0 cursor-pointer place-items-center border-0 bg-transparent p-0 ${eye ? "text-fg-secondary" : "text-fg-muted"}`}>
                 <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" opacity={eye ? 1 : 0.5} />{eye ? <circle cx="12" cy="12" r="3" /> : <path d="M4 20 20 4" />}</svg>
               </button>
-              <button type="button" aria-pressed={on} onClick={() => { setLayer(on ? null : l); setTool(null); setSel(null); setClearing(false); setQuery(""); setCopy(""); setAreaIs(null); }} className={`flex h-8 min-w-0 flex-1 cursor-pointer items-center justify-between rounded-[6px] border-0 px-2 text-left text-small ${on ? "bg-amber-tint font-semibold text-fg" : "bg-transparent text-fg hover:bg-surface-2"}`}><span>{l}</span>{" "}{!!count(l) && <span className="font-normal text-fg-secondary">{count(l)}</span>}</button>
+              <button type="button" aria-pressed={on} onClick={() => { setLayer(on ? null : l); setTool(null); setPicking(false); setNote(null); setSel(null); setClearing(false); setQuery(""); setCopy(""); setAreaIs(null); }} className={`flex h-8 min-w-0 flex-1 cursor-pointer items-center justify-between rounded-[6px] border-0 px-2 text-left text-small ${on ? "bg-amber-tint font-semibold text-fg" : "bg-transparent text-fg hover:bg-surface-2"}`}><span>{l}</span>{" "}{!!count(l) && <span className="font-normal text-fg-secondary">{count(l)}</span>}</button>
             </li>); })}</ul>
         </nav>
       </aside>
@@ -457,7 +478,7 @@ export function LevelMapEditor({ scope, level, back, picture: givenPicture, acro
       {layer && (
         <aside aria-label={layer} className="absolute bottom-5 right-5 top-5 flex w-[330px] flex-col overflow-hidden rounded-[8px] border border-line bg-surface-1">
           <h2 className="m-0 px-4 pb-3 pt-3 text-heading text-fg">{layer}</h2>
-          {layer === "Map" ? <MapSettings getting={getting} pictures={assets.filter((a) => a.kind === "image")} picture={picture} choose={(a) => show(a.id)} clear={() => show(null)} across={trial ?? W} image={image} space={space} unit={unit} measure={measure} note={note} /> : !url && says ? <p className="m-0 px-4 text-small text-fg-secondary">This level has no picture to work on yet. Drop one here, or choose one in the Map layer.</p> : !says ? <Elsewhere layer={layer} names={others.filter((m) => layerOf(m) === layer).map((m) => m.name)} levelPage={levelPage} /> : <>
+          {layer === "Map" ? <MapSettings getting={getting} pictures={assets.filter((a) => a.kind === "image")} picture={picture} choose={(a) => show(a.id)} clear={() => show(null)} across={trial ?? W} image={image} space={space} unit={unit} measure={measure} note={note} /> : layer === "Background" ? givenBackdrop ? <BackgroundSettings color={backdrop} set={tint} picking={picking} pick={url ? (on) => { setPicking(on); setNote(null); } : undefined} note={note} /> : <p className="m-0 px-4 text-small text-fg-secondary">This world’s system has no background color for a level yet. Open the system once, and it does.</p> : !url && says ? <p className="m-0 px-4 text-small text-fg-secondary">This level has no picture to work on yet. Drop one here, or choose one in the Map layer.</p> : !says ? <Elsewhere layer={layer} names={others.filter((m) => layerOf(m) === layer).map((m) => m.name)} levelPage={levelPage} /> : <>
             <div className="flex flex-col gap-2.5 border-b border-line-subtle px-4 pb-3.5">
               {layer === "Lighting" && givenDark && <Illumination label={givenDark.label} value={dark} set={darken} />}
               {says.shapes && !!tools.length && <h3 className={`m-0 text-small font-semibold text-fg-secondary ${layer === "Lighting" ? "mt-1" : ""}`}>{terrain ? "Add terrain" : `Add a ${says.one}`}</h3>}
@@ -493,7 +514,7 @@ export function LevelMapEditor({ scope, level, back, picture: givenPicture, acro
         </aside>
       )}
       {image && <div className={`absolute bottom-5 ${layer ? "right-[370px]" : "right-5"}`}><ZoomControls view={view} /></div>}
-      {note && (!says || !url) && layer !== "Map" && <p role="alert" className="absolute left-1/2 top-5 m-0 -translate-x-1/2 rounded-[8px] border border-line bg-surface-1 px-4 py-2 text-small text-danger">{note}</p>}
+      {note && (!says || !url) && layer !== "Map" && layer !== "Background" && <p role="alert" className="absolute left-1/2 top-5 m-0 -translate-x-1/2 rounded-[8px] border border-line bg-surface-1 px-4 py-2 text-small text-danger">{note}</p>}
     </div>
   );
 }

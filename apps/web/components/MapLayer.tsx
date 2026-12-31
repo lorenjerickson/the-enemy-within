@@ -41,7 +41,7 @@ export function DropPicture({ getting, className }: { getting: Getting; classNam
   const [over, setOver] = useState(false), on = (is: boolean) => (e: DragEvent) => { e.preventDefault(); setOver(is); };
   return (
     <div data-drop="" onDragOver={on(true)} onDragLeave={on(false)} onDrop={(e) => { on(false)(e); getting.upload(e.dataTransfer.files[0]); }}
-      className={`absolute grid place-items-center rounded-[10px] border-2 border-dashed p-6 text-center ${over ? "border-amber bg-amber-tint" : "border-line"} ${className}`}>
+      className={`absolute grid place-items-center rounded-[10px] border-2 border-dashed p-6 text-center ${over ? "border-amber bg-amber-tint" : "border-line bg-surface-1/85"} ${className}`}>
       <div>{getting.doing ? <Doing getting={getting} /> : <><p className="m-0 mb-1.5 text-heading text-fg">Drop this level’s picture here</p><p className="m-0 text-small text-fg-secondary">A floor plan, a battle map or a sketch.</p></>}</div>
     </div>
   );

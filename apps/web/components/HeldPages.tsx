@@ -11,6 +11,7 @@ import { liveUrl, place, worldMedia } from "../lib/scope";
 import { worldThings } from "../lib/things";
 import { HeldEditor } from "./HeldEditor";
 import { LevelBeside } from "./LevelBeside";
+import { isColor } from "../lib/level-background";
 import { LevelMapEditor } from "./LevelMapEditor";
 import { LiveRefresh } from "./LiveRefresh";
 import { TitleLibrary } from "./TitleLibrary";
@@ -94,14 +95,14 @@ export async function LevelMapPage({ params, searchParams }: { params: Promise<{
   const { w, c, id } = await params, { on } = await searchParams, [p, { campaign, all }, media] = await Promise.all([place(w, c), worldThings({ worldId: w, campaignId: c ?? null }), worldMedia(w)]);
   const can = all.at(-1)!.can, level = all.flatMap((l) => l.things).find((t) => t.id === id), blanks = can.find((x) => x.id === level?.is)?.blanks ?? [], its = (is: string) => { const b = blanks.find((x) => x.place === is); return b ? level!.values[b.key] : null; };
   if (!level || !blanks.some((b) => b.place === "picture")) notFound();
-  const picture = blanks.find((b) => b.place === "picture")!;
+  const picture = blanks.find((b) => b.place === "picture")!, around = blanks.find((b) => b.place === "background"), color = around && (level.values[around.key] ?? around.starts);
   const board = boardOf(all, can, level, (picture) => media.find((m) => m.id === picture)?.url ?? null, startOn(campaign, id)), { kinds, parts, pieces } = piecesOf(all, can, level), dark = blanks.find((b) => b.light === "without");
   // A new level goes where this one is: in its location.
   const at = wayTo(all, id).at(-1), field = can.find((x) => x.id === at?.is)?.blanks.find((b) => b.place === "levels" && b.many && b.of.includes(level.is)), name = blanks.find((b) => b.key === "name" && b.type === "text")?.key ?? null;
   const newLevel: NewLevel | null = at && field ? { in: { thing: at.id, field: field.key, under: null }, is: level.is, name, picture: blanks.find((b) => b.place === "picture")!.key } : null;
   const to = kinds.flatMap((k) => k.blanks).find((b) => b.leads === "to");
   return (
-    <LevelMapEditor key={id} live={liveUrl()} scope={p.scope} level={{ id, name: level.name }} back={at && at.in !== "" ? { href: `${p.base}/things/${at.id}`, name: at.name } : { href: p.base, name: p.campaignName ?? p.worldName }} picture={{ key: picture.key, id: media.some((m) => m.id === its("picture")) ? String(its("picture")) : null }} across={Number(its("scale")) || 0} without={dark ? { key: dark.key, label: nice(asWords(dark.label)), value: board.without } : null} kinds={kinds} parts={parts} pieces={pieces}
+    <LevelMapEditor key={id} live={liveUrl()} scope={p.scope} level={{ id, name: level.name }} back={at && at.in !== "" ? { href: `${p.base}/things/${at.id}`, name: at.name } : { href: p.base, name: p.campaignName ?? p.worldName }} picture={{ key: picture.key, id: media.some((m) => m.id === its("picture")) ? String(its("picture")) : null }} across={Number(its("scale")) || 0} background={around ? { key: around.key, value: isColor(color) ? color : null } : null} without={dark ? { key: dark.key, label: nice(asWords(dark.label)), value: board.without } : null} kinds={kinds} parts={parts} pieces={pieces}
       others={board.placed.flatMap((x) => (x.at && !x.line && !pieces.some((p) => p.key === x.thing.id) ? [{ id: x.thing.id, name: x.name, at: x.at, area: x.area, stoppedBy: x.stoppedBy, blocks: x.blocks, ground: x.ground, light: x.light, trigger: x.danger === "trigger", own: x.own }] : []))} lands={board.ways.coming.filter((x) => !x.back)} ways={board.ways.ways}
       leadsTo={to ? picksFor(all, [to])[to.key]!.filter((x) => x.id !== id) : []} newLevel={newLevel} media={media} chosen={on && pieces.some((x) => x.key === on) ? on : null} />
   );

@@ -6,6 +6,10 @@
 
 ## System diagrams · 2026-12-24
 
+**A level has a background color, set on the map.** Loren, 2026-12-30: "build it". Built on `slice/map-editor-background`, not merged. The Background layer has one color, picked, typed or taken from a spot on the picture, and it's around the picture and behind any of it that's see-through, as dark as the level is with no lights on. Every system's Level has the field; a designer's own backgroundColor, as text or as a color, is that one. A system has to be opened once before its worlds have it.
+
+- Not here: the original's texture (filled or tiled) and the padding around the picture, because Level has only a color. Play doesn't draw it yet.
+
 **A level's picture and its scale are set on the map.** Loren, 2026-12-30: "the whole point is to scale the map to a standard token size"; "build it". Merged into local main 2026-12-30 on Loren's "merge it" (`74056f86`), not pushed. The Map layer has the level's picture (dropped, uploaded, generated from a description or chosen from the world's media) and one token to size against it, by its edge, a slider or the picture's distance across. The token takes up what the system's measurement says. A new scale keeps everything drawn where it is on the picture, so its distances change; a light keeps its reach. A picture with no scale yet starts at 20 tokens across. A level with no picture opens its map too, and the picture and scale are off its form.
 
 - Known: when a world's level is measured anew and a campaign takes that by Update, what the campaign drew there itself isn't brought along; not checked on screen. A new picture of another shape keeps the scale, so what's drawn can be off its bottom edge.

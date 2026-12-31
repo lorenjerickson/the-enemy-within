@@ -875,7 +875,7 @@ const isPlainType = (r: Row, name: string) => r.group === "Fields" && r.fieldTyp
 /** What the engine reads one of its own fields for. */
 export function readsFor(c: Card, r: Row): string {
   const place = placeField(c, r), held = r.fieldType?.kind === "list" && r.fieldType.of.kind === "entity";
-  if (place) return { levels: "The engine finds its levels here.", picture: "The engine shows this as the level.", scale: "How far across the picture is. The engine measures by it." }[place];
+  if (place) return { levels: "The engine finds its levels here.", picture: "The engine shows this as the level.", scale: "How far across the picture is. The engine measures by it.", background: "The color around the picture." }[place];
   if (r.light) return { fades: "How fast its light fades, 0 to 24.", color: "The color of its light.", on: "Whether it's lit.", without: "How light it is with no lights on, 0 to 1." }[r.light];
   if (r.effect) return { rate: "How many times a second it changes, 0 to 20.", amount: "How much it changes, 0 to 1.", takes: "How many seconds each change takes.", colors: "The colors it changes to.", steady: "In a steady beat. Otherwise it’s at random." }[r.effect];
   if (c.app === "level" && held) return "The engine draws these on the level.";

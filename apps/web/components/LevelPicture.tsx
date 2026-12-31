@@ -6,6 +6,7 @@ import { type Drawn, type Grip, cornersOf, dragged, gripsOf, middleOf, pulled } 
 import { bent, cornersAndMiddles, halfway, shifted, snapped } from "../lib/level-lines";
 import { type Built, drawnOf } from "../lib/map-editor";
 import { type Light, type Spot, within } from "../lib/level-board";
+import { inTheDark } from "../lib/level-background";
 import { downOf, far, roundLength } from "../lib/level-scale";
 import { Button } from "@wanderlust/ui";
 import { LevelLight } from "./LevelLight";
@@ -44,8 +45,8 @@ export function Lands({ lands, W, H, px, unit }: { lands: { id: string; name: st
  * While something is being placed a click says where, or a drag draws the shape it takes up. What's there is dragged to
  * move it and clicked to open it; an open area has grips to turn it and change its size.
  */
-export function LevelPicture({ none, url, across, unit, marks = [], chosen = null, placing = null, stoppedBy, without = null, lands = [], place, draw, change, open, children }: {
-  /** What's said in place of the picture there isn't. */ none?: string; url: string | null; across: number | null; unit: string; marks?: Mark[]; chosen?: string | null; /** What the next one put here is: at a spot, or a shape to draw. */ placing?: "spot" | Shape | null; /** What stops the area of the next one. */ stoppedBy?: string[]; /** How light it is with no lights on, 0 to 1. */ without?: number | null; /** Where what comes here one way from another level lands. */ lands?: { id: string; name: string; at: Spot; from: { name: string } }[];
+export function LevelPicture({ none, background, url, across, unit, marks = [], chosen = null, placing = null, stoppedBy, without = null, lands = [], place, draw, change, open, children }: {
+  /** What's said in place of the picture there isn't. */ none?: string; /** The color around the picture. */ background?: string | null; url: string | null; across: number | null; unit: string; marks?: Mark[]; chosen?: string | null; /** What the next one put here is: at a spot, or a shape to draw. */ placing?: "spot" | Shape | null; /** What stops the area of the next one. */ stoppedBy?: string[]; /** How light it is with no lights on, 0 to 1. */ without?: number | null; /** Where what comes here one way from another level lands. */ lands?: { id: string; name: string; at: Spot; from: { name: string } }[];
   place?: (at: Spot) => void; draw?: (area: Drawn) => void; change?: (to: Mark) => void; open?: (id: string) => void;
   /** What to do with it, over the picture; `ready` once it can be measured. */ children?: (ready: boolean) => ReactNode;
 }) {
@@ -126,12 +127,13 @@ export function LevelPicture({ none, url, across, unit, marks = [], chosen = nul
   return (
     <div className="flex flex-col gap-2">
       {children?.(ready)}
-      <div className="relative h-[60vh] min-h-[320px] overflow-hidden rounded-[8px] border border-line bg-surface-1">
+      <div className="relative h-[60vh] min-h-[320px] overflow-hidden rounded-[8px] border border-line bg-surface-1" style={background && url ? { background: inTheDark(background, without ?? 1) } : undefined}>
         {says && <p className="absolute inset-0 m-0 flex items-center justify-center text-small text-fg-muted">{says}</p>}
         <svg ref={svg} viewBox={view.viewBox} preserveAspectRatio="xMidYMid meet" role="application" tabIndex={now ? 0 : -1} onKeyDown={key}
           aria-label={`The level. Scroll or press plus and minus to zoom, drag or use the arrows to pan, 0 for the whole picture.${placing === "spot" ? " Click where it goes, or press Enter for the middle." : placing ? " Drag to draw it, or press Enter for one in the middle." : ""}`}
           className={`absolute inset-0 h-full w-full touch-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber ${placing ? "cursor-crosshair" : "cursor-grab active:cursor-grabbing"}`} style={now ? undefined : { visibility: "hidden" }}
           onPointerDown={down} onPointerMove={over} onPointerUp={up} onPointerCancel={() => { drag.current = null; setCarried(null); setDrawing(null); }}>
+          {now && background && <rect width={W} height={H} fill={background} />}
           {now && <image href={now.url} width={W} height={H} preserveAspectRatio="none" />}
           {ready && <LevelLight lights={lights} without={without ?? 1} width={W} height={H} />}
           {ready && !!px && [...all].sort((a, b) => Number(!!a.line) - Number(!!b.line) || Number(!!b.ground) - Number(!!a.ground) || sizeOf(b) - sizeOf(a) || Number(!a.area) - Number(!b.area)).map((m) => {
