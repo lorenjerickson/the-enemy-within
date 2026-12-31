@@ -6,7 +6,7 @@
 
 ## System diagrams · 2026-12-24
 
-**A level's picture and its scale are set on the map.** Loren, 2026-12-30: "the whole point is to scale the map to a standard token size"; "build it". Built on `slice/map-editor-map`, not merged. The Map layer has the level's picture (dropped, uploaded, generated from a description or chosen from the world's media) and one token to size against it, by its edge, a slider or the picture's distance across. The token takes up what the system's measurement says. A new scale keeps everything drawn where it is on the picture, so its distances change; a light keeps its reach. A picture with no scale yet starts at 20 tokens across. A level with no picture opens its map too, and the picture and scale are off its form.
+**A level's picture and its scale are set on the map.** Loren, 2026-12-30: "the whole point is to scale the map to a standard token size"; "build it". Merged into local main 2026-12-30 on Loren's "merge it" (`74056f86`), not pushed. The Map layer has the level's picture (dropped, uploaded, generated from a description or chosen from the world's media) and one token to size against it, by its edge, a slider or the picture's distance across. The token takes up what the system's measurement says. A new scale keeps everything drawn where it is on the picture, so its distances change; a light keeps its reach. A picture with no scale yet starts at 20 tokens across. A level with no picture opens its map too, and the picture and scale are off its form.
 
 - Known: when a world's level is measured anew and a campaign takes that by Update, what the campaign drew there itself isn't brought along; not checked on screen. A new picture of another shape keeps the scale, so what's drawn can be off its bottom edge.
 
