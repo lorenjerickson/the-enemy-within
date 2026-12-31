@@ -1,5 +1,11 @@
 # Backlog
 
+## Dependency checks · 2026-12-30
+
+**Circular imports repaired on an isolated branch, ready for review (not merged or pushed).** Loren approved the bounded repair on 2026-12-30. At local main `0ab1a09c`, `pnpm deps` reported 35 errors, including the seven reported on Dec. 27. Commit `7dd83c7d` (`fix/dependency-cycles`) moves shared diagram/layout/map types, the existing level clamp helper and held-field control into lower-level owners; the engine's shared types now point toward their consumers' existing lower-level dependencies. Existing import paths remain available. No changes to rule behavior, map behavior, dependency policy, legacy code or deployment. The strict check passes (1,495 modules, 6,755 dependencies), as do `pnpm typecheck` (15/15 tasks) and `pnpm build` (4/4 tasks, new web compiled and typechecked). Initial `pnpm test`: 13/14 package suites pass, API 316 pass and two failures. The stalled Collect test file passes 2/2 when run separately on both main and the repair branch. A full API-only retry with four workers is in progress.
+
+- Separate existing CI blocker: `apps/api/tests/e2e-g6.test.ts:59` expects a media-deletion refusal to identify “Old lamp” but the response identifies campaign “Lamp”. Reproduced the same 409 and name mismatch on unchanged main, so this is outside the import-cycle repair. It needs its own behavior decision/test update, not a change to the coupling rule. No deployment or authenticated browser validation was attempted. Next: finish the API retry and review the isolated branch; explicit approval is required before integration.
+
 ## Executable system models · 2026-12-25
 
 **Migration plan (proposed, planning complete; no new code approved).** See [Executable system models](docs/executable-model-plan.md) for EM-00–EM-21, the checklist covering all 54 current rules, cross-cutting policy, Studio/compiler/runtime work, dependencies and verification. EM-00 is a sandbox-only proof on `poc/health-rule-graph` (26911209), not merged. Next proposed slice: EM-01–07, limited to the achievable interactive health authoring → Prove it → Try it loop; further implementation remains subject to the code freeze and explicit approval. Preserve the existing cleanup document and drafts.
