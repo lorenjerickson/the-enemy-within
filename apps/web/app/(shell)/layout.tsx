@@ -3,8 +3,6 @@ import { api } from "../../lib/api";
 import { auth0 } from "../../lib/auth0";
 import { liveUrl } from "../../lib/scope";
 import { MobileMenu, ShellAppBar, ShellProvider, ShellStatusBar } from "../../components/Shell";
-import { JoinPrompt } from "../../components/JoinPrompt";
-import { SystemProvider } from "../../components/System";
 
 /**
  * The shell (U2; Figma's Shared shell reference): the app bar, the page's levels between, the status bar. Drawn only
@@ -13,12 +11,10 @@ import { SystemProvider } from "../../components/System";
 export default async function ShellLayout({ children }: { children: ReactNode }) {
   const session = await auth0.getSession();
   const client = session ? await api() : null;
-  const [me, system] = client ? await Promise.all([client.me(), client.system()]) : [null, null];
+  const me = client ? await client.me() : null;
   if (!me?.ok) return <>{children}</>;
-  if (!system?.ok) throw new Error(system?.error.message ?? "The game system couldn't be read.");
   const { name, email, roles } = me.value;
   return (
-    <SystemProvider system={system.value}>
     <ShellProvider liveUrl={liveUrl()}>
       <div className="flex h-dvh flex-col">
         <ShellAppBar name={name ?? email} email={email} roles={roles} />
@@ -26,9 +22,6 @@ export default async function ShellLayout({ children }: { children: ReactNode })
         <ShellStatusBar />
       </div>
       <MobileMenu roles={roles} />
-      {/* F6P1: the old app's join prompt, for players. */}
-      {roles.includes("player") && <JoinPrompt />}
     </ShellProvider>
-    </SystemProvider>
   );
 }

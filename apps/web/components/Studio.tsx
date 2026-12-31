@@ -94,7 +94,6 @@ import { portUnder, blocksOf, handledAbove, handleEvent, stopHandling, subscript
   row,
   entity,
   enumCard,
-  example,
   fromSystem,
   shapes,
   step,
@@ -763,8 +762,6 @@ function Editor({ system }: { system: SystemView }) {
     setTab(next);
   }
   function openRule(id: string) {
-    const drawn = doc.cards.some((c) => c.id === id);
-    if (!drawn) return say("This rule came with the system. It can’t be shown on the canvas yet.");
     setListing(false);
     focus(id);
   }
@@ -845,26 +842,6 @@ function Editor({ system }: { system: SystemView }) {
     const note = drawn.find((r) => r.card === id)?.note;
     return note ? { runs: false, words: note } : drawn.some((r) => r.card === id && !r.problem) ? { runs: true, words: "Runs in play" } : undefined;
   }
-  function load() {
-    const d = example(doc.conditions, doc.effects);
-    replace({
-      ...doc,
-      effects: [...(doc.effects ?? []), ...d.effects!],
-      conditions: [...(doc.conditions ?? []), ...d.conditions!.filter((def) => !doc.conditions?.some((v) => v.id === def.id))],
-      cards: [
-        ...doc.cards,
-        ...d.cards.map((c) => ({
-          ...c,
-          position: { ...c.position, x: c.position.x + Math.max(0, ...doc.cards.map((n) => n.position.x + 400)) },
-        })),
-      ],
-      wires: [...doc.wires, ...d.wires],
-    });
-    setRules(true);
-    setListing(false);
-    select(d.cards.find((c) => c.rule)!.id);
-    fit();
-  }
   const used = (["condition", "filter", "formula"] as const).find((k) => current?.[k]);
   /** How a tile's own drawing is opened, when it has one. */
   function openerOf(c?: Card) {
@@ -919,10 +896,6 @@ function Editor({ system }: { system: SystemView }) {
       <button onClick={() => add()}>＋ Add entity</button>
     </>
   );
-  const trapExample = <>
-    <small>Experiment</small>
-    <button onClick={load}>＋ Add trap example</button>
-  </>;
   return (
     <div className="studio">
       {/* A condition or filter has a canvas of its own over all of this, which stays as it was underneath. */}
@@ -962,11 +935,9 @@ function Editor({ system }: { system: SystemView }) {
               {byName(offered).map((l) => <option key={l.id} value={l.id}>{l.name}{l.editable ? "" : " (locked)"}</option>)}
             </select>
           )}
-          {trapExample}
         </>
         {listing ? <>
-          <RuleList rules={listRules(doc, system, base)} entities={byName(doc.cards.filter((c) => c.kind === "entity"))} open={openRule} create={newRule} more={(query) => <PieceList doc={doc} system={system} query={query} open={(kind, id) => enter({ kind, id })} />} />
-          {trapExample}
+          <RuleList rules={listRules(doc)} entities={byName(doc.cards.filter((c) => c.kind === "entity"))} open={openRule} create={newRule} more={(query) => <PieceList doc={doc} system={system} query={query} open={(kind, id) => enter({ kind, id })} />} />
         </> : <>
           <input aria-label="Search nodes" placeholder="Search nodes…" value={wanted} onChange={(e) => want(e.target.value)} />
           {entityList(wanted)}
@@ -980,20 +951,9 @@ function Editor({ system }: { system: SystemView }) {
               cards: doc.cards.map((c) => c.effectId === def.id ? { ...c, name: def.name } : c),
             });
           }} />
-          {trapExample}
         </>}
         <DiagramOutline nodes={cards.map((c) => ({ id: c.id, ...cardPresentation(c) }))} links={flows} selected={link ? undefined : selected}
           select={(id) => { select(id); choose(""); reveal(graph, canvas.current, id); }} />
-        <>
-          <a href={base + "/lists"}>Lists</a>
-          <a href={base + "/kinds/character"}>Character & measurements</a>
-          <a href={base + "/sandbox"}>Existing sandbox</a>
-          {byName(system.written).map((r) => (
-            <a key={r.id} href={base + "/rules/" + encodeURIComponent(r.id)}>
-              {r.name} ↗
-            </a>
-          ))}
-        </>
       </StudioSidebar>
       <main ref={canvas}
         onDragOver={(e) => {
@@ -1148,7 +1108,7 @@ function Inspector({
   const receiver = doc.cards.find((c) => c.rows.some((r) => r.id === card.rule));
   return (
     <>
-      {card.kind === "enum" && (isBuiltIn(card) ? <p>Every system has {card.name}, because the engine goes by it for what stops what. Add values of your own to it on the block. Its name stays, and so do the values it came with.</p> : <EnumNote list={list} base={base} />)}
+      {card.kind === "enum" && (isBuiltIn(card) ? <p>Every system has {card.name}, because the engine goes by it for what stops what. Add values of your own to it on the block. Its name stays, and so do the values it came with.</p> : <EnumNote list={list} />)}
       {card.kind === "entity" && (card.app === PLATFORM ? <p>Where the app and your system meet. When someone opens a world, {card.name} publishes worldReady for World to handle.</p> : isPlace(card) ? <p>Every system has {card.name}, because the engine draws levels and measures on them. Add what you like to it on the block. Its name stays, and so do the fields the engine reads.</p> : isMade(card) ? <p>Every system has {card.name}, because the engine draws it on levels. Add what you like to it on the block, or make a kind of your own of it. Its name stays, and so do the fields the engine reads.</p> : isBuiltIn(card) ? <p>Every system has {card.name}, because the app does. Add fields, events and commands to it on the block. Its name stays, and so does what the app fills in.</p> : <p>Change its name, fields, events and commands on the block.</p>)}
       {card.kind !== "enum" && card.kind !== "entity" && !isPiece(card) && !card.conditionId && !card.effectId && !card.action && card.operation !== "Publish event" && <label>
         {card.rule ? "Rule name" : card.kind === "step" ? "Step detail" : "Name"}

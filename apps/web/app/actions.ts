@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import type { EventIn, Example, FieldIn, Happen, Happened, Role, RuleView, Sentence, SystemView } from "@wanderlust/contracts";
+import type { Role } from "@wanderlust/contracts";
 import { api } from "../lib/api";
 
 /** What a form shows after its action: a message, or the error the API gave (API-3's message is for the screen). */
@@ -17,16 +17,6 @@ export async function setName(_: Outcome, f: FormData): Promise<Outcome> {
   if (!r.ok) return failed(r);
   revalidatePath("/");
   return { done: "Saved." };
-}
-
-export async function createWorld(_: Outcome, f: FormData): Promise<Outcome> {
-  const name = text(f, "name");
-  if (!name) return { error: "Please give the world a name." };
-  const r = await (await api()).createWorld({ name });
-  if (!r.ok) return failed(r);
-  revalidatePath("/");
-  revalidatePath("/worlds");
-  return { done: `${r.value.name} is ready.` };
 }
 
 /** W1: New world: a name on a shared system; the GM lands on the new world's home. */
@@ -79,67 +69,4 @@ export async function changeRole(_: Outcome, f: FormData): Promise<Outcome> {
   if (!r.ok) return failed(r);
   revalidatePath("/users");
   return {};
-}
-
-/** V1: a system's attributes, in order, checked whole by the API; the refusal (each problem on its own line) comes back to show. */
-export async function setSystemAttributes(systemId: string, attributes: string[], revision: number): Promise<{ view?: SystemView; problems?: string[] }> {
-  const r = await (await api()).designer.setAttributes(systemId, attributes, revision);
-  if (!r.ok) return { problems: r.error.message.split("\n") };
-  revalidatePath(`/systems/${systemId}`, "layout");
-  return { view: r.value };
-}
-
-// V2: a rule from a sentence, its examples, the sandbox. Each answers the rule's view, or the refusal in words.
-type RuleOutcome = { view?: RuleView; problems?: string[] };
-const ruleOutcome = (systemId: string, r: { ok: true; value: RuleView } | { ok: false; error: { message: string; error: string } }): RuleOutcome => {
-  if (!r.ok) return { problems: r.error.error === "conflict" ? ["This system changed in another tab. Reload to see it."] : r.error.message.split("\n") };
-  revalidatePath(`/systems/${systemId}`, "layout");
-  return { view: r.value };
-};
-export async function saveSystemRule(systemId: string, rule: string | null, sentence: Sentence, revision: number): Promise<RuleOutcome> {
-  const c = (await api()).designer;
-  return ruleOutcome(systemId, rule ? await c.saveRule(systemId, rule, sentence, revision) : await c.newRule(systemId, sentence, revision));
-}
-export async function saveRuleExample(systemId: string, rule: string, n: number | null, example: Example, revision: number): Promise<RuleOutcome> {
-  const c = (await api()).designer;
-  return ruleOutcome(systemId, n === null ? await c.addExample(systemId, rule, example, revision) : await c.changeExample(systemId, rule, n, example, revision));
-}
-export async function makeItHappen(systemId: string, body: Happen): Promise<{ happened?: Happened; problem?: string }> {
-  const r = await (await api()).designer.happen(systemId, body);
-  return r.ok ? { happened: r.value } : { problem: r.error.message };
-}
-/** V2: what an event carries, for the sandbox's "What happens" (without leaving the page). */
-export async function eventScope(systemId: string, when: string) {
-  const r = await (await api()).designer.ruleStart(systemId, when, "target");
-  return r.ok ? r.value : null;
-}
-
-// V3: a kind of my own, its data, and what can happen to it. Each answers the system's view, or the refusal in words.
-type SystemOutcome = { view?: SystemView; problems?: string[] };
-const systemOutcome = (systemId: string, r: { ok: true; value: SystemView } | { ok: false; error: { message: string; error: string } }): SystemOutcome => {
-  if (!r.ok) return { problems: r.error.error === "conflict" ? ["This system changed in another tab. Reload to see it."] : r.error.message.split("\n") };
-  revalidatePath(`/systems/${systemId}`, "layout");
-  return { view: r.value };
-};
-export async function addSystemKind(systemId: string, name: string, revision: number): Promise<SystemOutcome> {
-  return systemOutcome(systemId, await (await api()).designer.addKind(systemId, name, revision));
-}
-export async function setSystemList(systemId: string, list: string, values: string[], revision: number): Promise<SystemOutcome> {
-  return systemOutcome(systemId, await (await api()).designer.setList(systemId, list, values, revision));
-}
-/** V4a: imperial or metric, and one token's space in the system's unit. */
-export async function setSystemMeasurement(systemId: string, measures: "imperial" | "metric", revision: number): Promise<SystemOutcome> {
-  return systemOutcome(systemId, await (await api()).designer.setMeasurement(systemId, measures, revision));
-}
-export async function setSystemTokenSpace(systemId: string, value: number, revision: number): Promise<SystemOutcome> {
-  return systemOutcome(systemId, await (await api()).designer.setTokenSpace(systemId, value, revision));
-}
-export async function setKindFields(systemId: string, kind: string, fields: FieldIn[], revision: number): Promise<SystemOutcome> {
-  return systemOutcome(systemId, await (await api()).designer.setFields(systemId, kind, fields, revision));
-}
-export async function addSystemEvent(systemId: string, event: EventIn, revision: number): Promise<SystemOutcome> {
-  return systemOutcome(systemId, await (await api()).designer.addEvent(systemId, event, revision));
-}
-export async function setEventPhrase(systemId: string, event: string, phrase: string, revision: number): Promise<SystemOutcome> {
-  return systemOutcome(systemId, await (await api()).designer.setPhrase(systemId, event, phrase, revision));
 }

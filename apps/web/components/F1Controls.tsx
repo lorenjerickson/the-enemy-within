@@ -49,7 +49,7 @@ export function UpdatePanel({ level, pinned, latest }: { level: Level & { campai
       if (r.ok) setPreview(r.value);
       else setError(r.message);
     });
-  }, [open, to, level.worldId, level.campaignId, level.runId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, to, level.worldId, level.campaignId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (done) return <p role="status" className="done">{done}</p>;
   if (latest === null || (pinned !== null && latest <= pinned)) return null;

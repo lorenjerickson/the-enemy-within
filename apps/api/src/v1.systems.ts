@@ -62,7 +62,7 @@ export class MySystemsController {
   @Get("starting-points")
   async startingPoints(@Req() req: unknown): Promise<StartingPoint[]> {
     const mine = await this.repos.systems.mine(signed(req).account.id);
-    return byName([...SHARED_SYSTEMS.map((s) => ({ ...s, mine: false })), ...mine.map((s) => ({ id: s.id, name: s.name, line: s.startedFrom ? `Mine, started from ${s.startedFrom.name}.` : "Mine.", mine: true }))]);
+    return byName(mine.map((s) => ({ id: s.id, name: s.name, line: s.startedFrom ? `Mine, started from ${s.startedFrom.name}.` : "Mine.", mine: true })));
   }
 
   @Post()

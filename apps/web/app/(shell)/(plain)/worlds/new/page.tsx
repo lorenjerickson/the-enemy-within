@@ -1,8 +1,5 @@
-import { NO_WORLD } from "@wanderlust/domain";
 import { api, must } from "../../../../../lib/api";
-import { Guide } from "../../../../../components/Guide";
 import { NewWorldForm } from "../../../../../components/NewWorldForm";
-import { BUILD_A_WORLD_TITLE, worldPart, worldSteps } from "../../../../../lib/guide";
 
 /** W1 (Figma page 1, frame 1): New world: the name, then "Played on": the platform's shared systems as cards. */
 export default async function NewWorld() {
@@ -13,7 +10,6 @@ export default async function NewWorld() {
         <h1 className="m-0 text-display text-fg">A new world</h1>
         <NewWorldForm systems={systems} />
       </main>
-      <Guide title={BUILD_A_WORLD_TITLE} part={worldPart} steps={worldSteps(NO_WORLD)} />
     </div>
   );
 }

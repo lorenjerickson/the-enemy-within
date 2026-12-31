@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { buttonClasses } from "@wanderlust/ui";
-import { api, must } from "../../../../../../../lib/api";
+import { must } from "../../../../../../../lib/api";
 import { holdsOf } from "../../../../../../../lib/things";
 import { shown } from "../../../../../../../lib/held";
 import { place } from "../../../../../../../lib/scope";
@@ -13,13 +13,12 @@ import { AreaBody, AreaHeader, AreaNav } from "../../../../../../../components/S
 export default async function CampaignArea({ children, params }: { children: ReactNode; params: Promise<{ w: string; c: string }> }) {
   const { w, c } = await params;
   const p = await place(w, c);
-  const holds = p.ownSystem ? shown(await (await holdsOf(p.scope)).lists().then(must)) : [], items = campaignNav(w, c, holds);
-  const counts = await (await api()).world(w).campaign(c).counts();
+  const holds = shown(await (await holdsOf(p.scope)).lists().then(must)), items = campaignNav(w, c, holds);
   const name = p.campaignName ?? "";
   // A level's map has the whole view.
   const flush = [`/worlds/${w}/campaigns/${c}/things/*/map`];
   return (
-    <AreaBody flushOn={flush} nav={<AreaNav hideOn={flush} label="Campaign" title={name} subtitle={p.worldName} back={{ label: `${p.worldName} campaigns`, href: `/worlds/${w}/campaigns` }} items={items} counts={{ ...(counts.ok ? counts.value : {}), ...Object.fromEntries(holds.map((l) => [`holds-${l.key}`, l.things.length])) }} />}>
+    <AreaBody flushOn={flush} nav={<AreaNav hideOn={flush} label="Campaign" title={name} subtitle={p.worldName} back={{ label: `${p.worldName} campaigns`, href: `/worlds/${w}/campaigns` }} items={items} counts={Object.fromEntries(holds.map((l) => [`holds-${l.key}`, l.things.length]))} />}>
       <AreaHeader
         hideOn={flush}
         crumbs={<><Link href={`/worlds/${w}/campaigns`} className="text-fg-muted no-underline hover:text-fg">{p.worldName}</Link> › {name}</>}

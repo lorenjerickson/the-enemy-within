@@ -57,8 +57,7 @@ export function RuleList({ rules, entities, open, create, more }: {
       )}
       {found.map((r) => {
         const row = <>{r.name}{r.when.map((w) => <span key={w} className="sg-muted">ϟ {w}</span>)}</>;
-        return r.href ? <a key={r.id} href={r.href}>{row}</a>
-          : <button key={r.id} onClick={() => open(r.id)}>{row}</button>;
+        return <button key={r.id} onClick={() => open(r.id)}>{row}</button>;
       })}
       {!found.length && <p>{query ? "No matches." : "No rules yet."}</p>}
     </section>

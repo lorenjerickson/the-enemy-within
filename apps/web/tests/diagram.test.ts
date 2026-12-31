@@ -509,7 +509,7 @@ test("events declared and handled with no rule anywhere: every kind of thing the
   prune(d);
   const saved = Diagram.parse(JSON.parse(JSON.stringify(d)));
   assert.deepEqual(saved, JSON.parse(JSON.stringify(d)));
-  assert.deepEqual([rulesView(saved, "").focused, listRules(saved, { rules: [] }, "").length], [false, 0]);
+  assert.deepEqual([rulesView(saved, "").focused, listRules(saved).length], [false, 0]);
   renameCard(saved, saved.cards.find((c) => c.name === "Encounter")!, "Fight"); renameEvent(saved, saved.cards.find((c) => c.name === "Fight")!.rows[0], "fight.started");
   assert.equal(saved.cards.find((c) => c.name === "Tick")!.rows[0].type, "second:Number, encounter:Fight, round:Round");
   assert.deepEqual(findable(saved, { conditions: [], filters: [], formulas: [], vocabulary: {} } as never).filter((e) => e.key === started.id).map((e) => e.name), ["fight.started"]);

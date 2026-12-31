@@ -29,7 +29,7 @@ for (const [where, stores] of [
       assert.equal((await t.call("/invitations", loren, { method: "POST", json: { name: "Bo", email: "bo@example.test", roles: ["designer"] } })).status, 400, "the role isn't given by invitation");
 
       const points = (await t.call("/systems/starting-points", loren)).body;
-      assert.deepEqual(points.map((p: { id: string; mine: boolean }) => [p.id, p.mine]), [[TURN_OF_THE_CENTURY, false]]);
+      assert.deepEqual(points, [], "only their own systems, and there are none yet");
 
       const made = await t.call("/systems", loren, { method: "POST", json: { name: "Saltwater", from: TURN_OF_THE_CENTURY } });
       assert.equal(made.status, 201, JSON.stringify(made.body));
@@ -52,7 +52,7 @@ for (const [where, stores] of [
 
       const mine = (await t.call("/systems/mine", loren)).body;
       assert.deepEqual(mine.map((m: { name: string; attributes: number }) => [m.name, m.attributes]), [["Blank", 0], ["Saltwater", 8]]);
-      assert.equal((await t.call("/systems/starting-points", loren)).body.length, 3, "my own systems are starting points too");
+      assert.equal((await t.call("/systems/starting-points", loren)).body.length, 2, "my own systems are starting points too");
       const copy = (await t.call("/systems", loren, { method: "POST", json: { name: "Saltwater 2", from: sw.id } })).body;
       assert.deepEqual([copy.startedFrom.name, copy.sample.attributes.length], ["Saltwater", 8]);
 

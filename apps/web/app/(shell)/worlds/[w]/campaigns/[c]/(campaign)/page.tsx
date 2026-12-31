@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { buttonClasses } from "@wanderlust/ui";
 import { UpdatePanel } from "../../../../../../../components/F1Controls";
 import { ListTiles, WorldNow } from "../../../../../../../components/WorldNow";
@@ -9,10 +8,9 @@ import { worldThings } from "../../../../../../../lib/things";
 import { shown } from "../../../../../../../lib/held";
 
 const ofCampaign = (l: { key: string }) => l.key.startsWith("campaign:");
-/** A campaign's home: what its system's Campaign has, then its own copy of the world, which it can change without changing the world (Loren, 2026-12-30). One on Turn of the Century opens on its items. */
+/** A campaign's home: what its system's Campaign has, then its own copy of the world, which it can change without changing the world (Loren, 2026-12-30). */
 export default async function Campaign({ params }: { params: Promise<{ w: string; c: string }> }) {
   const { w, c } = await params, p = await place(w, c);
-  if (!p.ownSystem) redirect(`${p.base}/items`);
   const world = (await api()).world(w), [cards, started, { lists, own, campaign }] = await Promise.all([world.campaigns().then(must), world.campaign(c).start().then(must), worldThings(p.scope)]);
   const { pinnedVersion: has, latestVersion: latest } = cards.find((x) => x.id === c)!, box = "flex flex-wrap items-start justify-between gap-4 rounded-[8px] border border-line bg-surface-1 px-5 py-4";
   return (

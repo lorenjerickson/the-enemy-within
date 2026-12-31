@@ -9,7 +9,7 @@ import {
   planCampaignRebase, planRunRebase, rebaseCampaign, rebaseRun,
   type CampaignScope, type Comparison, type PublishedVersion, type RunScope, type WorldScope,
 } from "@wanderlust/services";
-import type { CampaignId, RunId, WorldId } from "@wanderlust/domain";
+import { TURN_OF_THE_CENTURY, type CampaignId, type RunId, type WorldId } from "@wanderlust/domain";
 import { signed } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
 import { REPOS, type Repos } from "./deps.ts";
@@ -36,7 +36,9 @@ export class DashboardController {
   async dashboard(@Req() req: unknown): Promise<Dashboard> {
     const user = signed(req).account.id;
     const { scopes, authoring, runs } = this.repos;
-    const [worlds, last] = await Promise.all([scopes.worldsOf(user), scopes.openedLast(user)]);
+    const [all, last] = await Promise.all([scopes.worldsOf(user), scopes.openedLast(user)]);
+    // Worlds on Turn of the Century are kept, and no longer open (Loren, 2026-12-30).
+    const worlds = all.filter((w) => w.systemId !== TURN_OF_THE_CENTURY);
     const out: DashboardWorld[] = [];
     for (const w of worlds) {
       const ws = await scopes.prove(user, { worldId: w.id }, "gm");

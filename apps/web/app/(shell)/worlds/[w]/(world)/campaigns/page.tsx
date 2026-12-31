@@ -22,7 +22,7 @@ export default async function Campaigns({ params }: { params: Promise<{ w: strin
     <section className="flex flex-col gap-4">
       <LibraryToolbar>{create}</LibraryToolbar>
       {campaigns.length === 0 ? (
-        <EmptyState title="No campaigns yet" glyph="book">A campaign plays this world with a party: its own characters, discoveries and runs. Name one above to begin.</EmptyState>
+        <EmptyState title="No campaigns yet" glyph="book">A campaign plays its own copy of this world with a party. Name one above to begin.</EmptyState>
       ) : (
         <CardGrid label="Campaigns">
           {campaigns.map((c) => (

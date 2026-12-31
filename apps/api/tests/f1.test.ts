@@ -5,6 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { F1_ROUTES, type Dashboard, type RunView } from "@wanderlust/contracts";
+import { TURN_OF_THE_CENTURY } from "@wanderlust/domain";
 import { freshDatabase } from "@wanderlust/db/fresh";
 import { postgresRepositories } from "@wanderlust/db";
 import { setUp } from "./helpers.ts";
@@ -19,13 +20,15 @@ const onPostgres: Stores = async () => {
 const lamp = { name: "Lamp", type: "utility", description: "Burns for six hours.", image: null, weight: 1, value: 10, rarity: "mundane", quality: "common" };
 
 for (const [where, stores] of [["in memory", inMemory], ["on PostgreSQL", onPostgres]] as const) {
-async function world() {
+async function world(own = false) {
   const stores_ = await stores();
   const t0 = await setUp([], undefined, stores_.repos);
   const t = { ...t0, app: { close: async () => { await t0.app.close(); await stores_.drop(); } } };
   const loren = await t.token("email|loren", "loren@example.test");
   await t.call("/me", loren);
-  const w = (await t.call("/worlds", loren, { method: "POST", json: { name: "Valdris" } })).body.id as string;
+  if (own) await t.call(`/admin/users/${(await t.call("/me", loren)).body.id}/roles/designer`, loren, { method: "PUT" });
+  const system = own ? (await t.call("/systems", loren, { method: "POST", json: { name: "Mine", from: TURN_OF_THE_CENTURY } })).body.id : undefined;
+  const w = (await t.call("/worlds", loren, { method: "POST", json: { name: "Valdris", ...(own && { systemId: system }) } })).body.id as string;
   const item = (await t.call(`/worlds/${w}/items`, loren, { method: "POST", json: { fields: lamp } })).body;
   const w1 = (await t.call(`/worlds/${w}/versions`, loren, { method: "POST", json: { note: "First light" } })).body;
   const c = (await t.call(`/worlds/${w}/campaigns`, loren, { method: "POST", json: { name: "The Enemy Within" } })).body.id as string;
@@ -82,7 +85,7 @@ test(`${where}: a campaign's update: the preview names the conflict, the update 
 });
 
 test(`${where}: renaming and the dashboard: worlds, campaigns and runs by name, the last opened marked`, async () => {
-  const t = await world();
+  const t = await world(true);
   try {
     const second = (await t.call(`/worlds/${t.w}/campaigns`, t.loren, { method: "POST", json: { name: "Another story" } })).body.id as string;
     await t.call(F1_ROUTES.campaignVersions(t.w, t.c), t.loren, { method: "POST", json: {} });
@@ -91,8 +94,9 @@ test(`${where}: renaming and the dashboard: worlds, campaigns and runs by name, 
     await t.call(F1_ROUTES.runName(t.w, t.c, run.id), t.loren, { method: "PUT", json: { name: "Tuesday group" } });
     assert.equal((await t.call(F1_ROUTES.campaignName(t.w, t.c), t.loren, { method: "PUT", json: { name: " " } })).status, 400);
     assert.equal((await t.call(F1_ROUTES.opened(), t.loren, { method: "PUT", json: { worldId: t.w, campaignId: t.c, runId: run.id } })).status, 204);
+    await t.call("/worlds", t.loren, { method: "POST", json: { name: "Old Valdris" } }); // on Turn of the Century: never shown
     const d: Dashboard = (await t.call(F1_ROUTES.dashboard(), t.loren)).body;
-    assert.equal(d.worlds[0]!.name, "Valdris Reborn");
+    assert.deepEqual(d.worlds.map((w) => w.name), ["Valdris Reborn"]);
     assert.deepEqual(d.worlds[0]!.campaigns.map((c) => [c.name, c.lastOpened]), [["Another story", false], ["The Enemy Within", true]]);
     assert.deepEqual(d.worlds[0]!.campaigns[1]!.runs.map((r) => [r.name, r.status, r.pinnedVersion, r.lastOpened]), [["Tuesday group", "not-started", 1, true]]);
     assert.equal(d.worlds[0]!.campaigns[0]!.id, second);

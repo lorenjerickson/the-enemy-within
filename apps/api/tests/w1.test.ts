@@ -28,8 +28,7 @@ for (const [where, stores] of [
 
       const systems = await t.call("/systems", loren);
       assert.equal(systems.status, 200);
-      assert.deepEqual(systems.body.map((x: { id: string; name: string }) => [x.id, x.name]), [[TURN_OF_THE_CENTURY, "Turn of the Century"]]);
-      assert.ok(systems.body[0].line.length > 0, "each system has its line");
+      assert.deepEqual(systems.body, [], "only their own systems are offered: Turn of the Century isn't");
 
       const made = await t.call("/worlds", loren, { method: "POST", json: { name: "The Lumen Coast", systemId: TURN_OF_THE_CENTURY } });
       assert.equal(made.status, 201, JSON.stringify(made.body));

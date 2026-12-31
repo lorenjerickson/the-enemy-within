@@ -17,14 +17,14 @@ export const SHARED_SYSTEMS: SharedSystem[] = [
   { id: theSystem.id, name: theSystem.name, line: "Investigation and peril at the turn of the 1900s." },
 ];
 
-/** The systems someone can play a world on: the shared ones and their own. */
+/** The systems someone can play a world on: their own. Turn of the Century isn't offered (Loren, 2026-12-30: "get rid TotC"); what's left of it here goes next. */
 export async function playable(repos: Repos, me: UserId): Promise<SharedSystem[]> {
-  return byName([...SHARED_SYSTEMS, ...(await repos.systems.mine(me)).map((s) => ({ id: s.id, name: s.name, line: "Your own system, as you last saved it." }))]);
+  return byName((await repos.systems.mine(me)).map((s) => ({ id: s.id, name: s.name, line: "Your own system, as you last saved it." })));
 }
 
 /** A shared system's id or one of their own, or a 400 naming the shared ones. */
 export async function systemToPlay(repos: Repos, me: UserId, id: string): Promise<SharedSystem> {
-  const s = (await playable(repos, me)).find((x) => x.id === id);
+  const s = [...SHARED_SYSTEMS, ...(await playable(repos, me))].find((x) => x.id === id);
   if (!s) throw invalid(`There's no shared system "${id}". The shared systems: ${SHARED_SYSTEMS.map((x) => x.name).join(", ")}.`);
   return s;
 }

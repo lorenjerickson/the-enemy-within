@@ -3,12 +3,9 @@ import test from "node:test";
 import { Diagram } from "@wanderlust/contracts";
 import { actionEventOf, grantProblem, heldWays } from "@wanderlust/contracts/diagram";
 import { bind, COMES, entity, grant, inherited, lengths, needsArea, prune, renameCard, row, setComes, startFields, step, type Card } from "../lib/diagram";
-import { doingWords } from "../lib/declare";
 import { setFieldType } from "../lib/field-types";
 import { editableDiagram, propertyChoices } from "../lib/properties";
 import { ruleOffers } from "../lib/rule-offers";
-import { termsWords, logLine } from "../lib/runWords";
-import { along, goingOn, lengthOf } from "../lib/walkView";
 
 /** Beast and its kind Hound are tokens; Bark is an action with a number of seconds, Howl a kind of it. */
 function drawing() {
@@ -79,18 +76,6 @@ test("commands are named as commands, and a move drawn before keeps its connecti
   assert.deepEqual([now!.rows.map((r) => r.id), now!.rows[2]!.name, now!.rows.at(-1)!.name], [ids, "mover", "moved"]);
 });
 
-test("seconds of one walk are played as one, and what an action did is said once it's over", () => {
-  const walk = (x: number, to: number, start: number) => ({ path: [{ x, y: 0 }, { x: to, y: 0 }], feetPerSecond: to - x, length: to - x, start });
-  const next = goingOn(walk(0, 10, 0), walk(10, 20, 900));
-  assert.deepEqual([next.path[0], next.path.at(-1), Math.round(next.length)], [{ x: 9, y: 0 }, { x: 20, y: 0 }, 11]);
-  assert.ok(Math.abs(along(next, 1).at.x - 20) < 1e-9 && lengthOf(next.path) === next.length, "there when that second is over");
-  assert.equal(goingOn(walk(0, 10, 0), walk(10, 20, 1000)).path.length, 2);
-  assert.deepEqual(goingOn(walk(0, 10, 0), walk(50, 60, 500)).path[0], { x: 50, y: 0 }, "put somewhere else: no walk there");
-  const e = (what: object) => logLine({ position: 1, at: "", gameTime: 0, by: null, visibility: "gm", what: { type: "action", name: "Ada", what: "Bark", gave: [], seconds: 6, feet: 0, ...what } } as never);
-  assert.deepEqual([e({ how: "started", gave: ["Bo"] }), e({ how: "completed", feet: 60 }), e({ how: "interrupted", seconds: 1 })], ["Ada: Bark (Bo)", "Ada: Bark is done after 6 seconds, 60 ft", "Ada: Bark was interrupted after 1 second"]);
-  assert.equal(doingWords({ words: "Bark", second: 3, seconds: 6 }), "Bark: 3 of 6 seconds");
-});
-
 test("what an entity starts with: by a map's keys, an entity that brings its own, from what it's a kind of, and gone with what it's about", () => {
   const { doc, beast, hound, rock } = drawing();
   const way = { ...entity("Way", 0, 0), kind: "enum" as const, rows: [row("Values", "walk"), row("Values", "swim")] }; doc.cards.push(way);
@@ -104,15 +89,11 @@ test("what an entity starts with: by a map's keys, an entity that brings its own
   assert.deepEqual([beast.values, hound.values, den.inUse, Diagram.safeParse(doc).success], [{ [walk]: 5, [den.id]: rock.id }, { [walk]: 8 }, true, true]);
   way.rows.shift(); setFieldType(doc, den, { kind: "primitive", name: "Number" }); hound.values![swim] = 2; prune(doc);
   assert.deepEqual([beast.values, hound.values, den.inUse], [undefined, { [swim]: 2 }, undefined]);
-  assert.equal(logLine({ position: 1, at: "", gameTime: 0, by: null, visibility: "gm", what: { type: "value", name: "Bo", what: "Health", from: 10, to: 7 } } as never), "Bo: Health 10 → 7");
 });
 
-test("Request Roll's ports and words, and what grants an action is never asked for", () => {
+test("Request Roll's ports, and what grants an action is never asked for", () => {
   const roll = step("Request Roll", 0, 0);
   assert.deepEqual(roll.rows.map((r) => r.name + ":" + r.type), ["when:Signal", "if:Boolean", "roll:Dice formula", "who:Any", "rolled:Signal", "total:Number"]);
-  const said = (what: object) => logLine({ position: 1, at: "", gameTime: 0, by: null, visibility: "gm", what: { type: "rule-roll", name: "Bo", label: "Balance", formula: "2d6", total: null, ...what } } as never);
-  assert.deepEqual([said({ how: "asked" }), said({ how: "rolled", total: 9 }), said({ how: "dropped" })], ["Bo has a roll to make: Balance (2d6)", "Bo rolled Balance: 9", "You dropped Bo’s Balance: nothing came of it"]);
-  assert.equal(termsWords([{ term: "2d6", faces: [3, 4] }, { term: "-1d4", faces: [2] }, { term: "3" }]), "2d6 [3, 4] - 1d4 [2] + 3");
   const { doc, bark, rock, barking } = drawing(), from = row("Fields", "from"); setComes(doc, bark, barking, "second"); bark.rows.push(from); setFieldType(doc, from, { kind: "entity", id: rock.id }); from.grantor = true;
   assert.ok(!startFields(doc, bark).some((f) => f.name === "from"));
   prune(doc); assert.equal(from.grantor, true);

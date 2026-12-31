@@ -12,7 +12,7 @@ export default async function Worlds() {
     <div className="flex flex-col gap-5 px-4 pt-5 pb-6 md:px-7">
       <PageHeader title="Worlds" description={plural(worlds.length, "world")} actions={create} />
       {worlds.length === 0 ? (
-        <EmptyState title="No worlds yet" glyph="globe">A world holds the places, creatures, items and rules your campaigns are played in. Create one to begin.</EmptyState>
+        <EmptyState title="No worlds yet" glyph="globe">A world is played on a system, and your campaigns are played in it. Create one to begin.</EmptyState>
       ) : (
         <CardGrid label="Worlds">
           {worlds.map((w) => (

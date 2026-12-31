@@ -3,7 +3,7 @@ import { ActionForm } from "../../../../../../../../components/ActionForm";
 import { PublishButton } from "../../../../../../../../components/PublishButton";
 import { publishCampaign } from "../../../../../../../f1-actions";
 
-/** A campaign's versions (F1): publish the campaign as it is now, with an optional note; runs play one of these. */
+/** A campaign's versions (F1): publish the campaign as it is now, with an optional note. */
 export default async function CampaignVersions({ params }: { params: Promise<{ w: string; c: string }> }) {
   const { w, c } = await params;
   const versions = await must(await (await api()).world(w).campaign(c).versions());

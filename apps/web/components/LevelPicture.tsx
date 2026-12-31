@@ -11,7 +11,7 @@ import { downOf, far, roundLength } from "../lib/level-scale";
 import { Button } from "@wanderlust/ui";
 import { LevelLight } from "./LevelLight";
 import { StructureMark } from "./StructureMark";
-import { useMapView, ZoomControls } from "./W2Location";
+import { useMapView, ZoomControls } from "./MapView";
 
 /** Something on the level, where its position says it is, or all that its area takes up. */
 export type Mark = { id: string; name: string; at: Spot; area?: Drawn; line?: Spot[]; /** Which of what's built on a level its line is. */ built?: Built; /** There's a way through it. */ open?: boolean; locked?: boolean; /** What stops its area, and what its line stops. */ stoppedBy?: string[]; blocks?: string[]; /** It's what the ground is here: what it blocks stops at its edge. */ ground?: boolean; /** It sets something off. */ trigger?: boolean; /** It lights the level. */ light?: Light; /** It's the campaign's own. */ own?: boolean; /** Its name isn't its own, so a line does without until it's open. */ unnamed?: boolean; /** The level it leads to; null while it isn't said. */ leads?: string | null };

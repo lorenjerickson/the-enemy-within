@@ -3,7 +3,9 @@ import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { alphabetical, type WorldLists } from "@wanderlust/contracts";
 import { DAMAGE_TYPES, DURATION_UNITS } from "@wanderlust/engine/actions";
 import { MODIFIER_TARGET_GROUPS } from "@wanderlust/engine/modifiers";
-import { TOKEN_FEET } from "../lib/guide";
+
+/** One token's space, in feet, where the system doesn't say (Loren, 2026-12-21: "the space a token should take up (5 ft)"). */
+const TOKEN_FEET = 5;
 
 /** Turn of the Century's lists, for a page with no world (every world plays on it until sharing, V8). */
 const FALLBACK: WorldLists = {

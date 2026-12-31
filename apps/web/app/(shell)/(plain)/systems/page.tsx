@@ -12,12 +12,12 @@ export default async function Systems() {
     <div className="flex flex-col gap-5 px-4 pt-5 pb-6 md:px-7">
       <PageHeader title="Systems" description={plural(mine.length, "system")} actions={create} />
       {mine.length === 0 ? (
-        <EmptyState title="No systems yet" glyph="dice">A system is what a world is played on: its kinds of things, what can happen to them, and the rules that follow. Start one from nothing, or from a system you know.</EmptyState>
+        <EmptyState title="No systems yet" glyph="dice">A system is what a world is played on: its entities, what can happen to them, and the rules that follow. Start one from nothing, or from a copy of one of yours.</EmptyState>
       ) : (
         <CardGrid label="My systems">
           {mine.map((s) => (
             <Card key={s.id} link={Link} href={`/systems/${s.id}`} title={s.name} glyph="dice"
-              description={`${s.startedFrom ? `Started from ${s.startedFrom.name}. ` : "Started from nothing. "}${plural(s.attributes, "attribute")}, ${plural(s.rules, "rule")}.`} />
+              description={s.startedFrom ? `Started from ${s.startedFrom.name}.` : "Started from nothing."} />
           ))}
         </CardGrid>
       )}

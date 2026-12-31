@@ -6,7 +6,6 @@ const studioTabs: Tab[] = [
   { label: "Domain", path: "M12 3l8 4.5v9L12 21l-8-4.5v-9z M4 7.5l8 4.5 8-4.5 M12 12v9" },
   { label: "Rules", path: "M4 3h6v6H4z M14 15h6v6h-6z M7 9v7q0 2 2 2h5 M10 6h5q2 0 2 2v7" },
   outlineTab,
-  { label: "Tools", path: "M3 7h3m6 0h9M3 17h9m6 0h3 M12 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M18 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0" },
 ];
 
 export function nextSidebarTab(current: number, key: string, count = studioTabs.length) {

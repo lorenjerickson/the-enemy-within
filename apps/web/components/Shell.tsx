@@ -1,16 +1,15 @@
 "use client";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { getAccessToken } from "@auth0/nextjs-auth0";
 import { live, type Live, type LiveState } from "@wanderlust/client";
-import type { WatchInvite } from "@wanderlust/contracts";
 import {
-  AppBar, Button, ConnectionStatus, Icon, IconButton, NavHeader, NavItem, PageHeader, SideNav, StatusBar, Tabs, cx,
+  AppBar, ConnectionStatus, Icon, IconButton, NavHeader, NavItem, PageHeader, SideNav, StatusBar, Tabs, cx,
 } from "@wanderlust/ui";
 import { currentItem, destinations, type Item } from "../lib/nav";
 
-// The shell's moving parts (U2): one live connection per page for the bell and the status bar, the current place
+// The shell's moving parts (U2): one live connection per page for the status bar, the current place
 // for the status bar, and the secondary navigation's items for the mobile menu.
 
 type Area = { label: string; title: string; items: Item[]; back?: { label: string; href: string } };
@@ -34,7 +33,7 @@ export function ShellProvider({ liveUrl, children }: { liveUrl: string; children
 
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
 
-/** The app bar: Home, Setup and Worlds as the person's roles allow (Q1, Q2), the bell, and the account menu. */
+/** The app bar: Home, Setup and Worlds as the person's roles allow (Q1, Q2), and the account menu. */
 export function ShellAppBar({ name, email, roles }: { name: string; email: string; roles: string[] }) {
   const path = usePathname();
   const { setMenu, area } = useContext(ShellContext);
@@ -51,7 +50,6 @@ export function ShellAppBar({ name, email, roles }: { name: string; email: strin
       start={<span className="md:hidden"><IconButton icon="menu" label="Menu" onClick={() => setMenu(true)} /></span>}
       end={
         <>
-          <Bell />
           <details className="relative">
             <summary className="grid size-8 cursor-pointer list-none place-items-center rounded-full bg-amber-tint text-label text-amber [&::-webkit-details-marker]:hidden" aria-label="Your account">
               {initials(name)}
@@ -65,42 +63,6 @@ export function ShellAppBar({ name, email, roles }: { name: string; email: strin
         </>
       }
     />
-  );
-}
-
-/** The bell (Q4): runs a GM has let this account watch, asked about at once; nothing moves the person without asking. */
-function Bell() {
-  const { conn } = useContext(ShellContext);
-  const [invites, setInvites] = useState<WatchInvite[]>([]);
-  const [open, setOpen] = useState(false);
-  const router = useRouter();
-  useEffect(() => {
-    if (!conn) return;
-    return conn.onInvited((i) => {
-      setInvites((xs) => [...xs.filter((x) => x.runId !== i.runId), i]);
-      setOpen(true);
-    });
-  }, [conn]);
-  const drop = (runId: string) => setInvites((xs) => xs.filter((x) => x.runId !== runId));
-  return (
-    <div className="relative">
-      <IconButton icon="bell" label={invites.length ? `Notifications, ${invites.length} new` : "Notifications"} onClick={() => setOpen(!open)} aria-expanded={open} />
-      {invites.length > 0 && <span aria-hidden="true" className="pointer-events-none absolute top-1.5 right-1.5 size-2 rounded-full bg-amber" />}
-      {open && (
-        <div role="status" className="absolute right-0 z-30 mt-2 flex w-80 flex-col gap-3 rounded-[8px] border border-line bg-surface-2 p-3">
-          {invites.length === 0 && <span className="text-small text-fg-muted">Nothing new.</span>}
-          {invites.map((i) => (
-            <div key={i.runId} className="flex flex-col gap-2">
-              <span className="text-body">{i.by} let you watch <strong>{i.runName}</strong>.</span>
-              <span className="flex gap-2">
-                <Button kind="primary" onClick={() => (drop(i.runId), setOpen(false), router.push(`/play/${i.worldId}/${i.campaignId}/${i.runId}`))}>Watch now</Button>
-                <Button kind="ghost" onClick={() => (drop(i.runId), router.refresh())}>Later</Button>
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -139,9 +101,6 @@ export function onPath(patterns: string[] | undefined, path: string): boolean {
 }
 
 /** A level's secondary navigation (desktop), and its items for the mobile menu; the current item from the URL. */
-/** What isn't there on these pages: a map being made has the whole view, with only what makes it (Loren's Contextual and Focused). */
-export function NotOn({ paths, children }: { paths: string[]; children: ReactNode }) { return onPath(paths, usePathname()) ? null : children; }
-
 export function AreaNav({ label, title, subtitle, back, items, counts, tags, hideOn }: Area & { subtitle?: string; counts?: Record<string, number>; tags?: Record<string, string>; hideOn?: string[] }) {
   const path = usePathname();
   const { setArea } = useContext(ShellContext);

@@ -52,7 +52,7 @@ test("a command that changes takes what does it and what gives it along, with th
 });
 test("it's in the list of rules, opens on its own with its entity, and goes with the command", () => {
   const { doc, game, go, does } = drawn();
-  assert.deepEqual(listRules(doc, { rules: [] }, "").map((r) => [r.name, r.when]), [["Start", ["Game · command"]]]);
+  assert.deepEqual(listRules(doc).map((r) => [r.name, r.when]), [["Start", ["Game · command"]]]);
   const view = rulesView(doc, does.id);
   assert.deepEqual([view.focused, view.cards.some((c) => c.id === game.id), view.wires.some((w) => w.source === w.target)], [true, true, false]);
   stopHandling(doc, go.id);
