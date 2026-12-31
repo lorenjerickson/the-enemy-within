@@ -52,8 +52,8 @@ export function useFinds({ scope, level, finds: given, idle, queue, note }: { sc
   const place = (what: FindKind | ItemOffer, at: Spot): string => {
     const o = "thing" in what ? what : undefined, mine = o && !o.copies && now.current.find((f) => f.thing?.id === o.id && !f.in), k = kind(what.is)!;
     if (mine) { move(mine.key, at); return mine.key; }
-    const key = crypto.randomUUID(), values: Values = o ? { ...o.thing.values, ...(o.copies && k.named ? { [k.named]: numberedIn(o.name, now.current.filter((f) => !f.in).map((f) => calledFind(kind(f.is), f.values))) } : {}) } : Object.fromEntries(k.blanks.map((b) => [b.key, b.starts]));
-    update((all) => [...all, { key, is: k.is, placement: null, thing: null, words: null, values, says: o?.words?.values ?? {}, at }]);
+    const key = crypto.randomUUID(), values: Values = o ? { ...o.thing.values, ...(o.copies && k.named ? { [k.named]: numberedIn(o.name, now.current.filter((f) => !f.in).map((f) => calledFind(kind(f.is), f.values))) } : {}) } : Object.fromEntries(k.blanks.map((b) => [b.key, b.starts])), says = o?.words?.values ?? {}; // What it starts as: whatever isn't that by the time it's made was changed here.
+    update((all) => [...all, { key, is: k.is, placement: null, thing: null, words: null, values, says, at }]);
     where(o?.id, { id: level, name: "" });
     note(null);
     queue(async () => {
@@ -65,9 +65,9 @@ export function useFinds({ scope, level, finds: given, idle, queue, note }: { sc
       seen.current.delete(placement.id);
       moved(o, key);
       if (!f) return void (await takeOff(scope, level, [placement.id]));
-      put(key, { placement, thing, words, values: changedSince(f.values, sent.values, thing.values), says: changedSince(f.says, sent.says, words?.values ?? {}) });
+      put(key, { placement, thing, words, values: changedSince(f.values, values, thing.values), says: changedSince(f.says, says, words?.values ?? {}) });
       if (f.at !== sent.at) move(key, { ...f.at });
-      if (f.values !== sent.values) save(key);
+      if (f.values !== values) save(key);
     });
     return key;
   };
@@ -92,8 +92,8 @@ export function useFinds({ scope, level, finds: given, idle, queue, note }: { sc
   const grant = (discovery: string, what: FindKind | ItemOffer): string => {
     const o = "thing" in what ? what : undefined, k = kind(what.is)!, mine = o && !o.copies && now.current.find((f) => f.thing?.id === o.id && f.in === discovery);
     if (mine) return mine.key;
-    const key = crypto.randomUUID(), to = FIRST_TO[k.sort as Granted], values: Values = o ? o.thing.values : Object.fromEntries(k.blanks.map((b) => [b.key, b.starts]));
-    update((all) => [...all, { key, is: k.is, placement: null, thing: null, words: null, values, says: o?.words?.values ?? {}, at: { x: 0, y: 0 }, in: discovery, to, target: null }]);
+    const key = crypto.randomUUID(), to = FIRST_TO[k.sort as Granted], values: Values = o ? o.thing.values : Object.fromEntries(k.blanks.map((b) => [b.key, b.starts])), says = o?.words?.values ?? {}; // What it starts as: whatever isn't that by the time it's made was changed here.
+    update((all) => [...all, { key, is: k.is, placement: null, thing: null, words: null, values, says, at: { x: 0, y: 0 }, in: discovery, to, target: null }]);
     note(null);
     queue(async () => {
       const sent = find(key), d = find(discovery);
@@ -106,9 +106,9 @@ export function useFinds({ scope, level, finds: given, idle, queue, note }: { sc
       if (o) where(o.id, { id: has.id, name: has.name });
       seen.current.delete(placement.id);
       if (!f) return void (await ungrant(discovery, placement.id));
-      put(key, { placement, thing, words, values: changedSince(f.values, sent.values, thing.values), says: changedSince(f.says, sent.says, words?.values ?? {}) });
-      if (f.to !== sent.to || f.target !== sent.target) aim(key, { to: f.to, target: f.target });
-      if (f.values !== sent.values) save(key);
+      put(key, { placement, thing, words, values: changedSince(f.values, values, thing.values), says: changedSince(f.says, says, words?.values ?? {}) });
+      if (f.to !== sent.to || f.target) aim(key, { to: f.to, target: f.target });
+      if (f.values !== values) save(key);
     });
     return key;
   };
