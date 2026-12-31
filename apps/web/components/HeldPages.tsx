@@ -9,12 +9,15 @@ import { goesToo, nameIn, pickedBy, picksFor, shown, wayTo } from "../lib/held";
 import { boardOf, startOn, whatIn } from "../lib/level-board";
 import { piecesOf, type NewLevel } from "../lib/map-editor";
 import { asWords, nice } from "@wanderlust/engine/system/phrases";
-import { liveUrl, place, worldMedia } from "../lib/scope";
+import { crumbsTo, locationsOf, nameOf, pageOf } from "../lib/locations";
+import { areaOf, liveUrl, place, worldMedia } from "../lib/scope";
 import { worldThings } from "../lib/things";
 import { HeldEditor } from "./HeldEditor";
 import { LevelBeside } from "./LevelBeside";
 import { isColor } from "../lib/level-background";
 import { LevelMapEditor } from "./LevelMapEditor";
+import { NewLevelView } from "./LevelFrame";
+import { Crumbs } from "./Crumbs";
 import { LiveRefresh } from "./LiveRefresh";
 import { TitleLibrary } from "./TitleLibrary";
 
@@ -54,10 +57,16 @@ export async function HeldThingPage({ params, searchParams }: { params: Promise<
   const page = (x: { id: string }) => (own && x.id === (own.thing.id || "world") ? `${p.base}/fields` : campaign && x.id === (campaign.thing.id || "campaign") ? `${p.base}/own` : `${p.base}/things/${x.id}`), itself = owner === "campaign" ? campaign : owner ? null : own;
   const thing = id === "new" ? null : things.find((t) => t.id === id);
   if (thing === undefined) notFound();
+  // A location has its own page, and so has a new one; a level is its map.
+  const l = locationsOf(all, own), shownAt = (x: { id: string; is: string }) => (l.isLocation(x) || l.isLevel(x) ? pageOf(l, p.base, x) : page(x));
+  if (thing && thing.in === "*" && l.isLocation(thing)) redirect(pageOf(l, p.base, thing));
   if (thing && thing.in !== "*") redirect([own, campaign].some((x) => x && x.thing.id === thing.id) ? page(thing) : `${p.base}/holds/${shown(lists).find((l) => l.things.some((t) => t.id === thing.id))?.key ?? thing.in}/${thing.id}`);
   const holder = thing ? undefined : itself ? things.find((t) => t.id === (itself.thing.id || (owner ? "campaign" : "world"))) : things.find((t) => t.id === owner), b = holder && (itself ? itself.of.blanks : blanksFor(holder.is)).find((x) => x.key === field);
   if (!thing && b?.type !== "pick") notFound();
   const kinds = b ? can.filter((c) => b.of.includes(c.id) && !c.general).sort((x, y) => x.name.localeCompare(y.name)) : [], of = can.find((c) => c.id === (thing ? thing.is : kinds.length === 1 ? kinds[0]!.id : kinds.some((k) => k.id === is) ? is : undefined));
+  if (!thing && b === l.root) redirect(`${p.base}/locations`);
+  if (!thing && holder && b === l.inner(holder)) redirect(`${p.base}/locations/new?in=${holder.id}`);
+  if (!thing && holder && b?.place === "levels") redirect(`${p.base}/things/new/map?in=${holder.id}`);
   const way = thing ? wayTo(all, thing.id) : [...wayTo(all, holder!.id), holder!], back = way.at(-1);
   const [ask, media] = of ? await Promise.all([asking(w, of.blanks, all), of.blanks.some((x) => x.type === "media" || x.type === "condition") ? worldMedia(w) : []]) : [null, []];
   // A level's page has what's on it; with one of those open, its fields are beside the picture in place of the level's.
@@ -76,16 +85,13 @@ export async function HeldThingPage({ params, searchParams }: { params: Promise<
   const query = (kind: string) => new URLSearchParams({ ...(owner ? { in: owner } : {}), field: field!, ...(under ? { under } : {}), is: kind });
   return (
     <section className="flex flex-col gap-4">
-      <nav aria-label="Where it is" className="flex flex-wrap items-center gap-1.5 text-small text-fg-muted">
-        <Link href={p.base} className="text-fg-muted no-underline hover:text-fg">{p.campaignName ?? p.worldName}</Link>
-        {way.filter((x) => ![`${p.base}/fields`, `${p.base}/own`].includes(page(x))).map((x) => <span key={x.id} className="contents"><span aria-hidden="true">›</span><Link href={page(x)} className="text-fg-muted no-underline hover:text-fg">{nameIn(all, x)}</Link></span>)}
-      </nav>
+      <Crumbs way={[{ name: p.campaignName ?? p.worldName, href: p.base }, ...way.filter((x) => ![`${p.base}/fields`, `${p.base}/own`].includes(page(x))).map((x) => ({ name: nameIn(all, x), href: shownAt(x) }))]} />
       <h2 className="m-0 text-title text-fg">{thing ? thing.name : `${of ? `New ${of.name}` : "New"}, for ${b!.label}`}</h2>
       {thing?.source && <p className="m-0 text-small text-fg-secondary">Made from <Link href={`${p.base}/things/${thing.source.id}`} className="text-fg">{thing.source.name}</Link>. Changing one doesn’t change the other.</p>}
       {beside ? (
         <LevelBeside scope={p.scope} here={page(thing!)} level={thing!.name} board={board!} spot={spot!} name={beside.shows.name} more={beside.more} url={media.find((m) => m.id === value("picture"))?.url ?? null} across={Number(value("scale")) || null}
           editor={{ scope: p.scope, here: page(thing!), list: spot!.own ? null : "*", campaign: spot!.own, of: beside.kind, initial: beside.shows, leaves: beside.shows === spot!.thing ? leaves(beside.kind, thing!) : null, picks: picksFor(all, beside.kind.blanks, beside.shows.id), media: beside.media, asking: beside.ask, pickedBy: [] }} />
-      ) : of ? <HeldEditor board={board} key={thing?.id ?? `new-${owner}-${field}-${of.id}`} scope={p.scope} here={back ? page(back) : p.base} list="*" into={thing ? null : { thing: owner ?? null, field: field!, under: under ?? null }} of={of} initial={thing} picks={picksFor(all, of.blanks, thing?.id)} media={media} asking={ask}
+      ) : of ? <HeldEditor board={board} key={thing?.id ?? `new-${owner}-${field}-${of.id}`} scope={p.scope} here={back ? shownAt(back) : p.base} list="*" into={thing ? null : { thing: owner ?? null, field: field!, under: under ?? null }} of={of} initial={thing} picks={picksFor(all, of.blanks, thing?.id)} media={media} asking={ask}
         pickedBy={thing ? pickedBy(all, thing.id) : []} leaves={back ? leaves(of, back) : null} goes={thing ? goesToo(all, thing.id).map((t) => nameIn(all, t)) : []} />
         : <div className="flex flex-wrap gap-2">{kinds.map((c) => <Link key={c.id} href={`${p.base}/things/new?${query(c.id)}`} className={buttonClasses()}>{c.name}</Link>)}</div>}
     </section>
@@ -93,8 +99,14 @@ export async function HeldThingPage({ params, searchParams }: { params: Promise<
 }
 
 /** A level's map editor. Without a picture there's nothing to draw on, so it asks for that first. */
-export async function LevelMapPage({ params, searchParams }: { params: Promise<{ w: string; c?: string; id: string }>; searchParams: Promise<{ on?: string }> }) {
-  const { w, c, id } = await params, { on } = await searchParams, [p, { campaign, all }, media] = await Promise.all([place(w, c), worldThings({ worldId: w, campaignId: c ?? null }), worldMedia(w)]);
+export async function LevelMapPage({ params, searchParams }: { params: Promise<{ w: string; c?: string; id: string }>; searchParams: Promise<{ on?: string; in?: string }> }) {
+  const { w, c, id } = await params, { on, in: into } = await searchParams, [p, { own, campaign, all }, media] = await Promise.all([place(w, c), worldThings({ worldId: w, campaignId: c ?? null }), worldMedia(w)]);
+  const l = locationsOf(all, own), home = p.campaignName ?? p.worldName;
+  if (id === "new") {
+    const holder = into ? l.things.get(into) : undefined, field = holder && l.levels(holder), is = field && l.kinds(field)[0];
+    if (!is) notFound();
+    return <NewLevelView scope={p.scope} area={areaOf(p)} way={crumbsTo(l, all, p.base, home, holder!.id, true)} of={{ in: { thing: holder!.id, field: field!.key, under: null }, is: is.id, name: nameOf(is.blanks), picture: is.blanks.find((b) => b.place === "picture")?.key ?? "" }} pictures={media.filter((a) => a.kind === "image")} />;
+  }
   const can = all.at(-1)!.can, level = all.flatMap((l) => l.things).find((t) => t.id === id), blanks = can.find((x) => x.id === level?.is)?.blanks ?? [], its = (is: string) => { const b = blanks.find((x) => x.place === is); return b ? level!.values[b.key] : null; };
   if (!level || !blanks.some((b) => b.place === "picture")) notFound();
   const picture = blanks.find((b) => b.place === "picture")!, around = blanks.find((b) => b.place === "background"), color = around && (level.values[around.key] ?? around.starts);
@@ -106,17 +118,19 @@ export async function LevelMapPage({ params, searchParams }: { params: Promise<{
   const newLevel: NewLevel | null = at && field ? { in: { thing: at.id, field: field.key, under: null }, is: level.is, name, picture: blanks.find((b) => b.place === "picture")!.key } : null;
   const to = kinds.flatMap((k) => k.blanks).find((b) => b.leads === "to");
   return (
-    <LevelMapEditor key={id} live={liveUrl()} scope={p.scope} level={{ id, name: level.name }} back={at && at.in !== "" ? { href: `${p.base}/things/${at.id}`, name: at.name } : { href: p.base, name: p.campaignName ?? p.worldName }} picture={{ key: picture.key, id: media.some((m) => m.id === its("picture")) ? String(its("picture")) : null }} across={Number(its("scale")) || 0} background={around ? { key: around.key, value: isColor(color) ? color : null } : null} without={dark ? { key: dark.key, label: nice(asWords(dark.label)), value: board.without } : null} kinds={kinds} parts={parts} pieces={pieces}
+    <LevelMapEditor key={id} live={liveUrl()} scope={p.scope} level={{ id, name: level.name, named: name }} area={areaOf(p)} way={crumbsTo(l, all, p.base, home, id)} picture={{ key: picture.key, id: media.some((m) => m.id === its("picture")) ? String(its("picture")) : null }} across={Number(its("scale")) || 0} background={around ? { key: around.key, value: isColor(color) ? color : null } : null} without={dark ? { key: dark.key, label: nice(asWords(dark.label)), value: board.without } : null} kinds={kinds} parts={parts} pieces={pieces}
       others={board.placed.flatMap((x) => (x.at && !x.line && !x.own && !x.token && !pieces.some((p) => p.key === x.thing.id) ? [{ id: x.thing.id, name: x.name, at: x.at, area: x.area, stoppedBy: x.stoppedBy, blocks: x.blocks, ground: x.ground, light: x.light, trigger: x.danger === "trigger", own: x.own }] : []))} lands={board.ways.coming.filter((x) => !x.back)} ways={board.ways.ways}
-      leadsTo={to ? picksFor(all, [to])[to.key]!.filter((x) => x.id !== id) : []} newLevel={newLevel} media={media} chosen={on && (pieces.some((x) => x.key === on) || cast.here.some((x) => x.key === on)) ? on : null} cast={cast} start={start} />
+      leadsTo={to ? picksFor(all, [to])[to.key]!.filter((x) => x.id !== id) : []} newLevel={newLevel} media={media} chosen={on && ((on === "start" && start) || pieces.some((x) => x.key === on) || cast.here.some((x) => x.key === on)) ? on : null} cast={cast} start={start} />
   );
 }
 
 /** World's own fields, as its system's World entity has them, filled in for this world. */
 export async function WorldFieldsPage({ params, campaign = false }: { params: Promise<{ w: string; c?: string }>; /** Campaign's own fields, not World's. */ campaign?: boolean }) {
   const { w, c } = await params, [p, { all, ...has }] = await Promise.all([place(w, c), worldThings({ worldId: w, campaignId: c ?? null })]);
-  const own = campaign ? has.campaign : has.own;
-  if (!own) notFound();
+  const it = campaign ? has.campaign : has.own, root = campaign ? null : locationsOf(all, has.own).root?.key;
+  if (!it) notFound();
+  // The world's location has its own place on the left.
+  const own = { ...it, of: { ...it.of, blanks: it.of.blanks.filter((b) => b.key !== root) } };
   const [ask, media] = await Promise.all([asking(w, own.of.blanks, all), own.of.blanks.some((b) => b.type === "media" || b.type === "condition") ? worldMedia(w) : []]);
   return (
     <section className="flex flex-col gap-4">

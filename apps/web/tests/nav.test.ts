@@ -8,6 +8,9 @@ test("a world's navigation is the world, each list its World has, its media and 
   const nav = worldNav("w1", lists);
   assert.deepEqual(nav.map((i) => [i.label, i.href]), [["World", "/worlds/w1"], ["Characters", "/worlds/w1/holds/characters"], ["Foes", "/worlds/w1/holds/foes"], ["Media", "/worlds/w1/media"], ["Campaigns", "/worlds/w1/campaigns"]]);
   assert.deepEqual(worldNav("w1").map((i) => i.label), ["World", "Media", "Campaigns"]);
+  const located = worldNav("w1", lists, true);
+  assert.deepEqual(located.slice(0, 3).map((i) => i.label), ["World", "Locations", "Characters"], "its locations come first, when its World has one");
+  for (const p of ["", "/l1", "/new"]) assert.equal(currentItem(located, "/worlds/w1/locations" + p)?.key, "locations");
 });
 
 test("a campaign's is the campaign, its lists, then its copy of the world's", () => {

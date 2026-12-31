@@ -15,16 +15,18 @@ const item = (key: string, label: string, icon: IconName, base: string, paths: s
 const home = (label: string, icon: IconName, base: string): Item => ({ key: "home", label, icon, href: base, under: ["fields", "own", "things"].map((p) => `${base}/${p}`), exact: base });
 
 type Held = { key: string; label: string };
-/** A world's navigation: the world itself, each list its system's World has, its media and its campaigns. */
-export function worldNav(w: string, holds: Held[] = []): Item[] {
+/** The world's locations, when its system's World has one. */
+const places = (base: string, has: boolean): Item[] => (has ? [item("locations", "Locations", "map", base, ["locations"])] : []);
+/** A world's navigation: the world itself, its locations, each list its system's World has, its media and its campaigns. */
+export function worldNav(w: string, holds: Held[] = [], located = false): Item[] {
   const b = `/worlds/${w}`;
-  return [home("World", "globe", b), ...holds.map((l) => item(`holds-${l.key}`, l.label, "list", b, [`holds/${l.key}`])), item("media", "Media", "image", b, ["media"]), item("campaigns", "Campaigns", "book", b, ["campaigns"])];
+  return [home("World", "globe", b), ...places(b, located), ...holds.map((l) => item(`holds-${l.key}`, l.label, "list", b, [`holds/${l.key}`])), item("media", "Media", "image", b, ["media"]), item("campaigns", "Campaigns", "book", b, ["campaigns"])];
 }
 
-/** A campaign's navigation: the campaign itself, each list its system's Campaign has, then World's, for its copy of the world. */
-export function campaignNav(w: string, c: string, holds: Held[] = []): Item[] {
+/** A campaign's navigation: the campaign itself, its locations, each list its system's Campaign has, then World's, for its copy of the world. */
+export function campaignNav(w: string, c: string, holds: Held[] = [], located = false): Item[] {
   const b = `/worlds/${w}/campaigns/${c}`;
-  return [home("Campaign", "book", b), ...holds.map((l) => item(`holds-${l.key}`, l.label, "list", b, [`holds/${l.key}`]))];
+  return [home("Campaign", "book", b), ...places(b, located), ...holds.map((l) => item(`holds-${l.key}`, l.label, "list", b, [`holds/${l.key}`]))];
 }
 
 /** Setup (Q1): users and roles, invitations. */

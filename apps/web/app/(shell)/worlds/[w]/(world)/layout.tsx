@@ -1,26 +1,30 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { buttonClasses } from "@wanderlust/ui";
-import { api, must } from "../../../../../lib/api";
-import { place } from "../../../../../lib/scope";
+import { api } from "../../../../../lib/api";
+import { areaOf, place } from "../../../../../lib/scope";
 import { worldNav } from "../../../../../lib/nav";
 import { shown } from "../../../../../lib/held";
+import { locationsOf } from "../../../../../lib/locations";
+import { worldThings } from "../../../../../lib/things";
 import { RenameButton } from "../../../../../components/F1Controls";
 import { AreaBody, AreaHeader, AreaNav } from "../../../../../components/Shell";
 
 /** A world's own pages (U2): its navigation, and a header with Rename and Versions. */
 export default async function WorldArea({ children, params }: { children: ReactNode; params: Promise<{ w: string }> }) {
   const { w } = await params, p = await place(w), world = (await api()).world(w);
-  const [counts, lists] = await Promise.all([world.counts(), world.holds.lists().then(must)]), holds = shown(lists), items = worldNav(w, holds);
+  const [counts, { lists, own, all }] = await Promise.all([world.counts(), worldThings(p.scope)]), holds = shown(lists), places = locationsOf(all, own), items = worldNav(w, holds, !!places.root);
   // A level's map has the whole view.
   const flush = [`/worlds/${w}/things/*/map`];
+  // A location's page says where it is, and what it is, itself.
+  const headed = [...flush, `/worlds/${w}/locations`, `/worlds/${w}/locations/*`];
   return (
-    <AreaBody flushOn={flush} nav={<AreaNav label="World" title={p.worldName} subtitle="World" back={{ label: "All worlds", href: "/worlds" }} items={items} hideOn={flush} counts={{ ...(counts.ok ? { media: counts.value.media ?? 0, campaigns: counts.value.campaigns ?? 0 } : {}), ...Object.fromEntries(holds.map((l) => [`holds-${l.key}`, l.things.length])) }} />}>
+    <AreaBody flushOn={flush} nav={<AreaNav label="World" {...areaOf(p)} items={items} hideOn={flush} counts={{ locations: places.every.length, ...(counts.ok ? { media: counts.value.media ?? 0, campaigns: counts.value.campaigns ?? 0 } : {}), ...Object.fromEntries(holds.map((l) => [`holds-${l.key}`, l.things.length])) }} />}>
       <AreaHeader
         crumbs={p.worldName}
         items={items}
         fallback={p.worldName}
-        hideOn={flush}
+        hideOn={headed}
         actions={<><RenameButton level={{ worldId: w }} name={p.worldName} /><Link href={`/worlds/${w}/versions`} className={buttonClasses("ghost")}>Versions</Link></>}
       />
       {children}

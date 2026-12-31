@@ -36,6 +36,11 @@ export async function removeHeld(at: ScopeRef, loaded: { id: string; revision: n
   fresh(at);
   return { ok: true, value: null };
 }
+/** Removes something as it is now, whatever else of it has changed since. */
+export async function removeNow(at: ScopeRef, id: string): Promise<Answer<null>> {
+  const now = (await worldThings(at)).all.flatMap((l) => l.things).find((t) => t.id === id);
+  return now ? removeHeld(at, now) : { ok: true, value: null };
+}
 /** Gives something one more in a field of its own, and says how both are after: a light an effect. Quietly, as the map editor asks. */
 export async function addPart(at: ScopeRef, owner: string, field: string, part: Pick<CreateHeld, "is" | "values" | "from">, under: string | null = null): Promise<Answer<{ made: HeldThing; owner: HeldThing }>> {
   const r = await (await holdsOf(at)).add({ in: { thing: owner, field, under }, ...part });

@@ -42,7 +42,7 @@ function Starts({ id, b, ways, picks, value, set }: { id: string; b: HeldBlank; 
   return (
     <div className="flex items-end gap-2">
       <Field id={id} label={b.label} hint={picks.length ? undefined : "There are no levels yet. Add one to a location first."} className="grow"><Select value={value} onChange={(e) => set(e.target.value)}><option value="">—</option>{picks.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></Field>
-      {value && <Button type="button" aria-label={`Open ${b.label}`} onClick={() => ways.open(value)}>Open</Button>}
+      {value && <Button type="button" aria-label={`Open ${b.label}`} onClick={() => ways.open(value, b)}>Open</Button>}
     </div>
   );
 }
@@ -160,7 +160,7 @@ export function HeldEditor({ scope, here, list, into = null, of, initial, picks,
     setNote({ text: "Saved." });
   });
   const things = `${homeOf(scope)}/things`, on = (to: (saved: HeldThing, sent: HeldThing["values"]) => string) => (dirty ? save(to) : router.push(to(loaded!, loaded!.values)));
-  const ways: Ways = { open: (id, b) => on((t, sent) => `${things}/${savedAs(id, sent, t.values)}${b?.place === "levels" ? "/map" : ""}`), make: (b, under) => on(({ id }) => `${things}/new?${new URLSearchParams({ ...(list === null ? (campaign ? { in: "campaign" } : {}) : { in: id }), field: b.key, ...(under === null ? {} : { under }) })}`) };
+  const ways: Ways = { open: (id, b) => on((t, sent) => `${things}/${savedAs(id, sent, t.values)}${b?.place === "levels" || b?.party === "level" ? "/map" : b?.party === "area" ? "/map?on=start" : ""}`), make: (b, under) => on(({ id }) => `${things}/new?${new URLSearchParams({ ...(list === null ? (campaign ? { in: "campaign" } : {}) : { in: id }), field: b.key, ...(under === null ? {} : { under }) })}`) };
   const remove = async () => {
     if (!loaded || !(await confirm({ title: `Remove ${loaded.name}?`, message: `${pickedBy.length ? `It’s picked in ${pickedBy.join(", ")}, and won’t be any more. ` : ""}${loaded.onMaps.length ? `It’s on the map of ${loaded.onMaps.join(" and ")}, and comes off it. ` : ""}${goes.length ? `What’s only in it goes too: ${goes.join(", ")}. ` : ""}It stays in published versions.`, confirm: "Remove", danger: true }))) return;
     start(async () => {
@@ -202,7 +202,7 @@ export function HeldEditor({ scope, here, list, into = null, of, initial, picks,
             if (!b.type) return <div key={b.key} className="flex flex-col gap-1.5"><span className="text-label text-fg-secondary">{b.label}</span><p className="m-0 text-small text-fg-muted">{about(b)}</p></div>;
             if (b.type === "condition") return <ConditionField key={b.key} id={id} b={b} of={of} thing={loaded?.name ?? `New ${of.name}`} asking={asking!} media={library} value={typed[b.key] as TypedAsk} set={set(b.key)} />;
             if (b.type === "line") return <Points key={b.key} b={b} unit={unit} typed={typed[b.key] as string[]} set={set(b.key)} />;
-            if (b.party === "area" && !around) return <StartsIn key={b.key} b={b} level={starts && (picks[starts.key] ?? []).find((x) => x.id === typed[starts.key])} drawn={!!loaded?.values[b.key] && loaded.values[starts!.key] === typed[starts!.key]} open={ways.open} />;
+            if (b.party === "area" && !around) return <StartsIn key={b.key} b={b} level={starts && (picks[starts.key] ?? []).find((x) => x.id === typed[starts.key])} drawn={!!loaded?.values[b.key] && loaded.values[starts!.key] === typed[starts!.key]} open={(id) => ways.open(id, b)} />;
             if (b.party === "level") return <Starts key={b.key} id={id} b={b} ways={ways} picks={can} value={typed[b.key] as string} set={set(b.key)} />;
             if (b.type === "area") return <Reach key={b.key} id={id} b={b} unit={unit} typed={typed[b.key] as Record<string, string>} set={set(b.key)} />;
             if (b.type === "position") return <Where key={b.key} b={b} unit={unit} typed={typed[b.key] as Record<string, string>} set={set(b.key)} />;

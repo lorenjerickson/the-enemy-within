@@ -19,6 +19,7 @@ import { bent, shifted, snapped } from "../lib/level-lines";
 import { downOf, far, roundLength } from "../lib/level-scale";
 import { acrossAt, AT_FIRST, broughtAlong } from "../lib/level-token";
 import { inTheDark } from "../lib/level-background";
+import type { Crumb } from "../lib/locations";
 import type { Coming, Way } from "../lib/level-ways";
 import { broken, calledIn as structureIn, canOpen, drawnOf, flipped, goesIn, gripsOn, kindName, LAYERS, lengthOf, lineOf, nameKey, slid, startsAs, stateOf, stopsOf, straight, wallAt, type Kind, type Layer, type NewLevel, type Piece } from "../lib/map-editor";
 import { putBack } from "../lib/way-back";
@@ -29,6 +30,7 @@ import { Illumination, LightMark, LightSettings, LightSwitch, ShapeIcon } from "
 import { LevelLight } from "./LevelLight";
 import { cutOff, Lands, Outline, type Mark } from "./LevelPicture";
 import { BackgroundSettings, colorAt } from "./BackgroundLayer";
+import { LevelHead, LevelName, LevelSide, type Area } from "./LevelFrame";
 import { DropPicture, MapSettings, TokenGuide, useGetting } from "./MapLayer";
 import { MediaField } from "./MediaField";
 import { StructureMark, toneOf } from "./StructureMark";
@@ -58,15 +60,15 @@ const CHECK = "h-4 w-4 accent-amber";
  * the chosen one's tools and what's in it are on the right. A tool stays on until it's put away, everything is saved as it's
  * done, and nothing leaves the map. Structure, Lighting, Hazards, Terrain, Tokens, Map and Background are here; the other layers say where theirs are until they are too.
  */
-export function LevelMapEditor({ scope, level, back, picture: givenPicture, across: givenAcross, background: givenBackdrop, without: givenDark, kinds, parts: partKinds, pieces: given, others: givenOthers, lands, ways, leadsTo, newLevel, media, chosen, cast, start: givenStart, live }: {
-  scope: ScopeRef; /** Where changes made somewhere else are heard. */ live: string; level: { id: string; name: string }; back: { href: string; name: string }; /** The level's field for its picture, and which that is now. */ picture: { key: string; id: string | null }; /** How far across that is; 0 before anyone's said. */ across: number; /** The level's field for the color around that, and what it is now; nothing in a system that nobody has opened since the app had it. */ background: { key: string; value: string | null } | null; /** The level's field for how light it is with no lights on, and what that is now. */ without: { key: string; label: string; value: number | null } | null;
+export function LevelMapEditor({ scope, level, area, way, picture: givenPicture, across: givenAcross, background: givenBackdrop, without: givenDark, kinds, parts: partKinds, pieces: given, others: givenOthers, lands, ways, leadsTo, newLevel, media, chosen, cast, start: givenStart, live }: {
+  scope: ScopeRef; /** Where changes made somewhere else are heard. */ live: string; level: { id: string; name: string; named: string | null }; /** Whose it is, and the way to it. */ area: Area; way: Crumb[]; /** The level's field for its picture, and which that is now. */ picture: { key: string; id: string | null }; /** How far across that is; 0 before anyone's said. */ across: number; /** The level's field for the color around that, and what it is now; nothing in a system that nobody has opened since the app had it. */ background: { key: string; value: string | null } | null; /** The level's field for how light it is with no lights on, and what that is now. */ without: { key: string; label: string; value: number | null } | null;
   kinds: Kind[]; /** What can be done to a light, and what can set a hazard off. */ parts: Kind[]; pieces: Piece[]; /** What else is on it, which its own layers don't change here yet. */ others: Mark[]; lands: Coming[]; ways: Way[];
   /** The levels a way can lead to, and where a new one goes. */ leadsTo: Choice[]; newLevel: NewLevel | null; media: MediaAsset[]; chosen: string | null; /** Who's on it, and who can be. */ cast: Cast; /** Where a campaign's party starts: the area when it's on this level, or else which level that is. */ start: { area: Drawn | null; elsewhere: string | null } | null;
 }) {
   const router = useRouter(), { unit, space } = useTokenSpace();
   const kind = useMemo(() => new Map([...partKinds, ...kinds].map((k) => [k.is, k])), [kinds, partKinds]), of = (p: Piece) => kind.get(p.is)!;
   const [pieces, setPieces] = useState(given), now = useRef(given), [note, setNote] = useState<string | null>(null);
-  const [layer, setLayer] = useState<Layer | null>(() => { const p = chosen && given.find((x) => x.key === chosen); return p ? of(p).layer : cast.here.some((t) => t.key === chosen) ? "Tokens" : givenPicture.id ? null : "Map"; }), [hidden, setHidden] = useState<ReadonlySet<Layer>>(new Set()), [tool, setTool] = useState<string | null>(null), [copy, setCopy] = useState(""), [sel, choose] = useState<string | null>(() => given.find((x) => x.key === chosen)?.in ?? chosen), [clearing, setClearing] = useState(false), [query, setQuery] = useState("");
+  const [layer, setLayer] = useState<Layer | null>(() => { const p = chosen && given.find((x) => x.key === chosen); return p ? of(p).layer : chosen === "start" || cast.here.some((t) => t.key === chosen) ? "Tokens" : givenPicture.id ? null : "Map"; }), [hidden, setHidden] = useState<ReadonlySet<Layer>>(new Set()), [tool, setTool] = useState<string | null>(null), [copy, setCopy] = useState(""), [sel, choose] = useState<string | null>(() => given.find((x) => x.key === chosen)?.in ?? chosen), [clearing, setClearing] = useState(false), [query, setQuery] = useState("");
   const [drag, setDrag] = useState<Drag | null>(null), [place, setPlace] = useState<Place | null>(null), [areaIs, setAreaIs] = useState<string | null>(null), [ground, setGround] = useState<string | null>(null), [part, openPart] = useState<string | null>(() => (given.find((x) => x.key === chosen)?.in ? chosen : null)), [aim, setAim] = useState<Shape | null>(null), [dark, setDark] = useState(givenDark?.value ?? 1), last = useRef<string | null>(null);
 
   // The picture, and how far across it is: what was last saved, and what the token on it says while that's being changed.
@@ -433,7 +435,7 @@ export function LevelMapEditor({ scope, level, back, picture: givenPicture, acro
     <div className="relative h-full min-h-[560px] overflow-hidden bg-map-ground" style={backdrop && !hidden.has("Background") ? { background: inTheDark(backdrop, hidden.has("Lighting") ? 1 : dark) } : undefined}>
       <svg ref={svg} viewBox={view.viewBox} preserveAspectRatio="xMidYMid meet" role="application" tabIndex={0} onKeyDown={key} onPointerDown={down} onPointerMove={over} onPointerUp={up} onPointerLeave={() => setGhostAt(null)} onPointerCancel={() => { if (drag?.kind === "guide" && drag.does === "size") setTrial(null); setDrag(null); setPlace(null); }} onContextMenu={(e) => e.preventDefault()}
         aria-label={`The map of ${level.name}. Scroll or press plus and minus to zoom, drag with the right button or use the arrows to pan, 0 for the whole map.${drawing ? ` ${shape ? "Click or drag to add" : "Drag to draw"} a ${kindName(drawing).toLowerCase()}, or press Enter for one in the middle.` : ""}`}
-        style={url ? undefined : { visibility: "hidden" }} className={`absolute inset-y-0 left-[224px] h-full touch-none select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber ${layer ? "w-[calc(100%-544px)]" : "w-[calc(100%-224px)]"} ${drawing || picking || starting || putting ? "cursor-crosshair" : "cursor-grab active:cursor-grabbing"}`}>
+        style={url ? undefined : { visibility: "hidden" }} className={`absolute bottom-0 left-[224px] top-[98px] h-[calc(100%-98px)] touch-none select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber ${layer ? "w-[calc(100%-544px)]" : "w-[calc(100%-224px)]"} ${drawing || picking || starting || putting ? "cursor-crosshair" : "cursor-grab active:cursor-grabbing"}`}>
         {image && backdrop && !hidden.has("Background") && <rect width={W} height={H} fill={backdrop} />}
         {image && !hidden.has("Map") && <image href={url!} width={W} height={H} preserveAspectRatio="none" />}
         {image && !hidden.has("Lighting") && <LevelLight lights={lights} without={dark} width={W} height={H} />}
@@ -494,25 +496,12 @@ export function LevelMapEditor({ scope, level, back, picture: givenPicture, acro
         {image && !!px && mapping && <TokenGuide at={token} r={space / more / 2} px={px} words={far(space, unit)} nudge={(x, y) => setGuide((g) => { const to = inside({ x: (g.x * W) + x, y: (g.y * H) + y }); return { x: to.x / W, y: to.y / H }; })} />}
         {drawn && <g transform={`translate(${drawn.x} ${drawn.y}) scale(${px})`} className="pointer-events-none"><rect x={-34} y={-50} width={68} height={24} rx={6} className="fill-canvas" /><text y={-33} textAnchor="middle" fontSize={13} fontWeight={600} className="fill-fg">{far(drawn.radius ?? drawn.length!, unit)}</text></g>}
       </svg>
-      {!url && <DropPicture getting={getting} className={`bottom-[14%] left-[244px] top-[14%] ${layer ? "right-[340px]" : "right-5"}`} />}
+      {!url && <DropPicture getting={getting} className={`bottom-10 left-[264px] top-[138px] ${layer ? "right-[360px]" : "right-10"}`} />}
       {bar && image && <div className="pointer-events-none absolute bottom-5 left-[244px] rounded-[6px] bg-surface-1/95 px-2 py-1.5 text-small text-fg"><div aria-hidden="true" className="mb-1 h-1.5 border-x border-b border-fg" style={{ width: (bar * perUnit) / more }} />{far(bar, unit)}</div>}
 
-      <aside className="absolute inset-y-0 left-0 flex w-[224px] flex-col border-r border-line-subtle bg-surface-1">
-        <header className="border-b border-line-subtle px-4 py-3">
-          <Link href={back.href} className="inline-flex max-w-full items-center gap-1.5 text-small text-fg-secondary no-underline hover:text-fg"><span aria-hidden="true">←</span><span className="truncate">Back to {back.name}</span></Link>
-          <h1 className="m-0 mt-3 break-words text-body font-semibold text-fg">{level.name}</h1>
-        </header>
-        <nav aria-label="Layers" className="min-h-0 overflow-auto px-2 py-3">
-          <h2 className="m-0 mb-1 px-2 text-small font-semibold text-fg">Layers</h2>
-          <ul className="m-0 list-none p-0">{LAYERS.map((l) => { const on = layer === l, eye = !hidden.has(l); return (
-            <li key={l} className="flex items-center">
-              <button type="button" aria-pressed={eye} aria-label={`Show ${l}`} title={eye ? `Hide ${l}` : `Show ${l}`} onClick={() => setHidden((h) => { const n = new Set(h); if (!n.delete(l)) n.add(l); return n; })} className={`grid h-8 w-9 shrink-0 cursor-pointer place-items-center border-0 bg-transparent p-0 ${eye ? "text-fg-secondary" : "text-fg-muted"}`}>
-                <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" opacity={eye ? 1 : 0.5} />{eye ? <circle cx="12" cy="12" r="3" /> : <path d="M4 20 20 4" />}</svg>
-              </button>
-              <button type="button" aria-pressed={on} onClick={() => { setLayer(on ? null : l); setTool(null); setPicking(false); setNote(null); setSel(null); setClearing(false); setQuery(""); setCopy(""); setAreaIs(null); setOffer(null); setGhostAt(null); setStarting(null); }} className={`flex h-8 min-w-0 flex-1 cursor-pointer items-center justify-between rounded-[6px] border-0 px-2 text-left text-small ${on ? "bg-amber-tint font-semibold text-fg" : "bg-transparent text-fg hover:bg-surface-2"}`}><span>{l}</span>{" "}{!!count(l) && <span className="font-normal text-fg-secondary">{count(l)}</span>}</button>
-            </li>); })}</ul>
-        </nav>
-      </aside>
+      <LevelSide area={area} layer={layer} hidden={hidden} count={count} toggle={(l) => setHidden((h) => { const n = new Set(h); if (!n.delete(l)) n.add(l); return n; })}
+        open={(l) => { setLayer(layer === l ? null : l); setTool(null); setPicking(false); setNote(null); setSel(null); setClearing(false); setQuery(""); setCopy(""); setAreaIs(null); setOffer(null); setGhostAt(null); setStarting(null); }} />
+      <LevelHead way={way} wide={!layer}><LevelName scope={scope} level={level} way={way} settled={() => tail.current} problem={setNote} save={(name) => queue(async () => { const r = await saveField(scope, level.id, level.named!, name); if (!r.ok) setNote(r.message); })} /></LevelHead>
 
       {layer && (
         <aside aria-label={layer} className="absolute inset-y-0 right-0 flex w-80 flex-col overflow-hidden border-l border-line-subtle bg-surface-1">
@@ -554,7 +543,7 @@ export function LevelMapEditor({ scope, level, back, picture: givenPicture, acro
         </aside>
       )}
       {image && <div className={`absolute bottom-5 ${layer ? "right-[340px]" : "right-5"}`}><ZoomControls view={view} /></div>}
-      {note && ((!says && layer !== "Tokens") || !url) && layer !== "Map" && layer !== "Background" && <p role="alert" className="absolute left-1/2 top-5 m-0 -translate-x-1/2 rounded-[8px] border border-line bg-surface-1 px-4 py-2 text-small text-danger">{note}</p>}
+      {note && ((!says && layer !== "Tokens") || !url) && layer !== "Map" && layer !== "Background" && <p role="alert" className="absolute left-1/2 top-[118px] m-0 -translate-x-1/2 rounded-[8px] border border-line bg-surface-1 px-4 py-2 text-small text-danger">{note}</p>}
     </div>
   );
 }

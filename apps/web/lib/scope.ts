@@ -19,6 +19,11 @@ export async function place(w: string, c?: string): Promise<Place> {
   return { scope: { worldId: w, campaignId: c }, worldName: world.name, campaignName: campaign.name, base: `/worlds/${w}/campaigns/${c}` };
 }
 
+/** Whose pages these are, as it's said at the top left of each, and the way out. */
+export const areaOf = (p: Place) => (p.scope.campaignId
+  ? { title: p.campaignName ?? "", subtitle: p.worldName, back: { label: `${p.worldName} campaigns`, href: `/worlds/${p.scope.worldId}/campaigns` } }
+  : { title: p.worldName, subtitle: "World", back: { label: "All worlds", href: "/worlds" } });
+
 /** Everything in the world's media, with addresses to see or hear it. */
 export async function worldMedia(worldId: string): Promise<MediaAsset[]> {
   const r = await (await api()).world(worldId).media.list();

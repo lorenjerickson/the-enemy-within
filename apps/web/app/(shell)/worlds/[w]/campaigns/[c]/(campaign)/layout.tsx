@@ -1,10 +1,10 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { buttonClasses } from "@wanderlust/ui";
-import { must } from "../../../../../../../lib/api";
-import { holdsOf } from "../../../../../../../lib/things";
+import { worldThings } from "../../../../../../../lib/things";
 import { shown } from "../../../../../../../lib/held";
-import { place } from "../../../../../../../lib/scope";
+import { locationsOf } from "../../../../../../../lib/locations";
+import { areaOf, place } from "../../../../../../../lib/scope";
 import { campaignNav } from "../../../../../../../lib/nav";
 import { RenameButton } from "../../../../../../../components/F1Controls";
 import { AreaBody, AreaHeader, AreaNav } from "../../../../../../../components/Shell";
@@ -13,14 +13,16 @@ import { AreaBody, AreaHeader, AreaNav } from "../../../../../../../components/S
 export default async function CampaignArea({ children, params }: { children: ReactNode; params: Promise<{ w: string; c: string }> }) {
   const { w, c } = await params;
   const p = await place(w, c);
-  const holds = shown(await (await holdsOf(p.scope)).lists().then(must)), items = campaignNav(w, c, holds);
+  const { lists, own, all } = await worldThings(p.scope), holds = shown(lists), places = locationsOf(all, own), items = campaignNav(w, c, holds, !!places.root);
   const name = p.campaignName ?? "";
   // A level's map has the whole view.
   const flush = [`/worlds/${w}/campaigns/${c}/things/*/map`];
+  // A location's page says where it is, and what it is, itself.
+  const headed = [...flush, `/worlds/${w}/campaigns/${c}/locations`, `/worlds/${w}/campaigns/${c}/locations/*`];
   return (
-    <AreaBody flushOn={flush} nav={<AreaNav hideOn={flush} label="Campaign" title={name} subtitle={p.worldName} back={{ label: `${p.worldName} campaigns`, href: `/worlds/${w}/campaigns` }} items={items} counts={Object.fromEntries(holds.map((l) => [`holds-${l.key}`, l.things.length]))} />}>
+    <AreaBody flushOn={flush} nav={<AreaNav hideOn={flush} label="Campaign" {...areaOf(p)} items={items} counts={{ locations: places.every.length, ...Object.fromEntries(holds.map((l) => [`holds-${l.key}`, l.things.length])) }} />}>
       <AreaHeader
-        hideOn={flush}
+        hideOn={headed}
         crumbs={<><Link href={`/worlds/${w}/campaigns`} className="text-fg-muted no-underline hover:text-fg">{p.worldName}</Link> › {name}</>}
         items={items}
         fallback={name}

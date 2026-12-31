@@ -5,13 +5,14 @@ import { ListTiles, WorldNow } from "../../../../../../../components/WorldNow";
 import { api, must } from "../../../../../../../lib/api";
 import { place } from "../../../../../../../lib/scope";
 import { worldThings } from "../../../../../../../lib/things";
+import { locationsOf } from "../../../../../../../lib/locations";
 import { shown } from "../../../../../../../lib/held";
 
 const ofCampaign = (l: { key: string }) => l.key.startsWith("campaign:");
 /** A campaign's home: what its system's Campaign has, then its own copy of the world, which it can change without changing the world (Loren, 2026-12-30). */
 export default async function Campaign({ params }: { params: Promise<{ w: string; c: string }> }) {
   const { w, c } = await params, p = await place(w, c);
-  const world = (await api()).world(w), [cards, started, { lists, own, campaign }] = await Promise.all([world.campaigns().then(must), world.campaign(c).start().then(must), worldThings(p.scope)]);
+  const world = (await api()).world(w), [cards, started, { lists, own, campaign, all }] = await Promise.all([world.campaigns().then(must), world.campaign(c).start().then(must), worldThings(p.scope)]);
   const { pinnedVersion: has, latestVersion: latest } = cards.find((x) => x.id === c)!, box = "flex flex-wrap items-start justify-between gap-4 rounded-[8px] border border-line bg-surface-1 px-5 py-4";
   return (
     <section className="flex flex-col gap-4">
@@ -25,7 +26,7 @@ export default async function Campaign({ params }: { params: Promise<{ w: string
       </div>
       <WorldNow base={p.base} now={started.campaign} own={campaign} edit="own" />
       <ListTiles base={p.base} label="What’s in this campaign" lists={shown(lists).filter(ofCampaign)} />
-      {has !== null && <WorldNow base={p.base} now={started.world} problem={started.problem} own={own} />}
+      {has !== null && <WorldNow base={p.base} now={started.world} problem={started.problem} own={own} apart={locationsOf(all, own).root?.key} />}
       {has !== null && <ListTiles base={p.base} label="What’s in this campaign’s copy of the world" lists={shown(lists).filter((l) => !ofCampaign(l))} />}
     </section>
   );

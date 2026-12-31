@@ -3,7 +3,7 @@ import type { HeldList, WorldStarted, WorldsOwn } from "@wanderlust/contracts";
 import { buttonClasses } from "@wanderlust/ui";
 
 /** The world as it is once its own rules have heard it's ready, or the campaign, and the way into what it has itself. `base`: the world's pages, or a campaign's; `edit`: where its own fields are. */
-export function WorldNow({ base, now, problem = null, own, edit = "fields" }: { base: string; now: WorldStarted["world"]; problem?: string | null; own: WorldsOwn["own"]; edit?: "fields" | "own" }) {
+export function WorldNow({ base, now, problem = null, own, edit = "fields", apart }: { base: string; now: WorldStarted["world"]; problem?: string | null; own: WorldsOwn["own"]; edit?: "fields" | "own"; /** The field for the world’s location, which has its own place on the left. */ apart?: string }) {
   if (!now || !(now.values.length > 0 || problem)) return null;
   // One thing the world itself has is a way into it.
   const to = (label: string) => { const b = own?.of.blanks.find((x) => x.label === label && x.type === "pick" && !x.many && !x.keys), id = b && own!.thing.values[b.key]; return typeof id === "string" ? `${base}/things/${id}` : undefined; };
@@ -11,7 +11,7 @@ export function WorldNow({ base, now, problem = null, own, edit = "fields" }: { 
     <section aria-label={now.what} className="flex flex-col gap-2 rounded-[8px] border border-line bg-surface-1 px-5 py-4">
       <div className="flex items-center justify-between gap-4">
         <h2 className="m-0 text-body-strong text-fg">{now.what}</h2>
-        {own?.of.blanks.some((b) => b.type) && <Link href={`${base}/${edit}`} className={buttonClasses()}>Edit</Link>}
+        {own?.of.blanks.some((b) => b.type && b.key !== apart) && <Link href={`${base}/${edit}`} className={buttonClasses()}>Edit</Link>}
       </div>
       {problem && <p role="alert" className="m-0 text-small text-fg">It couldn’t get ready: {problem}</p>}
       <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-small">
