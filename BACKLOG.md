@@ -12,7 +12,7 @@
 
 ## System diagrams · 2026-12-24
 
-**Only what's built on the model.** The old pages are deleted, not hidden: the Atlas, the old characters, creatures, items, effects, scripts, professions, objectives and discoveries pages, runs, the player's side, the designer's old lists and sandbox, and Turn of the Century as something to choose or open. The map editor lists only the layers that have tools. Its worlds' data is kept. The API and engine still hold the old code; that goes next. Built on `slice/only-the-model`, not merged.
+**Only what's built on the model.** The old pages are deleted, not hidden: the Atlas, the old characters, creatures, items, effects, scripts, professions, objectives and discoveries pages, runs, the player's side, the designer's old lists and sandbox, and Turn of the Century as something to choose or open. The map editor lists only the layers that have tools. Its worlds' data is kept. The API and engine still hold the old code; that goes next. Merged into local main 2026-12-30 on Loren's "merge it" (`2960007a`), not pushed.
 
 **The map editor's panels are docked.** Loren, 2026-12-30: the layers go on the left and their tools on the right "to be consistent with the rest of the app", and both looked more like floating panels. Merged into local main 2026-12-30 on Loren's "merge it, then discoveries" (`a25f7a30`), not pushed. They run the full height at the window's edges, as wide and with the same line as the app's own side panels, and the map has what's between them.
 
