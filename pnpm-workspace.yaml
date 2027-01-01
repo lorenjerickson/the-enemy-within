@@ -3,3 +3,9 @@ packages:
   - packages/*
   - legacy/apps/*
   - legacy/packages/*
+allowBuilds:
+  '@3d-dice/dice-box': true
+  esbuild: true
+permissions:
+  '@auth0/nextjs-auth0':
+    skills: [mfa, organizations, passkeys]
