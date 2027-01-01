@@ -4,6 +4,7 @@
 
 **Circular imports repaired and merged into local main on Loren's approval (not pushed).** Loren approved the bounded repair on 2026-12-30. At local main `0ab1a09c`, `pnpm deps` reported 35 errors, including the seven reported on Dec. 27. Commit `7dd83c7d` (`fix/dependency-cycles`) moves shared diagram/layout/map types, the existing level clamp helper and held-field control into lower-level owners; the engine's shared types now point toward their consumers' existing lower-level dependencies. Existing import paths remain available. No changes to rule behavior, map behavior, dependency policy, legacy code or deployment. The strict check passes (1,495 modules, 6,755 dependencies), as do `pnpm typecheck` (15/15 tasks) and `pnpm build` (4/4 tasks, new web compiled and typechecked). Initial `pnpm test`: 13/14 package suites pass, API 316 pass and two failures. The stalled Collect test file passes 2/2 when run separately on both main and the repair branch. The API-only four-worker retry also had 316 pass and two failures: the Collect tests passed, but a different F2f test lost its setup response and stalled; F2f passed in the first run and 4/4 in isolation. Across both runs every API test except the independently reproducible G6 failure passed; no full green test run is claimed.
 
+- **The G6 blocker below is fixed (2026-12-31).** The test was out of date: since each campaign has its own copy of the world (`85b3fee2`), a picture only a campaign uses is kept too. The five `{ todo }` tests (two effect rules, in the engine and in `legacy`, and script ternaries) are skipped, each with its reason (item 13).
 - Separate existing CI blocker: `apps/api/tests/e2e-g6.test.ts:59` expects a media-deletion refusal to identify “Old lamp” but the response identifies campaign “Lamp”. Reproduced the same 409 and name mismatch on unchanged main, so this is outside the import-cycle repair. It needs its own behavior decision/test update, not a change to the coupling rule. No deployment or authenticated browser validation was attempted. Next: review the isolated branch, then address the separate G6 blocker and intermittent API-test setup responses in their own approved scope; explicit approval is required before integration.
 
 ## Executable system models · 2026-12-25
@@ -406,7 +407,7 @@ Rows in the order work is done. **Since 2026-12-08 (Loren) the work is the green
 | [P2-D9](#item-p2-d9) | Tests through a GM login for how the item form and hazard interview save | Productization | Proposed (Tier 4) | 2026-12-02 | Found in effects (E6).  |
 | [P2-D10](#item-p2-d10) | Tests for the "still …" messages out of a round, and "runs" effects through inventory and the character form | Productization | Proposed (Tier 4) | 2026-12-02 | Found in effects (E6).  |
 | [P2-D11](#item-p2-d11) | Hazard edge cases: once-only spent mid-catch; a run-out hazard's effects staying until the next is made | Productization | Proposed (Tier 4) | 2026-12-02 | Found in effects (E6).  |
-| [13](#item-13) | Gaps the tests found | Code health | Proposed (Tier 4) |  | Two gaps the tests found are still open (each a { todo } test): an effect rule that renders badly, and script ternary branches that can't assign.  |
+| [13](#item-13) | Gaps the tests found | Code health | Proposed (Tier 4) |  | Two gaps the tests found are still open (each a skipped test): an effect rule that renders badly, and script ternary branches that can't assign.  |
 | [P2-D6](#item-p2-d6) | Levels stop filling in defaults when read | Productization | Proposed (Tier 4) | 2026-12-02 | `DEFAULT_GRID`, `DEFAULT_BACKGROUND`, `DEFAULT_MAP_IMAGE`, `DEFAULT_TEMPLATE_COLORS` in `listLevels` (found in maps, M-A). Not yet placed.  |
 | [8](#item-8) | Split MapView.tsx | Code health | Proposed (Tier 4) |  | Steps 1–3 done 2026-11-13 (2,899 → 1,591 lines); still to do: pointer handling per mode (~500 lines), with click-testing after.  |
 | [5](#item-5) | Six hand-rolled useSyncExternalStore stores | Code health | Proposed (Tier 4) |  | (targetMode, scrub, moveMode, gmPlanner, ScriptPick, ambientPlayer): a small generic createStore<T>().  |
@@ -1515,7 +1516,7 @@ Five services; activate / deactivate; 61 steps, 2h 44m against 25–30 steps and
 <a id="item-13"></a>
 ### 13. Gaps the tests found
 
-**Gaps the tests found** (each is a `{ todo }` test: fix, then drop the todo):
+**Gaps the tests found** (each is a skipped test: fix, then drop the skip):
 - ~~Open-ground routes arc off the straight line~~ Fixed 2026-11-13 (of equally short routes, the straightest wins; found while testing traps).
 - Two effect rules render badly: a "when you take damage" damage trigger ("your Might increases by ? for ? rounds") and an "it takes" amount from an attribute modifier ("your:fortitude"). Not makeable in the builder; only older data. Likely moot after #0. (`tests/editing/effectGrammar.test.ts`)
 - Script ternary branches can't assign (`a ? x = 1 : x = 2`). (`tests/editing/script.test.ts`)

@@ -86,9 +86,9 @@ const GAPS: [Modifier, string][] = [
   [trig({ on: "hit", damage: "", amountMod: { whose: "self", attr: "fortitude" }, damageType: "psychic" }), "'it takes' uses a dice blank, so an attribute-modifier amount renders as \"your:fortitude\""],
 ];
 
-for (const [m, todo] of [...SAMPLES.map((m) => [m, undefined] as const), ...GAPS]) {
+for (const [m, skip] of [...SAMPLES.map((m) => [m, undefined] as const), ...GAPS]) {
   const label = JSON.stringify(m).slice(0, 110);
-  test(`round trip: modifier → sentence → text → modifier: ${label}`, { todo }, () => {
+  test(`round trip: modifier → sentence → text → modifier: ${label}`, { skip }, () => {
     const texts = effectSentences([m], nameOf);
     assert.ok(texts.length >= 1, "said as at least one sentence");
     const back: Modifier[] = [];

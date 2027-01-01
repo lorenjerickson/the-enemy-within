@@ -31,6 +31,14 @@ Loren's words, 2026-12-28:
 - Claude doesn't ask "what should happen if…" about cases Loren didn't raise, and doesn't guess at them either. They
   stay out of the build, and Claude names them in one line when it's done.
 
+**Failing tests** (Loren, 2026-12-31: "we never ignore broken/failing tests, ever"; "i need every test passing (or skipped)"):
+
+- A failing test stops the work in hand until it's fixed, or Loren agrees to skip it. That it failed before, or fails
+  only on Claude's machine, is no reason to go on: the cause is found first. (The G6 media test failed on main from
+  2026-12-30. It was noted and passed over twice, and then blocked the deploy.)
+- A stand-in for what GitHub runs (PostgreSQL, the object storage) isn't proof. Before "merge it", the whole suite runs
+  on the same versions, `legacy` included.
+
 ## Design reset (Loren, 2026-12-21; wins over everything below)
 
 Every view is designed and reviewed against [design-principles.md](design-principles.md): Loren's five principles (modal, contextual, personalized, transparent, focused), the rules drawn from Foundry's failures, and the view checklist. Personas: [personas.md](personas.md).
@@ -166,7 +174,7 @@ The current app is frozen at main and keeps running the campaign until the impor
 - Each package's tests use Node's own test runner, no dependencies (`node --experimental-transform-types --test "tests/**/*.test.ts"`; needs Node 22.7+). In `apps/web`, `tests/register.mjs` gives each test file its own empty SQLite database in a temp folder (`DATA_DIR`) and resolves `@/…` and extensionless imports; `tests/` is in `.dockerignore`.
 - The build migrates `legacy/apps/web/data/game.db` (a test database kept in git) with several workers at once; migrating an unmigrated copy concurrently fails (reproduced 2026-12-02). After adding a migration, migrate that file once in a single process before building, and commit it migrated.
 - Layout: `tests/engine/` (pure rules: dice, round plans, movement, areas, statuses, conditions, trap zones, hazards, effect copies, the action / effect / hazard interviews), `tests/round/` (round resolution through `tests/round/harness.ts`: fighters with fixed rolls, movers, traps (dormant hazards), triggers, `resolve()`), `tests/editing/` (effect grammar round trips, script interpreter, formatter), `tests/db/` (editing and game state against a real temp database).
-- Known gaps are `{ todo: "…" }` tests (they run, report, and don't fail the suite): fix the code, then drop the todo.
+- Every test passes or is skipped. A known gap is a `{ skip: "why" }` test with a row in BACKLOG.md: fix the code, then drop the skip. (Until 2026-12-31 these were `{ todo }`, which print as failures.)
 - New rules: add a scenario to the matching `tests/round/*.test.ts` alongside the change.
 - Never chain the commit after the checks with `;` (a broken commit slipped through once that way). The test step must fail the chain on a failing test: turbo exits non-zero when a package's tests fail; a bare grep of summary lines succeeds either way (a failing test was committed that way on 2026-11-25). Tests mustn't depend on dice rolls coming out high or low. Client components may only import client-safe `lib/` modules: anything that reaches `lib/db/` (the database) puts better-sqlite3 in the browser bundle ("Can't resolve 'fs'"); type-only imports are fine.
 - Smoke-testing pages: run `next dev` against a copy of the database (`DATA_DIR=<copy>`) with a `sessions` row for the GM and cookie `session=<token>`; server and requests in one shell call (the VM kills background processes between calls).

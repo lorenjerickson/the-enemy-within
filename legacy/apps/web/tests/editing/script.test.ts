@@ -67,7 +67,7 @@ test("IF / THEN / ELSE, one line and as blocks", () => {
   assert.equal(w.run("game.players.annis.tags.has('proud')"), true);
 });
 
-test("a ternary's branches can assign", { todo: "\"a ? x = 1 : x = 2\" fails with 'can only assign to a property' (the ternary is an expression; docs only show a method call in it)" }, () => {
+test("a ternary's branches can assign", { skip: "\"a ? x = 1 : x = 2\" fails with 'can only assign to a property' (the ternary is an expression; docs only show a method call in it)" }, () => {
   const w = world();
   w.run("game.players.annis.attributes.might > 20 ? game.vars.t = 1 : game.vars.t = 2");
   assert.equal(w.vars.t, 2);
