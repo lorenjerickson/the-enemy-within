@@ -8,7 +8,7 @@ import { Button, Field, Icon, Input, Select } from "@wanderlust/ui";
 import { addGrant, addPart, placeFind, saveHeld, takeOff } from "../app/holds-actions";
 import { valuesFrom } from "../lib/held";
 import type { Spot } from "../lib/level-board";
-import { calledFind, FIRST_TO, GOES_TO, GRANT_NAMES, GRANTS, type Granted, SORT_NAMES, SORTS, type Find, type FindKind, type Finds, type ItemOffer, type Sort } from "../lib/level-finds";
+import { calledFind, FIRST_TO, GOES_TO, GRANT_NAMES, GRANTS, type Granted, SORT_NAMES, SORTS, type Find, type FindKind, type Finds, ITEM_WHEN, type ItemOffer, type Reveal, revealedBy, SHOWN_TO, type Sort } from "../lib/level-finds";
 import { changedSince, idsIn } from "../lib/level-tokens";
 import { Described } from "./Described";
 import type { Media } from "./HeldControl";
@@ -213,17 +213,19 @@ export function FindMark({ at, sort, name, px, on = false, faint = false }: { at
   );
 }
 
+/** How near reveals one, until the game master says how near. */
+const NEAR = 10;
 /** What's put down next: a new one of a kind, or an item once it's chosen. */
 export type Adding = { sort: Sort; what: FindKind | ItemOffer | null };
 const H3 = "m-0 text-small font-semibold text-fg-secondary";
 
 
 /** The Discoveries layer: what can be put down and what's there, or, one step in, the item to put down or what the chosen one says. */
-export function FindSettings({ finds, sel, pick, adding, add, campaign, level, library, home, fresh, note }: {
-  finds: UseFinds; sel: string | null; pick: (key: string | null) => void; adding: Adding | null; add: (what: Adding | null) => void; campaign: boolean; level: string; library: Media; home: string; /** It was put down just now, so it's named next. */ fresh: string | null; note: string | null;
+export function FindSettings({ finds, sel, pick, adding, add, campaign, level, library, home, unit, fresh, note }: {
+  finds: UseFinds; /** What the map is measured in. */ unit: string; sel: string | null; pick: (key: string | null) => void; adding: Adding | null; add: (what: Adding | null) => void; campaign: boolean; level: string; library: Media; home: string; /** It was put down just now, so it's named next. */ fresh: string | null; note: string | null;
 }) {
   const [asked, setAsked] = useState(""), [clearing, setClearing] = useState(false), chosen = finds.here.find((f) => f.key === sel), says = note && <p role="alert" className="m-0 text-small text-danger">{note}</p>;
-  if (chosen) return <Chosen key={chosen.key} f={chosen} finds={finds} library={library} home={home} back={() => pick(null)} campaign={campaign} fresh={chosen.key === fresh} note={says} />;
+  if (chosen) return <Chosen key={chosen.key} f={chosen} finds={finds} library={library} home={home} back={() => pick(null)} campaign={campaign} unit={unit} fresh={chosen.key === fresh} note={says} />;
   if (adding?.sort === "item") {
     const up = adding.what && "thing" in adding.what ? adding.what : null;
     return <PickItem title="Put an item on the map" from="Discoveries" finds={finds} chosen={up} choose={(o) => add({ sort: "item", what: o })} back={() => add(null)} campaign={campaign} here={level} says={up ? `Click the map to ${up.on ? "move" : "put"} ${up.name} there. Press Esc or go back to cancel.` : "Choose an item, then click the map to put it there."} note={says} />;
@@ -286,13 +288,42 @@ function PickItem({ title, from, finds, chosen, choose, back, campaign, here, sa
   );
 }
 type Its = { f: Find; finds: UseFinds; library: Media; home: string; back: () => void; note: ReactNode };
-/** The one that's chosen, or, one step further in, one of the things a discovery grants or the item it's about to. */
-function Chosen({ f, campaign, fresh, ...its }: Its & { campaign: boolean; fresh: boolean }) {
-  const { finds } = its, [open, setOpen] = useState<string | null>(null), [made, setMade] = useState<string | null>(null), [picking, setPicking] = useState(false), k = finds.kind(f.is)!, inIt = finds.grantsOf(f.key), g = inIt.find((x) => x.key === open), name = finds.called(f), out = () => { setOpen(null); setPicking(false); };
+const TICK = "m-0 mt-0.5 size-4 shrink-0 cursor-pointer accent-amber disabled:cursor-default";
+/** What reveals a discovery, each on by itself, and who it's revealed to. The game master always can. */
+function Reveals({ f, r, finds, unit, from, back, campaign, note }: { f: Find; r: Reveal; finds: UseFinds; unit: string; from: string; back: () => void; campaign: boolean; note: ReactNode }) {
+  const id = useId(), near = f.values[r.within.key], by = f.values[r.by.key], [item, setItem] = useState(by != null), put = (values: Find["values"]) => finds.change(f.key, { ...f.values, ...values }), line = "grid grid-cols-[80px_minmax(0,1fr)] items-center gap-2 text-small text-fg";
+  const way = (name: string, help: string, on: boolean, flip: ((on: boolean) => void) | null, inner?: ReactNode) => (
+    <div className={`rounded-[8px] border ${on && flip ? "border-amber bg-amber-tint/30" : "border-line"}`}>
+      <label className={`flex gap-2.5 px-3 py-2.5 text-small text-fg ${flip ? "cursor-pointer" : ""}`}><input type="checkbox" className={TICK} checked={on} disabled={!flip} onChange={(e) => flip?.(e.target.checked)} /><span>{name}<span className="block text-[12px] leading-4 text-fg-secondary">{help}</span></span></label>
+      {on && inner && <div className="flex flex-col gap-2 pb-3 pl-[38px] pr-3">{inner}</div>}
+    </div>
+  );
+  return (
+    <Step title="When it’s revealed" from={from} back={back}>
+      {note}
+      <p className="m-0 text-[12px] leading-4 text-fg-secondary">The first of these to happen reveals it.</p>
+      <div className="flex flex-col gap-2">
+        {way("Proximity", "A character comes near it", near != null, (on) => put({ [r.within.key]: on ? NEAR : null }),
+          <label className="grid grid-cols-[80px_64px_1fr] items-center gap-2 text-small text-fg">Within<Input aria-label={`Within, in ${unit}`} key={String(near)} type="number" min={1} defaultValue={String(near ?? "")} onBlur={(e) => { const n = Number(e.target.value); if (n > 0) { if (n !== near) put({ [r.within.key]: n }); } else e.target.value = String(near ?? ""); }} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} /><span className="text-fg-secondary">{unit} of it</span></label>)}
+        {way("Item", "A character takes or uses an item", item, (on) => { setItem(on); if (!on && by != null) put({ [r.by.key]: null }); },
+          finds.items.length ? <>
+            <label className={line}>Item<Select aria-label="Item" value={String(by ?? "")} onChange={(e) => put({ [r.by.key]: e.target.value || null })}>{by == null && <option value="">Choose an item</option>}{finds.items.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</Select></label>
+            <label className={line}>When<Select aria-label="When" value={String(f.values[r.when.key] ?? r.when.starts ?? "")} onChange={(e) => put({ [r.when.key]: e.target.value })}>{Object.entries(ITEM_WHEN).map(([v, says]) => <option key={v} value={v}>{says}</option>)}</Select></label>
+          </> : <p className="m-0 text-small text-fg-secondary">This {campaign ? "campaign" : "world"} has no items yet.</p>)}
+        {way("GM’s discretion", "You reveal it when the moment is right", true, null)}
+      </div>
+      <Field id={`${id}-to`} label="Revealed to"><Select id={`${id}-to`} value={String(f.values[r.audience.key] ?? r.audience.starts ?? "")} onChange={(e) => put({ [r.audience.key]: e.target.value })}>{Object.entries(SHOWN_TO).map(([v, says]) => <option key={v} value={v}>{says}</option>)}</Select></Field>
+    </Step>
+  );
+}
+/** The one that's chosen, or, one step further in, when it's revealed, one of the things a discovery grants or the item it's about to. */
+function Chosen({ f, campaign, fresh, unit, ...its }: Its & { campaign: boolean; fresh: boolean; unit: string }) {
+  const { finds } = its, [seen, setSeen] = useState(false), [open, setOpen] = useState<string | null>(null), [made, setMade] = useState<string | null>(null), [picking, setPicking] = useState(false), [when, setWhen] = useState(false), k = finds.kind(f.is)!, inIt = finds.grantsOf(f.key), g = inIt.find((x) => x.key === open), name = finds.called(f), out = () => { setOpen(null); setPicking(false); };
   const add = (what: FindKind | ItemOffer) => { const key = finds.grant(f.key, what); setPicking(false); setMade(key); setOpen(key); };
   if (g) return <One key={g.key} f={g} k={finds.kind(g.is)!} {...its} from={name} back={out} fresh={g.key === made} />;
   if (picking) return <PickItem title="Grant an item" from={name} finds={finds} chosen={null} choose={add} back={out} campaign={campaign} here={f.thing?.id ?? ""} says="Choose the item this discovery grants." note={its.note} />;
-  return <One f={f} k={k} {...its} fresh={fresh && !made}>{k.grants && <Grants kinds={finds.kinds.filter((x) => k.grants!.of.includes(x.is))} targets={!!k.grants.targets.length} here={inIt} finds={finds} open={setOpen} add={(x) => (x.sort === "item" ? setPicking(true) : add(x))} />}</One>;
+  if (when && k.reveal) return <Reveals f={f} r={k.reveal} finds={finds} unit={unit} from={name} back={() => { setWhen(false); setSeen(true); }} campaign={campaign} note={its.note} />;
+  return <One f={f} k={k} {...its} fresh={fresh && !made && !seen} reveal={k.reveal ? () => setWhen(true) : undefined}>{k.grants && <Grants kinds={finds.kinds.filter((x) => k.grants!.of.includes(x.is))} targets={!!k.grants.targets.length} here={inIt} finds={finds} open={setOpen} add={(x) => (x.sort === "item" ? setPicking(true) : add(x))} />}</One>;
 }
 /** What a discovery grants, one on a line, and what it could grant besides. */
 function Grants({ kinds, targets, here, finds, open, add }: { kinds: FindKind[]; targets: boolean; here: Find[]; finds: UseFinds; open: (key: string) => void; add: (k: FindKind) => void }) {
@@ -347,7 +378,7 @@ function Modifies({ f, finds, type, value, library, set }: { f: Find; finds: Use
 }
 
 /** What one of them is and what's said about it, each saved as it's changed; and who it goes to, when a discovery grants it. */
-function One({ f, k, finds, library, home, from, back, fresh, note, children }: Its & { k: FindKind; from?: string; fresh: boolean; children?: ReactNode }) {
+function One({ f, k, finds, library, home, from, back, fresh, note, reveal, children }: Its & { k: FindKind; from?: string; fresh: boolean; /** Opens when it's revealed. */ reveal?: () => void; children?: ReactNode }) {
   const id = useId(), { named, value, type, veracity, words } = k, set = (b: HeldBlank, s: string) => finds.change(f.key, { ...f.values, ...valuesFrom([b], { [b.key]: s }) }), hint = `${id}-hint`, found = k.sort === "discovery", to = f.to && f.to in GOES_TO ? f.to : "";
   const pick = (b: HeldBlank, at: string, hint?: string) => <Select id={at} aria-describedby={hint} value={String(f.values[b.key] ?? "")} onChange={(e) => set(b, e.target.value)}><option value="">—</option>{b.choices.map((c) => <option key={c} value={c}>{nice(asWords(c))}</option>)}</Select>;
   const choice = (b: HeldBlank) => <Field id={`${id}-${b.key}`} label={nice(asWords(b.label))}>{pick(b, `${id}-${b.key}`)}</Field>;
@@ -364,6 +395,7 @@ function One({ f, k, finds, library, home, from, back, fresh, note, children }: 
         {found && <span id={hint} className="-mt-0.5 text-[12px] leading-4 text-fg-muted">Players see it once it’s revealed.</span>}
         <Input id={id} autoFocus={fresh && k.sort !== "item"} aria-describedby={found ? hint : undefined} maxLength={120} value={String(f.values[named] ?? "")} onChange={(e) => finds.change(f.key, { ...f.values, [named]: e.target.value || null }, true)} />
       </div>}
+      {reveal && k.reveal && <button type="button" onClick={reveal} className="-mt-1 flex w-full cursor-pointer items-center gap-2 rounded-[6px] border border-line bg-surface-2 px-2.5 py-1 text-left text-small text-fg hover:border-line-strong"><span className="w-[74px] shrink-0 text-fg-secondary">Revealed</span><span className="min-w-0 flex-1">{revealedBy(k.reveal, f.values).by}<span className="block text-[12px] leading-4 text-fg-secondary">{revealedBy(k.reveal, f.values).to}</span></span><Icon name="back" className="size-3.5 shrink-0 rotate-180 text-fg-secondary" /></button>}
       {veracity && <div className="flex flex-col gap-1">
         <label htmlFor={`${id}-true`} className="text-small text-fg-secondary">{nice(asWords(veracity.label))}</label>
         <span id={`${id}-true-hint`} className="-mt-0.5 text-[12px] leading-4 text-fg-muted">Known only by the GM</span>

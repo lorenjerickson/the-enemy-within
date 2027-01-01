@@ -233,7 +233,7 @@ const says: Record<NonNullable<Blank["type"]>, string> = { number: "a number", t
 /** Why a field can't have this, if it can't. */
 function problemOf(b: Blank, v: unknown): string | undefined {
   if (v == null) return undefined;
-  if (b.place === "scale" && typeof v === "number" && v <= 0) return `${b.label} has to be more than 0.`;
+  if ((b.place === "scale" || b.find === "within") && typeof v === "number" && v <= 0) return `${b.label} has to be more than 0.`;
   if (!b.type) return `${b.label} can't be filled in here yet.`;
   if (b.type === "position") return isSpot(v) ? undefined : `${b.label} has to be ${says.position}.`;
   if (b.type === "line") { const bad = lineProblem(v); return bad && `${b.label} ${bad}.`; }
@@ -336,8 +336,8 @@ export function ownEntities(bundle: object): WorldList["can"] {
   const b = bundle as System, app = appsOwn(b);
   return Object.entries(b.kinds ?? {}).filter(([id, k]) => k.drawn && !app.has(id)).map(([id, k]) => canBe(bundle, id, k.name));
 }
-/** Whether a field only says which one: a level is where it is, whatever leads to it or starts on it. */
-export const pointsAt = (b: { leads?: LeadsField; party?: PartyField }): boolean => b.party === "level" || b.leads === "from" || b.leads === "to";
+/** Whether a field only says which one: a level is where it is, whatever leads to it or starts on it, and so is an item that reveals a discovery. */
+export const pointsAt = (b: { leads?: LeadsField; party?: PartyField; find?: FindField }): boolean => b.find === "by" || b.party === "level" || b.leads === "from" || b.leads === "to";
 /** What's picked in the fields that have what's in them, and don't only say which one. */
 export const hasIn = (bundle: object, entity: string, values: Record<string, unknown>): Pick[] => { const points = new Set(blanksOf(bundle, entity).filter(pointsAt).map((b) => b.key)); return picksIn(bundle, entity, values).filter((p) => !points.has(p.key)); };
 /** Campaign's own fields as they're kept: an area that was drawn on another level than the party starts on now isn't. */

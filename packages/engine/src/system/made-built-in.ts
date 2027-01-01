@@ -10,7 +10,8 @@ export type PartyField = "level" | "area";
 /** What a creature has its token in, and on a token where it is and its picture; and on a character, who controls it. On World, those that copies are made from. */
 export type TokenField = "token" | "position" | "art" | "control" | "from";
 /** On a placement what's there and where; on that, what's said about it, how much it is and of what; on what's said, who it's for. On a discovery what it grants, on a grant what that is, who it goes to and, for a modifier, which of theirs it's attached to; on what's granted, its title and how true it is. On World, the items that copies are made from. */
-export type FindField = "thing" | "position" | "description" | "public" | "private" | "revealed" | "value" | "type" | "from" | "grants" | "granted" | "recipient" | "target" | "title" | "veracity";
+/* On a discovery: how near, or what item, reveals it, when that item does, and to whom. */
+export type FindField = "thing" | "position" | "description" | "public" | "private" | "revealed" | "value" | "type" | "from" | "grants" | "granted" | "recipient" | "target" | "title" | "veracity" | "within" | "by" | "when" | "audience";
 export type Type = { kind: string; id?: string; name?: string; key?: string; value?: unknown; of?: unknown };
 export type Row = { id: string; group: string; name: string; type: string; fieldType?: Type; app?: true; ref?: string; comes?: string; opens?: true; stopsArea?: true; light?: LightField; effect?: EffectField; leads?: LeadsField; ground?: true; cast?: true; party?: PartyField; token?: TokenField; find?: FindField; /** Another field it was once drawn beside, that's this one now. */ was?: string };
 export type Card = { id: string; name: string; kind: string; app?: string; kindOf?: string; template?: boolean; list?: string; values?: Record<string, unknown>; position: { x: number; y: number }; rows: Row[] };

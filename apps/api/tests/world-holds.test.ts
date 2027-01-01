@@ -698,7 +698,7 @@ test("something to find is put on a level all at once: an item as a copy with a 
     assert.deepEqual([a, b].map((r) => [r.thing.name, r.thing.source.id, r.placement.values.thing === r.thing.id, r.placement.values.position, r.parts.map((p: any) => [p.id === words.id, p.id === r.thing.values.description, p.values.public])]), [["Shortsword", sword.id, true, { x: 1, y: 5 }, [[false, true, "A plain blade."]]], ["Shortsword 2", sword.id, true, { x: 2, y: 5 }, [[false, true, "A plain blade."]]]]);
     // The others are made there.
     const c = await put({ is: id("discovery") }, 3), l = await put({ is: id("loot") }, 4);
-    assert.deepEqual([c, l].map((r) => [r.thing.in, r.thing.values, r.parts]), [["*", { name: null, description: null, grants: null }, []], ["*", { value: null, type: null, description: null }, []]]);
+    assert.deepEqual([c, l].map((r) => [r.thing.in, r.thing.values, r.parts]), [["*", { name: null, description: null, grants: null, revealedWithin: null, revealedBy: null, revealedWhen: "taken", revealedTo: "party" }, []], ["*", { value: null, type: null, description: null }, []]]);
     const kinds = (await ok("/holds/loose")).can, blank = (is: string) => kinds.find((k: any) => k.id === id(is));
     assert.deepEqual([blank("loot").blanks.map((x: any) => [x.key, x.find, x.choices]), ["item", "loot", "discovery", "placement"].map((is) => blank(is).find)], [[["value", "value", []], ["type", "type", ["copper", "silver", "gold"]], ["description", "description", []]], ["item", "loot", "discovery", undefined]]);
     assert.deepEqual((await all()).get(inn.id).values.placements, [a, b, c, l].map((r) => r.placement.id));
@@ -814,5 +814,30 @@ test("a modifier is for something a character has: Modifier Type is every entity
     assert.deepEqual((await s.t.call(at + "/loose", s.gm)).body.can.find((k: any) => k.id === card("grant").id).blanks.find((b: any) => b.find === "target").targets, [{ type: "attribute", which: [{ value: "attributes/strength", label: "Strength" }, { value: "attributes/dexterity", label: "Dexterity" }], later: false }, { type: "weapon", which: [], later: true }]);
     const put = (target: string) => s.t.call(`${at}/${g.grant.id}`, s.gm, { method: "PATCH", json: { values: { ...g.grant.values, target } }, ifMatch: g.grant.revision });
     assert.deepEqual([(await put("attributes/luck")).status, (await put("attributes/strength")).body.values?.target], [400, "attributes/strength"]);
+  } finally { await s.t.app.close(); }
+});
+
+test("what reveals a discovery is on it: how near, which item, which is only said and never copied, when, and who to", async () => {
+  const s = await start();
+  try {
+    const d = withBuiltIns(diagram([entity("relic", "Item", [text("r-name", "name")])])) as any, card = (app: string) => d.cards.find((c: any) => c.app === app);
+    assert.deepEqual(["itemUse", "audience"].map((is) => card(is).rows.map((r: any) => [r.name, r.app])), [[["taken", true], ["used", true]], [["discoverer", true], ["visible range", true], ["party", true], ["anyone", true]]]);
+    assert.equal(JSON.stringify(withBuiltIns(d)), JSON.stringify(d), "and it's the same the next time");
+    card("world").rows.push({ id: "w-l", group: "Relationships", name: "levels", ref: card("level").id, type: "Level[]" }); card("level").rows.push(text("v-name", "name"));
+    await s.draw(d);
+    const at = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id + "/holds", post = async (path: string, json: object) => { const r = await s.t.call(at + path, s.gm, { method: "POST", json }); assert.equal(r.status, 201, JSON.stringify(r.body)); return r.body; };
+    const bank = await post("", { in: "levels", is: card("level").id, values: { name: "Riverbank" } }), bell = await post("", { in: "items", is: "relic", values: { name: "River bell" } });
+    const found = (await post(`/${bank.id}/placements`, { is: card("discovery").id, at: { x: 1, y: 1 } })).thing, keys = Object.fromEntries((await s.t.call(at + "/loose", s.gm)).body.can.find((k: any) => k.id === found.is).blanks.filter((b: any) => ["within", "by", "when", "audience"].includes(b.find)).map((b: any) => [b.find, b.key]));
+    assert.deepEqual([found.values[keys.within!], found.values[keys.by!], found.values[keys.when!], found.values[keys.audience!]], [null, null, "taken", "party"]);
+    const save = async (values: object, revision: number) => s.t.call(`${at}/${found.id}`, s.gm, { method: "PATCH", json: { values: { ...found.values, ...values } }, ifMatch: revision });
+    assert.deepEqual([(await save({ [keys.within!]: 0 }, found.revision)).status, (await save({ [keys.audience!]: "nobody" }, found.revision)).status], [400, 400]);
+    const now = (await save({ [keys.within!]: 10, [keys.by!]: bell.id, [keys.when!]: "used", [keys.audience!]: "visible range" }, found.revision)).body;
+    assert.deepEqual([now.values[keys.within!], now.values[keys.by!], now.values[keys.when!], now.values[keys.audience!]], [10, bell.id, "used", "visible range"]);
+    // The bell goes with neither: the discovery's removed and it stays, and it can be removed while one says it.
+    const again = (await post(`/${bank.id}/placements`, { is: card("discovery").id, at: { x: 2, y: 2 } })), other = (await s.t.call(`${at}/${again.thing.id}`, s.gm, { method: "PATCH", json: { values: { ...again.thing.values, [keys.by!]: bell.id } }, ifMatch: again.thing.revision })).body;
+    const items = async () => (await s.t.call(at, s.gm)).body.find((l: any) => l.key === "items").things.map((t: any) => t.name);
+    assert.ok((await s.t.call(`${at}/${now.id}`, s.gm, { method: "DELETE", ifMatch: now.revision })).status < 300); assert.deepEqual(await items(), ["River bell"]);
+    const gone = await s.t.call(`${at}/${bell.id}`, s.gm, { method: "DELETE", ifMatch: bell.revision }); assert.ok(gone.status < 300, JSON.stringify(gone.body));
+    assert.equal((await s.t.call(at + "/loose", s.gm)).body.things?.find((t: any) => t.id === other.id)?.values[keys.by!] ?? null, null);
   } finally { await s.t.app.close(); }
 });

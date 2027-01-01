@@ -6,17 +6,22 @@
  * A discovery grants things when it's revealed: a Grant says what, one of some Knowledge, an Item, a Modifier, an Objective
  * or some Loot, and who receives it. It starts as the default, for where that's implied, like an item that grants an action
  * to whoever equips it; a discovery says who (Loren, 2026-12-31).
+ * A discovery is revealed by a finite set of things, the first of them to happen: a character within so far of it, or one that
+ * takes or uses an item; and whenever the game master says, which is always so and isn't kept. It says who it's revealed to.
  */
-import { type Card, holdsOne, maker, plainType, type Row } from "./made-built-in.ts";
+import { type Card, type FindField, holdsOne, maker, plainType, type Row } from "./made-built-in.ts";
 
-export type Found = "placement" | "item" | "loot" | "discovery" | "disclosedDescription" | "lootType" | "grant" | "knowledge" | "objective" | "modifier" | "recipient" | "veracityType" | "modifierType";
-export const FOUND_NAMES: Record<Found, string> = { placement: "Placement", item: "Item", loot: "Loot", discovery: "Discovery", disclosedDescription: "Disclosed Description", lootType: "Loot Type", grant: "Grant", knowledge: "Knowledge", objective: "Objective", modifier: "Modifier", recipient: "Recipient", veracityType: "Veracity Type", modifierType: "Modifier Type" };
+export type Found = "placement" | "item" | "loot" | "discovery" | "disclosedDescription" | "lootType" | "grant" | "knowledge" | "objective" | "modifier" | "recipient" | "veracityType" | "modifierType" | "itemUse" | "audience";
+export const FOUND_NAMES: Record<Found, string> = { placement: "Placement", item: "Item", loot: "Loot", discovery: "Discovery", disclosedDescription: "Disclosed Description", lootType: "Loot Type", grant: "Grant", knowledge: "Knowledge", objective: "Objective", modifier: "Modifier", recipient: "Recipient", veracityType: "Veracity Type", modifierType: "Modifier Type", itemUse: "Item Use", audience: "Audience" };
 /** What can be put on a level to be found, and what else a discovery can grant. */
 export const FIND_KINDS = ["item", "loot", "discovery", "knowledge", "objective", "modifier"] as const;
 export type FindKind = (typeof FIND_KINDS)[number];
 
 /** Who a discovery's grant can go to, as it's kept; and what one is when who gets it is implied. How true some knowledge is, is only ever the GM's to see: players find that out in play. */
 export const RECIPIENTS = ["discoverer", "everyone revealed to", "party"] as const, IMPLIED = "default";
+
+/** What can happen to an item that reveals a discovery, and who a discovery can be revealed to, each as it's kept (Loren, 2026-12-31). */
+export const ITEM_USES = ["taken", "used"] as const, AUDIENCES = ["discoverer", "visible range", "party", "anyone"] as const;
 
 /** What can be modified: every entity that has modifiers, which are attached to what they modify, by what Modifier Type calls it (Loren, 2026-12-31). */
 export function modifiable(cards: { id: string; name: string; kind: string; rows?: { group: string; type?: string; ref?: string; fieldType?: { kind: string; of?: unknown } }[] }[], modifier: string): { id: string; called: string }[] {
@@ -68,11 +73,20 @@ export function putFinds(cards: Card[], world: Card, level: Card, ...how: [at: {
   for (const x of can) { const had = types.rows.find((r) => r.group === "Values" && r.name.trim().toLowerCase() === x.called); if (had) had.app = true; else types.rows.push({ id: `${types.id}-${x.id}`, group: "Values", name: x.called, type: "", app: true }); }
   for (const c of [knowledge, objective]) read(c, { id: "description", name: "description", is: holdsOne(words), marks: { find: "description" } });
   either(grant, "granted", [knowledge, item, modifier, objective, loot]);
-  for (const name of [IMPLIED, ...RECIPIENTS]) { const had = who.rows.find((r) => r.name.trim().toLowerCase() === name); if (had) had.app = true; else who.rows.push({ id: `${who.id}-${name.split(" ")[0]}`, group: "Values", name, type: "", app: true }); }
-  read(grant, { id: "recipient", name: "recipient", is: { type: who.name, fieldType: { kind: "enum", id: who.id } }, marks: { find: "recipient" }, starts: { "": who.rows.find((r) => r.name.trim().toLowerCase() === IMPLIED)!.id } });
+  // One the engine knows each value of, which starts as one of them.
+  const known = (c: Card, field: { id: string; name: string; find: FindField }, kinds: Card, values: readonly string[], starts: string) => {
+    for (const name of values) { const had = kinds.rows.find((r) => r.name.trim().toLowerCase() === name); if (had) had.app = true; else kinds.rows.push({ id: `${kinds.id}-${name.split(" ")[0]}`, group: "Values", name, type: "", app: true }); }
+    read(c, { id: field.id, name: field.name, is: { type: kinds.name, fieldType: { kind: "enum", id: kinds.id } }, marks: { find: field.find }, starts: { "": kinds.rows.find((r) => r.name.trim().toLowerCase() === starts)!.id } });
+  };
+  known(grant, { id: "recipient", name: "recipient", find: "recipient" }, who, [IMPLIED, ...RECIPIENTS], IMPLIED);
   read(grant, { id: "target", name: "target", is: plainType("Text"), marks: { find: "target" } });
   // A list of grants the designer drew on Discovery is the one it has.
   const ofGrant = (r: Row) => ["Fields", "Attributes", "Relationships"].includes(r.group) && (r.fieldType ? r.fieldType.kind === "list" && (r.fieldType.of as { id?: string } | undefined)?.id === grant.id : r.ref === grant.id && r.type.endsWith("[]")), drawn = discovery.rows.some((r) => r.app && r.find === "grants") ? undefined : discovery.rows.find(ofGrant);
   if (drawn) Object.assign(drawn, { type: "List of " + grant.name, fieldType: { kind: "list", of: { kind: "entity", id: grant.id } }, find: "grants", app: true });
   list(discovery, "grants", grant, { find: "grants" });
+  // What reveals one, and to whom. The item is only said which: it's wherever it is, and any copy of it is that item.
+  read(discovery, { id: "within", name: "revealed within", is: plainType("Number"), marks: { find: "within" } });
+  read(discovery, { id: "by", name: "revealed by", is: holdsOne(item), marks: { find: "by" } });
+  known(discovery, { id: "when", name: "revealed when", find: "when" }, one("itemUse", { kind: "enum" }), ITEM_USES, "taken");
+  known(discovery, { id: "audience", name: "revealed to", find: "audience" }, one("audience", { kind: "enum" }), AUDIENCES, "party");
 }

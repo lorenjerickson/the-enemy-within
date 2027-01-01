@@ -1,5 +1,5 @@
 import { byName, type HeldBlank, type HeldList, type HeldThing } from "@wanderlust/contracts";
-import { RECIPIENTS } from "@wanderlust/engine/system/finds-built-in";
+import { AUDIENCES, ITEM_USES, RECIPIENTS } from "@wanderlust/engine/system/finds-built-in";
 import { asWords, nice } from "@wanderlust/engine/system/phrases";
 import { nameIn } from "./held";
 import type { Spot } from "./level-board";
@@ -21,11 +21,22 @@ const [FINDER, EVERYONE, PARTY] = RECIPIENTS;
 /** Who a grant can go to, and who each goes to until the GM says otherwise. */
 export const GOES_TO: Record<string, string> = { [FINDER]: "The discoverer", [EVERYONE]: "Everyone it’s revealed to", [PARTY]: "The party" };
 export const FIRST_TO: Record<Granted, string> = { knowledge: EVERYONE, item: FINDER, modifier: FINDER, objective: PARTY, loot: FINDER };
+const [TAKEN, USED] = ITEM_USES, [ONE, IN_SIGHT, ALL, ANYONE] = AUDIENCES;
+/** What can happen to an item that reveals a discovery, and who it can be revealed to. */
+export const ITEM_WHEN: Record<string, string> = { [TAKEN]: "It’s taken", [USED]: "It’s used" };
+export const SHOWN_TO: Record<string, string> = { [ONE]: "Only the discoverer", [IN_SIGHT]: "Those within visible range", [ALL]: "The party", [ANYONE]: "Anyone" };
+/** A discovery's fields for what reveals it, and for whom. The game master always can, so nothing says so. */
+export type Reveal = Record<"within" | "by" | "when" | "audience", HeldBlank>;
+/** What reveals it besides the game master, and who to, in a few words. */
+export function revealedBy(r: Reveal, values: HeldThing["values"]): { by: string; to: string } {
+  const ways = [...(values[r.within.key] != null ? ["Proximity"] : []), ...(values[r.by.key] != null ? ["Item"] : [])], to = SHOWN_TO[String(values[r.audience.key] ?? r.audience.starts)];
+  return { by: ways.join(", ") || "GM’s discretion", to: to ? `To ${to[0]!.toLowerCase()}${to.slice(1)}` : "" };
+}
 /** What's said about something, and for whom each of it is. */
 export type Words = { /** Its field for that. */ key: string; label: string; is: string; parts: Part[] };
 export type Part = { key: string; label: string; find?: HeldBlank["find"] };
 /** What can be put there, or be granted: what it is, and which of its fields the layer changes. `named` is its name or its title. `more`: it has others. */
-export type FindKind = { is: string; sort: Sort | Granted; placed: boolean; name: string; blanks: HeldBlank[]; named: string | null; value: HeldBlank | null; type: HeldBlank | null; veracity: HeldBlank | null; words: Words | null; /** On a discovery: its field for what it grants, which of a grant's says who it goes to and which says what a modifier's attached to, what it can grant, and what a modifier can change. */ grants: { key: string; to: string; target: string | null; of: string[]; targets: NonNullable<HeldBlank["targets"]> } | null; more: boolean };
+export type FindKind = { is: string; sort: Sort | Granted; placed: boolean; name: string; blanks: HeldBlank[]; named: string | null; value: HeldBlank | null; type: HeldBlank | null; veracity: HeldBlank | null; words: Words | null; /** On a discovery: its field for what it grants, which of a grant's says who it goes to and which says what a modifier's attached to, what it can grant, and what a modifier can change. */ grants: { key: string; to: string; target: string | null; of: string[]; targets: NonNullable<HeldBlank["targets"]> } | null; reveal: Reveal | null; more: boolean };
 /** Something there: `key` stays the same while it's being saved, `placement`, `thing` and `words` are as they were last saved, and the rest as it is now. What a discovery grants is `in` it, and goes `to` someone: `placement` is its grant, and it's nowhere. */
 export type Find = { key: string; is: string; placement: HeldThing | null; thing: HeldThing | null; words: HeldThing | null; values: HeldThing["values"]; says: HeldThing["values"]; at: Spot; in?: string; to?: string | null; /** Which of theirs a modifier's attached to. */ target?: string | null };
 /** An item the world has. `on`: the level it's on or the discovery that grants it, when there's only one of it. */
@@ -46,8 +57,8 @@ export function findsOf(lists: HeldList[], can: HeldList["can"], level: HeldThin
   const kinds = sorts.flatMap((sort) => all_.flatMap((is): FindKind[] => {
     const c = of(is);
     if (c?.find !== sort) return [];
-    const by = (find: HeldBlank["find"]) => c.blanks.find((b) => b.find === find) ?? null, d = by("description"), named = (by("title") ?? c.blanks.find((b) => b.key === "name" && b.type === "text" && !b.many && !b.keys))?.key ?? null, words = d?.of[0] ? { key: d.key, label: d.label, is: d.of[0], parts: wordsIn(blanks(d.of[0])) } : null, value = by("value"), type = by("type"), veracity = by("veracity"), gives = grants(is);
-    return [{ is, sort, placed: spot.thing.of.includes(is), name: c.name, blanks: c.blanks, named, value, type, veracity, words, grants: gives && { key: gives.key, to: gives.to, target: gives.target, targets: gives.targets, of: gives.of }, more: c.blanks.some((b) => b.key !== named && b.key !== gives?.key && b !== d && b !== value && b !== type && b !== veracity) }];
+    const by = (find: HeldBlank["find"]) => c.blanks.find((b) => b.find === find) ?? null, d = by("description"), named = (by("title") ?? c.blanks.find((b) => b.key === "name" && b.type === "text" && !b.many && !b.keys))?.key ?? null, words = d?.of[0] ? { key: d.key, label: d.label, is: d.of[0], parts: wordsIn(blanks(d.of[0])) } : null, value = by("value"), type = by("type"), veracity = by("veracity"), gives = grants(is), within = by("within"), item = by("by"), when = by("when"), audience = by("audience"), reveal = within && item && when && audience ? { within, by: item, when, audience } : null;
+    return [{ is, sort, placed: spot.thing.of.includes(is), name: c.name, blanks: c.blanks, named, value, type, veracity, words, grants: gives && { key: gives.key, to: gives.to, target: gives.target, targets: gives.targets, of: gives.of }, reveal, more: c.blanks.some((b) => !(reveal && Object.values(reveal).includes(b)) && b.key !== named && b.key !== gives?.key && b !== d && b !== value && b !== type && b !== veracity) }];
   })), kind = new Map(kinds.map((k) => [k.is, k]));
   const wordsOf = (t: HeldThing) => { const k = kind.get(t.is)!; return (k.words && things.get(String(t.values[k.words.key]))) || null; };
   const those = (l: HeldThing) => spots(l.is).flatMap((s) => idsIn(l.values[s.field]).flatMap((id) => { const p = things.get(id), t = p && things.get(String(p.values[s.thing.key])); return p && t && kind.has(t.is) ? [{ p, t, position: s.position }] : []; }));
