@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { HeldBlank, HeldList } from "@wanderlust/contracts";
+import type { HeldBlank, HeldList, HeldThing } from "@wanderlust/contracts";
 import { boardOf } from "../lib/level-board";
 import { calledFind, findsOf, revealedBy } from "../lib/level-finds";
 
@@ -42,9 +42,16 @@ test("a discovery has what it grants, each with who it goes to, and none of it i
   const called = (v: Record<string, string | number | null>, which?: string) => calledFind(kind("bonus"), v, which);
   assert.deepEqual([called({ value: 2, type: "attribute" }, "Strength"), called({ value: 2, type: "attribute" }), called({ value: -1, type: null }), called({})], ["+2 Strength", "+2 Attribute", "−1", "Modifier"]);
 });
-test("a discovery says what reveals it, and to whom: whenever the game master says, until there's more", () => {
-  const how = [blank("near", "number", { find: "within" }), blank("relic", "pick", { of: ["item"], find: "by" }), blank("once", "choice", { choices: ["taken", "used"], starts: "taken", find: "when" }), blank("whom", "choice", { starts: "party", find: "audience" })];
-  const k = findsOf(lists, can.map((c) => (c.id === "clue" ? { ...c, blanks: [...c.blanks, ...how] } : c)), inn)!.kinds.find((x) => x.is === "clue")!;
-  assert.deepEqual([k.more, findsOf(lists, can, inn)!.kinds[0]!.reveal], [false, null]);
-  assert.deepEqual(([{}, { near: 10 }, { relic: "Sword", near: 10, whom: "visible range" }, { whom: "anyone" }] as Record<string, string | number>[]).map((v) => Object.values(revealedBy(k.reveal!, v))), [["GM’s discretion", "To the party"], ["Proximity", "To the party"], ["Proximity, Item", "To those within visible range"], ["GM’s discretion", "To anyone"]]);
+test("a discovery says what reveals it, and to whom: whenever the game master says, until there's more; and one can be in an item", () => {
+  const how = [blank("sets", "pick", { of: ["snare"], find: "trigger" }), blank("once", "choice", { choices: ["taken", "used"], find: "when" }), blank("whom", "choice", { starts: "party", find: "audience" })];
+  const more = [...can.map((c) => (c.id === "clue" ? { ...c, blanks: [...c.blanks, ...how] } : c.id === "item" ? { ...c, blanks: [...c.blanks, blank("holds", "pick", { many: true, of: ["clue"], find: "discoveries" })] } : c)), { id: "snare", name: "Snare", onMap: false, blanks: [name] }];
+  const k = findsOf(lists, more, inn)!.kinds.find((x) => x.is === "clue")!, says = (values: Record<string, string>, carried: boolean, trigger: boolean) => Object.values(revealedBy(k.reveal!, values, { carried, trigger }));
+  assert.deepEqual([k.more, findsOf(lists, can, inn)!.kinds[0]!.reveal, findsOf(lists, more, inn)!.triggers], [false, null, { snare: [name] }]);
+  assert.deepEqual([says({}, false, false), says({ whom: "visible range" }, false, true), says({ once: "used" }, true, false), says({ whom: "anyone" }, true, false)], [["GM’s discretion", "To the party"], ["Proximity", "To those within visible range"], ["When it’s used", "To the party"], ["GM’s discretion", "To anyone"]]);
+  // What's on the level, with what sets one off and what's in another, each in its own.
+  const things = lists.flatMap((l) => l.things), here = findsOf(lists, more, inn)!.here, clue = here.find((f) => f.is === "clue" && !f.in)!, item = here.find((f) => f.is === "item" && !f.in)!;
+  const loose = (id: string, is: string, values: HeldThing["values"]): HeldThing => ({ id, in: "*", is, what: "", name: "", revision: 1, values, onMaps: [] }), swap = (t: HeldThing) => (t.id === clue.thing!.id ? { ...t, values: { ...t.values, sets: "s1" } } : t.id === item.thing!.id ? { ...t, values: { ...t.values, holds: ["d9"] } } : t);
+  assert.ok(things.length);
+  const all = findsOf([...lists.map((l) => ({ ...l, things: l.things.map(swap) })), { key: "*", label: "", can: [], things: [loose("s1", "snare", { name: "Road" }), loose("d9", "clue", { name: "Ferry", sets: null })] }], more, inn)!.here;
+  assert.deepEqual(all.filter((f) => f.as === "trigger" || f.as === "carried").map((f) => [f.key, f.as, f.in, f.placement]), [["s1", "trigger", clue.key, null], ["d9", "carried", item.key, null]].sort((a, b) => all.findIndex((f) => f.key === a[0]) - all.findIndex((f) => f.key === b[0])));
 });

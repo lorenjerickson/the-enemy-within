@@ -233,7 +233,7 @@ const says: Record<NonNullable<Blank["type"]>, string> = { number: "a number", t
 /** Why a field can't have this, if it can't. */
 function problemOf(b: Blank, v: unknown): string | undefined {
   if (v == null) return undefined;
-  if ((b.place === "scale" || b.find === "within") && typeof v === "number" && v <= 0) return `${b.label} has to be more than 0.`;
+  if (b.place === "scale" && typeof v === "number" && v <= 0) return `${b.label} has to be more than 0.`;
   if (!b.type) return `${b.label} can't be filled in here yet.`;
   if (b.type === "position") return isSpot(v) ? undefined : `${b.label} has to be ${says.position}.`;
   if (b.type === "line") { const bad = lineProblem(v); return bad && `${b.label} ${bad}.`; }
@@ -336,8 +336,8 @@ export function ownEntities(bundle: object): WorldList["can"] {
   const b = bundle as System, app = appsOwn(b);
   return Object.entries(b.kinds ?? {}).filter(([id, k]) => k.drawn && !app.has(id)).map(([id, k]) => canBe(bundle, id, k.name));
 }
-/** Whether a field only says which one: a level is where it is, whatever leads to it or starts on it, and so is an item that reveals a discovery. */
-export const pointsAt = (b: { leads?: LeadsField; party?: PartyField; find?: FindField }): boolean => b.find === "by" || b.party === "level" || b.leads === "from" || b.leads === "to";
+/** Whether a field only says which one: a level is where it is, whatever leads to it or starts on it. */
+export const pointsAt = (b: { leads?: LeadsField; party?: PartyField }): boolean => b.party === "level" || b.leads === "from" || b.leads === "to";
 /** What's picked in the fields that have what's in them, and don't only say which one. */
 export const hasIn = (bundle: object, entity: string, values: Record<string, unknown>): Pick[] => { const points = new Set(blanksOf(bundle, entity).filter(pointsAt).map((b) => b.key)); return picksIn(bundle, entity, values).filter((p) => !points.has(p.key)); };
 /** Campaign's own fields as they're kept: an area that was drawn on another level than the party starts on now isn't. */
@@ -396,14 +396,15 @@ export function cantPick(bundle: object, h: Held, held: Held[]): string | undefi
   const now = [...held.filter((x) => x.id !== h.id), h], thing = resolved(bundle, now).pick(h, alone(bundle, h, now));
   return [...new Set(kept.map((p) => p.key))].flatMap((k) => badField(bundle as never, h.is, k, thing[k]) ?? [])[0];
 }
-/** Why a location can't have these levels, or a level what's placed on it, if it can't: each is only ever at one, and there once. */
+/** Why a location can't have these levels, a level what's placed on it, or an item these discoveries, if it can't: each is only ever at one, and there once. */
 function levelTwice(bundle: object, h: Held, blanks: Blank[], held: Held[]): string | undefined {
-  const own = (x: Held, of = blanksOf(bundle, x.is)) => of.filter((b) => b.place === "levels" || b.place === "placed").flatMap((b) => [x.values[b.key]].flatMap((v) => (v && typeof v === "object" ? Object.values(v) : [v])).filter((v) => typeof v === "string").map((id) => ({ id: id as string, levels: b.place === "levels" })));
+  const discovery = (id: string) => { const x = held.find((y) => y.id === id); return !!x && canBe(bundle, x.is).find === "discovery"; };
+  // A discovery is on a level, by what says it's there, or in an item.
+  const own = (x: Held, of = blanksOf(bundle, x.is)) => of.filter((b) => b.place === "levels" || b.place === "placed" || b.find === "discoveries" || b.find === "thing").flatMap((b) => [x.values[b.key]].flatMap((v) => (v && typeof v === "object" ? Object.values(v) : [v])).filter((v): v is string => typeof v === "string" && (b.find !== "thing" || discovery(v))).map((id) => ({ id, where: b.place === "levels" ? "a level of" : b.find === "discoveries" ? "in" : b.find === "thing" ? null : "on" })));
   const mine = own(h, blanks), called = (id: string) => { const x = held.find((y) => y.id === id); return x ? calledIn(bundle, x) : "That"; };
-  for (const [i, { id, levels }] of mine.entries()) {
+  for (const [i, { id }] of mine.entries()) {
     if (mine.findIndex((x) => x.id === id) !== i) return `${called(id)} is here twice.`;
-    const other = held.find((x) => x.id !== h.id && own(x).some((y) => y.id === id));
-    if (other) return `${called(id)} is already ${levels ? "a level of" : "on"} ${calledIn(bundle, other)}.`;
+    for (const x of held) { const had = x.id !== h.id && own(x).find((y) => y.id === id); if (had) return `${called(id)} is already ${had.where ? `${had.where} ${calledIn(bundle, x)}` : "on a level"}.`; }
   }
   return undefined;
 }

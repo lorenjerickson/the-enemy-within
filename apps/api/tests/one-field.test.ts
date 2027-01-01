@@ -9,7 +9,7 @@ const to = (id: string, name: string, ref: string, type: string) => ({ id, group
 test("a relationship to what the engine has a field for is that field: no token beside a token 2, nor a description", () => {
   const d = withBuiltIns(diagram([entity("words", "Disclosed Description", [text("w", "public")]), entity("tok", "Token", []), entity("relic", "Item", [text("r", "name"), to("r-d", "description", "words", "Disclosed Description")]), entity("beast", "Creature", [text("b", "name"), to("b-t", "token", "tok", "Token")])])) as any;
   const rows = (id: string) => d.cards.find((c: any) => c.id === id).rows.map((r: any) => [r.id, r.name, r.group, r.app ?? null]);
-  assert.deepEqual([rows("beast"), rows("relic")], [[["b", "name", "Fields", null], ["b-t", "token", "Fields", true]], [["r", "name", "Fields", null], ["r-d", "description", "Fields", true]]]);
+  assert.deepEqual([rows("beast"), rows("relic")], [[["b", "name", "Fields", null], ["b-t", "token", "Fields", true]], [["r", "name", "Fields", null], ["r-d", "description", "Fields", true], ["app-item-discoveries", "discoveries", "Fields", true]]]);
 });
 
 test("two fields that were put beside each other are one again, and what the world had in either is in it", async () => {
@@ -18,7 +18,7 @@ test("two fields that were put beside each other are one again, and what the wor
     // The engine's was put beside the designer's own, because theirs was of something else then.
     const drawn = (is: [string, string]) => diagram([entity("words", "Disclosed Description", []), { ...(entity("notes", "Notes", []) as object), kindOf: "words" } as never, entity("relic", "Item", [text("r", "name"), field("r-d", "description", is[1], { kind: "entity", id: is[0] })])]);
     await s.draw(withBuiltIns(drawn(["notes", "Notes"])));
-    assert.deepEqual(Object.keys(((await s.t.repos.systems.byId((await s.t.call("/me", s.gm)).body.id as never, s.sys.id))!.bundle as any).kinds.relic.fields), ["name", "description", "description2"]);
+    assert.deepEqual(Object.keys(((await s.t.repos.systems.byId((await s.t.call("/me", s.gm)).body.id as never, s.sys.id))!.bundle as any).kinds.relic.fields), ["name", "description", "description2", "discoveries"]);
     const rowOf = s.sys.diagram.cards.find((c: any) => c.id === "relic").rows.find((x: any) => x.name === "description 2").id;
     // What's drawn on theirs still reads it.
     await s.make("condition", "Is noted", [{ id: "what", name: "what", type: "relic" }], [n("d", "read", [{ from: "inputs", port: "what" }], { path: ["description"] }), n("set", "isset", [{ from: "d" }]), n("result", "result", [{ from: "set", port: "is" }])]);

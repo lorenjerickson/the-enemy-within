@@ -82,22 +82,30 @@ export function HazardSettings({ called = "hazard", p, k, triggers, of, kinds, o
   );
 }
 
-/** What sets a hazard off: its own area, drawn on the map, and what the system says about it. */
-function Trigger({ p, k, library, home, unit, open, toggle, tool, draw, change, remove, shapes }: { p: Piece; k: Kind; library: Media; home: string; unit: string; open: boolean; toggle: () => void; tool: Shape | null; draw: (shape: Shape) => void; change: Change; remove: () => void; shapes: readonly (readonly [Shape, string])[] }) {
+type Its = { p: Piece; k: Kind; library: Media; home: string; unit: string; tool: Shape | null; draw: (shape: Shape) => void; change: Change; shapes: readonly (readonly [Shape, string])[] };
+/** What a trigger is set to: its own area, drawn on the map, and what the system says about it. */
+export function TriggerFields({ p, k, library, home, unit, tool, draw, change, shapes }: Its) {
   const name = nameKey(k), area = areaOf(k, p), id = `set-${p.key}`, rest = k.blanks.filter((b) => b.key !== name && plainly(b)), more = k.blanks.some((b) => ![k.line, name].includes(b.key) && !plainly(b)), shape = tool ?? area?.shape;
+  return <>
+    <Name p={p} k={k} id={id} change={change} />
+    <div role="group" aria-label="Its area"><span className="mb-1.5 block text-small text-fg-secondary">Its area</span>
+      <div className="grid grid-cols-4 gap-1.5">{shapes.map(([s, called]) => <button key={s} type="button" aria-pressed={s === shape} onClick={() => draw(s)} className={`flex cursor-pointer flex-col items-center gap-1 rounded-[6px] border px-0 py-1.5 text-[11px] font-semibold text-fg ${s === shape ? "border-amber bg-amber-tint" : "border-line bg-surface-1"}`}><ShapeIcon shape={s} />{called}</button>)}</div>
+      {(tool || !area) && <p className="m-0 mt-1.5 text-small text-fg-secondary">{tool ? "Drag on the map to draw it, or click to put it there." : "Choose a shape, then draw it on the map."}</p>}
+    </div>
+    {area && <div className="grid grid-cols-2 gap-3"><Sizes id={id} area={area} unit={unit} set={(to) => change(p.key, { ...p.values, [k.line]: kept({ ...area, ...to } as Area) }, true)} /></div>}
+    <Rest p={p} k={k} id={id} blanks={rest} library={library} change={change} />
+    {more && p.thing && <Link href={`${home}/things/${p.thing.id}`} className="text-small text-fg-secondary">Its other fields</Link>}
+  </>;
+}
+/** What sets a hazard off, under it: opened, it's what that's set to. */
+function Trigger({ open, toggle, remove, ...its }: Its & { open: boolean; toggle: () => void; remove: () => void }) {
+  const { p, k, unit } = its, name = nameKey(k), area = areaOf(k, p);
   return (
     <div data-trigger={p.key} className="rounded-[6px] border border-line bg-canvas">
       <button type="button" aria-expanded={open} onClick={toggle} className="flex h-9 w-full cursor-pointer items-center gap-2 border-0 bg-transparent px-2.5 text-left text-small text-fg"><span className="min-w-0 flex-1 truncate">{(name && String(p.values[name] ?? "").trim()) || "Trigger"}</span><span className="shrink-0 text-fg-secondary">{areaWords(area, (n) => far(n, unit))}</span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className="shrink-0 text-fg-secondary"><path d={open ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"} /></svg></button>
       {open && (
         <div className="flex flex-col gap-3 px-2.5 pb-3 pt-1">
-          <Name p={p} k={k} id={id} change={change} />
-          <div role="group" aria-label="Its area"><span className="mb-1.5 block text-small text-fg-secondary">Its area</span>
-            <div className="grid grid-cols-4 gap-1.5">{shapes.map(([s, called]) => <button key={s} type="button" aria-pressed={s === shape} onClick={() => draw(s)} className={`flex cursor-pointer flex-col items-center gap-1 rounded-[6px] border px-0 py-1.5 text-[11px] font-semibold text-fg ${s === shape ? "border-amber bg-amber-tint" : "border-line bg-surface-1"}`}><ShapeIcon shape={s} />{called}</button>)}</div>
-            {(tool || !area) && <p className="m-0 mt-1.5 text-small text-fg-secondary">{tool ? "Drag on the map to draw it, or click to put it there." : "Choose a shape, then draw it on the map."}</p>}
-          </div>
-          {area && <div className="grid grid-cols-2 gap-3"><Sizes id={id} area={area} unit={unit} set={(to) => change(p.key, { ...p.values, [k.line]: kept({ ...area, ...to } as Area) }, true)} /></div>}
-          <Rest p={p} k={k} id={id} blanks={rest} library={library} change={change} />
-          {more && p.thing && <Link href={`${home}/things/${p.thing.id}`} className="text-small text-fg-secondary">Its other fields</Link>}
+          <TriggerFields {...its} />
           <button type="button" onClick={remove} className="cursor-pointer self-start border-0 bg-transparent p-0 text-small font-semibold text-danger">Remove this trigger</button>
         </div>
       )}
