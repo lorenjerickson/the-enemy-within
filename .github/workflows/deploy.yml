@@ -1,5 +1,6 @@
 # Checks the code, then deploys to Fly.io (Docker image built on Fly's builder) on every push to main.
-# Needs the repository secret FLY_API_TOKEN (see docs/deploying.md).
+# Needs the repository secrets FLY_API_TOKEN (see docs/deploying.md), and DOCKERHUB_USERNAME and DOCKERHUB_TOKEN (a
+# personal access token that can read public repositories).
 name: Deploy
 
 on:
@@ -17,7 +18,10 @@ jobs:
     # The new solution's database tests (packages/db) run against PostgreSQL, as locally (docker-compose.yml).
     services:
       postgres:
-        image: mirror.gcr.io/library/postgres:18 # the official image via Google's mirror: Docker Hub (429) and AWS's (data limit exceeded) both refuse anonymous pulls past their limits
+        image: postgres:18 # from Docker Hub, signed in: it (429) and AWS's mirror (data limit exceeded) refuse anonymous pulls past their limits
+        credentials:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
