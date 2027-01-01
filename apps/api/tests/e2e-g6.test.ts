@@ -55,8 +55,11 @@ test("G6 on PostgreSQL and object storage: upload, view, expiry, another GM refu
     const inCampaign = await t.call(`/worlds/${w}/campaigns/${c.id}/items`, loren, { method: "POST", json: { fields: { ...lamp, image: asset.body.id } } });
     assert.deepEqual([inCampaign.status, inCampaign.body.fields.image], [201, asset.body.id]);
     const worldItem = (await t.call(`/worlds/${w}/items`, loren, { method: "POST", json: { fields: { ...lamp, name: "Old lamp", image: asset.body.id } } })).body;
-    const refused = await t.call(`/worlds/${w}/media/${asset.body.id}`, loren, { method: "DELETE" });
-    assert.deepEqual([refused.status, refused.body.details.usedBy.map((u: { name: string }) => u.name)], [409, ["Old lamp"]]);
+    // It's kept while anything uses it: what a campaign has in its own copy of the world, and then what the world has.
+    const refusedFor = async () => { const r = await t.call(`/worlds/${w}/media/${asset.body.id}`, loren, { method: "DELETE" }); return [r.status, r.body?.details?.usedBy.map((u: { name: string }) => u.name)]; };
+    assert.deepEqual(await refusedFor(), [409, ["Lamp"]]);
+    assert.equal((await t.call(`/worlds/${w}/campaigns/${c.id}/items/${inCampaign.body.id}`, loren, { method: "PATCH", json: { fields: { image: null } }, ifMatch: 1 })).status, 200);
+    assert.deepEqual(await refusedFor(), [409, ["Old lamp"]]);
     await t.call(`/worlds/${w}/items/${worldItem.id}`, loren, { method: "PATCH", json: { fields: { image: null } }, ifMatch: 1 });
     assert.equal((await t.call(`/worlds/${w}/media/${asset.body.id}`, loren, { method: "DELETE" })).status, 204);
     assert.equal(await objects.head(mediaKey(w, asset.body.id)), null, "the object goes with it");
