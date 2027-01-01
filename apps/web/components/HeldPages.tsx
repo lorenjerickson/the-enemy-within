@@ -13,7 +13,10 @@ import { asWords, nice } from "@wanderlust/engine/system/phrases";
 import { crumbsTo, locationsOf, nameOf, pageOf } from "../lib/locations";
 import { areaOf, liveUrl, place, worldMedia } from "../lib/scope";
 import { worldThings } from "../lib/things";
+import { api } from "../lib/api";
+import { blockersOf, effectsOf, isEffects } from "../lib/effects";
 import { HeldEditor } from "./HeldEditor";
+import { WorldEffects } from "./WorldEffects";
 import { LevelBeside } from "./LevelBeside";
 import { isColor } from "../lib/level-background";
 import { LevelMapEditor } from "./LevelMapEditor";
@@ -27,6 +30,16 @@ export async function HeldListPage({ params, searchParams }: { params: Promise<{
   const { w, c, list: key, id } = await params, { q, is, from } = await searchParams, p = await place(w, c);
   const { lists, all } = await worldThings({ worldId: w, campaignId: c ?? null }), list = shown(lists).find((l) => l.key === decodeURIComponent(key));
   if (!list) notFound();
+  if (isEffects(list)) {
+    const [media, its] = await Promise.all([worldMedia(w), (await api()).world(w).media.fromSystem()]), effects = effectsOf(all, (x) => pickedBy(all, x));
+    return (
+      <>
+        <WorldEffects scope={p.scope} here={`${p.base}/holds/${list.key}`} effects={effects} blockers={blockersOf(lists)} system={its.ok ? its.value.system : undefined} first={effects.some((x) => x.id === id?.[0]) ? id![0] : undefined} fresh={id?.[0] === "new"}
+          sounds={[...media.filter((m) => m.kind === "audio"), ...(its.ok ? its.value.sounds : [])].map(({ id, name, url }) => ({ id, name, url }))} />
+        <LiveRefresh url={liveUrl()} scope={p.scope} />
+      </>
+    );
+  }
   const here = `${p.base}/holds/${list.key}`, several = list.can.length > 1, both = !!c && !!list.characters, ours = (t: { in: string }) => t.in === list.key;
   const pick = (label: string, of?: string) => ({ label, href: `${here}?${new URLSearchParams({ ...(q ? { q } : {}), ...(of ? { from: of } : {}) })}`, active: from === of });
   if (!id?.length) return (

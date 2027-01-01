@@ -10,6 +10,7 @@ import { oneOfWords, partsIn } from "@wanderlust/engine/system/maps";
 import { actionEventOf, ofAction, isPiece, goesAs, isEntityField, itemType, lineage, typeUses, heldWays, writeInputs, writeTarget } from "@wanderlust/contracts/diagram";
 import { poisonDraft, type EffectDraft } from "./diagram-actions";
 import { conditionConnection, defineCondition, type Definition } from "./conditions";
+import { effectsIn } from "./effects";
 import { caseProblem, IF_ELSE, typeCases, typeEnums } from "./cases";
 import { editableDiagram, syncProperties } from "./properties";
 import { listWords, ONE_OF_POSITION, PRIMITIVES, setFieldType, syncFieldTypes, valueProblem } from "./field-types";
@@ -422,7 +423,7 @@ export function prune(doc: Diagram) {
   for (const c of doc.cards) {
     for (const r of c.rows) { if (r.inUse && !canBeInUse(r)) delete r.inUse; if (r.grantor && !canBeGrantor(doc, c, r)) delete r.grantor; }
     if (!c.values) continue;
-    const fields = startFields(doc, c);
+    const fields = startsOf(doc, c, true);
     c.values = Object.fromEntries(Object.entries(c.values).filter(([k, v]) => canStart(fields.find((f) => f.key === k), v)));
     if (!Object.keys(c.values).length) delete c.values;
   }
@@ -833,14 +834,16 @@ export type Start = { key: string; name: string; typed?: "enum" | "entity" | "Nu
  * What an entity's fields can start as, its own or what it gets from what it's a kind of. An action's are what it is when
  * it's chosen: what's left open is asked for then, and so is anything it needs from the table (no `typed`).
  */
-export function startFields(doc: Diagram, card: Card): Start[] {
+export const startFields = (doc: Diagram, card: Card): Start[] => startsOf(doc, card, false);
+/** `all`: those the app reads too, which the designer isn't asked about, and everything one could have been started with. */
+function startsOf(doc: Diagram, card: Card, all: boolean): Start[] {
   const line = lineage(doc.cards, card), action = actionEventOf(doc.cards, card);
-  return line.toReversed().flatMap((of) => of.rows.filter((r) => isEntityField(r) && r.name !== "name" && !r.grantor && !r.app).flatMap((r) => {
+  return line.toReversed().flatMap((of) => of.rows.filter((r) => isEntityField(r) && r.name !== "name" && !r.grantor && (all || !r.app)).flatMap((r) => {
     const t = r.fieldType, map = t?.kind === "map" ? t : undefined, is = map ? map.value : t, keys = map && doc.cards.find((c) => c.id === map.key)?.rows;
     // A list starts with things, one after another: there's always room for one more.
     if (is?.kind === "list") {
       if (is.of.kind !== "entity" || action) return [];
-      const of = is.of.id, fits = doc.cards.filter((c) => c.kind === "entity" && lineage(doc.cards, c).some((k) => k.id === of)).map((c) => ({ id: c.id, name: c.name })), words = (v: unknown) => fits.find((x) => x.id === v)?.name ?? "";
+      const of = is.of.id, fits = startsFor(doc, [of], all), words = (v: unknown) => fits.find((x) => x.id === v)?.name ?? "";
       const last = Math.max(0, ...line.flatMap((c) => Object.keys(c.values ?? {})).filter((k) => k.startsWith(r.id + "/")).map((k) => Number(k.slice(r.id.length + 1)) || 0));
       return Array.from({ length: last + 1 }, (_, i) => r.id + "/" + (i + 1)).map((key, i) => { const from = line.slice(1).find((c) => c.values && key in c.values); return { key, name: `${r.name} · ${i + 1}`, typed: "entity" as const, choices: fits, own: card.values?.[key], from: from && `${words(from.values![key])}, from ${from.name}`, words }; });
     }
@@ -854,7 +857,7 @@ export function startFields(doc: Diagram, card: Card): Start[] {
         ...(isShape(chosen) ? sizesOf(chosen).map((k) => { const x = at(k); return { ...x, typed: "Number" as const, name: `${r.name} · ${k}`, from: x.from && `${x.had}, from ${x.from.name}`, words: String }; }) : [])];
     }
     const list = is?.kind === "enum" ? doc.cards.find((c) => c.id === is.id)?.rows : undefined, holds = is?.kind === "entity" ? [is.id] : is?.kind === "oneOf" ? is.of : [];
-    const choices = list ?? (holds.length && !action ? doc.cards.filter((c) => c.kind === "entity" && lineage(doc.cards, c).some((k) => holds.includes(k.id))) : undefined);
+    const choices = list ?? (holds.length && !action ? startsFor(doc, holds, all) : undefined);
     const typed = list ? "enum" as const : holds.length ? (action ? undefined : "entity" as const) : (["Number", "Text", "Boolean", "Dice formula", "Color"] as const).find((x) => x === (is?.kind === "primitive" ? is.name : r.type));
     if (!typed && !action) return [];
     const words = (v: unknown) => (v === true ? "Yes" : v === false ? "No" : choices ? choices.find((x) => x.id === v)?.name ?? "" : String(v));
@@ -864,6 +867,11 @@ export function startFields(doc: Diagram, card: Card): Start[] {
     });
   }));
 }
+/** What a field of one of these can start with: a new one of an entity, or the very effect when it's one the system has. */
+function startsFor(doc: Diagram, of: string[], all: boolean): { id: string; name: string }[] {
+  const is = (c: Card) => lineage(doc.cards, c).some((k) => of.includes(k.id)), shown = (c: Card) => c.app === "effect" || c.app === "audioEffect" || c.app === "visualEffect", effects = effectsIn(doc).filter((x) => { const t = doc.library!.things.find((t) => t.id === x.id), c = doc.cards.find((c) => c.id === t?.is); return !!c && is(c); });
+  return [...doc.cards.filter((c) => c.kind === "entity" && is(c) && (all || !shown(c))), ...effects.sort((a, b) => a.name.localeCompare(b.name))].map(({ id, name }) => ({ id, name }));
+}
 /** Whether a value is still one its field can start as. */
 const canStart = (f: Start | undefined, v: unknown) => !!f?.typed && (f.choices ? f.choices.some((c) => c.id === v) : typeof v === (f.typed === "Number" ? "number" : f.typed === "Boolean" ? "boolean" : "string"));
 /** Whether a field holds something that can be in use, so that its actions are for whoever has it. */
@@ -871,8 +879,13 @@ export const canBeInUse = (r: Row) => typeUses(r.fieldType).some((u) => u.kind =
 /** Whether a field of an action can be what granted it. */
 export const canBeGrantor = (doc: Diagram, c: Card, r: Row) => r.group === "Fields" && (r.fieldType?.kind === "entity" || r.fieldType?.kind === "oneOf") && !!actionEventOf(doc.cards, c);
 const isPlainType = (r: Row, name: string) => r.group === "Fields" && r.fieldType?.kind === "primitive" && r.fieldType.name === name;
+const EFFECT_READS: Record<NonNullable<Row["fx"]>, string> = {
+  effects: "The effects each world has, beside the system’s.", name: "What it’s chosen by.", type: "Whether it’s seen or heard.", blocks: "What it stops, at its edge.", blockedBy: "What stops it from reaching further.", media: "The sound it plays.", loops: "Whether it starts again when it ends.", volume: "How loud it is, 0 to 1.", fallOff: "How much it fades toward its edge, 0 to 1.", intensity: "How strong all of it is, 0 to 2.", layers: "What it’s made of. They’re drawn in this order.",
+  shape: "The shape of each.", colors: "Each is one of these.", amount: "How many there are each second, 0 to 300.", life: "How many seconds each lasts.", sizeAtStart: "How big each is at first.", sizeAtEnd: "How big each is at the end.", opacityAtStart: "How solid each is at first, 0 to 1.", opacityAtEnd: "How solid each is at the end, 0 to 1.", speed: "How far each moves in a second.", direction: "Where they go, in degrees: 0 is to the right and 90 is down.", spread: "How far from that direction they go, in degrees.", drag: "How much they slow down, 0 to 1.", spin: "How far each turns in a second, in degrees.", variation: "How much they differ from each other, 0 to 1.", glows: "Whether they add light to what’s under them.", middle: "Whether they start in the middle, not all over.",
+};
 /** What the engine reads one of its own fields for. */
 export function readsFor(c: Card, r: Row): string {
+  if (r.fx) return EFFECT_READS[r.fx];
   const place = placeField(c, r), held = r.fieldType?.kind === "list" && r.fieldType.of.kind === "entity";
   if (place) return { levels: "The engine finds its levels here.", picture: "The engine shows this as the level.", scale: "How far across the picture is. The engine measures by it.", background: "The color around the picture." }[place];
   if (r.light) return { fades: "How fast its light fades, 0 to 24.", color: "The color of its light.", on: "Whether it's lit.", without: "How light it is with no lights on, 0 to 1." }[r.light];

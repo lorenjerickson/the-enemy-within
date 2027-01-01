@@ -10,7 +10,7 @@ if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 const nextConfig: NextConfig = {
   output: "standalone", // a self-contained server for its Docker image (apps/web/Dockerfile, G7)
   outputFileTracingRoot: path.join(__dirname, "../.."),
-  transpilePackages: ["@wanderlust/client", "@wanderlust/contracts", "@wanderlust/engine", "@wanderlust/domain", "@wanderlust/ui"], // the workspace's packages are TypeScript source
+  transpilePackages: ["@wanderlust/client", "@wanderlust/contracts", "@wanderlust/engine", "@wanderlust/domain", "@wanderlust/ui", "@wanderlust/vfx"], // the workspace's packages are TypeScript source
   // Tailwind 4 through its Turbopack loader (U1), as Next's CSS guide and the old app do.
   turbopack: { rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } } },
 };

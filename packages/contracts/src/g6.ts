@@ -89,7 +89,20 @@ export type ChangeMedia = z.infer<typeof ChangeMedia>;
 export const MediaInUse = z.object({ usedBy: z.array(MediaUser) });
 export type MediaInUse = z.infer<typeof MediaInUse>;
 
+/**
+ * The sounds a system comes with, for the effects its designer makes: the designer uploads one the same way, and it's the
+ * system's once the system is saved with it. Every world on the system can hear them.
+ */
+export const SystemSound = z.object({ id: Id, name: z.string(), contentType: z.string(), url: z.url() });
+export type SystemSound = z.infer<typeof SystemSound>;
+export const SystemSounds = z.object({ /** What the system is called. */ system: z.string(), sounds: z.array(SystemSound) });
+export type SystemSounds = z.infer<typeof SystemSounds>;
+
 export const G6_ROUTES = {
+  /** GET: the sounds the world's system comes with. */
+  systemSounds: (w: string) => `/worlds/${w}/media/system`,
+  /** GET: a system's own, for its designer. POST an UploadRequest: a place to upload one. */
+  sounds: (s: string) => `/systems/${s}/sounds`,
   uploads: (w: string) => `/worlds/${w}/media/uploads`,
   media: (w: string) => `/worlds/${w}/media`,
   generate: (w: string) => `/worlds/${w}/media/generate`,

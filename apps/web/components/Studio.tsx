@@ -66,7 +66,10 @@ import { conditionConnection } from "../lib/conditions";
 import { PropertyPicker } from "./PropertyPicker";
 import { choiceFor, editableDiagram, propertyChoices, propertySource } from "../lib/properties";
 import { isMany, relationshipLabel, setRelationshipTarget } from "../lib/relationships";
-import { saveDiagram } from "../app/diagram-actions";
+import { saveDiagram, systemSounds } from "../app/diagram-actions";
+import { addLayerTo, addTo, blockersIn, changeIn, changeLayerIn, dropLayerFrom, effectsIn, playIn, removeFrom, startsWith } from "../lib/effects";
+import { uploadSound } from "../lib/upload";
+import { EffectList, EffectPanel, EffectView, type Keeper, useDesigner } from "./EffectDesigner";
 import { autoSaver, PAUSE } from "../lib/auto-save";
 import { portUnder, blocksOf, handledAbove, handleEvent, stopHandling, subscriptions, grant, addRule, ruleFor, putOnMap, onMapFrom, setTemplate, templateFrom,
   type Card,
@@ -336,7 +339,7 @@ function Block({ data: { card: c, doc, rules, focused, focus, publish, change, s
           </section>
         );
       })}
-      {!rules && c.kind === "entity" && shows("Starts") && <StartValues folded={collapsed.includes(sectionKey(c.id, "Starts"))} fold={() => toggle(sectionKey(c.id, "Starts"))} card={c} doc={doc} editing={editing} edit={(fn) => change(c.id, fn)} />}
+      {!rules && c.kind === "entity" && shows("Starts") && <StartValues open={focus} folded={collapsed.includes(sectionKey(c.id, "Starts"))} fold={() => toggle(sectionKey(c.id, "Starts"))} card={c} doc={doc} editing={editing} edit={(fn) => change(c.id, fn)} />}
     </div>
   );
 }
@@ -523,6 +526,7 @@ function Editor({ system }: { system: SystemView }) {
     }, after);
   }
   function focus(id: string) {
+    if (effects.some((x) => x.id === id)) { setTab(2); return designer.choose(id); }
     const card = doc.cards.find((c) => c.id === id);
     if (card?.rule) setListing(false);
     if (card?.rule || (!rules && card?.kind === "step")) setRules(true);
@@ -819,6 +823,28 @@ function Editor({ system }: { system: SystemView }) {
     } else for (const c of d.cards) c.rows = c.rows.filter((r) => r.id !== link);
     applyEdit(d);
   }
+  // The system's effects, designed beside its entities and its rules: on tab 2, in place of the canvas.
+  const designing = shownTab === 2, now = useRef(doc), effects = useMemo(() => effectsIn(doc), [doc.cards, doc.library]), blockers = useMemo(() => blockersIn(doc), [doc.cards]); // eslint-disable-line react-hooks/exhaustive-deps
+  now.current = doc;
+  const [heard, hear] = useState<Record<string, string>>({});
+  useEffect(() => { if (designing) void systemSounds(system.id).then((all) => hear((had) => ({ ...had, ...Object.fromEntries(all.map((s) => [s.id, s.url])) })), () => undefined); }, [designing, system.id]);
+  const redo = (to: (d: Diagram) => Diagram) => { const was = now.current, next = to(was); if (next === was) return; now.current = next; undo.current = [...undo.current.slice(-39), was]; setDoc(next); };
+  const keeper: Keeper = {
+    add: async (start) => { const id = crypto.randomUUID(); redo((d) => addTo(d, start, id)); return id; },
+    change: (id, p) => redo((d) => changeIn(d, id, p)),
+    addLayer: async (id, l) => { const layer = crypto.randomUUID(); redo((d) => addLayerTo(d, id, l, layer)); return layer; },
+    changeLayer: (_, layer, p) => redo((d) => changeLayerIn(d, layer, p)),
+    dropLayer: (id, layer) => redo((d) => dropLayerFrom(d, id, layer)),
+    cant: (fx) => { const users = startsWith(now.current, fx.id); return users.length ? `${users.join(" and ")} start${users.length > 1 ? "" : "s"} with ${fx.name}, so it can’t be removed. Choose another there first.` : undefined; },
+    remove: async (id) => void redo((d) => removeFrom(d, id)),
+    upload: async (id, file, progress) => {
+      const r = await uploadSound(system.id, file, progress);
+      if (!r.ok) return r.message;
+      hear((had) => ({ ...had, [r.value.id]: URL.createObjectURL(file) }));
+      redo((d) => playIn(d, id, r.value));
+    },
+  };
+  const designer = useDesigner({ effects, blockers, sounds: (doc.library?.media ?? []).map((m) => ({ id: m.id, name: m.name, url: heard[m.id] })), unit: system.measurement.unit, keeper });
   const placeEffect = (def: EffectDraft, point?: { x: number; y: number }) => put((x, y) => effectUse(def, x, y), point);
   const placeDefinition = (kind: Kind, p: Piece, point?: { x: number; y: number }) => put((x, y) => pieceCard(kind, p, x, y), point);
   function put(card: (x: number, y: number) => Card, point?: { x: number; y: number }) {
@@ -897,12 +923,12 @@ function Editor({ system }: { system: SystemView }) {
     </>
   );
   return (
-    <div className="studio">
+    <div className={designing ? "studio fx-wide" : "studio"}>
       {/* A condition or filter has a canvas of its own over all of this, which stays as it was underneath. */}
       <div style={{ display: "contents" }} inert={levels.length > 0}>
       <nav>
         <a href="/systems">Systems</a> / <strong>{system.name}</strong>{ruleName && <> / <span>{ruleName}</span></>}
-        {!levels.length && <><CanvasSearch doc={doc} system={system} go={goTo} />{!rules && <FacetFilter offered={facetsOf(cards)} hidden={hidden} change={hide} />}<OnlyConnected only={only} /></>}
+        {!levels.length && !designing && <><CanvasSearch doc={doc} system={system} go={goTo} />{!rules && <FacetFilter offered={facetsOf(cards)} hidden={hidden} change={hide} />}<OnlyConnected only={only} /></>}
         <span className="sg-status" role="status" title={refused || undefined}>{busy ? "Saving…" : refused ? <><b>Not saved.</b> {refused}</> : dirty ? "Not saved yet" : "Saved"}</span>
         <button
           disabled={!undo.current.length}
@@ -952,10 +978,12 @@ function Editor({ system }: { system: SystemView }) {
             });
           }} />
         </>}
+        <EffectList d={designer} />
         <DiagramOutline nodes={cards.map((c) => ({ id: c.id, ...cardPresentation(c) }))} links={flows} selected={link ? undefined : selected}
           select={(id) => { select(id); choose(""); reveal(graph, canvas.current, id); }} />
       </StudioSidebar>
-      <main ref={canvas}
+      {designing && <main><EffectView d={designer} /></main>}
+      <main ref={canvas} hidden={designing}
         onDragOver={(e) => {
           if (e.dataTransfer.types.some((type) => rules && (type === effectMime || type === ruleMime))) {
             e.preventDefault();
@@ -1052,7 +1080,7 @@ function Editor({ system }: { system: SystemView }) {
           </button>
         )}
       </main>
-      <aside>
+      {designing ? <aside aria-label="Effect"><EffectPanel d={designer} /></aside> : <aside>
         {(link || current) && <h2>{link ? "Connection" : cardPresentation(current!).title}</h2>}
         {link ? (
           <button onClick={removeLink}>Disconnect</button>
@@ -1070,7 +1098,7 @@ function Editor({ system }: { system: SystemView }) {
             : "Drag from Relationships to another entity. Name the relationship and choose One or Many here. Drag from Granted Actions to an action to grant it. Whatever an entity’s own fields hold gives it its actions too, but not what’s inside that, and not a creature’s own. An event is a name and what it carries. Drag it to every entity that handles it; its rule can come later, from Handles. A command is something a person or a rule can ask of it; draw what it does from its line. Fields, events and what each event carries are changed on the block."}
         </p>
         <p>Entities, events, enums, Conditions, Filters and Formulae are the system’s own, so changing them here changes the system: the canvas saves itself a moment after each change. A rule that says “Runs in play” is what worlds on this system play by, from the moment it’s saved, in place of the system’s own rule with the same name and event. One marked “Draft” doesn’t run yet, and says why.</p>
-      </aside>
+      </aside>}
       </div>
       {picking && <PiecePicker kind={picking.kind} at={picking.client} close={() => ask(null)}
         defined={ruleOffers(system, doc.cards).find(([g]) => g === heading(picking.kind))?.[1] ?? []}

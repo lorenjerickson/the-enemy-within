@@ -7,6 +7,7 @@ import { EDITABLE_LISTS, attributesOf, domainOf, durationsOf, idFrom, listName, 
 import { validateBundle } from "./validate.ts";
 import { runningRules } from "./rule-graph.ts";
 import { drawDomain, withDrawnDomain } from "./domain.ts";
+import type { Library } from "./kept-library.ts";
 import { eachOf } from "./maps.ts";
 import { phraseOf } from "./phrases.ts";
 
@@ -115,7 +116,7 @@ export function withDiagram<D extends Drawing>(b: Bundle, diagram: D): { ok: tru
     if (changed.ok) out = changed.bundle;
     else problems.push(...changed.problems);
   }
-  const domain = withDrawnDomain(out, linked, { phrase: (n) => phraseOf(b, n), uses: (kind, field) => (field === undefined ? takers(kind) : readers(b, kind, field)) });
+  const domain = withDrawnDomain(out, linked, { phrase: (n) => phraseOf(b, n), uses: (kind, field) => (field === undefined ? takers(kind) : readers(b, kind, field)) }, (diagram as { library?: Library }).library);
   out = domain.bundle;
   problems.push(...domain.problems);
   if (problems.length) return { ok: false, problems };

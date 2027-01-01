@@ -25,6 +25,7 @@ import { type Line, lineForRules, lineProblem } from "./line.ts";
 import { placeable, startsAs, type Thing } from "./on-the-map.ts";
 import { asWords, nice } from "./phrases.ts";
 import type { FindField, TokenField } from "./made-built-in.ts";
+import { FX_FROM_TO, type FxField } from "./effect-fields.ts";
 import type { PartyField } from "./start-built-in.ts";
 import { FIND_KINDS, type FindKind, modifiable } from "./finds-built-in.ts";
 import type { LeadsField } from "./transitions.ts";
@@ -67,6 +68,8 @@ export type Blank = {
   token?: Exclude<TokenField, "from">;
   /** What a placement has for what's there and where; what that has for how much it is, of what, and what's said about it; and what that has for whom. */
   find?: Exclude<FindField, "from">;
+  /** What an effect, or a layer of one, has it for. */
+  fx?: FxField;
   /** On a grant's target: what a modifier can change of a character's. */
   targets?: Target[];
 };
@@ -112,7 +115,7 @@ const whose = (bundle: object): Own[] => ((bundle as { inCampaign?: true }).inCa
 const canBe = (bundle: object, id: string, name?: string) => {
   const b = bundle as System, does = doesTo(bundle, id), apps = lineage((x) => b.kinds?.[x]?.kindOf, id).map((k) => b.diagram?.cards.find((c) => c.id === k)?.app);
   const structure = apps.find((is): is is Structure => STRUCTURE_KINDS.includes(is as Structure)), danger = apps.find((is): is is "hazard" | "trigger" => is === "hazard" || is === "trigger"), find = apps.find((is): is is FindKind => FIND_KINDS.includes(is as FindKind));
-  return { id, name: name ?? id, onMap: placeable(bundle, id), ...(does ? { does } : {}), ...(structure ? { structure } : {}), ...(danger ? { danger } : {}), ...(find ? { find } : {}), ...(b.diagram?.cards.find((c) => c.id === id)?.app === "lightEffect" || isBare(b, id) ? { general: true as const } : {}) };
+  return { id, name: name ?? id, onMap: placeable(bundle, id), ...(does ? { does } : {}), ...(structure ? { structure } : {}), ...(danger ? { danger } : {}), ...(find ? { find } : {}), ...(["lightEffect", "effect"].includes(b.diagram?.cards.find((c) => c.id === id)?.app ?? "") || isBare(b, id) ? { general: true as const } : {}) };
 };
 /** The lists World has of the designer's own entities, in the order they're drawn; in a campaign, Campaign's first. */
 export const worldLists = (bundle: object): WorldList[] => whose(bundle).flatMap((own) => listsOf(bundle, own));
@@ -155,7 +158,7 @@ export function blanksOf(bundle: object, entity: string): Blank[] {
   const hasSpot = (id: string) => Object.values(fieldsOf(kinds, id)).some((f) => ["position", "area", "line"].includes(f.type) || (f as { token?: TokenField }).token === "token");
   return Object.entries(fieldsOf(kinds, entity)).map(([key, f]) => {
     const x = blank(key, called(f, key), holdsIn(f), starts[key]), place = f.row ? places.get(f.row) : undefined;
-    return { ...x, ...((f as { opens?: true }).opens && x.type === "yes-no" ? { opens: true as const } : {}), ...(f.row && shuts.has(f.row) && x.type === "yes-no" ? { shuts: shuts.get(f.row)! } : {}), ...((f as { light?: LightField }).light && !x.many && !x.keys && (f as { light?: LightField }).light === "on" ? (x.type === "yes-no" ? { light: "on" as const } : {}) : (f as { light?: LightField }).light && !x.many && !x.keys && ["number", "color"].includes(x.type!) ? { light: (f as { light?: LightField }).light } : {}), ...((f as { effect?: EffectField }).effect ? { effect: (f as { effect?: EffectField }).effect } : {}), ...((f as { leads?: LeadsField }).leads ? { leads: (f as { leads?: LeadsField }).leads } : {}), ...((f as { party?: PartyField }).party ? { party: (f as { party?: PartyField }).party } : {}), ...((f as { token?: Blank["token"] }).token ? { token: (f as { token?: Blank["token"] }).token } : {}), ...((f as { find?: Blank["find"] }).find ? { find: (f as { find?: Blank["find"] }).find } : {}), ...(x.type === "yes-no" && x.keys ? { keyed: mapOf(holdsIn(f))!.key, ...((f as { stopsArea?: true }).stopsArea ? { stopsArea: true as const } : {}), ...((f as { ground?: true }).ground ? { ground: true as const } : {}) } : {}), ...(x.type === "area" && stops.length ? { stoppedBy: stops } : {}), ...(place ? { place } : isLevel && x.type === "pick" && x.of.some(hasSpot) ? { place: "placed" as const } : {}), ...((f as { find?: FindField }).find === "target" ? { targets: targetsIn(bundle) } : {}) };
+    return { ...x, ...((f as { opens?: true }).opens && x.type === "yes-no" ? { opens: true as const } : {}), ...(f.row && shuts.has(f.row) && x.type === "yes-no" ? { shuts: shuts.get(f.row)! } : {}), ...((f as { light?: LightField }).light && !x.many && !x.keys && (f as { light?: LightField }).light === "on" ? (x.type === "yes-no" ? { light: "on" as const } : {}) : (f as { light?: LightField }).light && !x.many && !x.keys && ["number", "color"].includes(x.type!) ? { light: (f as { light?: LightField }).light } : {}), ...((f as { effect?: EffectField }).effect ? { effect: (f as { effect?: EffectField }).effect } : {}), ...((f as { leads?: LeadsField }).leads ? { leads: (f as { leads?: LeadsField }).leads } : {}), ...((f as { party?: PartyField }).party ? { party: (f as { party?: PartyField }).party } : {}), ...((f as { token?: Blank["token"] }).token ? { token: (f as { token?: Blank["token"] }).token } : {}), ...((f as { find?: Blank["find"] }).find ? { find: (f as { find?: Blank["find"] }).find } : {}), ...((f as { fx?: FxField }).fx ? { fx: (f as { fx?: FxField }).fx } : {}), ...(x.type === "yes-no" && x.keys ? { keyed: mapOf(holdsIn(f))!.key, ...((f as { stopsArea?: true }).stopsArea ? { stopsArea: true as const } : {}), ...((f as { ground?: true }).ground ? { ground: true as const } : {}) } : {}), ...(x.type === "area" && stops.length ? { stoppedBy: stops } : {}), ...(place ? { place } : isLevel && x.type === "pick" && x.of.some(hasSpot) ? { place: "placed" as const } : {}), ...((f as { find?: FindField }).find === "target" ? { targets: targetsIn(bundle) } : {}) };
   });
 }
 /** What each field that was once two was read by before, by what it is now. */
@@ -220,7 +223,9 @@ function blanksIn(bundle: object) {
     const blank: Blank = { key, label, type, choices: choices ?? [], many: each !== undefined, keys: keys ?? null, starts: null, holds: type && type !== "pick" ? "" : word(one),
       of, from };
     if (type === "media") return { ...blank, of: [LIBRARY], from: [{ key: LIBRARY, label: "Media" }] };
-    if (type === "pick" || type === "condition") return blank;
+    // What the system comes with is there to start with. What would be made anew isn't: a world has only what was put in it.
+    if (type === "pick") { const its = (v: unknown) => (v && typeof v === "object" && "$thing" in v ? String(v.$thing) : null), all = starts && typeof starts === "object" ? starts : undefined; return { ...blank, starts: !all ? null : Array.isArray(all) ? all.flatMap((x) => its(x) ?? []) : "$is" in all ? its(all) : Object.fromEntries(Object.entries(all).map(([k, x]) => [k, its(x)])) }; }
+    if (type === "condition") return blank;
     // As it's filled in: it starts with a shape and sizes, and nowhere.
     if (type === "area") { const a = starts as RulesArea | undefined; return { ...blank, starts: isArea(a) ? { shape: a!.shape, ...Object.fromEntries(sizesOf(a!.shape).map((k) => [k, a![k] ?? null])), x: null, y: null, facing: 0 } : null }; }
     return { ...blank, starts: type && !problemOf(blank, starts) ? (starts as Blank["starts"]) ?? null : null };
@@ -252,7 +257,7 @@ function problemOf(b: Blank, v: unknown): string | undefined {
 }
 /** Why a number can't be what a light or a level has it for. One that's already there is drawn as the nearest that can. */
 function outOf(b: Blank, v: unknown): string | undefined {
-  const says = b.light ?? b.effect, is = says && Object.hasOwn(LIGHT_FROM_TO, says) ? LIGHT_FROM_TO[says as keyof typeof LIGHT_FROM_TO] : undefined;
+  const says = b.light ?? b.effect, is = says && Object.hasOwn(LIGHT_FROM_TO, says) ? LIGHT_FROM_TO[says as keyof typeof LIGHT_FROM_TO] : b.fx && Object.hasOwn(FX_FROM_TO, b.fx) ? FX_FROM_TO[b.fx as keyof typeof FX_FROM_TO] : undefined;
   return is && typeof v === "number" && (v < is[0] || v > is[1]) ? `${b.label} has to be from ${is[0]} to ${is[1]}.` : undefined;
 }
 /** Why these can't be kept for one of this entity, if they can't. */

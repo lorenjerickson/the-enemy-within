@@ -3,6 +3,7 @@
  * system, and the drawing only says where they sit. A drawn entity is known by its card and a drawn event by its row, so
  * a new name changes nothing that uses them.
  */
+import type { FxField } from "./effect-fields.ts";
 import type { FindField, TokenField } from "./made-built-in.ts";
 import type { Bundle, Command } from "./interpreter.ts";
 import { isShape } from "./area.ts";
@@ -12,14 +13,15 @@ import type { LeadsField } from "./transitions.ts";
 import { canBeOnMap, fieldsOf, lineage, onMap, POSITION, startingWith, startsInside } from "./kinds.ts";
 import { eachOf, mapOf, oneOf, oneOfWords, partsIn } from "./maps.ts";
 import { aThing, keyOf } from "./phrases.ts";
+import { keptLibrary, type Library } from "./kept-library.ts";
 import { PLATFORM } from "./platform.ts";
 
 type FieldType = { kind: string; id?: string; name?: string; /** A map's. */ key?: string; value?: FieldType; match?: string; /** The entities it can be one of, or what a list is of. */ of?: string[] | FieldType };
 /** A name's key, or the next one free: a field that was called this before still has it, whatever it's called now. */
 const freeKey = (key: string | undefined, taken: (k: string) => boolean) => { let k = key; for (let i = 2; k && taken(k); i++) k = key! + i; return k; };
-type Row = { id: string; was?: string; name: string; type: string; group: string; ref?: string; event?: string; comes?: Comes; lasts?: string; inUse?: true; grantor?: true; opens?: true; stopsArea?: true; light?: LightField; effect?: EffectField; leads?: LeadsField; ground?: true; cast?: true; party?: PartyField; token?: TokenField; find?: FindField; fieldType?: FieldType };
+type Row = { id: string; was?: string; name: string; type: string; group: string; ref?: string; event?: string; comes?: Comes; lasts?: string; inUse?: true; grantor?: true; opens?: true; stopsArea?: true; light?: LightField; effect?: EffectField; leads?: LeadsField; ground?: true; cast?: true; party?: PartyField; token?: TokenField; find?: FindField; fx?: FxField; fieldType?: FieldType };
 type Card = { id: string; name: string; kind: string; app?: string; kindOf?: string; onMap?: boolean; template?: boolean; stands?: Stands; values?: Record<string, unknown>; list?: string; publish?: { entity: string; event: string }; rows: Row[] };
-type Field = { type: string; name?: string; row?: string; /** What it was read by, when it was two fields: what's kept under that is this one's until it's saved. */ was?: string; link?: true; many?: true; /** What it holds is in use: its actions are for whoever has it. */ inUse?: true; /** On an action: it's what granted it. */ grantor?: true; /** While it's yes, the line it's on a map as is open. */ opens?: true; /** What it says yes to stops the area of what has it, where a line on the map says yes to it too. */ stopsArea?: true; /** What a light on a level, or the level, has it for. */ light?: LightField; /** What an effect on a light has it for. */ effect?: EffectField; /** What a way to another level has it for. */ leads?: LeadsField; /** What it says yes to, the area it's on stops at its edge. */ ground?: true; /** The characters a world or a campaign has. */ cast?: true; /** Where a campaign's party starts: the level, or the area on it. */ party?: PartyField; /** What a creature is on a level by, and what that has: where it is and its picture; or who controls it. */ token?: TokenField; /** What something to find on a level is there by, and what it says. */ find?: FindField; /** In a map of things: the thing's field that has to be the key it's under. */ match?: string };
+type Field = { type: string; name?: string; row?: string; /** What it was read by, when it was two fields: what's kept under that is this one's until it's saved. */ was?: string; link?: true; many?: true; /** What it holds is in use: its actions are for whoever has it. */ inUse?: true; /** On an action: it's what granted it. */ grantor?: true; /** While it's yes, the line it's on a map as is open. */ opens?: true; /** What it says yes to stops the area of what has it, where a line on the map says yes to it too. */ stopsArea?: true; /** What a light on a level, or the level, has it for. */ light?: LightField; /** What an effect on a light has it for. */ effect?: EffectField; /** What a way to another level has it for. */ leads?: LeadsField; /** What it says yes to, the area it's on stops at its edge. */ ground?: true; /** The characters a world or a campaign has. */ cast?: true; /** Where a campaign's party starts: the level, or the area on it. */ party?: PartyField; /** What a creature is on a level by, and what that has: where it is and its picture; or who controls it. */ token?: TokenField; /** What something to find on a level is there by, and what it says. */ find?: FindField; /** What an effect, or a layer of one, has it for. */ fx?: FxField; /** In a map of things: the thing's field that has to be the key it's under. */ match?: string };
 /** Which tokens on a map an entity is. */
 type Stands = "characters" | "creatures" | "all" | "hazards" | "triggers";
 type Comes = "declared" | "moved" | "second" | "completes" | "enters" | "leaves" | "inside" | "used" | "unused" | "encounter";
@@ -41,7 +43,7 @@ const and = (xs: string[]) => [...new Set(xs)].join(" and ");
 /** Whether it can be on a map, and which of a run's tokens or areas it is when it was said to be some. */
 const map = (c: Card): Pick<Kind, "onMap" | "stands" | "template"> => ({ ...(canBeOnMap(c) ? { onMap: true as const, ...(c.stands ? { stands: c.stands } : {}) } : {}), ...(c.template === undefined ? {} : { template: c.template }) });
 /** The system with the entities and events this drawing holds, and what stands in the way. */
-export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said): { bundle: Bundle; problems: string[] } {
+export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said, drawn?: Library): { bundle: Bundle; problems: string[] } {
   const out = structuredClone(b), problems: string[] = [], domain = out as unknown as Domain;
   const kinds = (domain.kinds ??= {}), events = (domain.events ??= {});
   const entities = cards.filter((c) => c.kind === "entity");
@@ -86,7 +88,7 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
       const t = r.fieldType, link = r.group === "Relationships";
       const type = link ? r.ref : typed(t, r.type);
       const was = r.was ? Object.keys(before).find((k) => before[k]!.row === r.was) ?? before[key]?.was : undefined;
-      fields[key] = { type: type ?? "any", name: r.name, row: r.id, ...(was ? { was } : {}), ...(r.inUse ? { inUse: true } : {}), ...(r.grantor ? { grantor: true } : {}), ...(r.opens ? { opens: true } : {}), ...(r.stopsArea ? { stopsArea: true } : {}), ...(r.light ? { light: r.light } : {}), ...(r.effect ? { effect: r.effect } : {}), ...(r.leads ? { leads: r.leads } : {}), ...(r.ground ? { ground: true } : {}), ...(r.cast ? { cast: true } : {}), ...(r.party ? { party: r.party } : {}), ...(r.token ? { token: r.token } : {}), ...(r.find ? { find: r.find } : {}), ...(link && type ? { link: true } : {}), ...(link && r.type.endsWith("[]") ? { many: true } : {}) };
+      fields[key] = { type: type ?? "any", name: r.name, row: r.id, ...(was ? { was } : {}), ...(r.inUse ? { inUse: true } : {}), ...(r.grantor ? { grantor: true } : {}), ...(r.opens ? { opens: true } : {}), ...(r.stopsArea ? { stopsArea: true } : {}), ...(r.light ? { light: r.light } : {}), ...(r.effect ? { effect: r.effect } : {}), ...(r.leads ? { leads: r.leads } : {}), ...(r.ground ? { ground: true } : {}), ...(r.cast ? { cast: true } : {}), ...(r.party ? { party: r.party } : {}), ...(r.token ? { token: r.token } : {}), ...(r.find ? { find: r.find } : {}), ...(r.fx ? { fx: r.fx } : {}), ...(link && type ? { link: true } : {}), ...(link && r.type.endsWith("[]") ? { many: true } : {}) };
     }
     const grants = c.rows.flatMap((r) => (r.group === "Grants" && r.ref ? [r.ref] : []));
     kinds[c.id] = { name, mine: true, drawn: true, ...(grants.length ? { grants } : {}), ...(c.kindOf ? { kindOf: c.kindOf } : {}), ...map(c), fields };
@@ -100,6 +102,10 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
     const name = list?.rows.find((x) => x.id === row)?.name, all = (out as unknown as { lists?: Record<string, { values?: unknown[] }> }).lists?.[list?.list ?? ""]?.values;
     return name === undefined ? undefined : (Array.isArray(all) ? all : []).map(String).find((x) => plain(x) === plain(name)) ?? name;
   };
+  // What the system comes with is there to start with too, just as it is.
+  const kept = keptLibrary(out, drawn ?? { things: [], media: [] }, cards);
+  if (drawn) (out as { library?: unknown }).library = kept; else delete (out as { library?: unknown }).library;
+  const library = new Map(kept.things.map((t) => [t.id, t])), plainOf = (values: Record<string, unknown>) => Object.fromEntries(Object.entries(values).filter(([, v]) => ["string", "number", "boolean"].includes(typeof v)));
   // What an entity's fields start as, by the word each field is read by. One of another type than its field is now isn't kept.
   for (const c of entities) if (kinds[c.id]?.drawn) {
     const fields = Object.entries(fieldsOf(kinds, c.id)), values: Record<string, unknown> = {};
@@ -114,6 +120,7 @@ export function withDrawnDomain(b: Bundle, cards: Card[], { phrase, uses }: Said
       if (!key || !f || (row !== f.row) !== !!(map || each)) continue;
       const type = map ? map.value : each ?? f.type, list = cards.find((x) => x.list && x.list === type), choices = oneOf(type) ?? [type];
       const is = list ? word(list, v) : typeof v === "string" && kinds[v] && lineage((x) => kinds[x]?.kindOf, v).some((x) => choices.includes(x)) ? { $start: v }
+        : typeof v === "string" && library.has(v) && lineage((x) => kinds[x]?.kindOf, library.get(v)!.is).some((x) => choices.includes(x)) ? { $thing: v, has: { $is: library.get(v)!.is, ...plainOf(library.get(v)!.values) } }
         : typeof v === ({ int: "number", bool: "boolean", text: "string", diceFormula: "string", color: "string" } as Record<string, string>)[type] && (type !== "color" || isColor(v)) ? v : undefined;
       if (is === undefined) continue;
       if (each) { values[key] = { ...(values[key] as object | undefined), [row.slice(f.row!.length + 1)]: is }; continue; } // the first, the second…

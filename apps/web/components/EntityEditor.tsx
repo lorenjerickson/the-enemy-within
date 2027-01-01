@@ -41,7 +41,7 @@ function PartType({ doc, type, label, list, change }: { doc: Diagram; type: stri
 }
 
 /** What an entity starts with; for an action, what it is before anyone chooses it: what's left open is asked for then. */
-export function StartValues({ card, doc, editing, edit, folded, fold }: { card: Card; doc: Diagram; editing: boolean; edit: Edit; folded: boolean; fold: () => void }) {
+export function StartValues({ card, doc, editing, edit, folded, fold, open: show }: { /** Opens an effect where it's designed. */ open: (effect: string) => void; card: Card; doc: Diagram; editing: boolean; edit: Edit; folded: boolean; fold: () => void }) {
   const action = !!actionEventOf(doc.cards, card), fields = startFields(doc, card).filter((f) => action || editing || f.own !== undefined || f.from);
   if (!fields.length) return null;
   const set = (key: string, v?: number | string | boolean) => edit((c) => { const { [key]: _, ...rest } = c.values ?? {}; c.values = v === undefined ? rest : { ...rest, [key]: v }; });
@@ -60,6 +60,7 @@ export function StartValues({ card, doc, editing, edit, folded, fold }: { card: 
               </select>
               : typed === "Color" ? <ColorValue label={label} open={open} value={own === undefined ? "" : String(own)} change={(v) => set(key, v || undefined)} />
               : <ValueInput label={label} open={open} value={own === undefined ? "" : String(own)} change={(t) => { const n = Number(t); if (!t) set(key); else if (typed !== "Number") set(key, t); else if (Number.isFinite(n)) set(key, n); }} />}
+            {typed === "entity" && doc.library?.things.some((t) => t.id === own) && <button type="button" className="nodrag nopan sg-to-effect" onKeyDown={(e) => e.stopPropagation()} onClick={(e) => { e.preventDefault(); e.stopPropagation(); show(String(own)); }}>Edit {words(own)}</button>}
           </label>
         );
       })}

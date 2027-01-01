@@ -6,6 +6,7 @@ import { gatherConditions, vocabularyOf } from "@wanderlust/engine/system/condit
 import { rescaled } from "@wanderlust/engine/system/level-scale";
 import { numberedIn } from "@wanderlust/engine/system/numbered";
 import { copiesFor, isTemplate, leftBy, renamed } from "@wanderlust/engine/system/templates";
+import { libraryOf } from "@wanderlust/engine/system/library";
 import { systemConditions } from "@wanderlust/engine/system/held-conditions";
 import { invalid, listMedia, notFound, type AuthoringScope, type FoldedArtifact, type LinkInput, type ReadScope, type Scope, type WorldScope } from "@wanderlust/services";
 import { signed } from "./auth/guard.ts";
@@ -19,7 +20,7 @@ import { systemOf, type PlayedSystem } from "./system.ts";
  * for each field and thing, saying where in the field it is. A campaign has a copy of what its version of the world holds
  * (Loren, 2026-12-30): it's read and changed the same way, and what's changed there is the campaign's alone.
  */
-type Kept = Held & { revision: number; /** What it's a copy of. */ source?: string };
+type Kept = Held & { revision: number; /** The world's system comes with it: it isn't the world's to change. */ system?: true; /** What it's a copy of. */ source?: string };
 /** The system it's played on, as a world sees it or as a campaign does. */
 export const systemIn = async (repos: Repos, s: Scope): Promise<PlayedSystem> => { const system = await systemOf(repos, s); return s.level === "world" ? system : { ...system, bundle: inCampaign(system.bundle) }; };
 const PICKED = "holds:", ASKED = "asks:", SOURCE = "source";
@@ -35,7 +36,9 @@ const keptOf = (a: FoldedArtifact<"thing">): Kept => {
     for (const k of at) into[k] = l.to;
   }
   // The world and a campaign can each have put one at the same place in a list: it has both.
-  for (const [key, all] of lists) picked[key] = all.sort((x, y) => x.n - y.n).map((x) => x.to);
+  // What the system comes with is kept beside those, by its place too: it's nothing of the world's to link to.
+  for (const [key, all] of lists) { const its = a.fields.values[key]; picked[key] = [...all, ...(Array.isArray(its) ? its.flatMap((to, n) => (typeof to === "string" ? [{ n, to }] : [])) : [])].sort((x, y) => x.n - y.n).map((x) => x.to); }
+  for (const [key, v] of Object.entries(picked)) { const its = a.fields.values[key]; if (v && typeof v === "object" && !Array.isArray(v) && its && typeof its === "object") picked[key] = { ...its, ...v }; }
   // What a condition is given, beside the values it's given.
   const asked: Record<string, unknown> = {}, given = (c: unknown) => (c && typeof c === "object" ? (c as { with?: object }).with : undefined);
   for (const l of a.links) if (l.kind.startsWith(ASKED)) {
@@ -45,9 +48,10 @@ const keptOf = (a: FoldedArtifact<"thing">): Kept => {
   return { id: a.id, in: a.fields.in, is: a.fields.is, values: { ...a.fields.values, ...picked, ...asked }, revision: a.base, source: a.links.find((l) => l.kind === SOURCE)?.to };
 };
 /** What's picked, as the links to keep. */
-const linksOf = (system: PlayedSystem, is: string, values: Record<string, unknown>): LinkInput[] => {
+const linksOf = (system: PlayedSystem, is: string, values: Record<string, unknown>, its: Set<string>): LinkInput[] => {
   const by = new Map<string, { kind: string; to: ArtifactId; attrs: { at: string[]; list: boolean } }>();
   for (const { key, id, at, asks } of picksIn(system.bundle, is, values)) {
+    if (its.has(id)) continue;
     const l = by.get(key + "|" + id) ?? { kind: (asks ? ASKED : PICKED) + key, to: id as ArtifactId, attrs: { at: [], list: Array.isArray(values[key]) } };
     if (at !== null) l.attrs.at.push(at);
     by.set(key + "|" + id, l);
@@ -58,14 +62,14 @@ const linksOf = (system: PlayedSystem, is: string, values: Record<string, unknow
 export const heldIn = async (repos: Repos, s: ReadScope): Promise<Kept[]> => {
   const world = s.level === "world" ? s : ((await repos.scopes.prove((await repos.scopes.world(s)).gmUserId, { worldId: s.worldId }, "gm")) as WorldScope);
   const [things, media, { bundle }] = await Promise.all([repos.authoring.list(s, "thing"), listMedia(repos.authoring, repos.media, world), systemIn(repos, s)]);
-  return [...things.map((t) => asNow(bundle, keptOf(t))), ...media.map((m) => ({ ...inLibrary(m.id, m.name), revision: 0 }))];
+  return [...things.map((t) => asNow(bundle, keptOf(t))), ...media.map((m) => ({ ...inLibrary(m.id, m.name), revision: 0 })), ...libraryOf(bundle).map((h) => ({ ...h, revision: 0, system: true as const }))];
 };
 
 const nameOf = (system: PlayedSystem, h: Held) => (isOwn(h) ? worldsOwn(system.bundle, h.in as Own)?.name : undefined) ?? calledIn(system.bundle, h);
 const view = (system: PlayedSystem, h: Kept, all: Kept[], onMaps: string[] = []): HeldThing =>
   ({ id: h.id, is: h.is, onMaps, what: isOwn(h) ? nameOf(system, h) : ownEntities(system.bundle).find((c) => c.id === h.is)?.name ?? "",
     in: isOwn(h) || inNone(system.bundle, [h]).length ? LIVES : h.in, name: nameOf(system, h), revision: h.revision, values: filledIn(system.bundle, h.is, h.values, all) as HeldThing["values"],
-    ...(isTemplate(system.bundle, h.is) ? { template: true as const } : {}), ...sourceOf(system, h, all) });
+    ...(h.system ? { system: true as const } : {}), ...(isTemplate(system.bundle, h.is) ? { template: true as const } : {}), ...sourceOf(system, h, all) });
 /** What it was made from, while the world still has that. */
 const sourceOf = (system: PlayedSystem, h: Kept, all: Kept[]): Pick<HeldThing, "source"> => { const from = h.source && all.find((x) => x.id === h.source); return from ? { source: { id: from.id, name: nameOf(system, from) } } : {}; };
 const ref = (s: AuthoringScope) => ({ worldId: s.worldId, campaignId: s.level === "campaign" ? s.campaignId : null });
@@ -96,9 +100,13 @@ export class WorldHoldsController {
     const bad = cantFill(system.bundle, h.is, h.values) ?? cantPick(system.bundle, h, all);
     if (bad) throw invalid(bad);
     // What a condition is given that's in the world is kept as a link, not in it.
-    const given = picksIn(system.bundle, h.is, h.values).filter((p) => p.asks), alone = (key: string, v: unknown) => { const mine = given.filter((p) => p.key === key), c = v as { with: Record<string, unknown> }; return mine.length ? { ...c, with: Object.fromEntries(Object.entries(c.with).filter(([k]) => !mine.some((p) => p.at === k))) } : v; };
-    const links = linksOf(system, h.is, h.values), picks = new Set(blanksOf(system.bundle, h.is).filter(isPicked).map((b) => b.key));
-    return { name: nameOf(system, h), links, values: Object.fromEntries(Object.entries(h.values).filter(([k]) => !picks.has(k)).map(([k, v]) => [k, alone(k, v)])) as Record<string, never>, picks: new Set([...picks, ...blanksOf(system.bundle, h.is).filter((b) => b.type === "condition").map((b) => b.key)]) };
+    const its = new Set(libraryOf(system.bundle).map((x) => x.id)), given = picksIn(system.bundle, h.is, h.values).filter((p) => p.asks && !its.has(p.id)), alone = (key: string, v: unknown) => { const mine = given.filter((p) => p.key === key), c = v as { with: Record<string, unknown> }; return mine.length ? { ...c, with: Object.fromEntries(Object.entries(c.with).filter(([k]) => !mine.some((p) => p.at === k))) } : v; };
+    /** What a field has that the system comes with, each where it is. */
+    const fromSystem = (v: unknown): unknown => (typeof v === "string" ? (its.has(v) ? v : undefined) : Array.isArray(v) ? (v.some((x) => its.has(x)) ? v.map((x) => (its.has(x) ? x : null)) : undefined) : v && typeof v === "object" ? ((of) => (Object.keys(of).length ? of : undefined))(Object.fromEntries(Object.entries(v).filter(([, x]) => its.has(x as string)))) : undefined);
+    // One that starts with something says when it has nothing.
+    const begins = new Set(blanksOf(system.bundle, h.is).filter((b) => isPicked(b) && b.starts !== null).map((b) => b.key));
+    const links = linksOf(system, h.is, h.values, its), picks = new Set(blanksOf(system.bundle, h.is).filter(isPicked).map((b) => b.key));
+    return { name: nameOf(system, h), links, values: Object.fromEntries(Object.entries(h.values).flatMap(([k, v]) => { const kept = picks.has(k) ? fromSystem(v) ?? (begins.has(k) && !Object.keys((typeof v === "string" ? [v] : v) ?? {}).length ? v : undefined) : alone(k, v); return kept === undefined ? [] : [[k, kept]]; })) as Record<string, never>, things: picks, picks: new Set([...picks, ...blanksOf(system.bundle, h.is).filter((b) => b.type === "condition").map((b) => b.key)]) };
   }
 
   @Get()
@@ -215,7 +223,7 @@ export class WorldHoldsController {
     }
   }
   private async unmake(s: AuthoringScope, things: { id: string; revision: number }[]) {
-    for (const x of things) {
+    for (const x of things) if (!("system" in x)) {
       await this.repos.authoring.remove(s, "thing", x.id as ArtifactId, x.revision);
       this.announce(s, x.id, x.revision + 1, true);
     }
@@ -227,7 +235,7 @@ export class WorldHoldsController {
     try {
       for (const c of copies) {
         const own = { in: LIVES, is: c.is, values: renamed(system.bundle, c.is, c.values, ids) }, { name, values: plain, links } = this.kept(system, { id: "", ...own }, [...all, ...made]);
-        const x = await this.repos.authoring.create(s, { kind: "thing", fields: { name, in: own.in, is: own.is, values: plain }, links: [...links, { kind: SOURCE, to: c.from as ArtifactId }] });
+        const x = await this.repos.authoring.create(s, { kind: "thing", fields: { name, in: own.in, is: own.is, values: plain }, links: [...links, ...(all.some((x) => x.id === c.from && x.system) ? [] : [{ kind: SOURCE, to: c.from as ArtifactId }])] }); // what the system comes with is nothing of the world's to link to
         ids.set(c.id, x.id);
         made.push(keptOf(x));
         this.announce(s, x.id, x.base);
@@ -261,7 +269,7 @@ export class WorldHoldsController {
       const next = this.kept(system, { ...was, values: own }, held);
       // What isn't on its form, because the system has no field for it any more, stays as it was; what's gone from the world doesn't.
       const others = now.links.filter((l) => !next.picks.has(fieldOf(l.kind) ?? "") && !gone.has(fieldOf(l.kind) ?? "") && held.some((h) => h.id === l.to)).map(({ kind, to, attrs }) => ({ kind, to, attrs }) as LinkInput);
-      const changed = await this.repos.authoring.revise(s, "thing", id as ArtifactId, base, { fields: { name: next.name, values: { ...Object.fromEntries(Object.entries(now.fields.values).filter(([k]) => !gone.has(k))), ...next.values } }, links: [...others, ...next.links] });
+      const changed = await this.repos.authoring.revise(s, "thing", id as ArtifactId, base, { fields: { name: next.name, values: { ...Object.fromEntries(Object.entries(now.fields.values).filter(([k]) => !gone.has(k) && !next.things.has(k))), ...next.values } }, links: [...others, ...next.links] });
       this.announce(s, changed.id, changed.base);
       // A copy is only for what it was made for, so one that's taken out is gone.
       const left = leftBy(system.bundle, held, was, keptOf(changed));

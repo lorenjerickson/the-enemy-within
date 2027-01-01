@@ -12,6 +12,7 @@ import { conditionsOf, gatherConditions, tryCondition, useProblems, vocabularyOf
 import { drawnFormulasOf, withFormula, withoutFormula } from "@wanderlust/engine/system/drawn-formulas";
 import { filtersOf, tryFilter, withFilter, withoutFilter } from "@wanderlust/engine/system/filters";
 import { drawnRules } from "@wanderlust/engine/system/rule-graph";
+import { libraryProblems } from "@wanderlust/engine/system/library";
 import { drawEnums, enumsOf, withDiagram } from "@wanderlust/engine/system/enums";
 import { withBuiltIns } from "@wanderlust/engine/system/platform";
 import { invalid, newId, notFound, type StoredSystem } from "@wanderlust/services";
@@ -101,7 +102,7 @@ export class MySystemsController {
     return this.change(req, id, revision, (b) => {
       const next = withDiagram(b, withBuiltIns(diagram)); // it can't be taken off
       if (!next.ok) return next;
-      const bundle = gatherConditions(next.bundle), problems = useProblems(bundle);
+      const bundle = gatherConditions(next.bundle), problems = [...libraryProblems(bundle), ...useProblems(bundle)];
       return problems.length ? { ok: false, problems } : { ok: true, bundle };
     });
   }

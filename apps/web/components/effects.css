@@ -1,0 +1,367 @@
+/* The effects' designer: the same in a system's design and on a world's page. */
+.fx-page {
+  display: grid;
+  grid-template-columns: 256px minmax(0, 1fr) 340px;
+  flex: 1;
+  min-height: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.fx-page > aside {
+  overflow: auto;
+  padding: 16px;
+  background: #161b22;
+  border-inline: 1px solid #232a34;
+}
+.fx-page > aside > h2 {
+  margin: 0 0 12px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.fx-list,
+.fx-list section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.fx-list {
+  gap: 14px;
+}
+.fx-list header,
+.fx-head,
+.fx-panel section > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+:is(.fx-list, .fx-panel, .fx-stage) button:is(button) {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  min-height: 34px;
+  padding: 0 10px;
+  color: #ede7db;
+  background: #1d232c;
+  border: 1px solid #323b48;
+  border-radius: 6px;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+:is(.fx-list, .fx-panel, .fx-stage) button:is(button):hover:enabled {
+  background: #262e39;
+}
+:is(.fx-list, .fx-panel, .fx-stage) button[aria-pressed="true"]:is(button) {
+  background: #33281a;
+  border-color: #e9a23b;
+}
+:is(.fx-list, .fx-panel, .fx-stage, .fx-title) :is(button, input, select):focus-visible {
+  outline: 2px solid #e9a23b;
+  outline-offset: 2px;
+}
+:is(.fx-list, .fx-panel, .fx-stage) button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+:is(.fx-list, .fx-panel) button:is(.fx-add, .fx-drop, .fx-back) {
+  min-height: 28px;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+:is(.fx-list, .fx-panel) button:is(.fx-add) {
+  color: #e9a23b;
+  font-weight: 600;
+}
+.fx-panel button:is(.fx-drop) {
+  color: #f0897a;
+}
+.fx-panel button:is(.fx-back) {
+  color: #a7afba;
+}
+.fx-list h3 {
+  margin: 0;
+  color: #a7afba;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.fx-list button:is(.fx-item) {
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 4px 8px 4px 4px;
+}
+.fx-item :is(canvas, svg) {
+  flex: none;
+  width: 48px;
+  height: 37px;
+  border-radius: 4px;
+  background: #4a3826;
+}
+.fx-item svg {
+  padding: 8px;
+  background: #10141a;
+  fill: none;
+  stroke: #6ab6ff;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.fx-item span {
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.fx-list small:is(small) {
+  max-width: 84px;
+  margin: 0;
+  color: #a7afba;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.fx-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  background: #0f1217;
+}
+.studio.fx-wide {
+  grid-template-columns: clamp(246px, 20vw, 326px) minmax(0, 1fr) 340px;
+}
+.fx-view .fx-none {
+  margin: auto;
+  padding: 24px;
+  color: #a7afba;
+}
+.fx-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 20px;
+  border-bottom: 1px solid #232a34;
+}
+.fx-title :is(h2, input):is(h2, input) {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  margin: 0;
+  padding: 3px 10px;
+  color: inherit;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 32px;
+}
+.fx-title span {
+  color: #a7afba;
+}
+.fx-title input:is(:hover, :focus):is(input) {
+  border-color: #323b48;
+}
+.fx-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.fx-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.fx-floors {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #161b22;
+}
+.fx-panel,
+.fx-panel fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.fx-panel section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.fx-panel section + section {
+  padding-top: 14px;
+  border-top: 1px solid #232a34;
+}
+.fx-panel :is(h2, h3, p):is(h2, h3, p) {
+  margin: 0;
+}
+.fx-panel h2:is(h2) {
+  font-size: 18px;
+  font-weight: 600;
+}
+.fx-panel h3 {
+  font-size: 14px;
+  font-weight: 600;
+}
+.fx-panel p {
+  color: #a7afba;
+  font-size: 12px;
+}
+.fx-panel .fx-problem:is(p) {
+  color: #f0897a;
+  font-size: 13px;
+}
+.fx-note {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: #1d232c;
+  border: 1px solid #323b48;
+  border-radius: 8px;
+}
+.fx-note p:is(p) {
+  color: #ede7db;
+  font-size: 13px;
+}
+.fx-note > div,
+.fx-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.fx-note button:is(.fx-drop):is(button) {
+  padding: 0 6px 0 0;
+}
+.fx-presets {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.fx-presets button:is(button):is(button) {
+  flex-direction: column;
+  gap: 5px;
+  padding: 0 0 6px;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+}
+.fx-presets canvas {
+  width: 100%;
+  height: 66px;
+  background: #4a3826;
+}
+.fx-panel .fx-layer:is(button, div) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 38px;
+  padding: 0 10px;
+  background: #1d232c;
+  border: 1px solid #323b48;
+  border-radius: 6px;
+}
+.fx-layer i {
+  display: flex;
+}
+.fx-layer b {
+  width: 12px;
+  height: 12px;
+  margin-right: -5px;
+  border: 1px solid #1d232c;
+  border-radius: 50%;
+}
+.fx-layer span {
+  flex: 1;
+}
+.fx-layer em {
+  color: #a7afba;
+  font-style: normal;
+}
+.fx-panel label:is(.fx-slide) {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr) 62px;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+  color: inherit;
+  font-size: 13px;
+}
+.fx-slide output {
+  color: #a7afba;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.fx-panel input[type="range"] {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  accent-color: #e9a23b;
+}
+.fx-panel input[type="color"] {
+  width: 40px;
+  height: 34px;
+  padding: 2px;
+  background: #1d232c;
+  border: 1px solid #323b48;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.fx-panel select {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px;
+  color: #ede7db;
+  background: #0f1217;
+  border: 1px solid #323b48;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.fx-checks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+}
+.fx-panel label:is(.fx-check) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: inherit;
+  font-size: 13px;
+}
+.fx-panel .fx-check input:is(input) {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  accent-color: #e9a23b;
+}
+@media (max-width: 900px) {
+  .fx-page {
+    grid-template-columns: minmax(0, 1fr);
+    flex: none;
+  }
+  .fx-page .fx-view {
+    height: 60vh;
+  }
+}

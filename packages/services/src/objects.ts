@@ -17,6 +17,8 @@ export interface ObjectStore {
   remove(key: string): Promise<void>;
 }
 
+/** Where a sound that a system comes with is: by itself, as a system started from another has the same one. */
+export const soundKey = (soundId: string) => `systems/sounds/${soundId}`;
 export const mediaKey = (worldId: string, assetId: string) => `worlds/${worldId}/${assetId}`;
 
 /** In memory, for tests: an upload URL is "uploaded to" with `upload(url, bytes, type)`; URLs carry an expiry. */

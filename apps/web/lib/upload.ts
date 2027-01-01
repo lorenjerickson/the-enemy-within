@@ -1,6 +1,7 @@
 "use client";
 import { checkMediaFile, xhrPut } from "@wanderlust/client";
-import type { MediaAsset, MediaUse } from "@wanderlust/contracts";
+import { kindOfType, type MediaAsset, type MediaUse } from "@wanderlust/contracts";
+import { startSound } from "../app/diagram-actions";
 import { finishUpload, startUpload } from "../app/media-actions";
 import type { Answer } from "../app/drafts-actions";
 
@@ -15,4 +16,13 @@ export async function uploadFile(w: string, file: File, use: MediaUse, progress:
   if (!ticket.ok) return ticket;
   if (!(await xhrPut(ticket.value, file, progress))) return { ok: false, message: `${file.name} couldn't be sent. Try again.` };
   return finishUpload(w, ticket.value.assetId);
+}
+/** What's wrong with a file as a sound, if anything is. */
+export const soundProblem = (file: File) => (kindOfType(file.type) === "audio" ? checkMediaFile(file)?.message : `${file.name} isn’t a sound.`);
+/** Uploads a sound for a system's own effects, the same way: what the system is saved with. */
+export async function uploadSound(system: string, file: File, progress: (fraction: number) => void): Promise<Answer<{ id: string; name: string; contentType: string }>> {
+  const r = await startSound(system, { name: file.name, contentType: file.type, bytes: file.size, use: "other" });
+  if ("error" in r) return { ok: false, message: r.error };
+  if (!(await xhrPut(r.ticket, file, progress))) return { ok: false, message: `${file.name} couldn’t be sent. Try again.` };
+  return { ok: true, value: { id: r.ticket.assetId, name: file.name.slice(0, 200), contentType: file.type } };
 }

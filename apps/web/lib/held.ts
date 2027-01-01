@@ -94,7 +94,7 @@ export const picksFor = (lists: HeldList[], blanks: HeldBlank[], me?: string): R
   const choice = (b: HeldBlank, t: HeldThing): Choice | undefined => {
     if (!b.of.includes(t.is) || ((b.place === "levels" || b.place === "placed") && atAnother(lists, t.id, me))) return undefined;
     if (b.place === "placed" && !t.template) return { id: t.id, name: nameIn(lists, t), ...(mine.has(t.id) ? { own: true as const } : {}) };
-    if (!t.template) return { id: t.id, name: nameIn(lists, t) };
+    if (!t.template) return { id: t.id, name: t.system ? `${nameIn(lists, t)} · from the system` : nameIn(lists, t) };
     if (t.in === "*" && mine.has(t.id) && !others.has(t.id)) return { id: t.id, name: t.name, own: true };
     return t.source ? undefined : { id: t.id, name: `A copy of ${nameIn(lists, t)}`, copy: true };
   };

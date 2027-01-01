@@ -4,6 +4,7 @@ import { buttonClasses } from "@wanderlust/ui";
 import { api } from "../../../../../lib/api";
 import { areaOf, place } from "../../../../../lib/scope";
 import { worldNav } from "../../../../../lib/nav";
+import { isEffects } from "../../../../../lib/effects";
 import { shown } from "../../../../../lib/held";
 import { locationsOf } from "../../../../../lib/locations";
 import { worldThings } from "../../../../../lib/things";
@@ -16,10 +17,12 @@ export default async function WorldArea({ children, params }: { children: ReactN
   const [counts, { lists, own, all }] = await Promise.all([world.counts(), worldThings(p.scope)]), holds = shown(lists), places = locationsOf(all, own), items = worldNav(w, holds, !!places.root);
   // A level's map has the whole view.
   const flush = [`/worlds/${w}/things/*/map`];
+  // The effects' designer has all of it beside the navigation.
   // A location's page says where it is, and what it is, itself.
-  const headed = [...flush, `/worlds/${w}/locations`, `/worlds/${w}/locations/*`];
+  const designing = holds.filter(isEffects).flatMap((l) => [`/worlds/${w}/holds/${l.key}`, `/worlds/${w}/holds/${l.key}/*`]);
+  const headed = [...flush, ...designing, `/worlds/${w}/locations`, `/worlds/${w}/locations/*`];
   return (
-    <AreaBody flushOn={flush} nav={<AreaNav label="World" {...areaOf(p)} items={items} hideOn={flush} counts={{ locations: places.every.length, ...(counts.ok ? { media: counts.value.media ?? 0, campaigns: counts.value.campaigns ?? 0 } : {}), ...Object.fromEntries(holds.map((l) => [`holds-${l.key}`, l.things.length])) }} />}>
+    <AreaBody flushOn={[...flush, ...designing]} nav={<AreaNav label="World" {...areaOf(p)} items={items} hideOn={flush} counts={{ locations: places.every.length, ...(counts.ok ? { media: counts.value.media ?? 0, campaigns: counts.value.campaigns ?? 0 } : {}), ...Object.fromEntries(holds.map((l) => [`holds-${l.key}`, l.things.length])) }} />}>
       <AreaHeader
         crumbs={p.worldName}
         items={items}

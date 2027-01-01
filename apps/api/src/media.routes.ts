@@ -1,13 +1,18 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Query, Req } from "@nestjs/common";
-import { ChangeMedia, GenerateMedia, MediaFilter, RegisterMedia, UploadRequest, kindOfType, type MediaAsset, type MediaList, type UploadTicket } from "@wanderlust/contracts";
+import { ChangeMedia, GenerateMedia, MediaFilter, RegisterMedia, UploadRequest, kindOfType, type MediaAsset, type MediaList, type SystemSounds, type UploadTicket } from "@wanderlust/contracts";
 import type { ArtifactId } from "@wanderlust/domain";
+import { soundsOf } from "@wanderlust/engine/system/library";
 import {
-  UPLOAD_SECONDS, VIEW_SECONDS, beginUpload, changeMedia, clearStale, getMedia, listMedia, mediaKey, notFound, refused,
+  UPLOAD_SECONDS, VIEW_SECONDS, beginUpload, changeMedia, clearStale, getMedia, listMedia, invalid, mediaKey, newId, notFound, refused, soundKey,
   registerUpload, conflict, removeMedia, usersByAsset, usersOf, type CampaignScope, type MediaRecord, type ObjectStore, type WorldScope,
 } from "@wanderlust/services";
 import { signed } from "./auth/guard.ts";
 import { Needs } from "./auth/needs.ts";
 import { OBJECTS, PICTURES, REPOS, type MakePicture, type Repos } from "./deps.ts";
+import { systemOf } from "./system.ts";
+
+/** The sounds a system comes with, each with a link to hear it by. */
+const soundsIn = async (objects: ObjectStore, { name, bundle }: { name: string; bundle: object }): Promise<SystemSounds> => ({ system: name, sounds: await Promise.all(soundsOf(bundle).map(async (m) => ({ id: m.id, name: m.name, contentType: m.contentType, url: await objects.viewUrl(soundKey(m.id), VIEW_SECONDS) }))) });
 
 /**
  * The G6 calls (packages/contracts/src/g6.ts; G0e API-21): a world's media library, for its GM. The browser uploads
@@ -81,6 +86,12 @@ export class MediaController {
     return { assets };
   }
 
+  /** The sounds the world's system comes with: they're there for its effects, and aren't the world's to change. */
+  @Get("system")
+  async fromSystem(@Req() req: unknown): Promise<SystemSounds> {
+    return soundsIn(this.objects(), await systemOf(this.repos, this.scope(req)));
+  }
+
   @Get(":m")
   async get(@Req() req: unknown, @Param("m") id: string): Promise<MediaAsset> {
     const s = this.scope(req);
@@ -113,4 +124,33 @@ export class MediaController {
   }
 }
 
-export const G6_CONTROLLERS = [MediaController];
+/** A system's own sounds, for its designer. One that's uploaded is the system's once the system is saved with it (diagram.ts, `library`). */
+@Controller("systems/:id/sounds")
+@Needs({ roles: ["designer"] })
+export class SystemSoundsController {
+  constructor(@Inject(REPOS) private readonly repos: Repos, @Inject(OBJECTS) private readonly store: ObjectStore | null) {}
+  private objects(): ObjectStore {
+    if (!this.store) throw refused("no-storage", "Media storage isn't set up on this server (see .env.example).");
+    return this.store;
+  }
+  private async own(req: unknown, id: string) {
+    const s = await this.repos.systems.byId(signed(req).account.id, id);
+    if (!s) throw notFound("There's no such system among yours.");
+    return s;
+  }
+  @Get()
+  async list(@Req() req: unknown, @Param("id") id: string): Promise<SystemSounds> {
+    return soundsIn(this.objects(), await this.own(req, id));
+  }
+  @Post()
+  @Needs({ roles: ["designer"], changes: true })
+  async upload(@Req() req: unknown, @Param("id") id: string, @Body() body: unknown): Promise<UploadTicket> {
+    const u = UploadRequest.parse(body), objects = this.objects();
+    await this.own(req, id);
+    if (kindOfType(u.contentType) !== "audio") throw invalid(`${u.name} isn't a sound.`);
+    const assetId = newId(), { url, headers } = await objects.uploadUrl(soundKey(assetId), u.contentType, u.bytes, UPLOAD_SECONDS);
+    return { assetId, url, headers, expiresAt: new Date(Date.now() + UPLOAD_SECONDS * 1000).toISOString() };
+  }
+}
+
+export const G6_CONTROLLERS = [MediaController, SystemSoundsController];

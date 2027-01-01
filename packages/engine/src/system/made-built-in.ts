@@ -4,6 +4,7 @@
  * the same name is that one, with all that's on it (lights-built-in.ts, structures-built-in.ts).
  */
 import type { EffectField, LightField } from "./light.ts";
+import type { FxField } from "./effect-fields.ts";
 import type { LeadsField } from "./transitions.ts";
 /** What Campaign has a field for: the level the party starts on, or the area on it. */
 export type PartyField = "level" | "area";
@@ -13,10 +14,10 @@ export type TokenField = "token" | "position" | "art" | "control" | "from";
 /* On a discovery: what sets it off, what happens to the item it's in that reveals it, and to whom; and on an item, the discoveries in it. */
 export type FindField = "thing" | "position" | "description" | "public" | "private" | "revealed" | "value" | "type" | "from" | "grants" | "granted" | "recipient" | "target" | "title" | "veracity" | "trigger" | "discoveries" | "when" | "audience";
 export type Type = { kind: string; id?: string; name?: string; key?: string; value?: unknown; of?: unknown };
-export type Row = { id: string; group: string; name: string; type: string; fieldType?: Type; app?: true; ref?: string; comes?: string; opens?: true; stopsArea?: true; light?: LightField; effect?: EffectField; leads?: LeadsField; ground?: true; cast?: true; party?: PartyField; token?: TokenField; find?: FindField; /** Another field it was once drawn beside, that's this one now. */ was?: string };
+export type Row = { id: string; group: string; name: string; type: string; fieldType?: Type; app?: true; ref?: string; comes?: string; opens?: true; stopsArea?: true; light?: LightField; effect?: EffectField; leads?: LeadsField; ground?: true; cast?: true; party?: PartyField; token?: TokenField; find?: FindField; fx?: FxField; /** Another field it was once drawn beside, that's this one now. */ was?: string };
 export type Card = { id: string; name: string; kind: string; app?: string; kindOf?: string; template?: boolean; list?: string; values?: Record<string, unknown>; position: { x: number; y: number }; rows: Row[] };
 /** A field the engine reads. `had`: what else one that was drawn for it could be called; `starts`: what it starts as when it wasn't drawn. */
-export type Reads = { id: string; name: string; is: { type: string; fieldType: Type }; had?: RegExp; marks?: Pick<Row, "light" | "effect" | "opens" | "stopsArea" | "leads" | "ground" | "cast" | "party" | "token" | "find">; starts?: Record<string, unknown> };
+export type Reads = { id: string; name: string; is: { type: string; fieldType: Type }; had?: RegExp; marks?: Pick<Row, "light" | "effect" | "opens" | "stopsArea" | "leads" | "ground" | "cast" | "party" | "token" | "find" | "fx">; starts?: Record<string, unknown> };
 
 const plain = (s: string) => s.trim().toLowerCase(), bare = (s: string) => plain(s).replace(/[^a-z]/g, "");
 const isField = (r: Row) => ["Fields", "Attributes", "Relationships"].includes(r.group);

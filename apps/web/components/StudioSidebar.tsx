@@ -5,6 +5,7 @@ export const outlineTab: Tab = { label: "Diagram outline", path: "M4 5h1m4 0h11M
 const studioTabs: Tab[] = [
   { label: "Domain", path: "M12 3l8 4.5v9L12 21l-8-4.5v-9z M4 7.5l8 4.5 8-4.5 M12 12v9" },
   { label: "Rules", path: "M4 3h6v6H4z M14 15h6v6h-6z M7 9v7q0 2 2 2h5 M10 6h5q2 0 2 2v7" },
+  { label: "Effects", path: "M12 3v5 M12 16v5 M3 12h5 M16 12h5 M6 6l3 3 M15 15l3 3 M18 6l-3 3 M9 15l-3 3" },
   outlineTab,
 ];
 

@@ -34,7 +34,7 @@ test("opening a world starts it: its World makes its own Gamemaster, the same on
     const t = await table(s, { players: { Ada: { x: 0, y: 0 } } }), w = t.r.match(/^\/worlds\/[^/]+/)![0], open = () => t.ok(w + "/start", s.gm, {});
     const first = await open(), me = (await t.ok("/me", s.gm)).name ?? "The GM";
     assert.deepEqual([first.problem, first.world.name, first.world.what], [null, "Throwaway world", "World"]);
-    assert.deepEqual(said(first), { System: "From nothing", Owner: me, Gamemaster: "Gamemaster", "Checks asked": "nothing", Characters: "nothing", Creatures: "nothing", Items: "nothing" });
+    assert.deepEqual(said(first), { System: "From nothing", Owner: me, Gamemaster: "Gamemaster", "Checks asked": "nothing", Characters: "nothing", Creatures: "nothing", Items: "nothing", Effects: "nothing" });
     assert.deepEqual(await open(), first);
     // A run has the world in it, set up the same way.
     const live = async (who: string) => (await t.ok(t.r + "/live", t.who[who]!)).things as any[], world = async (who = "gm") => (await live(who)).find((x) => x.what === "World");
@@ -57,7 +57,7 @@ test("a world of a system with nothing drawn on it just knows its system; one th
     const ok = async (path: string, json: object) => (await s.t.call(path, s.gm, { method: "POST", json })).body;
     await s.draw(diagram([]));
     const w = "/worlds/" + (await ok("/worlds", { name: "Plain", systemId: s.sys.id })).id;
-    assert.deepEqual(await ok(w + "/start", {}), { world: { name: "Plain", what: "World", values: [{ name: "System", words: "From nothing" }, { name: "Characters", words: "nothing" }, { name: "Creatures", words: "nothing" }, { name: "Items", words: "nothing" }] }, campaign: null, problem: null });
+    assert.deepEqual(await ok(w + "/start", {}), { world: { name: "Plain", what: "World", values: [{ name: "System", words: "From nothing" }, { name: "Characters", words: "nothing" }, { name: "Creatures", words: "nothing" }, { name: "Items", words: "nothing" }, { name: "Effects", words: "nothing" }] }, campaign: null, problem: null });
     await s.draw(model({ steps: [step("d", "Constant", [out("d.value", "value", "Dice formula")], { dice: "1d20" }), step("rd", "Roll dice", [inp("rd.formula", "formula", "Dice formula"), out("rd.total", "total", "Number")]), change("luck", { owner: "world", field: "w-asked", type: "Number", way: "gain", value: 0 })],
       wires: ["d.value > rd.formula", "rd.total > luck.value", "ready.triggered > luck.when", "ready.world > luck.target"] }));
     const r = await ok(w + "/start", {});
