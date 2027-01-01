@@ -7,7 +7,24 @@
   font-size: 13px;
   line-height: 1.45;
 }
-.fx-page > aside {
+.fx-place {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-rows: minmax(0, 1fr);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.fx-place > * {
+  grid-row: 1;
+  pointer-events: auto;
+}
+.fx-place > aside {
+  grid-column: 2;
+}
+.fx-starting {
+  pointer-events: none;
+}
+:is(.fx-page, .fx-place) > aside {
   overflow: auto;
   padding: 16px;
   background: #161b22;

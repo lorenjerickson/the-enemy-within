@@ -26,7 +26,15 @@ export const systemIn = async (repos: Repos, s: Scope): Promise<PlayedSystem> =>
 const PICKED = "holds:", ASKED = "asks:", SOURCE = "source";
 /** The field a link is what's picked in, if it's one of those. */
 const fieldOf = (kind: string) => [PICKED, ASKED].flatMap((p) => (kind.startsWith(p) ? [kind.slice(p.length)] : []))[0];
+/**
+ * What the system comes with is nothing of the world's: it isn't an artifact, so there's nothing to link to (D14a), and a
+ * campaign's copy has the very same one. A field says it's the system's, and which, in a way that no link's identity is written.
+ */
+const SYSTEMS = /^system:([0-9a-f]{8})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{12})$/;
+const each = (v: unknown, to: (s: string) => string): unknown => (typeof v === "string" ? to(v) : Array.isArray(v) ? v.map((x) => each(x, to)) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, each(x, to)])) : v);
+const asSystems = (v: unknown, its: Set<string>) => each(v, (s) => { const kept = `system:${s.replaceAll("-", "")}`; return its.has(s) && SYSTEMS.test(kept) ? kept : s; });
 const keptOf = (a: FoldedArtifact<"thing">): Kept => {
+  const values = each(a.fields.values, (s) => SYSTEMS.test(s) ? s.replace(SYSTEMS, "$1-$2-$3-$4-$5") : s) as Record<string, unknown>;
   const picked: Record<string, unknown> = {}, lists = new Map<string, { n: number; to: string }[]>();
   for (const l of a.links) if (l.kind.startsWith(PICKED)) {
     const key = l.kind.slice(PICKED.length), { at, list } = l.attrs as { at: string[]; list: boolean };
@@ -37,15 +45,15 @@ const keptOf = (a: FoldedArtifact<"thing">): Kept => {
   }
   // The world and a campaign can each have put one at the same place in a list: it has both.
   // What the system comes with is kept beside those, by its place too: it's nothing of the world's to link to.
-  for (const [key, all] of lists) { const its = a.fields.values[key]; picked[key] = [...all, ...(Array.isArray(its) ? its.flatMap((to, n) => (typeof to === "string" ? [{ n, to }] : [])) : [])].sort((x, y) => x.n - y.n).map((x) => x.to); }
-  for (const [key, v] of Object.entries(picked)) { const its = a.fields.values[key]; if (v && typeof v === "object" && !Array.isArray(v) && its && typeof its === "object") picked[key] = { ...its, ...v }; }
+  for (const [key, all] of lists) { const its = values[key]; picked[key] = [...all, ...(Array.isArray(its) ? its.flatMap((to, n) => (typeof to === "string" ? [{ n, to }] : [])) : [])].sort((x, y) => x.n - y.n).map((x) => x.to); }
+  for (const [key, v] of Object.entries(picked)) { const its = values[key]; if (v && typeof v === "object" && !Array.isArray(v) && its && typeof its === "object") picked[key] = { ...its, ...v }; }
   // What a condition is given, beside the values it's given.
   const asked: Record<string, unknown> = {}, given = (c: unknown) => (c && typeof c === "object" ? (c as { with?: object }).with : undefined);
   for (const l of a.links) if (l.kind.startsWith(ASKED)) {
-    const key = l.kind.slice(ASKED.length), c = asked[key] ?? a.fields.values[key];
+    const key = l.kind.slice(ASKED.length), c = asked[key] ?? values[key];
     if (given(c)) asked[key] = { ...(c as object), with: { ...given(c), ...Object.fromEntries((l.attrs as { at: string[] }).at.map((k) => [k, l.to])) } };
   }
-  return { id: a.id, in: a.fields.in, is: a.fields.is, values: { ...a.fields.values, ...picked, ...asked }, revision: a.base, source: a.links.find((l) => l.kind === SOURCE)?.to };
+  return { id: a.id, in: a.fields.in, is: a.fields.is, values: { ...values, ...picked, ...asked }, revision: a.base, source: a.links.find((l) => l.kind === SOURCE)?.to };
 };
 /** What's picked, as the links to keep. */
 const linksOf = (system: PlayedSystem, is: string, values: Record<string, unknown>, its: Set<string>): LinkInput[] => {
@@ -106,7 +114,7 @@ export class WorldHoldsController {
     // One that starts with something says when it has nothing.
     const begins = new Set(blanksOf(system.bundle, h.is).filter((b) => isPicked(b) && b.starts !== null).map((b) => b.key));
     const links = linksOf(system, h.is, h.values, its), picks = new Set(blanksOf(system.bundle, h.is).filter(isPicked).map((b) => b.key));
-    return { name: nameOf(system, h), links, values: Object.fromEntries(Object.entries(h.values).flatMap(([k, v]) => { const kept = picks.has(k) ? fromSystem(v) ?? (begins.has(k) && !Object.keys((typeof v === "string" ? [v] : v) ?? {}).length ? v : undefined) : alone(k, v); return kept === undefined ? [] : [[k, kept]]; })) as Record<string, never>, things: picks, picks: new Set([...picks, ...blanksOf(system.bundle, h.is).filter((b) => b.type === "condition").map((b) => b.key)]) };
+    return { name: nameOf(system, h), links, values: Object.fromEntries(Object.entries(h.values).flatMap(([k, v]) => { const kept = picks.has(k) ? fromSystem(v) ?? (begins.has(k) && !Object.keys((typeof v === "string" ? [v] : v) ?? {}).length ? v : undefined) : alone(k, v); return kept === undefined ? [] : [[k, asSystems(kept, its)]]; })) as Record<string, never>, things: picks, picks: new Set([...picks, ...blanksOf(system.bundle, h.is).filter((b) => b.type === "condition").map((b) => b.key)]) };
   }
 
   @Get()

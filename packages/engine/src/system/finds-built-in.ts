@@ -9,11 +9,13 @@
  * A discovery is revealed by a finite set of things, the first of them to happen: a character entering its trigger's area, or
  * taking or using the item it's in; and whenever the game master says, which is always so and isn't kept. It says who it's
  * revealed to. It's on a level or in an item, and only ever one of those (Loren, 2026-12-31).
+ * It can give itself away: a Cue is a trigger with the effect that sets off, one of those the world has, like a floorboard
+ * that creaks (Loren, 2027-01-01). It can have any number of them.
  */
 import { type Card, type FindField, holdsOne, maker, plainType, type Row } from "./made-built-in.ts";
 
-export type Found = "placement" | "item" | "loot" | "discovery" | "disclosedDescription" | "lootType" | "grant" | "knowledge" | "objective" | "modifier" | "recipient" | "veracityType" | "modifierType" | "itemUse" | "audience";
-export const FOUND_NAMES: Record<Found, string> = { placement: "Placement", item: "Item", loot: "Loot", discovery: "Discovery", disclosedDescription: "Disclosed Description", lootType: "Loot Type", grant: "Grant", knowledge: "Knowledge", objective: "Objective", modifier: "Modifier", recipient: "Recipient", veracityType: "Veracity Type", modifierType: "Modifier Type", itemUse: "Item Use", audience: "Audience" };
+export type Found = "placement" | "item" | "loot" | "discovery" | "disclosedDescription" | "lootType" | "grant" | "knowledge" | "objective" | "modifier" | "recipient" | "veracityType" | "modifierType" | "itemUse" | "audience" | "cue";
+export const FOUND_NAMES: Record<Found, string> = { placement: "Placement", item: "Item", loot: "Loot", discovery: "Discovery", disclosedDescription: "Disclosed Description", lootType: "Loot Type", grant: "Grant", knowledge: "Knowledge", objective: "Objective", modifier: "Modifier", recipient: "Recipient", veracityType: "Veracity Type", modifierType: "Modifier Type", itemUse: "Item Use", audience: "Audience", cue: "Cue" };
 /** What can be put on a level to be found, and what else a discovery can grant. */
 export const FIND_KINDS = ["item", "loot", "discovery", "knowledge", "objective", "modifier"] as const;
 export type FindKind = (typeof FIND_KINDS)[number];
@@ -94,4 +96,10 @@ export function putFinds(cards: Card[], world: Card, level: Card, ...how: [at: {
   read(discovery, { id: "trigger", name: "trigger", is: holdsOne(cards.find((c) => c.app === "trigger")!), marks: { find: "trigger" } });
   known(discovery, { id: "when", name: "revealed when", find: "when" }, one("itemUse", { kind: "enum" }), ITEM_USES);
   known(discovery, { id: "audience", name: "revealed to", find: "audience" }, one("audience", { kind: "enum" }), AUDIENCES, "party");
+}
+/** What gives a discovery away: as many as there are, each with a trigger of its own, and one of the effects there are. It's put after those. */
+export function putCues(cards: Card[], ...how: [at: { x: number; y: number }, taken: (name: string) => boolean, mine: (c: Card) => boolean]) {
+  const { get, read, list } = maker(cards, ...how), the = (app: string) => cards.find((c) => c.app === app)!, cue = get("cue", FOUND_NAMES.cue).card;
+  for (const is of ["trigger", "effect"] as const) read(cue, { id: is, name: is, is: holdsOne(the(is)), marks: { find: is } });
+  list(the("discovery"), "cues", cue, { find: "cues" });
 }

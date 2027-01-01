@@ -10,8 +10,10 @@ import { EffectDesigner, type Keeper } from "./EffectDesigner";
 import { useTokenSpace } from "./SystemLists";
 
 type Answer = { ok: true } | { ok: false; message: string };
-/** The designer on a world's page, or a campaign's: each change shows at once, and is saved after the one before it. */
-export function WorldEffects({ scope, here, effects, blockers, sounds, system, first, fresh }: { scope: ScopeRef; here: string; effects: Fx[]; blockers: Blocker[]; sounds: Sound[]; system?: string; first?: string; fresh: boolean }) {
+/** The effects a world has, or a campaign, with what they can block and play. */
+export type Effects = { effects: Fx[]; blockers: Blocker[]; sounds: Sound[]; /** What the system that some come with is called. */ system?: string };
+/** What the designer needs for them: each change shows at once, and is saved after the one before it. */
+export function useWorldEffects({ scope, effects, blockers, sounds, system }: Effects & { scope: ScopeRef }) {
   const router = useRouter(), { unit } = useTokenSpace(), [all, setAll] = useState(effects), [trouble, say] = useState(""), [more, setMore] = useState<Sound[]>([]);
   const last = useRef<Promise<unknown>>(Promise.resolve()), waiting = useRef(0), newest = useRef(effects), [saving, setSaving] = useState(false), queued = useRef(new Map<string, Patch & Partial<EffectLayer>>());
   newest.current = effects;
@@ -65,5 +67,9 @@ export function WorldEffects({ scope, here, effects, blockers, sounds, system, f
       keeper.change(id, { media: r.value.id });
     },
   };
-  return <EffectDesigner effects={all} blockers={blockers} sounds={[...sounds, ...more.filter((m) => !sounds.some((s) => s.id === m.id))]} unit={unit} keeper={keeper} from={system} trouble={trouble} saving={saving} place={scope.campaignId ? "campaign" : "world"} first={first} fresh={fresh} opened={(id) => window.history.replaceState(null, "", id ? `${here}/${id}` : here)} />;
+  return { effects: all, blockers, sounds:[...sounds, ...more.filter((m) => !sounds.some((s) => s.id === m.id))], unit, keeper, from: system, trouble, saving, place: scope.campaignId ? "campaign" as const : "world" as const };
+}
+/** The designer on a world's page, or a campaign's. */
+export function WorldEffects({ here, first, fresh, ...its }: Effects & { scope: ScopeRef; here: string; first?: string; fresh: boolean }) {
+  return <EffectDesigner {...useWorldEffects(its)} first={first} fresh={fresh} opened={(id) => window.history.replaceState(null, "", id ? `${here}/${id}` : here)} />;
 }

@@ -9,7 +9,7 @@ import { idsIn } from "./level-tokens";
  * What there is to find on a level, for the map editor's Discoveries layer (Loren, 2026-12-31): a placement says what and
  * where. An item is one the world has, copied when Item's a template; loot and a discovery are made there. What a discovery
  * grants is one of these too, in the discovery instead of on the map, with who it goes to; and so is what sets one off, and
- * a discovery that's in an item.
+ * a discovery that's in an item, and what gives one away: a trigger with one of the world's effects.
  */
 export const SORTS = ["discovery", "item", "loot"] as const;
 export type Sort = (typeof SORTS)[number];
@@ -37,12 +37,12 @@ export function revealedBy(r: Reveal, values: HeldThing["values"], how: { carrie
 export type Words = { /** Its field for that. */ key: string; label: string; is: string; parts: Part[] };
 export type Part = { key: string; label: string; find?: HeldBlank["find"] };
 /** What can be put there, or be granted: what it is, and which of its fields the layer changes. `named` is its name or its title. `more`: it has others. */
-export type FindKind = { is: string; sort: Sort | Granted; placed: boolean; name: string; blanks: HeldBlank[]; named: string | null; value: HeldBlank | null; type: HeldBlank | null; veracity: HeldBlank | null; words: Words | null; /** On a discovery: its field for what it grants, which of a grant's says who it goes to and which says what a modifier's attached to, what it can grant, and what a modifier can change. */ grants: { key: string; to: string; target: string | null; of: string[]; targets: NonNullable<HeldBlank["targets"]> } | null; reveal: Reveal | null; /** On an item: its field for the discoveries in it, and what those can be. */ carries: { key: string; of: string[] } | null; more: boolean };
-/** Something there: `key` stays the same while it's being saved, `placement`, `thing` and `words` are as they were last saved, and the rest as it is now. What's part of another is `in` it, `as` what. What a discovery grants goes `to` someone, and its `placement` is its grant; what sets one off, or is in an item, has none. */
-export type Find = { key: string; is: string; placement: HeldThing | null; thing: HeldThing | null; words: HeldThing | null; values: HeldThing["values"]; says: HeldThing["values"]; at: Spot; in?: string; as?: "grant" | "trigger" | "carried"; to?: string | null; /** Which of theirs a modifier's attached to. */ target?: string | null };
+export type FindKind = { is: string; sort: Sort | Granted; placed: boolean; name: string; blanks: HeldBlank[]; named: string | null; value: HeldBlank | null; type: HeldBlank | null; veracity: HeldBlank | null; words: Words | null; /** On a discovery: its field for what it grants, which of a grant's says who it goes to and which says what a modifier's attached to, what it can grant, and what a modifier can change. */ grants: { key: string; to: string; target: string | null; of: string[]; targets: NonNullable<HeldBlank["targets"]> } | null; reveal: Reveal | null; /** On a discovery: its field for what gives it away, what each of those is, and which of its fields say what sets it off and what happens then. */ cues: { key: string; is: string; trigger: HeldBlank; effect: HeldBlank } | null; /** On an item: its field for the discoveries in it, and what those can be. */ carries: { key: string; of: string[] } | null; more: boolean };
+/** Something there: `key` stays the same while it's being saved, `placement`, `thing` and `words` are as they were last saved, and the rest as it is now. What's part of another is `in` it, `as` what. What a discovery grants goes `to` someone, and its `placement` is its grant; what sets one off or gives it away, or is in an item, has none. */
+export type Find = { key: string; is: string; placement: HeldThing | null; thing: HeldThing | null; words: HeldThing | null; values: HeldThing["values"]; says: HeldThing["values"]; at: Spot; in?: string; as?: "grant" | "trigger" | "carried" | "cue"; to?: string | null; /** Which of theirs a modifier's attached to. */ target?: string | null };
 /** An item the world has. `on`: the level it's on or the discovery that grants it, when there's only one of it. */
 export type ItemOffer = { id: string; is: string; name: string; copies: boolean; on: { id: string; name: string } | null; thing: HeldThing; words: HeldThing | null };
-export type Finds = { /** Which of a placement's fields says where. */ position: string; kinds: FindKind[]; here: Find[]; items: ItemOffer[]; /** What each kind of trigger has to fill in. */ triggers: Record<string, HeldBlank[]> };
+export type Finds = { /** Which of a placement's fields says where. */ position: string; kinds: FindKind[]; here: Find[]; items: ItemOffer[]; /** What each kind of trigger and cue has to fill in. */ parts: Record<string, HeldBlank[]> };
 /** What it's saved as, once it is: what says it's there, or itself. */
 export const savedAs = (f: Find): string | undefined => f.placement?.id ?? (f.as ? f.thing?.id : undefined);
 
@@ -57,12 +57,13 @@ export function findsOf(lists: HeldList[], can: HeldList["can"], level: HeldThin
   if (!spot) return null;
   const grants = (is: string) => { const b = blanks(is).find((x) => x.find === "grants"), its = b?.of[0] ? blanks(b.of[0]) : [], what = its.find((x) => x.find === "granted"), to = its.find((x) => x.find === "recipient"), target = its.find((x) => x.find === "target"); return b && what && to ? { key: b.key, to: to.key, target: target?.key ?? null, targets: target?.targets ?? [], what: what.key, of: what.of } : null; };
   const carries = (is: string) => { const b = blanks(is).find((x) => x.find === "discoveries"); return b ? { key: b.key, of: b.of } : null; };
+  const cues = (is: string) => { const b = blanks(is).find((x) => x.find === "cues"), cue = b?.of[0], its = cue ? blanks(cue) : [], trigger = its.find((x) => x.find === "trigger"), effect = its.find((x) => x.find === "effect"); return b && cue && trigger && effect ? { key: b.key, is: cue, trigger, effect } : null; };
   const all_ = [...new Set([...spot.thing.of, ...spot.thing.of.flatMap((is) => [...(grants(is)?.of ?? []), ...(carries(is)?.of ?? [])])])], sorts = [...new Set<Sort | Granted>([...SORTS, ...GRANTS])];
   const kinds = sorts.flatMap((sort) => all_.flatMap((is): FindKind[] => {
     const c = of(is);
     if (c?.find !== sort) return [];
-    const by = (find: HeldBlank["find"]) => c.blanks.find((b) => b.find === find) ?? null, d = by("description"), named = (by("title") ?? c.blanks.find((b) => b.key === "name" && b.type === "text" && !b.many && !b.keys))?.key ?? null, words = d?.of[0] ? { key: d.key, label: d.label, is: d.of[0], parts: wordsIn(blanks(d.of[0])) } : null, value = by("value"), type = by("type"), veracity = by("veracity"), gives = grants(is), trigger = by("trigger"), when = by("when"), audience = by("audience"), reveal = trigger && when && audience ? { trigger, when, audience } : null, holds = carries(is);
-    return [{ is, sort, placed: spot.thing.of.includes(is), name: c.name, blanks: c.blanks, named, value, type, veracity, words, grants: gives && { key: gives.key, to: gives.to, target: gives.target, targets: gives.targets, of: gives.of }, reveal, carries: holds, more: c.blanks.some((b) => b.key !== holds?.key && !(reveal && Object.values(reveal).includes(b)) && b.key !== named && b.key !== gives?.key && b !== d && b !== value && b !== type && b !== veracity) }];
+    const by = (find: HeldBlank["find"]) => c.blanks.find((b) => b.find === find) ?? null, d = by("description"), named = (by("title") ?? c.blanks.find((b) => b.key === "name" && b.type === "text" && !b.many && !b.keys))?.key ?? null, words = d?.of[0] ? { key: d.key, label: d.label, is: d.of[0], parts: wordsIn(blanks(d.of[0])) } : null, value = by("value"), type = by("type"), veracity = by("veracity"), gives = grants(is), trigger = by("trigger"), when = by("when"), audience = by("audience"), reveal = trigger && when && audience ? { trigger, when, audience } : null, holds = carries(is), away = cues(is);
+    return [{ is, sort, placed: spot.thing.of.includes(is), name: c.name, blanks: c.blanks, named, value, type, veracity, words, grants: gives && { key: gives.key, to: gives.to, target: gives.target, targets: gives.targets, of: gives.of }, reveal, cues: away, carries: holds, more: c.blanks.some((b) => b.key !== holds?.key && b.key !== away?.key && !(reveal && Object.values(reveal).includes(b)) && b.key !== named && b.key !== gives?.key && b !== d && b !== value && b !== type && b !== veracity) }];
   })), kind = new Map(kinds.map((k) => [k.is, k]));
   const wordsOf = (t: HeldThing) => { const k = kind.get(t.is)!; return (k.words && things.get(String(t.values[k.words.key]))) || null; };
   const those = (l: HeldThing) => spots(l.is).flatMap((s) => idsIn(l.values[s.field]).flatMap((id) => { const p = things.get(id), t = p && things.get(String(p.values[s.thing.key])); return p && t && kind.has(t.is) ? [{ p, t, position: s.position }] : []; }));
@@ -72,17 +73,19 @@ export function findsOf(lists: HeldList[], can: HeldList["can"], level: HeldThin
   for (const l of things.values()) for (const { t } of [...(spots(l.is).length ? those(l) : []), ...given(l)]) on.set(t.id, l);
   const one = (p: HeldThing, t: HeldThing) => { const words = wordsOf(t); return { key: p.id, is: t.is, placement: p, thing: t, words, values: t.values, says: words?.values ?? {} }; };
   const text = (v: unknown) => (typeof v === "string" ? v : null), once = new Set<string>();
-  /** What's in one: what a discovery grants and what sets it off, and the discoveries in an item, with all that's in those. */
+  const part = (x: HeldThing, key: string, as: Find["as"]): Find => ({ key: x.id, is: x.is, placement: null, thing: x, words: null, values: x.values, says: {}, at: at(null), in: key, as });
+  /** What's in one: what a discovery grants, what sets it off and what gives it away, and the discoveries in an item, with all that's in those. */
   const inside = (t: HeldThing, key: string): Find[] => {
     if (once.has(t.id)) return [];
     once.add(t.id);
     const k = kind.get(t.is)!, mine = (b: string | undefined) => (b ? idsIn(t.values[b]).flatMap((id) => things.get(id) ?? []) : []);
     return [...given(t).flatMap((g): Find[] => [{ ...one(g.p, g.t), at: at(null), in: key, as: "grant", to: text(g.to), target: text(g.target) }, ...inside(g.t, g.p.id)]),
-      ...mine(k.reveal?.trigger.key).map((x): Find => ({ key: x.id, is: x.is, placement: null, thing: x, words: null, values: x.values, says: {}, at: at(null), in: key, as: "trigger" })),
+      ...mine(k.reveal?.trigger.key).map((x) => part(x, key, "trigger")),
+      ...mine(k.cues?.key).flatMap((x) => [part(x, key, "cue"), ...idsIn(x.values[k.cues!.trigger.key]).flatMap((id) => things.get(id) ?? []).map((t) => part(t, x.id, "trigger"))]),
       ...mine(k.carries?.key).filter((x) => kind.has(x.is)).flatMap((x): Find[] => { const words = wordsOf(x); return [{ key: x.id, is: x.is, placement: null, thing: x, words, values: x.values, says: words?.values ?? {}, at: at(null), in: key, as: "carried" }, ...inside(x, x.id)]; })];
   };
   return { position: spot.position, kinds, here: those(level).flatMap(({ p, t, position }): Find[] => [{ ...one(p, t), at: at(p.values[position]) }, ...inside(t, p.id)]),
-    triggers: Object.fromEntries(kinds.flatMap((k) => k.reveal?.trigger.of ?? []).map((is) => [is, blanks(is)])),
+    parts: Object.fromEntries(kinds.flatMap((k) => [...(k.reveal?.trigger.of ?? []), ...(k.cues ? [k.cues.is, ...k.cues.trigger.of] : [])]).map((is) => [is, blanks(is)])),
     items: byName([...things.values()].filter((t) => kind.get(t.is)?.sort === "item" && t.in !== "*").map((t): ItemOffer => { const l = t.template ? undefined : on.get(t.id); return { id: t.id, is: t.is, name: t.name, copies: !!t.template, on: l ? { id: l.id, name: nameIn(lists, l) } : null, thing: t, words: wordsOf(t) }; })) };
 }
 

@@ -65,7 +65,7 @@ const row = z.object({
   // Of Creature: its token. Of Token: where it is, and its picture. Of Character: who controls it.
   token: z.enum(["token", "position", "art", "control", "from"]).optional().catch(undefined),
   // Of Placement: what's there, and where. Of Item, Loot and Discovery: what's said about it, how much it is and of what. Of Disclosed Description: who each is for. Of World: the items there are.
-  find: z.enum(["thing", "position", "description", "public", "private", "revealed", "value", "type", "from", "grants", "granted", "recipient", "target", "title", "veracity", "trigger", "discoveries", "when", "audience"]).optional().catch(undefined),
+  find: z.enum(["thing", "position", "description", "public", "private", "revealed", "value", "type", "from", "grants", "granted", "recipient", "target", "title", "veracity", "trigger", "discoveries", "when", "audience", "cues", "effect"]).optional().catch(undefined),
   // Of an Effect, and of a layer of one: what the engine reads each for.
   fx: z.enum(["name", "type", "blocks", "blockedBy", "media", "loops", "volume", "fallOff", "intensity", "layers", "shape", "colors", "amount", "life", "sizeAtStart", "sizeAtEnd", "opacityAtStart", "opacityAtEnd", "speed", "direction", "spread", "drag", "spin", "variation", "glows", "middle", "effects"]).optional().catch(undefined),
   // The field it was drawn beside before the two were made one.
@@ -113,7 +113,7 @@ const card = z.object({
   kindOf: key.optional(),
   // Platform is in every system: where the app and the system meet. The others are which of the app's own things an entity
   // is, in systems from before Platform.
-  app: z.enum(["platform", "user", "system", "world", "campaign", "run", "location", "level", "light", "lightEffect", "flicker", "colorChange", "toggle", "rangeChange", "falloffChange", "blockingType", "mapStructure", "door", "window", "wall", "levelTransition", "hazard", "trigger", "terrain", "creature", "character", "token", "controller", "placement", "item", "loot", "discovery", "effect", "audioEffect", "visualEffect", "effectLayer", "effectType", "layerShape", "disclosedDescription", "lootType", "grant", "knowledge", "objective", "modifier", "recipient", "veracityType", "modifierType", "itemUse", "audience", "instance", "player"]).optional(),
+  app: z.enum(["platform", "user", "system", "world", "campaign", "run", "location", "level", "light", "lightEffect", "flicker", "colorChange", "toggle", "rangeChange", "falloffChange", "blockingType", "mapStructure", "door", "window", "wall", "levelTransition", "hazard", "trigger", "terrain", "creature", "character", "token", "controller", "placement", "item", "loot", "discovery", "effect", "audioEffect", "visualEffect", "effectLayer", "effectType", "layerShape", "disclosedDescription", "lootType", "grant", "knowledge", "objective", "modifier", "recipient", "veracityType", "modifierType", "itemUse", "audience", "cue", "instance", "player"]).optional(),
   // Whether something of this entity, or of a kind of it, can be on a map. In a drawing from before this, one that `stands`
   // for something there can, until it's said not to.
   onMap: z.boolean().optional(),

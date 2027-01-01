@@ -20,7 +20,7 @@ export type Keeper = {
   remove: (id: string) => Promise<string | undefined>;
   upload: (id: string, file: File, progress: (part: number) => void) => Promise<string | undefined>;
 };
-type Props = { /** Whether all that was changed is kept, when nothing else on the page says. */ saving?: boolean; /** What these are in, when it's not the system. */ place?: "world" | "campaign";  /** Something that was changed here and couldn't be kept. */ trouble?: string;  effects: Fx[]; blockers: Blocker[]; sounds: Sound[]; unit: string; keeper: Keeper; /** What the system that some of them come with is called. */ from?: string; /** The one that's open, when the page says. */ first?: string; /** A new one is being made from the start. */ fresh?: boolean; /** Another is open now. */ opened?: (id: string) => void };
+type Props = { /** Whether all that was changed is kept, when nothing else on the page says. */ saving?: boolean; /** What these are in, when it's not the system. */ place?: "world" | "campaign";  /** Something that was changed here and couldn't be kept. */ trouble?: string;  effects: Fx[]; blockers: Blocker[]; sounds: Sound[]; unit: string; keeper: Keeper; /** What the system that some of them come with is called. */ from?: string; /** The one that's open, when the page says. */ first?: string; /** A new one is being made from the start. */ fresh?: boolean; /** Another is open now. */ opened?: (id: string) => void; /** The one that's open was just made, so it's named next. */ made?: boolean; /** Where it was opened from, when that's something that has it: it's not taken away from there. */ back?: { to: string; go: () => void } };
 type Live = { id: string; layer?: string; p: Patch & Partial<EffectLayer> };
 
 const SHAPE_NAMES: Record<(typeof SHAPES)[number], string> = { dot: "Dot", "soft dot": "Soft dot", streak: "Streak", shard: "Shard", ring: "Ring", zigzag: "Zigzag" };
@@ -34,7 +34,7 @@ const NUMBERS: { is: FxNumber & keyof EffectLayer; name: string; step: number; u
 /** The effects there are, the one that's open and what's being changed on it, for the three parts of the designer. */
 export function useDesigner(props: Props) {
   // As they're listed: the visual ones, then the sounds, each by name.
-  const { keeper } = props, effects = [...props.effects].sort((a, b) => b.kind.localeCompare(a.kind) || a.name.localeCompare(b.name)), [chosen, setChosen] = useState(props.first ?? effects[0]?.id ?? ""), [layerId, openLayer] = useState(""), [starting, start] = useState(!!props.fresh), [live, setLive] = useState<Live | null>(null), [busy, setBusy] = useState(false), [problem, setProblem] = useState(""), [named, setNamed] = useState(false);
+  const { keeper } = props, effects = [...props.effects].sort((a, b) => b.kind.localeCompare(a.kind) || a.name.localeCompare(b.name)), [chosen, setChosen] = useState(props.first ?? effects[0]?.id ?? ""), [layerId, openLayer] = useState(""), [starting, start] = useState(!!props.fresh), [live, setLive] = useState<Live | null>(null), [busy, setBusy] = useState(false), [problem, setProblem] = useState(""), [named, setNamed] = useState(!!props.made);
   const kept = effects.find((x) => x.id === chosen) ?? effects[0];
   // What's being dragged shows before it's kept, and until what's kept says so too.
   useEffect(() => setLive(null), [props.effects]);
@@ -84,11 +84,13 @@ export function EffectPanel({ d }: { d: Designer }) {
   const body = d.starting ? <Starts d={d} /> : !d.open ? null : d.layer ? <OneLayer key={d.layer.id} d={d} fx={d.open} l={d.layer} /> : <Whole key={d.open.id} d={d} fx={d.open} />;
   return <div className="fx-panel">{(d.problem || d.trouble) && <p role="alert" className="fx-problem">{d.problem || d.trouble}</p>}{body}</div>;
 }
+/** The way back to what it was opened from. */
+function Back({ d }: { d: Designer }) { return d.back ? <button type="button" className="fx-back" autoFocus={!d.named} onClick={d.back.go}>← {d.back.to}</button> : null; }
 function Starts({ d }: { d: Designer }) {
   const look = (name: string, layers: EffectLayer[], called: string) => <button key={name} type="button" disabled={d.busy} onClick={() => void d.add({ name: called, kind: "visual", layers })}><EffectThumb layers={name === "Blank" ? [] : layers.map((l, i) => ({ ...l, id: String(i) }))} />{name}</button>;
   return (
     <>
-      <div>{d.open && <button type="button" className="fx-back" onClick={() => d.start(false)}>← {d.open.name}</button>}<h2>New visual effect</h2></div>
+      <div>{d.back ? <Back d={d} /> : d.open && <button type="button" className="fx-back" onClick={() => d.start(false)}>← {d.open.name}</button>}<h2>New visual effect</h2></div>
       <p>Start from one of these, then change anything about it.</p>
       <div className="fx-presets">{look("Blank", [plainLayer()], "New effect")}{PRESETS.map((p) => look(p.name, p.layers, p.name))}</div>
     </>
@@ -100,7 +102,7 @@ function Whole({ d, fx }: { d: Designer; fx: Fx }) {
   const copy = () => void d.add({ name: fx.name, kind: fx.kind, layers: fx.layers.map(({ id: _, ...l }) => l), look: fx });
   return (
     <>
-      <div className="fx-head"><h2>{what}</h2>{!locked && !asking && <button type="button" className="fx-drop" onClick={() => { const why = d.keeper.cant?.(fx); if (why) d.setProblem(why); else ask(true); }}>Remove</button>}</div>
+      <div><Back d={d} /><div className="fx-head"><h2>{what}</h2>{!locked && !d.back && !asking && <button type="button" className="fx-drop" onClick={() => { const why = d.keeper.cant?.(fx); if (why) d.setProblem(why); else ask(true); }}>Remove</button>}</div></div>
       {asking && <div className="fx-note" role="group" aria-label={`Remove ${fx.name}?`}><p>{fx.usedBy.length ? `${fx.name} is used by ${said(fx.usedBy)}. Remove it?` : `Remove ${fx.name}?`}</p><div><button type="button" className="fx-drop" disabled={d.busy} onClick={() => void d.doing(async () => { const bad = await d.keeper.remove(fx.id); ask(false); if (bad) d.setProblem(bad); else d.choose(""); })}>Remove it</button><button type="button" onClick={() => ask(false)}>Keep it</button></div></div>}
       {locked && <div className="fx-note"><p>This one comes from {d.from ?? "the system"}. You can use it as it is, or make a copy for this {d.place ?? "world"} and change that.</p><div><button type="button" disabled={d.busy} onClick={copy}>Make a copy</button></div></div>}
       <fieldset disabled={locked}>
@@ -177,6 +179,12 @@ function Swatch({ label, value, show, keep }: { label: string; value: string; sh
   return <input ref={ref} type="color" aria-label={label} defaultValue={value} onInput={(e) => show(e.currentTarget.value)} />;
 }
 
+/** The one that something has, over what it was opened from: how it looks or sounds, and what it's made of. */
+export function EffectInPlace({ className, ...props }: Props & { className: string }) {
+  const d = useDesigner(props);
+  // There's nothing to see of a new one yet, so what's under it still shows.
+  return <div role="region" aria-label="Effect" className={`fx-place ${d.starting ? "fx-starting" : ""} ${className}`}>{!d.starting && <EffectView d={d} />}<aside aria-label="Effect"><EffectPanel d={d} /></aside></div>;
+}
 /** The three parts side by side, for a page that has nothing else. */
 export function EffectDesigner({ children, ...props }: Props & { children?: ReactNode }) {
   const d = useDesigner(props);

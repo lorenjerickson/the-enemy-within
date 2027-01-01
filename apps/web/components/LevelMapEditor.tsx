@@ -13,7 +13,10 @@ import { cornersOf, dragged, drawnIn, gripsOf, kept, middleOf, pulled, SHAPE_NAM
 import { within, type Spot } from "../lib/level-board";
 import { areaWords, broughtTo, colorOf, hazardWords, sortOf, typeIn } from "../lib/level-hazards";
 import { areaOf, effectIn, lightAt, lightIn, lightWords, partsOf } from "../lib/level-lights";
+import { freeName, type Fx } from "../lib/effects";
 import type { Finds, Sort } from "../lib/level-finds";
+import { EffectInPlace } from "./EffectDesigner";
+import { type Effects, useWorldEffects } from "./WorldEffects";
 import { nameOf, type Cast } from "../lib/level-tokens";
 import { lookOf, terrainWords } from "../lib/level-terrain";
 import { bent, shifted, snapped } from "../lib/level-lines";
@@ -56,16 +59,18 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const SHAPES = SHAPE_NAMES.map(([id, name]) => [id, name] as const).sort(([a], [b]) => ORDER.indexOf(a) - ORDER.indexOf(b));
 const CHECK = "h-4 w-4 accent-amber";
 
+/** The effect that's open over the map: which, or a new one being started, and what it was opened from. */
+type Design = { first?: string; fresh?: boolean; /** It was made just now. */ made?: boolean; from: string; /** Whichever's open is the one that has. */ chosen: (id: string) => void };
 /**
  * A level's map, edited where it's seen (Loren, 2026-12-30: "I want the original Layers approach back"). The layers are on the left,
  * docked like the rest of the app's side panels;
  * the chosen one's tools and what's in it are on the right. A tool stays on until it's put away, everything is saved as it's
  * done, and nothing leaves the map. What a designer puts on a level in some other way is only shown.
  */
-export function LevelMapEditor({ scope, level, area, way, picture: givenPicture, across: givenAcross, background: givenBackdrop, without: givenDark, kinds, parts: partKinds, pieces: given, others: givenOthers, lands, ways, leadsTo, newLevel, media, chosen, cast, finds: givenFinds, start: givenStart, live }: {
+export function LevelMapEditor({ scope, level, area, way, picture: givenPicture, across: givenAcross, background: givenBackdrop, without: givenDark, kinds, parts: partKinds, pieces: given, others: givenOthers, lands, ways, leadsTo, newLevel, media, chosen, cast, finds: givenFinds, effects, start: givenStart, live }: {
   scope: ScopeRef; /** Where changes made somewhere else are heard. */ live: string; level: { id: string; name: string; named: string | null }; /** Whose it is, and the way to it. */ area: Area; way: Crumb[]; /** The level's field for its picture, and which that is now. */ picture: { key: string; id: string | null }; /** How far across that is; 0 before anyone's said. */ across: number; /** The level's field for the color around that, and what it is now; nothing in a system that nobody has opened since the app had it. */ background: { key: string; value: string | null } | null; /** The level's field for how light it is with no lights on, and what that is now. */ without: { key: string; label: string; value: number | null } | null;
   kinds: Kind[]; /** What can be done to a light, and what can set a hazard off. */ parts: Kind[]; pieces: Piece[]; /** What else is on it, which its own layers don't change here yet. */ others: Mark[]; lands: Coming[]; ways: Way[];
-  /** The levels a way can lead to, and where a new one goes. */ leadsTo: Choice[]; newLevel: NewLevel | null; media: MediaAsset[]; chosen: string | null; /** Who's on it, and who can be. */ cast: Cast; /** What there is to find on it, and what can be. */ finds: Finds | null; /** Where a campaign's party starts: the area when it's on this level, or else which level that is. */ start: { area: Drawn | null; elsewhere: string | null } | null;
+  /** The levels a way can lead to, and where a new one goes. */ leadsTo: Choice[]; newLevel: NewLevel | null; media: MediaAsset[]; chosen: string | null; /** Who's on it, and who can be. */ cast: Cast; /** What there is to find on it, and what can be. */ finds: Finds | null; /** What can be seen or heard there. */ effects: Effects; /** Where a campaign's party starts: the area when it's on this level, or else which level that is. */ start: { area: Drawn | null; elsewhere: string | null } | null;
 }) {
   const router = useRouter(), { unit, space } = useTokenSpace();
   const kind = useMemo(() => new Map([...partKinds, ...kinds].map((k) => [k.is, k])), [kinds, partKinds]), of = (p: Piece) => kind.get(p.is)!;
@@ -96,6 +101,16 @@ export function LevelMapEditor({ scope, level, area, way, picture: givenPicture,
     tail.current = tail.current.then(does).catch(() => setNote("That wasn’t saved. Check your connection, then try again.")).finally(() => { waiting.current--; fresh(); });
   };
   const tokens = useTokens({ scope, level: level.id, cast, idle: () => !waiting.current, queue, note: setNote }), finds = useFinds({ scope, level: level.id, finds: givenFinds, idle: () => !waiting.current, queue, note: setNote });
+  const fx = useWorldEffects({ scope, ...effects }), [design, setDesign] = useState<Design | null>(null);
+  /** Opens an effect over the map, or makes one, for what has it. */
+  const openEffect = async (how: { id: string } | { make: Fx["kind"] }, from: string, chosen: (id: string) => void) => {
+    setNote(null);
+    if ("id" in how || how.make === "visual") return setDesign({ ...("id" in how ? { first: how.id } : { fresh: true }), from, chosen });
+    const id = await fx.keeper.add({ name: freeName("New sound", fx.effects), kind: "audio", layers: [] });
+    if (!id) return setNote("It wasn’t made. Try again.");
+    chosen(id);
+    setDesign({ first: id, made: true, from, chosen });
+  };
   /** Where the campaign's party starts, or nowhere on it. */
   const startIn = (area: Drawn | null) => {
     const was = begin;
@@ -453,7 +468,7 @@ export function LevelMapEditor({ scope, level, area, way, picture: givenPicture,
 
   return (
     <div className="relative h-full min-h-[560px] overflow-hidden bg-map-ground" style={backdrop && !hidden.has("Background") ? { background: inTheDark(backdrop, hidden.has("Lighting") ? 1 : dark) } : undefined}>
-      <svg ref={svg} viewBox={view.viewBox} preserveAspectRatio="xMidYMid meet" role="application" tabIndex={0} onKeyDown={key} onPointerDown={down} onPointerMove={over} onPointerUp={up} onPointerLeave={() => setGhostAt(null)} onPointerCancel={() => { if (drag?.kind === "guide" && drag.does === "size") setTrial(null); setDrag(null); setPlace(null); }} onContextMenu={(e) => e.preventDefault()}
+      <svg ref={svg} viewBox={view.viewBox} preserveAspectRatio="xMidYMid meet" role="application" tabIndex={design ? -1 : 0} onKeyDown={key} onPointerDown={down} onPointerMove={over} onPointerUp={up} onPointerLeave={() => setGhostAt(null)} onPointerCancel={() => { if (drag?.kind === "guide" && drag.does === "size") setTrial(null); setDrag(null); setPlace(null); }} onContextMenu={(e) => e.preventDefault()}
         aria-label={`The map of ${level.name}. Scroll or press plus and minus to zoom, drag with the right button or use the arrows to pan, 0 for the whole map.${drawing ? ` ${shape ? "Click or drag to add" : "Drag to draw"} a ${kindName(drawing).toLowerCase()}, or press Enter for one in the middle.` : ""}`}
         style={url ? undefined : { visibility: "hidden" }} className={`absolute bottom-0 left-[224px] top-[98px] h-[calc(100%-98px)] touch-none select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber ${layer ? "w-[calc(100%-544px)]" : "w-[calc(100%-224px)]"} ${drawing || picking || starting || putting || laying ? "cursor-crosshair" : "cursor-grab active:cursor-grabbing"}`}>
         {image && backdrop && !hidden.has("Background") && <rect width={W} height={H} fill={backdrop} />}
@@ -506,7 +521,7 @@ export function LevelMapEditor({ scope, level, area, way, picture: givenPicture,
             {p.key === sel && <g className="pointer-events-none" strokeDasharray={`${8 * px} ${6 * px}`}><Outline area={area} px={px * 0.7} color="#ffc400" className="fill-none" /></g>}
           </g>); })}
         {image && !!px && !hidden.has("Discoveries") && <>
-          {finding && sel && finds.partsOf(sel, "trigger").map((f) => { const p = finds.triggerAt(f.key)!, area = areaNow(p); return area && <g key={f.key} data-piece={f.key} className={drawing || laying ? "pointer-events-none" : "cursor-pointer"}><title>{calledIn(of(p), p)}</title><TriggerMark area={area} px={px} on /></g>; })}
+          {finding && sel && finds.triggersOf(sel).map((f) => { const p = finds.triggerAt(f.key)!, area = areaNow(p); return area && <g key={f.key} data-piece={f.key} className={drawing || laying ? "pointer-events-none" : "cursor-pointer"}><title>{calledIn(of(p), p)}</title><TriggerMark area={area} px={px} on /></g>; })}
           {[...finds.here.filter((f) => f.key !== sel), ...finds.here.filter((f) => f.key === sel)].map((f) => (
             <g key={f.key} data-find={f.key} className={!finding || laying ? "pointer-events-none" : "cursor-pointer"}><title>{finds.called(f)}</title><FindMark at={drag?.kind === "find" && drag.key === f.key && place && "at" in place ? place.at : f.at} sort={finds.kind(f.is)!.sort as Sort} name={finds.called(f)} px={px} on={finding && f.key === sel} /></g>))}
           {laying && ghostAt && <g className="pointer-events-none"><FindMark at={ghostAt} sort={adding!.sort} name={"thing" in laying ? laying.name : nice(asWords(laying.name))} px={px} faint /></g>}
@@ -526,13 +541,13 @@ export function LevelMapEditor({ scope, level, area, way, picture: givenPicture,
       {bar && image && <div className="pointer-events-none absolute bottom-5 left-[244px] rounded-[6px] bg-surface-1/95 px-2 py-1.5 text-small text-fg"><div aria-hidden="true" className="mb-1 h-1.5 border-x border-b border-fg" style={{ width: (bar * perUnit) / more }} />{far(bar, unit)}</div>}
 
       <LevelSide area={area} layer={layer} hidden={hidden} count={count} toggle={(l) => setHidden((h) => { const n = new Set(h); if (!n.delete(l)) n.add(l); return n; })}
-        open={(l) => { setLayer(layer === l ? null : l); setTool(null); setPicking(false); setNote(null); setSel(null); setClearing(false); setQuery(""); setCopy(""); setAreaIs(null); setOffer(null); setGhostAt(null); setStarting(null); setAdding(null); setJustPut(null); }} />
+        open={(l) => { setDesign(null); setLayer(layer === l ? null : l); setTool(null); setPicking(false); setNote(null); setSel(null); setClearing(false); setQuery(""); setCopy(""); setAreaIs(null); setOffer(null); setGhostAt(null); setStarting(null); setAdding(null); setJustPut(null); }} />
       <LevelHead way={way} wide={!layer}><LevelName scope={scope} level={level} way={way} settled={() => tail.current} problem={setNote} save={(name) => queue(async () => { const r = await saveField(scope, level.id, level.named!, name); if (!r.ok) setNote(r.message); })} /></LevelHead>
 
       {layer && (
-        <aside aria-label={layer} className="absolute inset-y-0 right-0 flex w-80 flex-col overflow-hidden border-l border-line-subtle bg-surface-1">
+        <aside aria-label={layer} inert={!!design} className="absolute inset-y-0 right-0 flex w-80 flex-col overflow-hidden border-l border-line-subtle bg-surface-1">
           {(layer !== "Discoveries" || !url) && <h2 className="m-0 px-4 pb-3 pt-3 text-heading text-fg">{layer}</h2>}
-          {layer === "Discoveries" && url ? <FindSettings finds={finds} trigger={{ open: part, show: (k) => { openPart(k); setAim(null); }, kind: (is) => kind.get(is), tool: aim, draw: (s) => { setAim(aim === s ? null : s); setHidden((h) => { const n = new Set(h); n.delete("Discoveries"); return n; }); }, unit, shapes: SHAPES }} sel={sel} pick={(k) => { setSel(k); setAdding(null); setJustPut(null); setNote(null); }} adding={adding} add={(w) => { setAdding(w); setGhostAt(null); setSel(null); setNote(null); setHidden((h) => { const n = new Set(h); n.delete("Discoveries"); return n; }); }} campaign={!!scope.campaignId} level={level.id} library={{ worldId: scope.worldId, assets, added: (a) => setAssets((all) => [a, ...all]) }} home={homeOf(scope)} fresh={justPut} note={note} />
+          {layer === "Discoveries" && url ? <FindSettings finds={finds} effects={{ all: fx.effects, from: fx.from, open: openEffect }} trigger={{ open: part, show: (k) => { openPart(k); setAim(null); }, kind: (is) => kind.get(is), tool: aim, draw: (s) => { setAim(aim === s ? null : s); setHidden((h) => { const n = new Set(h); n.delete("Discoveries"); return n; }); }, unit, shapes: SHAPES }} sel={sel} pick={(k) => { setSel(k); setAdding(null); setJustPut(null); setNote(null); }} adding={adding} add={(w) => { setAdding(w); setGhostAt(null); setSel(null); setNote(null); setHidden((h) => { const n = new Set(h); n.delete("Discoveries"); return n; }); }} campaign={!!scope.campaignId} level={level.id} library={{ worldId: scope.worldId, assets, added: (a) => setAssets((all) => [a, ...all]) }} home={homeOf(scope)} fresh={justPut} note={note} />
             : layer === "Map" ? <MapSettings getting={getting} pictures={assets.filter((a) => a.kind === "image")} picture={picture} choose={(a) => show(a.id)} clear={() => show(null)} across={trial ?? W} image={image} space={space} unit={unit} measure={measure} note={note} /> : layer === "Background" ? givenBackdrop ? <BackgroundSettings color={backdrop} set={tint} picking={picking} pick={url ? (on) => { setPicking(on); setNote(null); } : undefined} note={note} /> : <p className="m-0 px-4 text-small text-fg-secondary">This world’s system has no background color for a level yet. Open the system once, and it does.</p> : layer === "Tokens" && url ? <TokenSettings tokens={tokens} sel={sel} pick={(k) => { setSel(k); setOffer(null); setStarting(null); }} offer={offer} choose={(id) => { setOffer(id); setSel(null); setStarting(null); setHidden((h) => { const n = new Set(h); n.delete("Tokens"); return n; }); }} campaign={!!scope.campaignId} level={level.id} assets={assets} added={(a) => setAssets((all) => [a, ...all])} worldId={scope.worldId} home={homeOf(scope)} note={note}
             start={begin && { drawn: !!begin.area, elsewhere: begin.elsewhere, tool: starting, draw: (s) => { setStarting(starting === s ? null : s); setOffer(null); setSel(null); setHidden((h) => { const n = new Set(h); n.delete("Tokens"); return n; }); }, remove: () => startIn(null) }} /> : !url && (says || layer === "Tokens" || layer === "Discoveries") ? <p className="m-0 px-4 text-small text-fg-secondary">This level has no picture to work on yet. Drop one here, or choose one in the Map layer.</p> : !says ? null : <>
             <div className="flex flex-col gap-2.5 border-b border-line-subtle px-4 pb-3.5">
@@ -569,6 +584,7 @@ export function LevelMapEditor({ scope, level, area, way, picture: givenPicture,
           </>}
         </aside>
       )}
+      {design && <EffectInPlace className="absolute inset-y-0 left-[224px] right-0 z-20" {...fx} first={design.first} fresh={design.fresh} made={design.made} opened={design.chosen} back={{ to: design.from, go: () => setDesign(null) }} />}
       {image && <div className={`absolute bottom-5 ${layer ? "right-[340px]" : "right-5"}`}><ZoomControls view={view} /></div>}
       {note && ((!says && layer !== "Tokens" && layer !== "Discoveries") || !url) && layer !== "Map" && layer !== "Background" && <p role="alert" className="absolute left-1/2 top-[118px] m-0 -translate-x-1/2 rounded-[8px] border border-line bg-surface-1 px-4 py-2 text-small text-danger">{note}</p>}
     </div>

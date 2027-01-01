@@ -6,6 +6,7 @@ import { numberedIn } from "@wanderlust/engine/system/numbered";
 import { asWords, nice } from "@wanderlust/engine/system/phrases";
 import { Button, Field, Icon, Input, Select } from "@wanderlust/ui";
 import { addGrant, addPart, placeFind, saveHeld, takeOff } from "../app/holds-actions";
+import type { Fx } from "../lib/effects";
 import { valuesFrom } from "../lib/held";
 import type { Spot } from "../lib/level-board";
 import { calledFind, FIRST_TO, GOES_TO, GRANT_NAMES, GRANTS, type Granted, SORT_NAMES, SORTS, type Find, type FindKind, type Finds, ITEM_WHEN, type ItemOffer, type Reveal, revealedBy, savedAs, SHOWN_TO, type Sort } from "../lib/level-finds";
@@ -21,7 +22,7 @@ import { HeldSetting } from "./HeldSetting";
 /** What the map editor's Discoveries layer is made of: what there is to find on the level, putting more there, and what each says. */
 const LOST = "That wasn’t saved. Check your connection, then try again.", lost = () => ({ ok: false as const, message: LOST });
 type Values = HeldThing["values"];
-const NONE: Finds = { position: "", kinds: [], here: [], items: [], triggers: {} };
+const NONE: Finds = { position: "", kinds: [], here: [], items: [], parts: {} };
 
 /** Everything there is to find as it is now. It's saved behind, in the order it was done, through the editor's own `queue`. */
 export function useFinds({ scope, level, finds: given, idle, queue, note }: { scope: ScopeRef; level: string; finds: Finds | null; /** Whether nothing is on its way. */ idle: () => boolean; queue: (does: () => Promise<void>) => void; note: (says: string | null) => void }) {
@@ -89,7 +90,7 @@ export function useFinds({ scope, level, finds: given, idle, queue, note }: { sc
     });
   };
   /** Which field of what it's in has it. */
-  const fieldOf = (f: Pick<Find, "in" | "as">) => { const k = kind(find(f.in ?? "")?.is ?? ""); return f.as === "trigger" ? k?.reveal?.trigger.key : f.as === "carried" ? k?.carries?.key : k?.grants?.key; };
+  const fieldOf = (f: Pick<Find, "in" | "as">) => { const o = find(f.in ?? ""), cues = o?.as === "cue" ? kind(find(o.in!)?.is ?? "")?.cues : undefined, k = kind(o?.is ?? ""); return f.as === "cue" ? k?.cues?.key : f.as === "trigger" ? cues?.trigger.key ?? k?.reveal?.trigger.key : f.as === "carried" ? k?.carries?.key : k?.grants?.key; };
   /** What one has now in that field: whatever else of it was changed meanwhile stays. */
   const having = (key: string, thing: HeldThing, field: string | undefined) => { const f = find(key); if (f && field) put(key, { thing, values: { ...f.values, [field]: thing.values[field] ?? null } }); };
   /** One that isn't copied was moved here, so it's nowhere else. */
@@ -118,9 +119,9 @@ export function useFinds({ scope, level, finds: given, idle, queue, note }: { sc
     });
     return key;
   };
-  /** Gives a discovery what sets it off, or an item a discovery: a new one, made there. */
-  const give = (owner: string, as: "trigger" | "carried", is: string): string => {
-    const key = crypto.randomUUID(), values: Values = Object.fromEntries((as === "trigger" ? finds.triggers[is] ?? [] : kind(is)!.blanks).map((b) => [b.key, b.starts])), says: Values = {};
+  /** Gives a discovery what sets it off or gives it away, that what it has, or an item a discovery: a new one, made there. */
+  const give = (owner: string, as: "trigger" | "carried" | "cue", is: string): string => {
+    const key = crypto.randomUUID(), values: Values = Object.fromEntries((as === "carried" ? kind(is)!.blanks : finds.parts[is] ?? []).map((b) => [b.key, b.starts])), says: Values = {};
     update((all) => [...all, { key, is, placement: null, thing: null, words: null, values, says, at: { x: 0, y: 0 }, in: owner, as }]);
     note(null);
     queue(async () => {
@@ -223,7 +224,7 @@ export function useFinds({ scope, level, finds: given, idle, queue, note }: { sc
   const flush = () => [...timers.current.keys()].forEach(save);
   /** What a modifier can change, and which of it this one does. */
   const targetsOf = (f: Find) => (f.in ? kind(find(f.in)?.is ?? "")?.grants?.targets : undefined) ?? [], targetOf = (f: Find) => targetsOf(f).flatMap((t) => t.which).find((w) => w.value === f.target);
-  return { ready: !!given, here: here.filter((f) => !f.in), partsOf: (key: string, as: NonNullable<Find["as"]>) => here.filter((f) => f.in === key && f.as === as), triggerAt: (key: string): Piece | undefined => { const f = find(key); return f?.as === "trigger" ? f : undefined; }, grant, give, aim, targetsOf, take, items, kinds: finds.kinds, kind, find, place, move, off, change, say, measured, flush, called: (f: Find) => calledFind(kind(f.is), f.values, targetOf(f)?.label), waiting: () => timers.current.size > 0 };
+  return { ready: !!given, parts: finds.parts, here: here.filter((f) => !f.in), /** What sets a discovery off, or what gives it away. */ triggersOf: (key: string) => { const its = here.filter((f) => f.in === key); return here.filter((f) => f.as === "trigger" && (its.includes(f) || its.some((c) => c.as === "cue" && c.key === f.in))); }, partsOf: (key: string, as: NonNullable<Find["as"]>) => here.filter((f) => f.in === key && f.as === as), triggerAt: (key: string): Piece | undefined => { const f = find(key); return f?.as === "trigger" ? f : undefined; }, grant, give, aim, targetsOf, take, items, kinds: finds.kinds, kind, find, place, move, off, change, say, measured, flush, called: (f: Find) => calledFind(kind(f.is), f.values, targetOf(f)?.label), waiting: () => timers.current.size > 0 };
 }
 export type UseFinds = ReturnType<typeof useFinds>;
 
@@ -250,15 +251,17 @@ export function FindMark({ at, sort, name, px, on = false, faint = false }: { at
 export type Adding = { sort: Sort; what: FindKind | ItemOffer | null };
 /** What sets a discovery off, as it's changed on the map: which is open, and the shape its area is being drawn as. */
 type Triggering = { open: string | null; show: (key: string | null) => void; kind: (is: string) => Kind | undefined; tool: Shape | null; draw: (shape: Shape) => void; /** What the map is measured in. */ unit: string; shapes: readonly (readonly [Shape, string])[] };
+/** The effects there are to choose from, and what opens one, or makes one, for what has it: `chosen` is told of whichever it has then. */
+type Having = { all: Fx[]; /** What the system that some come with is called. */ from?: string; open: (how: { id: string } | { make: Fx["kind"] }, from: string, chosen: (id: string) => void) => void };
 const H3 = "m-0 text-small font-semibold text-fg-secondary";
 
 
 /** The Discoveries layer: what can be put down and what's there, or, one step in, the item to put down or what the chosen one says. */
-export function FindSettings({ finds, trigger, sel, pick, adding, add, campaign, level, library, home, fresh, note }: {
-  finds: UseFinds; trigger: Triggering; sel: string | null; pick: (key: string | null) => void; adding: Adding | null; add: (what: Adding | null) => void; campaign: boolean; level: string; library: Media; home: string; /** It was put down just now, so it's named next. */ fresh: string | null; note: string | null;
+export function FindSettings({ finds, trigger, effects, sel, pick, adding, add, campaign, level, library, home, fresh, note }: {
+  finds: UseFinds; trigger: Triggering; effects: Having; sel: string | null; pick: (key: string | null) => void; adding: Adding | null; add: (what: Adding | null) => void; campaign: boolean; level: string; library: Media; home: string; /** It was put down just now, so it's named next. */ fresh: string | null; note: string | null;
 }) {
   const [asked, setAsked] = useState(""), [clearing, setClearing] = useState(false), chosen = finds.here.find((f) => f.key === sel), says = note && <p role="alert" className="m-0 text-small text-danger">{note}</p>;
-  if (chosen) return <Chosen key={chosen.key} f={chosen} finds={finds} library={library} home={home} back={() => pick(null)} campaign={campaign} trigger={trigger} fresh={chosen.key === fresh} note={says} />;
+  if (chosen) return <Chosen key={chosen.key} f={chosen} finds={finds} library={library} home={home} back={() => pick(null)} campaign={campaign} trigger={trigger} effects={effects} fresh={chosen.key === fresh} note={says} />;
   if (adding?.sort === "item") {
     const up = adding.what && "thing" in adding.what ? adding.what : null;
     return <PickItem title="Put an item on the map" from="Discoveries" finds={finds} chosen={up} choose={(o) => add({ sort: "item", what: o })} back={() => add(null)} campaign={campaign} here={level} says={up ? `Click the map to ${up.on ? "move" : "put"} ${up.name} there. Press Esc or go back to cancel.` : "Choose an item, then click the map to put it there."} note={says} />;
@@ -347,16 +350,16 @@ function Reveals({ f, r, finds, trigger, from, back, note }: { f: Find; r: Revea
   );
 }
 /** The one that's chosen, or, one step further in, when it's revealed, what sets it off, or one of the things that are in it, which is the same again. */
-function Chosen({ f, campaign, fresh, trigger, from, ...its }: Its & { campaign: boolean; fresh: boolean; trigger: Triggering; from?: string }) {
+function Chosen({ f, campaign, fresh, trigger, effects, from, ...its }: Its & { campaign: boolean; fresh: boolean; trigger: Triggering; effects: Having; from?: string }) {
   const { finds } = its, [seen, setSeen] = useState(false), [open, setOpen] = useState<string | null>(null), [made, setMade] = useState<string | null>(null), [picking, setPicking] = useState(false), [when, setWhen] = useState(false), k = finds.kind(f.is)!, grants = finds.partsOf(f.key, "grant"), carried = finds.partsOf(f.key, "carried"), g = [...grants, ...carried].find((x) => x.key === open), name = finds.called(f), out = () => { setOpen(null); setPicking(false); };
   const show = (key: string) => { setPicking(false); setMade(key); setOpen(key); }, add = (what: FindKind | ItemOffer) => show(finds.grant(f.key, what));
-  const t = finds.partsOf(f.key, "trigger").find((x) => x.key === trigger.open), set = t && trigger.kind(t.is);
-  if (g) return <Chosen key={g.key} f={g} {...its} campaign={campaign} trigger={trigger} from={name} back={out} fresh={g.key === made} />;
+  const t = finds.triggersOf(f.key).find((x) => x.key === trigger.open), set = t && trigger.kind(t.is);
+  if (g) return <Chosen key={g.key} f={g} {...its} campaign={campaign} trigger={trigger} effects={effects} from={name} back={out} fresh={g.key === made} />;
   if (picking) return <PickItem title="Grant an item" from={name} finds={finds} chosen={null} choose={add} back={out} campaign={campaign} here={f.thing?.id ?? ""} says="Choose the item this discovery grants." note={its.note} />;
   if (t && set) {
-    const close = () => { setWhen(true); trigger.show(null); };
+    const gives = t.in !== f.key, close = () => { setWhen(!gives); setSeen(true); trigger.show(null); };
     return (
-      <Step title="Trigger" from="When it’s revealed" back={close} action={<button type="button" onClick={() => { close(); finds.take(t.key); }} className="shrink-0 cursor-pointer border-0 bg-transparent p-0 text-small text-danger">Remove</button>}>
+      <Step title="Trigger" from={gives ? name : "When it’s revealed"} back={close} action={!gives && <button type="button" onClick={() => { close(); finds.take(t.key); }} className="shrink-0 cursor-pointer border-0 bg-transparent p-0 text-small text-danger">Remove</button>}>
         {its.note}
         <TriggerFields p={t} k={set} library={its.library} home={its.home} unit={trigger.unit} tool={trigger.tool} draw={trigger.draw} change={finds.change} shapes={trigger.shapes} />
       </Step>
@@ -365,6 +368,7 @@ function Chosen({ f, campaign, fresh, trigger, from, ...its }: Its & { campaign:
   if (when && k.reveal) return <Reveals f={f} r={k.reveal} finds={finds} trigger={trigger} from={name} back={() => { setWhen(false); setSeen(true); }} note={its.note} />;
   return <One f={f} k={k} {...its} from={from} fresh={fresh && !made && !seen} reveal={k.reveal ? () => setWhen(true) : undefined}>
     {k.grants && <Grants kinds={finds.kinds.filter((x) => k.grants!.of.includes(x.is))} targets={!!k.grants.targets.length} here={grants} finds={finds} open={setOpen} add={(x) => (x.sort === "item" ? setPicking(true) : add(x))} />}
+    {k.cues && f.as !== "carried" && <Effects cues={k.cues} here={finds.partsOf(f.key, "cue")} owner={f.key} finds={finds} trigger={trigger} effects={effects} name={name} />}
     {k.carries && <Carries kinds={finds.kinds.filter((x) => k.carries!.of.includes(x.is))} here={carried} finds={finds} open={setOpen} add={(x) => show(finds.give(f.key, "carried", x.is))} />}
   </One>;
 }
@@ -378,9 +382,9 @@ function Carries({ kinds, here, finds, open, add }: { kinds: FindKind[]; here: F
     </section>
   );
 }
-/** What a discovery grants, one on a line, and what it could grant besides. */
-function Grants({ kinds, targets, here, finds, open, add }: { kinds: FindKind[]; targets: boolean; here: Find[]; finds: UseFinds; open: (key: string) => void; add: (k: FindKind) => void }) {
-  const [menu, setMenu] = useState(false), box = useRef<HTMLDivElement>(null), label = (k: FindKind) => (kinds.filter((x) => x.sort === k.sort).length > 1 ? nice(asWords(k.name)) : GRANT_NAMES[k.sort as Granted]);
+/** A menu under what opens it, for the keyboard too: `box` holds both. */
+function useMenu() {
+  const [menu, setMenu] = useState(false), box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!menu) return;
     const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setMenu(false); };
@@ -393,9 +397,49 @@ function Grants({ kinds, targets, here, finds, open, add }: { kinds: FindKind[];
     const by = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0, all = [...(box.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
     if (by) { e.preventDefault(); all[(all.indexOf(document.activeElement as HTMLElement) + by + all.length) % all.length]?.focus(); }
   };
+  return { menu, setMenu, box, keys: menu ? keys : undefined };
+}
+const CELL = "flex h-9 w-full cursor-pointer items-center gap-1.5 rounded-[6px] border border-line bg-surface-2 px-2.5 text-left text-small text-fg hover:border-line-strong", ITEM = "block w-full cursor-pointer truncate rounded-[4px] border-0 bg-transparent px-2.5 py-1.5 text-left text-small text-fg hover:bg-amber-tint focus-visible:bg-amber-tint";
+/** What gives a discovery away: what sets it off, and the effect it has. It can have any number, and for now one is added here (Loren, 2027-01-01). */
+function Effects({ cues, here, owner, ...its }: { cues: NonNullable<FindKind["cues"]>; here: Find[]; owner: string; finds: UseFinds; trigger: Triggering; effects: Having; /** What the discovery's called. */ name: string }) {
+  const remove = (c: Find) => <button type="button" aria-label="Remove this effect" onClick={() => its.finds.take(c.key)} className="cursor-pointer self-end border-0 bg-transparent px-0 py-1 text-small text-danger">Remove</button>;
+  return (
+    <section aria-label="Effects" className="flex flex-col gap-1.5 border-t border-line-subtle pt-3">
+      <div className="flex items-center justify-between"><h3 className="m-0 text-body-strong text-fg">Effects</h3>
+        {here.length === 1 ? remove(here[0]!) : !here.length && <button type="button" onClick={() => its.finds.give(owner, "cue", cues.is)} className="cursor-pointer border-0 bg-transparent px-0 py-1 text-small font-semibold text-amber">＋ Add an effect</button>}
+      </div>
+      {here.map((c) => <Pair key={c.key} c={c} cues={cues} {...its}>{here.length > 1 && remove(c)}</Pair>)}
+    </section>
+  );
+}
+function Pair({ c, cues, finds, trigger, effects, name, children }: { c: Find; cues: NonNullable<FindKind["cues"]>; finds: UseFinds; trigger: Triggering; effects: Having; name: string; children: ReactNode }) {
+  const { menu, setMenu, box, keys } = useMenu(), id = useId(), t = finds.partsOf(c.key, "trigger")[0], k = t && trigger.kind(t.is), e = effects.all.find((x) => x.id === c.values[cues.effect.key]);
+  const all = [...effects.all].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })), called = (x: Fx) => x.name || "No name", at = t && k && String(t.values[nameKey(k) ?? ""] ?? "").trim();
+  const choose = (is: string) => { const now = finds.find(c.key); if (now && now.values[cues.effect.key] !== is) finds.change(c.key, { ...now.values, [cues.effect.key]: is }); }, open = (how: { id: string } | { make: Fx["kind"] }) => { setMenu(false); effects.open(how, name, choose); };
+  const label = "mb-1 block text-[12px] leading-4 text-fg-secondary", item = (says: string, does: () => void) => <button type="button" role="menuitem" onClick={does} className={ITEM}>{says}</button>;
+  return <>
+    <div className="grid grid-cols-2 gap-2">
+      <div className="min-w-0"><span id={`${id}-t`} className={label}>Trigger</span>
+        <button type="button" aria-labelledby={`${id}-t ${id}-ts`} onClick={() => trigger.show(t?.key ?? finds.give(c.key, "trigger", cues.trigger.of[0]!))} className={CELL}><span id={`${id}-ts`} className="min-w-0 flex-1 truncate">{at || (t && k && areaOf(k, t) ? <span className="text-fg-muted">No name</span> : "Set where")}</span><Icon name="back" className="size-3.5 shrink-0 rotate-180 text-fg-secondary" /></button></div>
+      <div ref={box} className="relative min-w-0" onKeyDown={keys}><span id={`${id}-e`} className={label}>Effect</span>
+        <button type="button" aria-haspopup="menu" aria-expanded={menu} aria-labelledby={`${id}-e ${id}-es`} onClick={() => setMenu(!menu)} className={`${CELL} ${menu ? "border-amber" : ""}`}><span id={`${id}-es`} className="min-w-0 flex-1 truncate">{e ? called(e) : "Choose one"}</span><Icon name="chevD" className="size-3.5 shrink-0 text-fg-secondary" /></button>
+        {menu && <div ref={intoView} role="menu" aria-labelledby={`${id}-e`} className="absolute right-0 top-full z-10 mt-1 w-[286px] rounded-[6px] border border-amber bg-surface-2 p-1 shadow-lg">
+          {!!all.length && <div className="mb-1 max-h-[220px] overflow-auto border-b border-line-subtle pb-1">{all.map((x) => <button key={x.id} type="button" role="menuitem" aria-current={x === e || undefined} onClick={() => { setMenu(false); choose(x.id); }} className={`${ITEM} flex items-center gap-2 ${x === e ? "bg-amber-tint" : ""}`}><span className="min-w-0 flex-1 truncate">{called(x)}</span><span className="shrink-0 text-fg-muted">{x.kind === "visual" ? "Visual" : "Audio"}{x.system && effects.from && ` · ${effects.from}`}</span></button>)}</div>}
+          {e && item(`Open ${called(e)}…`, () => open({ id: e.id }))}
+          {item("Create a visual effect…", () => open({ make: "visual" }))}
+          {item("Create an audio effect…", () => open({ make: "audio" }))}
+        </div>}
+      </div>
+    </div>
+    {children}
+  </>;
+}
+/** What a discovery grants, one on a line, and what it could grant besides. */
+function Grants({ kinds, targets, here, finds, open, add }: { kinds: FindKind[]; targets: boolean; here: Find[]; finds: UseFinds; open: (key: string) => void; add: (k: FindKind) => void }) {
+  const { menu, setMenu, box, keys } = useMenu(), label = (k: FindKind) => (kinds.filter((x) => x.sort === k.sort).length > 1 ? nice(asWords(k.name)) : GRANT_NAMES[k.sort as Granted]);
   return (
     <section aria-label="Grants" className="flex flex-col gap-1.5 border-t border-line-subtle pt-3">
-      <div ref={box} className="relative flex items-center justify-between" onKeyDown={menu ? keys : undefined}>
+      <div ref={box} className="relative flex items-center justify-between" onKeyDown={keys}>
         <h3 className="m-0 text-body-strong text-fg">Grants</h3>
         <button type="button" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)} className="cursor-pointer border-0 bg-transparent px-0 py-1 text-small font-semibold text-amber">＋ Add a grant</button>
         {menu && <div ref={intoView} role="menu" aria-label="What it grants" className="absolute right-0 top-full z-10 w-[190px] rounded-[6px] border border-amber bg-surface-2 p-1 shadow-lg">{GRANTS.flatMap((s) => kinds.filter((k) => k.sort === s)).map((k) => {

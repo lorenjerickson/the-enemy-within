@@ -698,7 +698,7 @@ test("something to find is put on a level all at once: an item as a copy with a 
     assert.deepEqual([a, b].map((r) => [r.thing.name, r.thing.source.id, r.placement.values.thing === r.thing.id, r.placement.values.position, r.parts.map((p: any) => [p.id === words.id, p.id === r.thing.values.description, p.values.public])]), [["Shortsword", sword.id, true, { x: 1, y: 5 }, [[false, true, "A plain blade."]]], ["Shortsword 2", sword.id, true, { x: 2, y: 5 }, [[false, true, "A plain blade."]]]]);
     // The others are made there.
     const c = await put({ is: id("discovery") }, 3), l = await put({ is: id("loot") }, 4);
-    assert.deepEqual([c, l].map((r) => [r.thing.in, r.thing.values, r.parts]), [["*", { name: null, description: null, grants: null, trigger: null, revealedWhen: null, revealedTo: "party" }, []], ["*", { value: null, type: null, description: null }, []]]);
+    assert.deepEqual([c, l].map((r) => [r.thing.in, r.thing.values, r.parts]), [["*", { name: null, description: null, grants: null, trigger: null, revealedWhen: null, revealedTo: "party", cues: null }, []], ["*", { value: null, type: null, description: null }, []]]);
     const kinds = (await ok("/holds/loose")).can, blank = (is: string) => kinds.find((k: any) => k.id === id(is));
     assert.deepEqual([blank("loot").blanks.map((x: any) => [x.key, x.find, x.choices]), ["item", "loot", "discovery", "placement"].map((is) => blank(is).find)], [[["value", "value", []], ["type", "type", ["copper", "silver", "gold"]], ["description", "description", []]], ["item", "loot", "discovery", undefined]]);
     assert.deepEqual((await all()).get(inn.id).values.placements, [a, b, c, l].map((r) => r.placement.id));
@@ -852,5 +852,30 @@ test("a discovery is on a level with its trigger, or in an item and goes where t
     // Taken out of the item, or with it, it's gone.
     assert.equal((await save(put.id, { [carries]: [] })).status, 200);
     assert.deepEqual([(await all()).has(its[0]), (await all()).has(ferry.id)], [false, true]);
+  } finally { await s.t.app.close(); }
+});
+
+test("a discovery is given away by any number of cues: each a trigger of its own, and one of the effects there are, which stays when the cue's gone", async () => {
+  const s = await start();
+  try {
+    const FIRE = "6f0c1d52-9a3e-4b7a-8d21-0f4be2a91c01", d = withBuiltIns(diagram([])) as any, card = (app: string) => d.cards.find((c: any) => c.app === app);
+    assert.deepEqual(card("cue").rows.map((r: any) => [r.name, r.fieldType.id]), [["trigger", card("trigger").id], ["effect", card("effect").id]]);
+    card("world").rows.push({ id: "w-l", group: "Relationships", name: "levels", ref: card("level").id, type: "Level[]" }); card("level").rows.push(text("v-name", "name"));
+    d.library = { media: [], things: [{ id: FIRE, is: card("visualEffect").id, values: { [card("effect").rows.find((r: any) => r.fx === "name").id]: "Green fire" } }] };
+    await s.draw(d);
+    const at = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id + "/holds", post = async (path: string, json: object) => { const r = await s.t.call(at + path, s.gm, { method: "POST", json }); assert.equal(r.status, 201, JSON.stringify(r.body)); return r.body; };
+    const all = async () => new Map<string, any>([...(await s.t.call(at, s.gm)).body.flatMap((l: any) => l.things), ...(await s.t.call(at + "/loose", s.gm)).body.things].map((t: any) => [t.id, t])), save = async (id: string, values: object) => { const t = (await all()).get(id), r = await s.t.call(`${at}/${id}`, s.gm, { method: "PATCH", json: { values: { ...t.values, ...values } }, ifMatch: t.revision }); assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body; };
+    const inn = await post("", { in: "levels", is: card("level").id, values: { name: "Inn", scale: 100 } }), found = (await post(`/${inn.id}/placements`, { is: card("discovery").id, at: { x: 10, y: 10 } })).thing;
+    const creak = await post("", { in: "effects", is: card("audioEffect").id, values: { name: "Creaking" } }), cue = () => post("", { in: { thing: found.id, field: "cues", under: null }, is: card("cue").id, values: {} }), one = await cue(), two = await cue();
+    const board = await post("", { in: { thing: one.id, field: "trigger", under: null }, is: card("trigger").id, values: { name: "Loose floorboard", area: { shape: "circle", radius: 5, x: 10, y: 20, facing: 0 } } });
+    // One of the system's, then the world's, and the other way around.
+    for (const [c, effects] of [[one, [FIRE, creak.id]], [two, [creak.id, FIRE]]] as const) for (const effect of effects) { assert.equal((await save(c.id, { effect })).values.effect, effect); assert.equal((await all()).get(c.id).values.effect, effect); }
+    assert.deepEqual([(await all()).get(found.id).values.cues, (await all()).get(one.id).values], [[one.id, two.id], { trigger: board.id, effect: creak.id }]);
+    // What sets it off is on the picture where it was.
+    const scaled = await s.t.call(`${at}/${inn.id}/scale`, s.gm, { method: "PUT", json: { across: 200 }, ifMatch: (await all()).get(inn.id).revision }), { x, y, radius } = (await all()).get(board.id).values.area;
+    assert.deepEqual([scaled.status, x, y, radius], [200, 20, 40, 10]);
+    await save(found.id, { cues: [two.id] });
+    const left = await all();
+    assert.deepEqual([one.id, board.id, two.id, creak.id].map((id) => left.has(id)), [false, false, true, true]);
   } finally { await s.t.app.close(); }
 });

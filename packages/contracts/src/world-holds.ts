@@ -40,7 +40,7 @@ export const HeldBlank = z.object({
   /** What a creature is on a level by; on that, where it is and its picture; and on a character, who controls it. */
   token: z.enum(["token", "position", "art", "control"]).optional(),
   /** What a placement on a level has for what's there and where; what that has for how much it is, of what, and what's said about it; what that has for whom; what reveals a discovery, and to whom; and the discoveries in an item. */
-  find: z.enum(["thing", "position", "description", "public", "private", "revealed", "value", "type", "grants", "granted", "recipient", "target", "title", "veracity", "trigger", "discoveries", "when", "audience"]).optional(),
+  find: z.enum(["thing", "position", "description", "public", "private", "revealed", "value", "type", "grants", "granted", "recipient", "target", "title", "veracity", "trigger", "discoveries", "when", "audience", "cues", "effect"]).optional(),
   /** What an effect, or a layer of one, has it for. */
   fx: z.enum(["name", "type", "blocks", "blockedBy", "media", "loops", "volume", "fallOff", "intensity", "layers", "shape", "colors", "amount", "life", "sizeAtStart", "sizeAtEnd", "opacityAtStart", "opacityAtEnd", "speed", "direction", "spread", "drag", "spin", "variation", "glows", "middle", "effects"]).optional(),
   /** On a grant's target: each kind of thing a modifier can change, as Modifier Type has it, that a character has. `which`, those every character has; `later`, it's one they'll have by then. */
