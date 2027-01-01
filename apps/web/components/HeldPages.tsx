@@ -20,6 +20,7 @@ import { HeldEditor } from "./HeldEditor";
 import { type Effects, WorldEffects } from "./WorldEffects";
 import { LevelBeside } from "./LevelBeside";
 import { isColor } from "../lib/level-background";
+import { blockingOf } from "../lib/level-hazards";
 import { LevelMapEditor } from "./LevelMapEditor";
 import { NewLevelView } from "./LevelFrame";
 import { Crumbs } from "./Crumbs";
@@ -29,7 +30,7 @@ import { TitleLibrary } from "./TitleLibrary";
 /** The effects there are in a world, or a campaign, the system's with them, for their designer. */
 async function effectsIn(w: string, all: HeldList[], media: Promise<MediaAsset[]>): Promise<Effects> {
   const [own, its] = await Promise.all([media, (await api()).world(w).media.fromSystem()]), from = its.ok ? its.value : undefined;
-  return { effects: effectsOf(all, (x) => hasIt(all, x)), blockers: blockersOf(all), ...(from ? { system: from.system } : {}), sounds: [...own.filter((m) => m.kind === "audio"), ...(from?.sounds ?? [])].map(({ id, name, url }) => ({ id, name, url })) };
+  return { effects: effectsOf(all, (x) => hasIt(all, x)), blockers: blockersOf(all), blocking: blockingOf(all.flatMap((l) => l.can)), ...(from ? { system: from.system } : {}), sounds: [...own.filter((m) => m.kind === "audio"), ...(from?.sounds ?? [])].map(({ id, name, url }) => ({ id, name, url })) };
 }
 
 /** One of the lists the system's World entity has, or its Campaign: what there is in it, `new`, or one of them. */

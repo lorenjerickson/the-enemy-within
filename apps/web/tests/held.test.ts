@@ -163,18 +163,18 @@ test("something can be drawn as a copy of the world's templates of it, at their 
   assert.deepEqual([b.tools.map((x) => x.copies), b.placed.map((x) => [x.open, x.locked])], [[[{ id: "Cone", name: "Cone", area: "cone", stoppedBy: [] }, { id: "Fire", name: "Fire", area: "circle", stamp: big, stoppedBy: [] }]], [[true, undefined], [undefined, true]]]);
 });
 
-test("a line on a level stops what it says yes to, or what it starts with, and nothing while it's open; an area is stopped by what its own field says yes to", () => {
-  const t = (id: string, is: string, values: object, more = {}) => ({ id, in: "*", is, what: is, name: id, revision: 1, values, onMaps: [], ...more }) as never as HeldList["things"][number], points = [{ x: 1, y: 2 }, { x: 3, y: 2 }], keys = ["light", "movement"], area = { shape: "circle", radius: 5, x: 1, y: 1, facing: 0 };
-  const can = [{ id: "level", name: "level", onMap: false, blanks: [blank("has", "pick", { of: ["Door", "Gas"], many: true, place: "placed" })] }, { id: "Door", name: "Door", onMap: false, blanks: [blank("run", "line"), blank("open", "yes-no", { opens: true }), blank("blocks", "yes-no", { keys, keyed: "blocking", starts: { light: true } })] }, { id: "Gas", name: "Gas", onMap: false, blanks: [blank("area", "area"), blank("blockedBy", "yes-no", { keys, keyed: "blocking", stopsArea: true, starts: { movement: true } }), blank("other", "yes-no", { keys, keyed: "blocking", starts: { light: true } })] }];
-  const level = t("street", "level", { has: ["a", "b", "c", "d", "e"] }), b = boardOf([{ key: "*", label: "", can, things: [level, t("a", "Door", { run: { points } }), t("b", "Door", { run: { points }, blocks: { light: false, movement: true } }), t("c", "Door", { run: { points }, open: true }), t("d", "Gas", { area }), t("e", "Gas", { area, blockedBy: { light: true, movement: true } }), t("Smoke", "Gas", { blockedBy: { light: true } }, { in: "s", template: true })] }], can, level);
-  assert.deepEqual([b.placed.map((x) => x.blocks ?? x.stoppedBy), b.tools.map((x) => [x.stoppedBy, x.copies.map((c) => c.stoppedBy)])], [[["blocking/light"], ["blocking/movement"], undefined, ["blocking/movement"], ["blocking/light", "blocking/movement"]], [[["blocking/movement"], [["blocking/light"]]]]]);
+test("a line on a level stops what it says yes to, or what it starts with, and nothing while it's open", () => {
+  const t = (id: string, is: string, values: object, more = {}) => ({ id, in: "*", is, what: is, name: id, revision: 1, values, onMaps: [], ...more }) as never as HeldList["things"][number], points = [{ x: 1, y: 2 }, { x: 3, y: 2 }], keys = ["light", "movement"];
+  const can = [{ id: "level", name: "level", onMap: false, blanks: [blank("has", "pick", { of: ["Door"], many: true, place: "placed" })] }, { id: "Door", name: "Door", onMap: false, blanks: [blank("run", "line"), blank("open", "yes-no", { opens: true }), blank("blocks", "yes-no", { keys, keyed: "blocking", starts: { light: true } })] }];
+  const level = t("street", "level", { has: ["a", "b", "c"] }), b = boardOf([{ key: "*", label: "", can, things: [level, t("a", "Door", { run: { points } }), t("b", "Door", { run: { points }, blocks: { light: false, movement: true } }), t("c", "Door", { run: { points }, open: true })] }], can, level);
+  assert.deepEqual(b.placed.map((x) => x.blocks), [["blocking/light"], ["blocking/movement"], undefined]);
 });
 
-test("a light is stopped by what stops light, and by what it says as well", () => {
+test("a light is stopped by what stops light", () => {
   const t = (id: string, is: string, values: object) => ({ id, in: "*", is, what: is, name: id, revision: 1, values, onMaps: [] }) as never as HeldList["things"][number], area = { shape: "circle", radius: 5, x: 1, y: 1, facing: 0 };
-  const can = [{ id: "level", name: "level", onMap: false, blanks: [blank("lights", "pick", { of: ["Lamp"], many: true, place: "placed" })] }, { id: "Lamp", name: "Lamp", onMap: false, blanks: [blank("area", "area", { stoppedBy: ["blocking/light"] }), blank("by", "yes-no", { keys: ["light", "smell"], keyed: "blocking", stopsArea: true })] }];
-  const level = t("street", "level", { lights: ["a", "b"] }), b = boardOf([{ key: "*", label: "", can, things: [level, t("a", "Lamp", { area }), t("b", "Lamp", { area, by: { light: true, smell: true } })] }], can, level);
-  assert.deepEqual([b.placed.map((x) => x.stoppedBy), b.tools[0]!.stoppedBy], [[["blocking/light"], ["blocking/light", "blocking/smell"]], ["blocking/light"]]);
+  const can = [{ id: "level", name: "level", onMap: false, blanks: [blank("lights", "pick", { of: ["Lamp"], many: true, place: "placed" })] }, { id: "Lamp", name: "Lamp", onMap: false, blanks: [blank("area", "area", { stoppedBy: ["blocking/light"] })] }];
+  const level = t("street", "level", { lights: ["a", "b"] }), b = boardOf([{ key: "*", label: "", can, things: [level, t("a", "Lamp", { area }), t("b", "Lamp", { area })] }], can, level);
+  assert.deepEqual([b.placed.map((x) => x.stoppedBy), b.tools[0]!.stoppedBy], [[["blocking/light"], ["blocking/light"]], ["blocking/light"]]);
 });
 
 test("what lights a level says how it fades and its color, or what it starts with, and the level how light it is without", () => {

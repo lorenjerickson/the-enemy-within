@@ -1,6 +1,7 @@
 /**
- * What's built on a level, what its ground is, what's a danger there and what sets that off, in every system because the engine draws them: what each blocks, and
- * what stops a hazard, are a yes or no for each Blocking Type, so that a line stops an area when both say yes to the same.
+ * What's built on a level, what its ground is, what's a danger there and what sets that off, in every system because the engine draws them: what each blocks is
+ * a yes or no for each Blocking Type, as what stops an effect is, so that a line stops one when both say yes to the same. A hazard blocks and is stopped as its
+ * effects are (Loren, 2027-01-01): see effects-built-in.ts.
  * What they start as is how Loren modelled them (2026-12-29).
  */
 import { type Card, holdsOne, maker, plainType, type Reads } from "./made-built-in.ts";
@@ -31,9 +32,6 @@ export function putStructures(cards: Card[], level: Card, ...how: [at: { x: numb
   // Two dangers of one type are told apart by what they're called (Loren, 2026-12-30). A trigger is its hazard's, with an area of its own; what it does is the system's.
   for (const c of [hazard, trigger]) read(c, { id: "name", name: "name", is: plainType("Text") });
   read(hazard, { id: "area", name: "area", is: plainType("Area"), had: /./ });
-  read(hazard, { id: "blockedBy", name: "blockedBy", is: by, marks: { stopsArea: true } });
-  // It can be what stops something as well: smoke stops sight, a chasm stops movement (Loren, 2026-12-30).
-  read(hazard, { id: "blocks", name: "blocks", is: by, had: /^blocking$/, marks: { ground: true }, starts: each(() => false) });
   list(hazard, "triggers", trigger);
   read(trigger, { id: "area", name: "area", is: plainType("Area"), had: /./ });
   // Ground stops nothing until it says so.

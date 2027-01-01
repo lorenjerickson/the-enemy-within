@@ -66,3 +66,18 @@ test("an effect that can't be as it says is refused by name", () => {
   const r = saved({ ...d, library: lib });
   assert.deepEqual(r.ok && libraryProblems(r.bundle), ["Creaking: Volume has to be from 0 to 1."]);
 });
+test("a hazard has effects, and which of them cause its harm, in place of blocking of its own; what a rule still reads stays as the designer's", () => {
+  const yes = (d: { cards: Card[] }) => ({ type: "Map of Blocking Type to Boolean", fieldType: { kind: "map", key: the(d, "blockingType").id, value: { kind: "primitive", name: "Boolean" } } });
+  const d = drawing(), hazard = (x: { cards: Card[] }) => the(x, "hazard").rows.map((r) => [r.name, r.fx, r.app]);
+  assert.deepEqual(hazard(d), [["name", undefined, true], ["area", undefined, true], ["triggers", undefined, true], ["effects", "effects", true], ["harmfulEffects", "harmful", true]]);
+  const old = structuredClone(d), h = the(old, "hazard");
+  h.rows = [...h.rows.filter((r) => !r.fx), { id: "by", name: "blockedBy", group: "Fields", ...yes(d), app: true, stopsArea: true } as Row, { id: "stops", name: "blocks", group: "Fields", ...yes(d), app: true, ground: true } as Row];
+  h.values = { ["stops/" + value(d, "blockingType", "light")]: true };
+  const now = withBuiltIns(old);
+  assert.deepEqual([hazard(now).map((r) => r[0]), the(now, "hazard").values], [["name", "area", "triggers", "effects", "harmfulEffects"], {}]);
+  assert.equal(JSON.stringify(withBuiltIns(now)), JSON.stringify(now));
+  const read = withBuiltIns({ ...old, wires: [{ id: "w", source: h.id, sourceHandle: "stops", target: "x", targetHandle: "y" }] } as never) as { cards: Card[] };
+  assert.deepEqual(hazard(read).filter((r) => String(r[0]).startsWith("block")), [["blocks", undefined, undefined]]);
+  assert.equal(JSON.stringify(withBuiltIns(read)), JSON.stringify(read));
+  assert.ok(saved(now).ok);
+});

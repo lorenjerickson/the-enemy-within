@@ -1,17 +1,19 @@
 "use client";
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import type { HeldThing, HeldValue, MediaAsset } from "@wanderlust/contracts";
 import { type Area, type Shape } from "@wanderlust/engine/system/area";
 import { asWords, nice } from "@wanderlust/engine/system/phrases";
-import { Button, Field, Input } from "@wanderlust/ui";
+import { Button, Field, Icon, Input } from "@wanderlust/ui";
+import type { Fx } from "../lib/effects";
 import { valuesFrom } from "../lib/held";
 import { type Drawn, kept, middleOf } from "../lib/level-areas";
 import type { Spot } from "../lib/level-board";
-import { areaWords, typeIn } from "../lib/level-hazards";
+import { areaWords, effectsHad, typeIn, withEffects } from "../lib/level-hazards";
 import { areaOf } from "../lib/level-lights";
 import { far } from "../lib/level-scale";
 import { nameKey, type Kind, type Piece } from "../lib/map-editor";
+import { calledFx, EffectMenu, type Having, soundOrLook, useMenu } from "./EffectMenu";
 import type { Media } from "./HeldEditor";
 import { HeldSetting, plainly } from "./HeldSetting";
 import { ShapeIcon, Sizes } from "./LightLayer";
@@ -21,7 +23,7 @@ import { Outline } from "./LevelPicture";
 const CHECK = "h-4 w-4 accent-amber", told = (b: Kind["blanks"][number]) => nice(asWords(b.label));
 
 /** All that a hazard takes up, or reaches before something stops it, striped in the color of its sort. */
-export function HazardArea({ area, cut, color, px }: { area: Drawn; cut: Spot[] | null; color: string; px: number }) {
+export function HazardArea({ area, cut, color, px }: { area: Drawn; cut: Spot[][] | null; color: string; px: number }) {
   const id = useId();
   return <>
     <defs><pattern id={id} width={14 * px} height={14 * px} patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width={14 * px} height={14 * px} fill={color} fillOpacity={0.3} /><rect width={4.5 * px} height={14 * px} fill={color} fillOpacity={0.6} /></pattern></defs>
@@ -44,6 +46,7 @@ export function TriggerMark({ area, px, on }: { area: Drawn; px: number; on: boo
 /** The faint line from what sets a hazard off to the hazard, middle to middle. */
 export const Tie = ({ from, to, px, on }: { from: Drawn; to: Drawn; px: number; on: boolean }) => { const a = middleOf(from), b = middleOf(to), at = { x1: a.x, y1: a.y, x2: b.x, y2: b.y }; return <g data-tie="" opacity={on ? 0.8 : 0.5} strokeLinecap="round" className="pointer-events-none"><line {...at} stroke="#0b0d11" strokeWidth={4 * px} /><line {...at} stroke="#dfe9f5" strokeWidth={1.8 * px} /></g>; };
 
+type Had = { all: string[]; harmful: string[] };
 type Change = (key: string, values: HeldThing["values"], soon?: boolean) => void;
 /** The fields the designer gave one, in the order they're drawn: a yes or no is a box to tick. */
 function Rest({ p, k, id, blanks, library, change }: { p: Piece; k: Kind; id: string; blanks: Kind["blanks"]; library: Media; change: Change }) {
@@ -54,30 +57,53 @@ function Rest({ p, k, id, blanks, library, change }: { p: Piece; k: Kind; id: st
 }
 const Name = ({ p, k, id, change }: { p: Piece; k: Kind; id: string; change: Change }) => { const name = nameKey(k); return name ? <Field id={`${id}-name`} label="Name"><Input value={String(p.values[name] ?? "")} maxLength={120} onChange={(e) => change(p.key, { ...p.values, [name]: e.target.value || null }, true)} /></Field> : null; };
 
+/** A part of a hazard that it can have any number of, with what adds one beside its name. */
+const Part = ({ name, add, children }: { name: string; add: ReactNode; children: ReactNode }) => <section aria-label={name} className="flex flex-col gap-1.5 border-t border-line-subtle pt-3"><div className="flex items-center justify-between"><h3 className="m-0 text-body-strong text-fg">{name}</h3>{add}</div>{children}</section>;
+const ADD = "cursor-pointer border-0 bg-transparent px-0 py-1 text-small font-semibold text-amber", NONE = <p className="m-0 text-small text-fg-muted">None yet</p>;
+/** What's seen and heard of a hazard, and which of those cause its harm: that reaches as far as they do (Loren, 2027-01-01). */
+function HazardEffects({ k, p, effects, name, set }: { k: Kind; p: Piece; effects: Having; /** What the hazard's called. */ name: string; set: (to: (had: Had) => Had) => void }) {
+  const { menu, setMenu, box, keys } = useMenu(), id = useId(), { all, harmful } = effectsHad(k.blanks, p.values);
+  // The first it has is what does its harm, until that's said otherwise.
+  const give = (is: string) => set((had) => (had.all.includes(is) ? had : { all: [...had.all, is], harmful: had.all.length ? had.harmful : [is] }));
+  /** Whichever is open is the one it has: a copy takes the place of what it's a copy of. */
+  const open = (how: { id: string } | { make: Fx["kind"] }) => { let now = "id" in how ? how.id : null; setMenu(false); effects.open(how, name, (is) => { const was = now; now = is; if (!was) return give(is); if (was !== is) set((had) => { const to = (ids: string[]) => [...new Set(ids.map((x) => (x === was ? is : x)))]; return { all: to(had.all), harmful: to(had.harmful) }; }); }); };
+  return (
+    <Part name="Effects" add={<div ref={box} className="relative" onKeyDown={keys}><button type="button" id={`${id}-add`} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)} className={ADD}>＋ Add an effect</button>{menu && <EffectMenu effects={effects} labelledBy={`${id}-add`} without={all} choose={(x) => { setMenu(false); give(x); }} open={open} />}</div>}>
+      {all.map((is) => { const x = effects.all.find((e) => e.id === is); return x && (
+        <div key={is} data-effect={is} className="flex flex-col gap-2 rounded-[6px] border border-line bg-surface-2 px-2.5 py-2">
+          <div className="flex items-center gap-2 text-small"><span className="min-w-0 truncate text-fg">{calledFx(x)}</span><span className="flex-1 shrink-0 text-fg-muted">{soundOrLook(x)}</span><button type="button" aria-label={`Open ${calledFx(x)}`} onClick={() => open({ id: is })} className="cursor-pointer border-0 bg-transparent p-0 text-small font-semibold text-amber">Open</button><button type="button" aria-label={`Take ${calledFx(x)} off this hazard`} onClick={() => set((had) => ({ all: had.all.filter((y) => y !== is), harmful: had.harmful.filter((y) => y !== is) }))} className="flex cursor-pointer border-0 bg-transparent p-0 text-fg-secondary hover:text-fg"><Icon name="x" className="size-3.5" /></button></div>
+          <label className="flex cursor-pointer items-center gap-2 text-small text-fg"><input type="checkbox" className={CHECK} checked={harmful.includes(is)} onChange={(e) => { const on = e.target.checked; set((had) => ({ all: had.all, harmful: on ? [...had.harmful, is] : had.harmful.filter((y) => y !== is) })); }} />Causes the harm</label>
+        </div>); })}
+      {!all.length && NONE}
+    </Part>
+  );
+}
+
 /** The settings of one hazard, or of one piece of terrain, each saved as it's changed, with what sets it off under them. */
-export function HazardSettings({ called = "hazard", p, k, triggers, of, kinds, open, toggle, tool, draw, unit, home, media, worldId, change, add, remove, shapes }: {
-  /** What it says it removes. */ called?: string; p: Piece; k: Kind; triggers: Piece[]; of: (p: Piece) => Kind; /** What can set one off. */ kinds: Kind[]; /** Which trigger's settings are open. */ open: string | null; toggle: (key: string) => void; /** The shape its area is being drawn as. */ tool: Shape | null; draw: (shape: Shape) => void;
+export function HazardSettings({ effects, now, p, k, triggers, of, kinds, open, toggle, tool, draw, unit, home, media, worldId, change, add, remove, shapes }: {
+  /** The effects it can have, for a hazard: terrain has none. */ effects?: Having; /** What it says by now. */ now: () => HeldThing["values"]; p: Piece; k: Kind; triggers: Piece[]; of: (p: Piece) => Kind; /** What can set one off. */ kinds: Kind[]; /** Which trigger's settings are open. */ open: string | null; toggle: (key: string) => void; /** The shape its area is being drawn as. */ tool: Shape | null; draw: (shape: Shape) => void;
   unit: string; home: string; media: MediaAsset[]; worldId: string; change: Change; add: (k: Kind) => void; remove: (key: string) => void; shapes: readonly (readonly [Shape, string])[];
 }) {
   const v = p.values, name = nameKey(k), area = areaOf(k, p), type = typeIn(k.blanks), can = kinds.filter((x) => k.blanks.find((b) => b.key === k.parts)?.of.includes(x.is));
   const [assets, setAssets] = useState(media), library: Media = { worldId, assets, added: (a) => setAssets((all) => [a, ...all]) };
-  const plain = k.blanks.filter((b) => b.key !== name && b !== type && plainly(b)), stops = [...k.blanks.filter((b) => b.keyed && b.keys && !b.stopsArea), ...k.blanks.filter((b) => b.stopsArea && b.keys)], more = k.blanks.some((b) => ![k.line, k.parts, name].includes(b.key) && !stops.includes(b) && !plainly(b));
+  const plain = k.blanks.filter((b) => b.key !== name && b !== type && plainly(b)), stops = effects ? [] : k.blanks.filter((b) => b.keyed && b.keys), more = k.blanks.some((b) => ![k.line, k.parts, name].includes(b.key) && !b.fx && !stops.includes(b) && !plainly(b));
   return (
-    <div className="flex flex-col gap-3 px-2.5 pb-3 pt-1">
+    <div className={`flex flex-col gap-3 ${effects ? "" : "px-2.5 pb-3 pt-1"}`}>
       <Name p={p} k={k} id="set" change={change} />
       {type && <Rest p={p} k={k} id="set" blanks={[type]} library={library} change={change} />}
       {area ? <div className="grid grid-cols-2 gap-3"><Sizes id="set" area={area} unit={unit} set={(to) => change(p.key, { ...v, [k.line]: kept({ ...area, ...to }) }, true)} /></div> : <p className="m-0 text-small text-fg-secondary">It isn’t on the map yet.</p>}
       {!!plain.length && <Rest p={p} k={k} id="set" blanks={plain} library={library} change={change} />}
       {stops.map((b) => { const has = (v[b.key] ?? b.starts ?? {}) as Record<string, HeldValue>; return (
-        <fieldset key={b.key} className="m-0 min-w-0 border-0 p-0"><legend className="mb-1.5 p-0 text-small text-fg-secondary">{b.stopsArea ? "Blocked by" : "Blocks"}</legend><div className="grid grid-cols-2 gap-2">{b.keys!.map((n) => <label key={n} className="flex cursor-pointer items-center gap-2 text-small text-fg"><input type="checkbox" className={CHECK} checked={has[n] === true} onChange={(e) => change(p.key, { ...v, [b.key]: { ...Object.fromEntries(b.keys!.map((x) => [x, has[x] === true])), [n]: e.target.checked } })} />{nice(asWords(n))}</label>)}</div></fieldset>); })}
+        <fieldset key={b.key} className="m-0 min-w-0 border-0 p-0"><legend className="mb-1.5 p-0 text-small text-fg-secondary">Blocks</legend><div className="grid grid-cols-2 gap-2">{b.keys!.map((n) => <label key={n} className="flex cursor-pointer items-center gap-2 text-small text-fg"><input type="checkbox" className={CHECK} checked={has[n] === true} onChange={(e) => change(p.key, { ...v, [b.key]: { ...Object.fromEntries(b.keys!.map((x) => [x, has[x] === true])), [n]: e.target.checked } })} />{nice(asWords(n))}</label>)}</div></fieldset>); })}
+      {effects && <HazardEffects k={k} p={p} effects={effects} name={(name && String(v[name] ?? "").trim()) || "Hazard"} set={(to) => change(p.key, withEffects(k.blanks, now(), to(effectsHad(k.blanks, now()))))} />}
       {!!(can.length || triggers.length) && (
-        <div role="group" aria-label="Triggers" className="flex flex-col gap-1.5"><span className="text-small text-fg-secondary">Triggers</span>
+        <Part name="Triggers" add={<div className="flex flex-col items-end">{can.map((x) => <button key={x.is} type="button" onClick={() => add(x)} className={ADD}>＋ Add {can.length > 1 ? x.name : "a trigger"}</button>)}</div>}>
           {triggers.map((t) => <Trigger key={t.key} p={t} k={of(t)} library={library} home={home} unit={unit} open={open === t.key} toggle={() => toggle(t.key)} tool={tool} draw={draw} change={change} remove={() => remove(t.key)} shapes={shapes} />)}
-          {can.map((x) => <button key={x.is} type="button" onClick={() => add(x)} className="cursor-pointer self-start border-0 bg-transparent p-0 py-1 text-small font-semibold text-amber">＋ Add {can.length > 1 ? x.name : "a trigger"}</button>)}
-        </div>
+          {!triggers.length && NONE}
+        </Part>
       )}
       {more && p.thing && <Link href={`${home}/things/${p.thing.id}`} className="text-small text-fg-secondary">Its other fields</Link>}
-      <span><Button kind="danger" onClick={() => remove(p.key)}>Remove this {called}</Button></span>
+      {!effects && <span><Button kind="danger" onClick={() => remove(p.key)}>Remove this terrain</Button></span>}
     </div>
   );
 }

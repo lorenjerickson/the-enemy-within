@@ -12,11 +12,11 @@ const t = (id: string, is: string, values = {}) => ({ id, in: "*", is, what: is,
 const area = { shape: "circle", radius: 30, x: 5, y: 6, facing: 0 }, level = t("inn", "level", { terrain: ["pond"], hazards: ["smoke"] });
 const lists: HeldList[] = [{ key: "*", label: "", can, things: [level, t("pond", "soil", { area, type: "water", blocks: { vision: true } }), t("smoke", "gas", { area, blocks: { vision: true } })] }];
 
-test("a level's terrain is changed in the map editor, in a layer of its own, and a hazard that blocks something is still a hazard", () => {
+test("a level's terrain is changed in the map editor, in a layer of its own, and a hazard, whatever it has, is still a hazard: what it blocks is its effects’", () => {
   const { kinds, pieces } = piecesOf(lists, can, level), of = (is: string) => kinds.find((k) => k.is === is)!;
   assert.deepEqual([kinds.map((k) => [k.is, k.layer, k.parts]), pieces.map((p) => [p.key, stateOf(of(p.is), p).blocks])], [[["soil", "Terrain", undefined], ["gas", "Hazards", undefined]], [["pond", ["blocking/vision"]], ["smoke", ["blocking/vision"]]]]);
   const b = boardOf(lists, can, level);
-  assert.deepEqual([b.drawn, b.tools, b.placed.map((x) => [x.thing.id, x.ground, x.blocks])], [["terrain", "hazards"], [], [["pond", true, ["blocking/vision"]], ["smoke", undefined, ["blocking/vision"]]]]);
+  assert.deepEqual([b.drawn, b.tools, b.placed.map((x) => [x.thing.id, x.ground, x.blocks])], [["terrain", "hazards"], [], [["pond", true, ["blocking/vision"]], ["smoke", undefined, []]]]);
 });
 test("each sort of ground has a look of its own, and terrain is told in words", () => {
   assert.deepEqual(["Water", "Mud", "Undergrowth", "Rubble"].map((s) => lookOf(s).marks), ["waves", "dots", "tufts", "stones"]);

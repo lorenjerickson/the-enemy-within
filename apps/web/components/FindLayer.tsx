@@ -15,7 +15,9 @@ import { areaOf } from "../lib/level-lights";
 import { nameKey, type Kind, type Piece } from "../lib/map-editor";
 import type { Shape } from "@wanderlust/engine/system/area";
 import { Described } from "./Described";
+import { calledFx, CELL, EffectMenu, type Having, intoView, useMenu } from "./EffectMenu";
 import { TriggerFields } from "./HazardLayer";
+import { Step } from "./LayerStep";
 import type { Media } from "./HeldControl";
 import { HeldSetting } from "./HeldSetting";
 
@@ -252,7 +254,6 @@ export type Adding = { sort: Sort; what: FindKind | ItemOffer | null };
 /** What sets a discovery off, as it's changed on the map: which is open, and the shape its area is being drawn as. */
 type Triggering = { open: string | null; show: (key: string | null) => void; kind: (is: string) => Kind | undefined; tool: Shape | null; draw: (shape: Shape) => void; /** What the map is measured in. */ unit: string; shapes: readonly (readonly [Shape, string])[] };
 /** The effects there are to choose from, and what opens one, or makes one, for what has it: `chosen` is told of whichever it has then. */
-type Having = { all: Fx[]; /** What the system that some come with is called. */ from?: string; open: (how: { id: string } | { make: Fx["kind"] }, from: string, chosen: (id: string) => void) => void };
 const H3 = "m-0 text-small font-semibold text-fg-secondary";
 
 
@@ -296,16 +297,6 @@ export function FindSettings({ finds, trigger, effects, sel, pick, adding, add, 
         ) : <Button kind="danger" className="w-full" onClick={() => { setClearing(true); add(null); }}>Clear discoveries</Button>)}
       </div>
     </>}
-  </>;
-}
-/** One step into the layer, with the way back to all of it. */
-function Step({ title, from = "Discoveries", back, action, children }: { title: string; /** What it's one step into. */ from?: string; back: () => void; action?: ReactNode; children: ReactNode }) {
-  return <>
-    <div className="flex flex-col items-start gap-1.5 border-b border-line-subtle px-4 pb-3.5 pt-4">
-      <button type="button" onClick={back} className="flex max-w-full cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-small text-fg-secondary hover:text-fg"><Icon name="back" className="size-3.5 shrink-0" /><span className="truncate">{from}</span></button>
-      <div className="flex w-full items-baseline justify-between gap-3"><h2 className="m-0 min-w-0 truncate text-heading text-fg">{title}</h2>{action}</div>
-    </div>
-    <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-auto px-4 pb-4 pt-3.5">{children}</div>
   </>;
 }
 /** Which of the world's items it is. */
@@ -382,24 +373,6 @@ function Carries({ kinds, here, finds, open, add }: { kinds: FindKind[]; here: F
     </section>
   );
 }
-/** A menu under what opens it, for the keyboard too: `box` holds both. */
-function useMenu() {
-  const [menu, setMenu] = useState(false), box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!menu) return;
-    const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setMenu(false); };
-    box.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
-    addEventListener("pointerdown", away);
-    return () => removeEventListener("pointerdown", away);
-  }, [menu]);
-  const keys = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape") { e.stopPropagation(); setMenu(false); return box.current?.querySelector<HTMLElement>("[aria-haspopup]")?.focus(); }
-    const by = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0, all = [...(box.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
-    if (by) { e.preventDefault(); all[(all.indexOf(document.activeElement as HTMLElement) + by + all.length) % all.length]?.focus(); }
-  };
-  return { menu, setMenu, box, keys: menu ? keys : undefined };
-}
-const CELL = "flex h-9 w-full cursor-pointer items-center gap-1.5 rounded-[6px] border border-line bg-surface-2 px-2.5 text-left text-small text-fg hover:border-line-strong", ITEM = "block w-full cursor-pointer truncate rounded-[4px] border-0 bg-transparent px-2.5 py-1.5 text-left text-small text-fg hover:bg-amber-tint focus-visible:bg-amber-tint";
 /** What gives a discovery away: what sets it off, and the effect it has. It can have any number, and for now one is added here (Loren, 2027-01-01). */
 function Effects({ cues, here, owner, ...its }: { cues: NonNullable<FindKind["cues"]>; here: Find[]; owner: string; finds: UseFinds; trigger: Triggering; effects: Having; /** What the discovery's called. */ name: string }) {
   const remove = (c: Find) => <button type="button" aria-label="Remove this effect" onClick={() => its.finds.take(c.key)} className="cursor-pointer self-end border-0 bg-transparent px-0 py-1 text-small text-danger">Remove</button>;
@@ -414,21 +387,16 @@ function Effects({ cues, here, owner, ...its }: { cues: NonNullable<FindKind["cu
 }
 function Pair({ c, cues, finds, trigger, effects, name, children }: { c: Find; cues: NonNullable<FindKind["cues"]>; finds: UseFinds; trigger: Triggering; effects: Having; name: string; children: ReactNode }) {
   const { menu, setMenu, box, keys } = useMenu(), id = useId(), t = finds.partsOf(c.key, "trigger")[0], k = t && trigger.kind(t.is), e = effects.all.find((x) => x.id === c.values[cues.effect.key]);
-  const all = [...effects.all].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })), called = (x: Fx) => x.name || "No name", at = t && k && String(t.values[nameKey(k) ?? ""] ?? "").trim();
+  const at = t && k && String(t.values[nameKey(k) ?? ""] ?? "").trim();
   const choose = (is: string) => { const now = finds.find(c.key); if (now && now.values[cues.effect.key] !== is) finds.change(c.key, { ...now.values, [cues.effect.key]: is }); }, open = (how: { id: string } | { make: Fx["kind"] }) => { setMenu(false); effects.open(how, name, choose); };
-  const label = "mb-1 block text-[12px] leading-4 text-fg-secondary", item = (says: string, does: () => void) => <button type="button" role="menuitem" onClick={does} className={ITEM}>{says}</button>;
+  const label = "mb-1 block text-[12px] leading-4 text-fg-secondary";
   return <>
     <div className="grid grid-cols-2 gap-2">
       <div className="min-w-0"><span id={`${id}-t`} className={label}>Trigger</span>
         <button type="button" aria-labelledby={`${id}-t ${id}-ts`} onClick={() => trigger.show(t?.key ?? finds.give(c.key, "trigger", cues.trigger.of[0]!))} className={CELL}><span id={`${id}-ts`} className="min-w-0 flex-1 truncate">{at || (t && k && areaOf(k, t) ? <span className="text-fg-muted">No name</span> : "Set where")}</span><Icon name="back" className="size-3.5 shrink-0 rotate-180 text-fg-secondary" /></button></div>
       <div ref={box} className="relative min-w-0" onKeyDown={keys}><span id={`${id}-e`} className={label}>Effect</span>
-        <button type="button" aria-haspopup="menu" aria-expanded={menu} aria-labelledby={`${id}-e ${id}-es`} onClick={() => setMenu(!menu)} className={`${CELL} ${menu ? "border-amber" : ""}`}><span id={`${id}-es`} className="min-w-0 flex-1 truncate">{e ? called(e) : "Choose one"}</span><Icon name="chevD" className="size-3.5 shrink-0 text-fg-secondary" /></button>
-        {menu && <div ref={intoView} role="menu" aria-labelledby={`${id}-e`} className="absolute right-0 top-full z-10 mt-1 w-[286px] rounded-[6px] border border-amber bg-surface-2 p-1 shadow-lg">
-          {!!all.length && <div className="mb-1 max-h-[220px] overflow-auto border-b border-line-subtle pb-1">{all.map((x) => <button key={x.id} type="button" role="menuitem" aria-current={x === e || undefined} onClick={() => { setMenu(false); choose(x.id); }} className={`${ITEM} flex items-center gap-2 ${x === e ? "bg-amber-tint" : ""}`}><span className="min-w-0 flex-1 truncate">{called(x)}</span><span className="shrink-0 text-fg-muted">{x.kind === "visual" ? "Visual" : "Audio"}{x.system && effects.from && ` · ${effects.from}`}</span></button>)}</div>}
-          {e && item(`Open ${called(e)}…`, () => open({ id: e.id }))}
-          {item("Create a visual effect…", () => open({ make: "visual" }))}
-          {item("Create an audio effect…", () => open({ make: "audio" }))}
-        </div>}
+        <button type="button" aria-haspopup="menu" aria-expanded={menu} aria-labelledby={`${id}-e ${id}-es`} onClick={() => setMenu(!menu)} className={`${CELL} ${menu ? "border-amber" : ""}`}><span id={`${id}-es`} className="min-w-0 flex-1 truncate">{e ? calledFx(e) : "Choose one"}</span><Icon name="chevD" className="size-3.5 shrink-0 text-fg-secondary" /></button>
+        {menu && <EffectMenu effects={effects} labelledBy={`${id}-e`} now={e} choose={(x) => { setMenu(false); choose(x); }} open={open} />}
       </div>
     </div>
     {children}
@@ -451,8 +419,6 @@ function Grants({ kinds, targets, here, finds, open, add }: { kinds: FindKind[];
     </section>
   );
 }
-/** Opened at the foot of a panel, it would be cut off. */
-const intoView = (el: HTMLElement | null) => { el?.scrollIntoView({ block: "nearest" }); };
 
 /** What a modifier changes, by its kind and then which one, and by how much. */
 function Modifies({ f, finds, type, value, library, set }: { f: Find; finds: UseFinds; type: HeldBlank; value: HeldBlank; library: Media; set: (b: HeldBlank, s: string) => void }) {
@@ -480,7 +446,7 @@ function One({ f, k, finds, library, home, from, back, fresh, note, reveal, chil
   const pick = (b: HeldBlank, at: string, hint?: string) => <Select id={at} aria-describedby={hint} value={String(f.values[b.key] ?? "")} onChange={(e) => set(b, e.target.value)}><option value="">—</option>{b.choices.map((c) => <option key={c} value={c}>{nice(asWords(c))}</option>)}</Select>;
   const choice = (b: HeldBlank) => <Field id={`${id}-${b.key}`} label={nice(asWords(b.label))}>{pick(b, `${id}-${b.key}`)}</Field>;
   return (
-    <Step title={nice(asWords(k.name))} from={from} back={back} action={<button type="button" onClick={() => { back(); if (f.in) finds.take(f.key); else finds.off([f.key]); }} className="shrink-0 cursor-pointer border-0 bg-transparent p-0 text-small text-danger">{k.sort === "item" && !f.in ? "Take off the map" : "Remove"}</button>}>
+    <Step title={nice(asWords(k.name))} from={from ?? "Discoveries"} back={back} action={<button type="button" onClick={() => { back(); if (f.in) finds.take(f.key); else finds.off([f.key]); }} className="shrink-0 cursor-pointer border-0 bg-transparent p-0 text-small text-danger">{k.sort === "item" && !f.in ? "Take off the map" : "Remove"}</button>}>
       {note}
       {f.as === "grant" && <div className="flex flex-col gap-1 border-b border-line-subtle pb-3.5">
         <label htmlFor={`${id}-to`} className="text-small text-fg-secondary">Goes to</label>

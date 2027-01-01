@@ -1,12 +1,27 @@
-import type { HeldBlank, HeldList } from "@wanderlust/contracts";
+import type { HeldBlank, HeldList, HeldThing } from "@wanderlust/contracts";
 import type { Area } from "@wanderlust/engine/system/area";
 import { asWords, nice } from "@wanderlust/engine/system/phrases";
+import type { Fx } from "./effects";
 import { type Drawn, middleOf } from "./level-areas";
 import type { Kind, Piece } from "./map-types";
 
 /** What a hazard on a level is and what sets it off, for the map editor's Hazards layer. */
 /** Its field for what sets it off. */
 export const triggersIn = (blanks: HeldBlank[], can: HeldList["can"]): HeldBlank | undefined => blanks.find((b) => b.type === "pick" && b.many && b.of.some((is) => can.find((c) => c.id === is)?.danger === "trigger"));
+/** The effects it has, and which of those cause its harm, by id. */
+export function effectsHad(blanks: HeldBlank[], values: HeldThing["values"]) {
+  const ids = (fx: "effects" | "harmful") => { const b = blanks.find((x) => x.fx === fx); return [(b && (values[b.key] ?? b.starts)) ?? []].flat().filter((x) => typeof x === "string"); }, all = ids("effects");
+  return { all, harmful: ids("harmful").filter((id) => all.includes(id)) };
+}
+/** The same hazard with other effects, or others of them causing its harm. */
+export const withEffects = (blanks: HeldBlank[], values: HeldThing["values"], { all, harmful }: { all: string[]; harmful: string[] }): HeldThing["values"] => ({ ...values, ...Object.fromEntries(blanks.flatMap((b) => (b.fx === "effects" ? [[b.key, all]] : b.fx === "harmful" ? [[b.key, harmful.filter((id) => all.includes(id))]] : []))) });
+/** The enum that says what can be blocked, as a line on the map names it. */
+export const blockingOf = (can: HeldList["can"]): string => can.flatMap((c) => c.blanks).find((b) => b.fx === "blocks")?.keyed ?? "";
+/** What it stops, at its edge, as any of its effects does; and what stops each of those that cause its harm, which reaches as far as they do. */
+export function effectsAt(blanks: HeldBlank[], values: HeldThing["values"], fx: Map<string, Pick<Fx, "blocks" | "blockedBy">>, blocking: string): { blocks: string[]; reach: string[][] } {
+  const { all, harmful } = effectsHad(blanks, values), of = (ids: string[], is: "blocks" | "blockedBy") => ids.flatMap((id) => (fx.has(id) ? [fx.get(id)![is].map((v) => `${blocking}/${v}`)] : []));
+  return { blocks: [...new Set(of(all, "blocks").flat())], reach: of(harmful, "blockedBy") };
+}
 /** Its field for what sort of danger it is: the one called that, or else its first with a choice. */
 export const typeIn = (blanks: HeldBlank[]): HeldBlank | undefined => { const ones = blanks.filter((b) => b.type === "choice" && !b.many && !b.keys); return ones.find((b) => /type|kind/i.test(b.key)) ?? ones[0]; };
 /** What sort it is, in the system's own words. */

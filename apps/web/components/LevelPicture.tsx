@@ -14,7 +14,7 @@ import { StructureMark } from "./StructureMark";
 import { useMapView, ZoomControls } from "./MapView";
 
 /** Something on the level, where its position says it is, or all that its area takes up. */
-export type Mark = { id: string; name: string; at: Spot; area?: Drawn; line?: Spot[]; /** Which of what's built on a level its line is. */ built?: Built; /** There's a way through it. */ open?: boolean; locked?: boolean; /** What stops its area, and what its line stops. */ stoppedBy?: string[]; blocks?: string[]; /** It's what the ground is here: what it blocks stops at its edge. */ ground?: boolean; /** It sets something off. */ trigger?: boolean; /** It lights the level. */ light?: Light; /** It's the campaign's own. */ own?: boolean; /** Its name isn't its own, so a line does without until it's open. */ unnamed?: boolean; /** The level it leads to; null while it isn't said. */ leads?: string | null };
+export type Mark = { id: string; name: string; at: Spot; area?: Drawn; line?: Spot[]; /** Which of what's built on a level its line is. */ built?: Built; /** There's a way through it. */ open?: boolean; locked?: boolean; /** What stops its area, and what its line stops. */ stoppedBy?: string[]; /** What stops each of a hazard’s effects that cause its harm. */ reach?: string[][]; blocks?: string[]; /** It's what the ground is here: what it blocks stops at its edge. */ ground?: boolean; /** It sets something off. */ trigger?: boolean; /** It lights the level. */ light?: Light; /** It's the campaign's own. */ own?: boolean; /** Its name isn't its own, so a line does without until it's open. */ unnamed?: boolean; /** The level it leads to; null while it isn't said. */ leads?: string | null };
 const calledOn = (m: Mark) => (m.leads ? (m.unnamed ? `To ${m.leads}` : `${m.name}, to ${m.leads}`) : m.name);
 type Drag = { x: number; y: number; from: Spot; moved: boolean; mark?: Mark; grip?: string; draws?: Shape };
 const lined = (m: Mark, line: Spot[]): Mark => ({ ...m, line, at: line[0]! });
@@ -23,11 +23,16 @@ const moved = (m: Mark, at: Spot): Mark => ({ ...m, at, ...(m.area ? { area: { .
 const sizeOf = (m: Mark) => (m.area ? Math.max(m.area.length ?? 0, m.area.width ?? 0, (m.area.radius ?? 0) * 2) : 0);
 /** As far as an area gets before a line on the level, or the edge of its ground or of a hazard, stops it; null when it's all of itself. */
 export const cutOff = (area: Drawn, by: string[] | undefined, marks: Mark[]): Spot[] | null => (by?.length ? reached(area, stopping(marks.flatMap((m) => (m.line ? [{ line: m.line, stops: !!m.blocks?.some((b) => by.includes(b)) }] : []))).concat(marks.flatMap((m) => (m.area && m.blocks?.some((b) => by.includes(b)) ? around(m.area.shape === "circle" ? { x: m.area.x, y: m.area.y, radius: m.area.radius! } : cornersOf(m.area)) : [])))) : null);
+/** As far as any of these gets, each by what stops it; null when one of them gets all the way. */
+export const cutEach = (area: Drawn, by: string[][] | undefined, marks: Mark[]): Spot[][] | null => { const all = (by ?? []).map((x) => cutOff(area, x, marks)); return all.length && all.every((x) => !!x) ? all : null; };
 /** The outline of an area, or of what it reaches, and for a line, room around it to take hold of. */
-export function Outline({ area, px, className, cut, color }: { area: Drawn; px: number; className: string; /** Its own, in place of the class's. */ color?: string; cut?: Spot[] | null }) {
+export function Outline({ area, px, className, cut, color }: { area: Drawn; px: number; className: string; /** Its own, in place of the class's. */ color?: string; /** As far as it gets, or as each of what’s in it does. */ cut?: Spot[] | Spot[][] | null }) {
   if (!cut && area.shape === "circle") return <circle cx={area.x} cy={area.y} r={area.radius!} strokeWidth={3 * px} style={{ stroke: color }} className={className} />;
-  const points = (cut ?? cornersOf(area)).map((p) => `${p.x},${p.y}`).join(" ");
-  return area.shape === "line" ? <><polyline points={points} strokeWidth={18 * px} stroke="transparent" fill="none" /><polyline points={points} strokeWidth={5 * px} strokeLinecap="round" style={{ stroke: color }} className={className} /></> : <polygon points={points} strokeWidth={3 * px} strokeLinejoin="round" style={{ stroke: color }} className={className} />;
+  const each = !cut?.length ? [cornersOf(area)] : Array.isArray(cut[0]) ? (cut as Spot[][]) : [cut as Spot[]], points = (of: Spot[]) => of.map((p) => `${p.x},${p.y}`).join(" ");
+  if (area.shape === "line") return <>{each.map((l, i) => <g key={i}><polyline points={points(l)} strokeWidth={18 * px} stroke="transparent" fill="none" /><polyline points={points(l)} strokeWidth={5 * px} strokeLinecap="round" style={{ stroke: color }} className={className} /></g>)}</>;
+  const look = { strokeWidth: 3 * px, strokeLinejoin: "round" as const, style: { stroke: color }, className };
+  // Several are one path, so that where they overlap isn't drawn twice as strong.
+  return each.length > 1 ? <path d={each.map((c) => `M${points(c)}Z`).join("")} {...look} /> : <polygon points={points(each[0]!)} {...look} />;
 }
 
 /** Where what comes here one way from another level lands. That's said on the other level: here it's only shown. */
@@ -72,8 +77,8 @@ export function LevelPicture({ none, background, url, across, unit, marks = [], 
     seen.observe(el);
     return () => seen.disconnect();
   }, [W, H, now]);
-  const all = useMemo(() => marks.map((m) => (carried?.id === m.id ? carried : m)), [marks, carried]), cuts = useMemo(() => new Map(all.flatMap((m) => { const cut = m.area && cutOff(m.area, m.stoppedBy, all); return cut ? [[m.id, cut] as const] : []; })), [all]);
-  const lights = useMemo(() => all.flatMap((m) => (m.area && m.light && !m.light.off ? [{ ...m.light, id: m.id, area: m.area, cut: cuts.get(m.id) ?? null }] : [])), [all, cuts]);
+  const all = useMemo(() => marks.map((m) => (carried?.id === m.id ? carried : m)), [marks, carried]), cuts = useMemo(() => new Map(all.flatMap((m) => { const cut = m.area && (m.reach ? cutEach(m.area, m.reach, all.filter((x) => x.id !== m.id)) : cutOff(m.area, m.stoppedBy, all)); return cut ? [[m.id, cut] as const] : []; })), [all]);
+  const lights = useMemo(() => all.flatMap((m) => (m.area && m.light && !m.light.off ? [{ ...m.light, id: m.id, area: m.area, cut: cutOff(m.area, m.stoppedBy, all) }] : [])), [all]);
   const inWalls = all.flatMap((m) => (m.line && (m.built === "door" || m.built === "window") ? [m.line] : []));
   const perUnit = wide * view.zoom, bar = across && perUnit ? roundLength(140 / perUnit) : null, px = perUnit ? 1 / perUnit : 0;
   const spot = (e: { clientX: number; clientY: number }): Spot => { const m = svg.current?.getScreenCTM(); const p = m ? new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()) : { x: 0, y: 0 }; return { x: p.x, y: p.y }; };

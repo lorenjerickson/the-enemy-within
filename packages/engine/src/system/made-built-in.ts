@@ -17,7 +17,7 @@ export type Type = { kind: string; id?: string; name?: string; key?: string; val
 export type Row = { id: string; group: string; name: string; type: string; fieldType?: Type; app?: true; ref?: string; comes?: string; opens?: true; stopsArea?: true; light?: LightField; effect?: EffectField; leads?: LeadsField; ground?: true; cast?: true; party?: PartyField; token?: TokenField; find?: FindField; fx?: FxField; /** Another field it was once drawn beside, that's this one now. */ was?: string };
 export type Card = { id: string; name: string; kind: string; app?: string; kindOf?: string; template?: boolean; list?: string; values?: Record<string, unknown>; position: { x: number; y: number }; rows: Row[] };
 /** A field the engine reads. `had`: what else one that was drawn for it could be called; `starts`: what it starts as when it wasn't drawn. */
-export type Reads = { id: string; name: string; is: { type: string; fieldType: Type }; had?: RegExp; marks?: Pick<Row, "light" | "effect" | "opens" | "stopsArea" | "leads" | "ground" | "cast" | "party" | "token" | "find" | "fx">; starts?: Record<string, unknown> };
+export type Reads = { id: string; name: string; is: { type: string; fieldType: Type }; had?: RegExp; marks?: Pick<Row, "light" | "effect" | "opens" | "leads" | "ground" | "cast" | "party" | "token" | "find" | "fx">; starts?: Record<string, unknown> };
 
 const plain = (s: string) => s.trim().toLowerCase(), bare = (s: string) => plain(s).replace(/[^a-z]/g, "");
 const isField = (r: Row) => ["Fields", "Attributes", "Relationships"].includes(r.group);
@@ -67,7 +67,7 @@ export function maker(cards: Card[], at: { x: number; y: number }, taken: (name:
   /** A list of one of the others, from a relationship to many of it too. With `marks`, there can be more of them, and it's the one that has those or its name. */
   const list = (c: Card, id: string, of: Card, marks?: Reads["marks"]) => {
     const holds = (r: Row) => isField(r) && (r.fieldType ? r.fieldType.kind === "list" && (r.fieldType.of as Type | undefined)?.id === of.id : r.ref === of.id && r.type.endsWith("[]"));
-    put(c, { id, name: id, is: { type: "List of " + of.name, fieldType: { kind: "list", of: { kind: "entity", id: of.id } } }, ...(marks ? { marks } : {}) }, marks ? c.rows.find((r) => r.app && holds(r) && Object.keys(marks).every((k) => k in r)) ?? c.rows.find((r) => holds(r) && bare(r.name) === bare(id)) : c.rows.find((r) => r.app && holds(r)) ?? c.rows.find(holds));
+    put(c, { id, name: id, is: { type: "List of " + of.name, fieldType: { kind: "list", of: { kind: "entity", id: of.id } } }, ...(marks ? { marks } : {}) }, marks ? c.rows.find((r) => r.app && holds(r) && Object.entries(marks).every(([k, v]) => r[k as "light"] === v)) ?? c.rows.find((r) => holds(r) && bare(r.name) === bare(id)) : c.rows.find((r) => r.app && holds(r)) ?? c.rows.find(holds));
   };
   return { up, get, read, list };
 }

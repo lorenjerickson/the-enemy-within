@@ -26,7 +26,7 @@ export const nameKey = (k: Kind) => blankFor(k, (b) => b.key === "name" && b.typ
 export function stateOf(k: Kind, p: Pick<Piece, "values">): { open: boolean; locked: boolean; blocks: string[] } {
   const open = said(k, p, (b) => !!b.opens) === true;
   return { open, locked: !open && said(k, p, (b) => b.shuts === "locked") === true,
-    blocks: open ? [] : k.blanks.flatMap((b) => (b.keyed && !b.stopsArea ? Object.entries((p.values[b.key] ?? b.starts ?? {}) as Record<string, unknown>).flatMap(([v, yes]) => (yes === true ? [`${b.keyed}/${v}`] : [])) : [])) };
+    blocks: open ? [] : k.blanks.flatMap((b) => (b.keyed ? Object.entries((p.values[b.key] ?? b.starts ?? {}) as Record<string, unknown>).flatMap(([v, yes]) => (yes === true ? [`${b.keyed}/${v}`] : [])) : [])) };
 }
 /** What a yes or no is after another changed: what can't be opened is neither open nor locked, and what's locked isn't open. */
 export function flipped(k: Kind, values: Piece["values"], b: HeldBlank, on: boolean): Piece["values"] {
@@ -40,8 +40,8 @@ const opensAs = (k: Kind, values: Piece["values"]) => Object.fromEntries(k.blank
 /** What one has when it's drawn: what its fields start as, or the one it's a copy of, its line, and the level it's on when it leads off it. */
 export const startsAs = (k: Kind, level: string, at: Spot[] | Drawn, copy?: HeldThing): Piece["values"] => ({ ...Object.fromEntries(k.blanks.map((b) => [b.key, b.starts])), ...copy?.values, ...Object.fromEntries(k.blanks.filter((b) => b.leads === "from").map((b) => [b.key, level])), [k.line]: Array.isArray(at) ? { points: at } : areaKept(at), ...opensAs(k, copy?.values ?? {}) });
 
-/** What stops its area: what stops anything like it, and what it says itself. */
-export const stopsOf = (k: Kind, p: Pick<Piece, "values">): string[] => [...new Set(k.blanks.flatMap((b) => [...(b.stoppedBy ?? []), ...(b.stopsArea && b.keyed ? Object.entries((p.values[b.key] ?? b.starts ?? {}) as Record<string, unknown>).flatMap(([v, yes]) => (yes === true ? [`${b.keyed}/${v}`] : [])) : [])]))];
+/** What stops the area of anything like it. */
+export const stopsOf = (k: Kind): string[] => [...new Set(k.blanks.flatMap((b) => b.stoppedBy ?? []))];
 
 const words = (s: string) => nice(asWords(s));
 export const kindName = (k: Pick<Kind, "name">) => words(k.name);

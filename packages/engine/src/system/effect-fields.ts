@@ -4,7 +4,7 @@ export type LayerShape = (typeof SHAPES)[number];
 
 /** What the engine reads each field of an effect, or of one of its layers, for. */
 export const FX_FIELDS = ["name", "type", "blocks", "blockedBy", "media", "loops", "volume", "fallOff", "intensity", "layers",
-  "shape", "colors", "amount", "life", "sizeAtStart", "sizeAtEnd", "opacityAtStart", "opacityAtEnd", "speed", "direction", "spread", "drag", "spin", "variation", "glows", "middle", "effects"] as const;
+  "shape", "colors", "amount", "life", "sizeAtStart", "sizeAtEnd", "opacityAtStart", "opacityAtEnd", "speed", "direction", "spread", "drag", "spin", "variation", "glows", "middle", "effects", "harmful"] as const;
 export type FxField = (typeof FX_FIELDS)[number];
 /** From what each number can be to what. Sizes are in the map's unit, and a turn in degrees. */
 export const FX_FROM_TO = {

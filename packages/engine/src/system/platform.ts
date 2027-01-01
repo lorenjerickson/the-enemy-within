@@ -10,7 +10,7 @@
 import type { FindField, TokenField } from "./made-built-in.ts";
 import { CAST_NAMES, type Cast, putCast } from "./cast-built-in.ts";
 import type { FxField } from "./effect-fields.ts";
-import { putEffects, type Shown, SHOWN_NAMES } from "./effects-built-in.ts";
+import { dropBlocking, putEffects, type Shown, SHOWN_NAMES } from "./effects-built-in.ts";
 import { FOUND_NAMES, type Found, putCues, putFinds } from "./finds-built-in.ts";
 import { canBeOnMap, onlyOnMap } from "./kinds.ts";
 import { LIT_NAMES, type Lit, putLights } from "./lights-built-in.ts";
@@ -136,6 +136,7 @@ export function withBuiltIns<D extends { cards: object[] }>(diagram: D): D {
   putCast(cards as never, [the("world"), the("campaign")] as never, level, { x: left, y: top - 1520 }, taken, mine);
   putFinds(cards as never, the("world") as never, level, { x: left, y: top - 2280 }, taken, mine);
   putEffects(cards as never, the("world") as never, { x: left, y: top - 3040 }, taken, mine);
+  dropBlocking(cards as never, { ...diagram, cards: [], library: undefined });
   putCues(cards as never, { x: left, y: top - 3800 }, taken, mine);
   // Before the engine had these, a designer said on their own fields what each was for. Its own say it now.
   for (const c of cards) for (const r of c.rows as (Row & { light?: string; effect?: string; does?: unknown; opens?: true; stopsArea?: true; leads?: string; ground?: true; cast?: true; party?: PartyField; token?: TokenField; find?: FindField; fx?: FxField })[]) { if (!r.app) { delete r.fx; delete r.find; delete r.token; delete r.party; delete r.cast; delete r.light; delete r.effect; delete r.opens; delete r.stopsArea; delete r.leads; delete r.ground; } delete r.does; }

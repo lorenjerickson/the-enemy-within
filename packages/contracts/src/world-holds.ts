@@ -23,11 +23,11 @@ export const HeldBlank = z.object({
   opens: z.literal(true).optional(),
   /** On a door or a window: whether it can be opened at all, or whether it's locked. */
   shuts: z.enum(["openable", "locked"]).optional(),
-  /** A field with a yes or no for each value of an enum: which enum, and whether it says what stops the area of what has it. A line stops that when it says yes to one of the same. */
-  keyed: z.string().optional(), stopsArea: z.literal(true).optional(),
+  /** A field with a yes or no for each value of an enum: which enum. A line stops an effect when it says yes to one of the same as that does. */
+  keyed: z.string().optional(),
   /** The area of what has it stops what this says yes to, at its edge. */
   ground: z.literal(true).optional(),
-  /** What stops this area besides what its thing says does, each an enum and one of its values. */
+  /** What stops this area, each an enum and one of its values. */
   stoppedBy: z.array(z.string()).optional(),
   /** What a light on a level, or the level, has it for. */
   light: z.enum(["fades", "color", "on", "without"]).optional(),
@@ -41,8 +41,8 @@ export const HeldBlank = z.object({
   token: z.enum(["token", "position", "art", "control"]).optional(),
   /** What a placement on a level has for what's there and where; what that has for how much it is, of what, and what's said about it; what that has for whom; what reveals a discovery, and to whom; and the discoveries in an item. */
   find: z.enum(["thing", "position", "description", "public", "private", "revealed", "value", "type", "grants", "granted", "recipient", "target", "title", "veracity", "trigger", "discoveries", "when", "audience", "cues", "effect"]).optional(),
-  /** What an effect, or a layer of one, has it for. */
-  fx: z.enum(["name", "type", "blocks", "blockedBy", "media", "loops", "volume", "fallOff", "intensity", "layers", "shape", "colors", "amount", "life", "sizeAtStart", "sizeAtEnd", "opacityAtStart", "opacityAtEnd", "speed", "direction", "spread", "drag", "spin", "variation", "glows", "middle", "effects"]).optional(),
+  /** What an effect, or a layer of one, has it for; or a hazard, for its effects and which of them cause its harm. */
+  fx: z.enum(["name", "type", "blocks", "blockedBy", "media", "loops", "volume", "fallOff", "intensity", "layers", "shape", "colors", "amount", "life", "sizeAtStart", "sizeAtEnd", "opacityAtStart", "opacityAtEnd", "speed", "direction", "spread", "drag", "spin", "variation", "glows", "middle", "effects", "harmful"]).optional(),
   /** On a grant's target: each kind of thing a modifier can change, as Modifier Type has it, that a character has. `which`, those every character has; `later`, it's one they'll have by then. */
   targets: z.array(z.object({ type: z.string(), which: z.array(z.object({ value: z.string(), label: z.string() })), later: z.boolean() })).optional(),
   /** What the engine reads it for: a location's levels, or a level's picture, how far across that is, and what's placed on it. */

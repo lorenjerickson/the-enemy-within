@@ -39,4 +39,17 @@ export function putEffects(cards: Card[], world: Card, ...how: [at: { x: number;
   for (const f of [number("amount", 30), number("life", 1), number("sizeAtStart", 0.5), number("sizeAtEnd", 1), number("opacityAtStart", 0.6), number("opacityAtEnd", 0), number("speed", 1), number("direction", 0), number("spread", 360), number("drag", 0), number("spin", 0), number("variation", 0.4), yesNo("glows", "glows", false), yesNo("middle", "startsInTheMiddle", false)]) read(layer, f);
   list(visual, "layers", layer, { fx: "layers" });
   list(world, "effects", effect, { fx: "effects" });
+  // A hazard has any of them, and some of those cause its harm: that reaches as far as they do (Loren, 2027-01-01).
+  const hazard = cards.find((c) => c.app === "hazard")!;
+  list(hazard, "effects", effect, { fx: "effects" });
+  list(hazard, "harmfulEffects", effect, { fx: "harmful" });
+}
+/** What a hazard was stopped by and blocked itself, before its effects said so. What the designer's rules still read stays, as a field of their own. */
+export function dropBlocking(cards: Card[], rest: object) {
+  const hazard = cards.find((c) => c.app === "hazard")!;
+  for (const r of hazard.rows.filter((r) => r.app && (r.stopsArea || r.ground))) {
+    if (JSON.stringify([rest, cards.map((c) => ({ ...c, values: {}, rows: c.rows.filter((x) => x !== r) }))]).includes(r.id)) { delete r.app; delete r.stopsArea; delete r.ground; continue; }
+    hazard.rows.splice(hazard.rows.indexOf(r), 1);
+    for (const c of cards) if (c.values) c.values = Object.fromEntries(Object.entries(c.values).filter(([k]) => k !== r.id && !k.startsWith(r.id + "/")));
+  }
 }

@@ -67,7 +67,7 @@ const row = z.object({
   // Of Placement: what's there, and where. Of Item, Loot and Discovery: what's said about it, how much it is and of what. Of Disclosed Description: who each is for. Of World: the items there are.
   find: z.enum(["thing", "position", "description", "public", "private", "revealed", "value", "type", "from", "grants", "granted", "recipient", "target", "title", "veracity", "trigger", "discoveries", "when", "audience", "cues", "effect"]).optional().catch(undefined),
   // Of an Effect, and of a layer of one: what the engine reads each for.
-  fx: z.enum(["name", "type", "blocks", "blockedBy", "media", "loops", "volume", "fallOff", "intensity", "layers", "shape", "colors", "amount", "life", "sizeAtStart", "sizeAtEnd", "opacityAtStart", "opacityAtEnd", "speed", "direction", "spread", "drag", "spin", "variation", "glows", "middle", "effects"]).optional().catch(undefined),
+  fx: z.enum(["name", "type", "blocks", "blockedBy", "media", "loops", "volume", "fallOff", "intensity", "layers", "shape", "colors", "amount", "life", "sizeAtStart", "sizeAtEnd", "opacityAtStart", "opacityAtEnd", "speed", "direction", "spread", "drag", "spin", "variation", "glows", "middle", "effects", "harmful"]).optional().catch(undefined),
   // The field it was drawn beside before the two were made one.
   was: key.optional(),
   property: z.object({ root: key, via: key.optional(), owner: key, field: key, part: key.optional() }).optional(),

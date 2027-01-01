@@ -15,7 +15,7 @@ const lists: HeldList[] = [{ key: "*", label: "", can, things: [level, t("hearth
 
 test("a level's lights and the effects they have are changed in the map editor, and what's a danger there isn't yet", () => {
   const { kinds, parts, pieces } = piecesOf(lists, can, level);
-  assert.deepEqual(kinds.map((k) => [k.is, k.layer, k.line, k.parts, stopsOf(k, { values: {} })]), [["lamp", "Lighting", "area", "effects", ["blocking/light"]]]);
+  assert.deepEqual(kinds.map((k) => [k.is, k.layer, k.line, k.parts, stopsOf(k)]), [["lamp", "Lighting", "area", "effects", ["blocking/light"]]]);
   assert.deepEqual([parts.map((k) => [k.is, k.does, k.copies.map((c) => c.name)]), pieces.map((p) => [p.key, p.in])], [[["flicker", "dims", ["Torch"]]], [["hearth", undefined], ["b", "hearth"], ["a", "hearth"], ["out", undefined]]]);
   const fresh = { key: "new", is: "flicker", in: "hearth", thing: null, values: {} };
   assert.deepEqual([partsOf(pieces[0]!, [fresh, ...pieces].reverse(), "effects").map((p) => p.key), partsOf(pieces[3]!, pieces, "effects")], [["b", "a", "new"], []], "in the order it has them, and what isn't saved yet last");

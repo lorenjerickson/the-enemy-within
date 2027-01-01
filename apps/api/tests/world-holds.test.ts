@@ -394,7 +394,7 @@ test("a door drawn as a copy of a template has what that has and its own line, s
   } finally { await s.t.app.close(); }
 });
 
-test("structures, hazards and what they block are in every system: a hazard says what stops its area, a light is stopped by what stops light, and each starts as it should", async () => {
+test("structures, hazards and what they block are in every system: a hazard has effects that say what stops them, a light is stopped by what stops light, and each starts as it should", async () => {
   const s = await start();
   try {
     const d = withBuiltIns(diagram([])) as any, card = (app: string) => d.cards.find((c: any) => c.app === app);
@@ -409,8 +409,8 @@ test("structures, hazards and what they block are in every system: a hazard says
     // What's built on a level says which it is, and a door and a window which of theirs are read for being opened and locked.
     assert.deepEqual([can.filter((c) => c.structure).map((c) => [c.name, c.structure]).sort(), ["openable", "open", "locked"].map((k) => [blank("Door", k).shuts, blank("Window", k).shuts])], [[["Door", "door"], ["Level Transition", "levelTransition"], ["Wall", "wall"], ["Window", "window"]], [["openable", "openable"], [undefined, undefined], ["locked", "locked"]]]);
     const { keyed } = blank("Wall", "blocks");
-    assert.deepEqual([blank("Hazard", "blockedBy").stopsArea, blank("Hazard", "blockedBy").keyed, blank("Hazard", "area").stoppedBy, blank("Light", "area").stoppedBy], [true, keyed, undefined, [`${keyed}/light`]]);
-    assert.deepEqual([blank("Hazard", "blocks").ground, blank("Hazard", "blocks").keyed, Object.values(blank("Hazard", "blocks").starts).some(Boolean)], [true, keyed, false], "a hazard stops nothing until it says so");
+    assert.deepEqual([blank("Hazard", "blockedBy"), blank("Hazard", "blocks"), blank("Hazard", "area").stoppedBy, blank("Light", "area").stoppedBy], [undefined, undefined, undefined, [`${keyed}/light`]]);
+    assert.deepEqual([blank("Hazard", "effects").fx, blank("Hazard", "harmfulEffects").fx, blank("Visual Effect", "blockedBy").keyed], ["effects", "harmful", keyed]);
     assert.deepEqual(blank("Level", "structures").place + blank("Level", "hazards").place, "placedplaced");
     assert.deepEqual(can.filter((c) => c.danger).map((c) => [c.name, c.danger]).sort(), [["Hazard", "hazard"], ["Trigger", "trigger"]]);
   } finally { await s.t.app.close(); }
@@ -855,6 +855,28 @@ test("a discovery is on a level with its trigger, or in an item and goes where t
   } finally { await s.t.app.close(); }
 });
 
+test("a hazard has any of the effects there are, and some of those cause its harm: a copy has the same ones, and one that's removed is off both", async () => {
+  const s = await start();
+  try {
+    const FIRE = "6f0c1d52-9a3e-4b7a-8d21-0f4be2a91c01", d = withBuiltIns(diagram([])) as any, card = (app: string) => d.cards.find((c: any) => c.app === app);
+    card("hazard").template = true;
+    card("world").rows.push({ id: "w-l", group: "Relationships", name: "levels", ref: card("level").id, type: "Level[]" }, { id: "w-h", group: "Relationships", name: "hazards", ref: card("hazard").id, type: "Hazard[]" });
+    d.library = { media: [], things: [{ id: FIRE, is: card("visualEffect").id, values: { [card("effect").rows.find((r: any) => r.fx === "name").id]: "Green fire" } }] };
+    await s.draw(d);
+    const at = "/worlds/" + (await s.t.call("/worlds", s.gm, { method: "POST", json: { name: "Faerun", systemId: s.sys.id } })).body.id + "/holds", post = async (json: object) => { const r = await s.t.call(at, s.gm, { method: "POST", json }); assert.equal(r.status, 201, JSON.stringify(r.body)); return r.body; };
+    const all = async () => new Map<string, any>([...(await s.t.call(at, s.gm)).body.flatMap((l: any) => l.things), ...(await s.t.call(at + "/loose", s.gm)).body.things].map((t: any) => [t.id, t]));
+    const inn = await post({ in: "levels", is: card("level").id, values: {} }), roar = await post({ in: "effects", is: card("audioEffect").id, values: { name: "Roar" } }), before = (await all()).size;
+    const put = (values: object, from?: string) => post({ in: { thing: inn.id, field: "hazards", under: null }, is: card("hazard").id, ...(from ? { from } : {}), values });
+    const floor = await post({ in: "hazards", is: card("hazard").id, values: { name: "Floor", effects: [FIRE, roar.id], harmfulEffects: [FIRE] } }), copy = await put({}, floor.id);
+    assert.deepEqual([copy.values.effects, copy.values.harmfulEffects, (await all()).size], [[FIRE, roar.id], [FIRE], before + 2]);
+    const both = await s.t.call(`${at}/${floor.id}`, s.gm, { method: "PATCH", json: { values: { ...floor.values, harmfulEffects: [roar.id, FIRE] } }, ifMatch: floor.revision });
+    assert.deepEqual([both.status, both.body.values?.harmfulEffects], [200, [roar.id, FIRE]], JSON.stringify(both.body));
+    const gone = await s.t.call(`${at}/${roar.id}`, s.gm, { method: "DELETE", ifMatch: roar.revision });
+    assert.ok(gone.status < 300, JSON.stringify(gone.body));
+    const left = (await all()).get(floor.id).values;
+    assert.deepEqual([left.effects, left.harmfulEffects], [[FIRE], [FIRE]]);
+  } finally { await s.t.app.close(); }
+});
 test("a discovery is given away by any number of cues: each a trigger of its own, and one of the effects there are, which stays when the cue's gone", async () => {
   const s = await start();
   try {

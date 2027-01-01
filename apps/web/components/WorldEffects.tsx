@@ -11,7 +11,7 @@ import { useTokenSpace } from "./SystemLists";
 
 type Answer = { ok: true } | { ok: false; message: string };
 /** The effects a world has, or a campaign, with what they can block and play. */
-export type Effects = { effects: Fx[]; blockers: Blocker[]; sounds: Sound[]; /** What the system that some come with is called. */ system?: string };
+export type Effects = { effects: Fx[]; blockers: Blocker[]; sounds: Sound[]; /** The enum that says what can be blocked, as a line on a map names it. */ blocking: string; /** What the system that some come with is called. */ system?: string };
 /** What the designer needs for them: each change shows at once, and is saved after the one before it. */
 export function useWorldEffects({ scope, effects, blockers, sounds, system }: Effects & { scope: ScopeRef }) {
   const router = useRouter(), { unit } = useTokenSpace(), [all, setAll] = useState(effects), [trouble, say] = useState(""), [more, setMore] = useState<Sound[]>([]);

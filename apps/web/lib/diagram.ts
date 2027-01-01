@@ -880,11 +880,12 @@ export const canBeInUse = (r: Row) => typeUses(r.fieldType).some((u) => u.kind =
 export const canBeGrantor = (doc: Diagram, c: Card, r: Row) => r.group === "Fields" && (r.fieldType?.kind === "entity" || r.fieldType?.kind === "oneOf") && !!actionEventOf(doc.cards, c);
 const isPlainType = (r: Row, name: string) => r.group === "Fields" && r.fieldType?.kind === "primitive" && r.fieldType.name === name;
 const EFFECT_READS: Record<NonNullable<Row["fx"]>, string> = {
-  effects: "The effects each world has, beside the system’s.", name: "What it’s chosen by.", type: "Whether it’s seen or heard.", blocks: "What it stops, at its edge.", blockedBy: "What stops it from reaching further.", media: "The sound it plays.", loops: "Whether it starts again when it ends.", volume: "How loud it is, 0 to 1.", fallOff: "How much it fades toward its edge, 0 to 1.", intensity: "How strong all of it is, 0 to 2.", layers: "What it’s made of. They’re drawn in this order.",
+  effects: "The effects each world has, beside the system’s.", harmful: "Which of its effects cause the harm. It reaches as far as they do.", name: "What it’s chosen by.", type: "Whether it’s seen or heard.", blocks: "What it stops, at its edge.", blockedBy: "What stops it from reaching further.", media: "The sound it plays.", loops: "Whether it starts again when it ends.", volume: "How loud it is, 0 to 1.", fallOff: "How much it fades toward its edge, 0 to 1.", intensity: "How strong all of it is, 0 to 2.", layers: "What it’s made of. They’re drawn in this order.",
   shape: "The shape of each.", colors: "Each is one of these.", amount: "How many there are each second, 0 to 300.", life: "How many seconds each lasts.", sizeAtStart: "How big each is at first.", sizeAtEnd: "How big each is at the end.", opacityAtStart: "How solid each is at first, 0 to 1.", opacityAtEnd: "How solid each is at the end, 0 to 1.", speed: "How far each moves in a second.", direction: "Where they go, in degrees: 0 is to the right and 90 is down.", spread: "How far from that direction they go, in degrees.", drag: "How much they slow down, 0 to 1.", spin: "How far each turns in a second, in degrees.", variation: "How much they differ from each other, 0 to 1.", glows: "Whether they add light to what’s under them.", middle: "Whether they start in the middle, not all over.",
 };
 /** What the engine reads one of its own fields for. */
 export function readsFor(c: Card, r: Row): string {
+  if (r.fx === "effects" && c.app === "hazard") return "What’s seen and heard of it. It stops what they stop.";
   if (r.fx) return EFFECT_READS[r.fx];
   const place = placeField(c, r), held = r.fieldType?.kind === "list" && r.fieldType.of.kind === "entity";
   if (place) return { levels: "The engine finds its levels here.", picture: "The engine shows this as the level.", scale: "How far across the picture is. The engine measures by it.", background: "The color around the picture." }[place];
@@ -906,7 +907,6 @@ export function readsFor(c: Card, r: Row): string {
   if (r.opens) return "While it’s yes, its line is drawn open and stops nothing.";
   if (["hazard", "trigger", "terrain", "creature", "character", "item", "discovery"].includes(c.app ?? "") && isPlainType(r, "Text")) return "What it’s called on the map.";
   if (c.app === "hazard" && held) return "What sets it off. The map joins each to it with a line.";
-  if (r.stopsArea) return "What stops its area: a structure that stops any of the same.";
   const said = reads[c.app + (r.fieldType?.kind === "entity" ? " level" : isPlainType(r, "Line") ? " line" : isPlainType(r, "Area") ? " area" : "")] ?? (["door", "window"].includes(c.app ?? "") ? reads[r.name.trim().toLowerCase()] : undefined);
   return said ?? (c.app === "light" ? (held ? "What moves or changes its light." : r.type === "Area" ? "Where its light falls." : "What it’s called on the map.") : "The app fills this in.");
 }
